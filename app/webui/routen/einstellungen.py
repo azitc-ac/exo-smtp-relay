@@ -261,9 +261,11 @@ async def api_dns01_start(request: Request, user: str = Depends(_require_admin))
         return JSONResponse({"ok": False, "error": "DNS-01 von Hand nur für genau einen Namen ohne Wildcard — "
                                                    "für *.… oder mehrere Namen einen DNS-Provider wählen."},
                             status_code=400)
-    settings_store.update({"LE_DOMAIN": domain, "LE_EMAIL": email, "LE_METHODE": "dns01"})
+    staging = bool(daten.get("staging"))
+    if not staging:   # Staging ist eine Probe: ändert weder Methode noch Domain der Erneuerung
+        settings_store.update({"LE_DOMAIN": domain, "LE_EMAIL": email, "LE_METHODE": "dns01"})
     try:
-        rec = await tls_acme_dns.start(domain, email, bool(daten.get("staging")))
+        rec = await tls_acme_dns.start(domain, email, staging)
     except Exception as exc:                                  # noqa: BLE001
         log.error("DNS-01 für %s nicht gestartet: %s", domain, exc)
         return JSONResponse({"ok": False, "error": f"DNS-01 konnte nicht gestartet werden: {exc}"},
@@ -282,9 +284,20 @@ async def api_dns01_finish(user: str = Depends(_require_admin)):
     le_certbot.lauf_vermerken(True, "DNS-01: ausgestellt, gültig bis "
                               + (info.get("not_after") or "?")[:10]
                               + (" (Testumgebung)" if info.get("staging") else ""), "dns01")
+    if info.get("staging"):
+        log.info("DNS-01-Probe (Staging) für %s durch %s: Zertifikat geholt, nicht installiert",
+                 ", ".join(info.get("hostnames") or []), user)
+        return JSONResponse(_probe_antwort(info))
     log.info("Let's-Encrypt-Zertifikat (DNS-01) für %s durch %s übernommen",
              ", ".join(info.get("hostnames") or []), user)
     return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info()})
+
+
+def _probe_antwort(info: dict) -> dict:
+    """Antwort nach einer Staging-Probe: was geholt wurde, nicht was installiert ist (das
+    bisherige Zertifikat bleibt) — kein Neustart. Gleich für DNS-01 von Hand und automatisch."""
+    return {"ok": True, "probe": True, "staging": True, "neustart_webui": False,
+            "hostnames": info.get("hostnames") or [], "not_after": info.get("not_after") or ""}
 
 
 @router.post("/api/tls/dns01/verwerfen")
@@ -328,8 +341,9 @@ async def api_dns01_auto(request: Request, user: str = Depends(_require_admin)):
     provider = settings_store.get("DNS01_PROVIDER") or ""
     if not provider:
         return JSONResponse({"ok": False, "error": "Kein DNS-Provider gewählt und gespeichert."}, status_code=400)
-    settings_store.update({"LE_DOMAIN": domain, "LE_EMAIL": email, "LE_METHODE": "dns01"})
     staging = bool(daten.get("staging"))
+    if not staging:   # Staging ist eine Probe: ändert weder Methode noch Domain der Erneuerung
+        settings_store.update({"LE_DOMAIN": domain, "LE_EMAIL": email, "LE_METHODE": "dns01"})
     try:
         info = await tls_acme_dns.automatisch(namen, email, staging)
     except Exception as exc:                                  # noqa: BLE001
@@ -339,6 +353,10 @@ async def api_dns01_auto(request: Request, user: str = Depends(_require_admin)):
     le_certbot.lauf_vermerken(True, f"DNS-01 ({provider}): ausgestellt, gültig bis "
                               + (info.get("not_after") or "?")[:10]
                               + (" (Testumgebung)" if staging else ""), "dns01")
+    if staging:
+        log.info("DNS-01-Probe (Staging, %s) für %s durch %s: Zertifikat geholt, nicht installiert",
+                 provider, ", ".join(namen), user)
+        return JSONResponse(_probe_antwort(info))
     log.info("Let's-Encrypt-Zertifikat (DNS-01, %s) für %s durch %s übernommen",
              provider, ", ".join(namen), user)
     return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info()})

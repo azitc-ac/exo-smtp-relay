@@ -149,7 +149,10 @@ def _dns01_erneuern(st: dict, tage: int) -> str:
     log.info("TLS-Zertifikat läuft in %d Tagen ab — Erneuerung über DNS-01 (%s)", tage, provider)
     try:
         info = asyncio.run(tls_acme_dns.automatisch(
-            namen, (settings_store.get("LE_EMAIL") or "").strip(), staging=bool(st.get("staging"))))
+            namen, (settings_store.get("LE_EMAIL") or "").strip(), staging=False))
+        # Immer Produktion: Staging ist seit 0.2.65 eine Probe und wird nie installiert. Mit dem alten
+        # staging=bool(st["staging"]) bliebe ein Staging-Zertifikat aus älteren Fassungen bis zum Ablauf
+        # liegen (Gateway b37e4e8). Test: test_erneuerung_ersetzt_staging_durch_produktion.
     except Exception as exc:                                  # noqa: BLE001
         log.error("Erneuerung des TLS-Zertifikats über DNS-01 fehlgeschlagen: %s", exc)
         le_certbot.lauf_vermerken(False, f"DNS-01 ({provider}): Erneuerung fehlgeschlagen: {exc}", "dns01")

@@ -99,7 +99,7 @@
     <p class="hint" style="margin-top:0">Erst speichern und „Verbindung testen“, dann ausstellen. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
-      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Testumgebung (Staging — nicht für den Connector)</label>
+      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>
     </div>
   </div>
   <div id="dns01-manuell" {% if le.provider %}style="display:none"{% endif %}>
@@ -116,7 +116,7 @@
   </div>
   <div class="actions" id="dns01-start" style="gap:8px;{% if le.dns01 %}display:none{% endif %}">
     <button class="btn secondary" onclick="dns01Start(this)">DNS-01-Bestellung starten</button>
-    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging"> Testumgebung (Staging — nicht für den Connector)</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>
   </div>
   </div>
   </div>
@@ -137,6 +137,12 @@ async function speichern(knopfId, ids) {
 }
 function leFertig(box, r) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
+  if (r.probe) {   // Staging-Probe: nichts installiert, das bisherige Zertifikat bleibt — kein Neuladen
+    showAlert(box, 'success', 'Probe erfolgreich: Testzertifikat (Staging) für <code>' + esc((r.hostnames || []).join(', '))
+      + '</code> geholt, gültig bis ' + esc((r.not_after || '').slice(0, 10))
+      + ' — <b>nicht installiert</b>, das bisherige Zertifikat bleibt in Betrieb.');
+    return;
+  }
   showAlert(box, 'success', 'Zertifikat für <code>' + esc((r.hostnames || []).join(', ')) + '</code> übernommen, gültig bis '
     + esc((r.not_after || '').slice(0, 10)) + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes.');
   setTimeout(function () { location.reload(); }, 2500);

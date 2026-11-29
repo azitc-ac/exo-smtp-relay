@@ -1,5 +1,30 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe, Register der Gateway-Module
+
+Kandidat für 0.3.0.
+
+- **Staging installiert nichts mehr.** Bei Let's Encrypt über DNS-01 (von Hand und über einen
+  DNS-Provider) gibt es die Option „Testumgebung (Staging)“. Bisher legte das Relay das
+  Testzertifikat am Listener-Pfad ab. SMTP lieferte danach sofort ein Zertifikat aus, dem
+  Exchange Online nicht traut, und nach dem nächsten Neustart galt das auch für die Oberfläche.
+  Jetzt ist Staging eine **Probe**:
+  - Das Zertifikat wird geholt und gelesen, aber nicht installiert. Das bisherige bleibt in
+    Betrieb.
+  - Die Probe ändert weder Methode noch Domain der automatischen Erneuerung.
+  - Sie verlangt keinen Neustart.
+  - Die Oberfläche meldet „Probe erfolgreich … nicht installiert“.
+  Gleicher Fix wie im Gateway (1.14.0).
+- **Erneuerung holt immer Produktion.** Liegt noch ein Staging-Zertifikat aus einer älteren
+  Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Zu tun: nichts. Wer ein
+  Staging-Zertifikat in Betrieb hat, stellt unter Einstellungen → Let's Encrypt neu aus oder
+  wartet die Erneuerung ab.
+- **Register der Gateway-Module** (`tools/gateway_register.py`). Jede Gateway-Datei mit
+  SMTP-, Relay-, TLS- oder Zustellbezug ist im Relay eingeordnet: gespiegelt, portiert, bewusst
+  nicht übernommen oder offen mit Frist. Ein neues, nicht eingeordnetes Gateway-Modul macht die
+  Gateway-CI rot und geht damit nicht mehr unter. Anlass war der Direktversand, der nie im
+  Relay ankam. Betrifft nur die Entwicklung, zu tun: nichts.
+
 ## 0.2.64-beta — 2026-11-29 — Dateirechte: korrigierte Dateien werden namentlich protokolliert
 
 - **Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der

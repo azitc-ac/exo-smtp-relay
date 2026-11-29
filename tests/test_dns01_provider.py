@@ -443,6 +443,113 @@ def test_verweis_von_der_wurzel_zum_autoritativen(monkeypatch):
         s_ziel.stop()
 
 
+# ── Staging ist eine Probe und installiert nichts (0.2.65, Gateway b37e4e8) ──
+# Gegenprobe: _installieren ohne die staging-Sperre → die drei Probe-Tests rot; Zeitplaner wieder
+# auf staging=bool(st["staging"]) → test_erneuerung_ersetzt_staging_durch_produktion rot.
+
+def _betriebszertifikat():
+    """Ein Produktionszertifikat in Betrieb; Rückgabe (cert.pem, key.pem) als Bytes."""
+    import config
+    import tls_cert
+    pem, key = _blatt(FakeAcme.ca, "relay.example.com", 60)
+    tls_cert._schreiben(pem, key)
+    return Path(config.SMTP_TLS_CERT).read_bytes(), Path(config.SMTP_TLS_KEY).read_bytes()
+
+
+def _unveraendert(vorher):
+    import config
+    assert (Path(config.SMTP_TLS_CERT).read_bytes(), Path(config.SMTP_TLS_KEY).read_bytes()) == vorher, \
+        "Staging hat das Zertifikat in Betrieb überschrieben"
+
+
+def test_staging_automatisch_installiert_nichts(dns01):
+    vorher = _betriebszertifikat()
+    info = _auto(["relay.example.com"], staging=True)
+    _unveraendert(vorher)
+    assert info["staging"] and info["not_after"], "Probe liefert den Ablauf des geholten Zertifikats"
+    assert any(a[0] == "trigger" for a in FakeAcme.aufrufe), "die Probe lief wirklich gegen ACME"
+
+
+class _MiniAcme:
+    """Für finish(): löst aus, ist gültig, stellt aus — ohne Zustand zwischen den Aufrufen."""
+    csr = None
+
+    def __init__(self, *a, **k):
+        pass
+
+    async def trigger_challenge(self, url):
+        return {"status": "pending"}
+
+    async def poll_order_status(self, url, timeout_sec=600):
+        return {"status": "valid", "certificate": "https://acme.test/cert/1"}
+
+    async def finalize(self, url, csr_der):
+        _MiniAcme.csr = x509.load_der_x509_csr(csr_der)
+
+    async def download_certificate(self, url):
+        return _blatt(FakeAcme.ca, "relay.example.com", 90, public_key=_MiniAcme.csr.public_key())[0]
+
+
+def test_staging_von_hand_installiert_nichts(dns01, monkeypatch):
+    import acme_client
+    import tls_acme_dns
+    vorher = _betriebszertifikat()
+    asyncio.run(tls_acme_dns.start("relay.example.com", "it@example.com", staging=True))
+    monkeypatch.setattr(acme_client, "AcmeClient", _MiniAcme)
+    info = asyncio.run(tls_acme_dns.finish())
+    _unveraendert(vorher)
+    assert info["staging"] and info["not_after"]
+    assert tls_acme_dns.pending() is None, "offene Bestellung ist abgeschlossen"
+
+
+def test_produktion_von_hand_installiert(dns01, monkeypatch):
+    """Gegenstück: ohne staging wird installiert — sonst bewiese der Test oben nichts."""
+    import acme_client
+    import config
+    import tls_acme_dns
+    vorher = _betriebszertifikat()
+    asyncio.run(tls_acme_dns.start("relay.example.com", "it@example.com"))
+    monkeypatch.setattr(acme_client, "AcmeClient", _MiniAcme)
+    asyncio.run(tls_acme_dns.finish())
+    assert Path(config.SMTP_TLS_CERT).read_bytes() != vorher[0]
+
+
+def test_staging_ueber_oberflaeche_aendert_nichts_und_kein_neustart(client, dns01):  # noqa: F811
+    import settings_store
+    settings_store.update({"LE_METHODE": "http01", "LE_DOMAIN": "alt.example.com", "LE_EMAIL": "alt@example.com"})
+    vorher = _betriebszertifikat()
+    _anmelden(client)
+    r = client.post("/api/tls/dns01/auto", json={"domain": "relay.example.com", "email": "it@example.com",
+                                                "staging": True})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["ok"] and j["probe"] and j["neustart_webui"] is False and j["not_after"], j
+    _unveraendert(vorher)
+    assert (settings_store.get("LE_METHODE"), settings_store.get("LE_DOMAIN"), settings_store.get("LE_EMAIL")) \
+        == ("http01", "alt.example.com", "alt@example.com"), "Probe hat die Erneuerung umgestellt"
+    r = client.post("/api/tls/dns01/start", json={"domain": "relay.example.com", "email": "it@example.com",
+                                                 "staging": True})
+    assert r.json()["ok"] and settings_store.get("LE_METHODE") == "http01"
+
+
+def test_erneuerung_ersetzt_staging_durch_produktion(dns01, monkeypatch):
+    """Ein Staging-Zertifikat aus einer älteren Fassung: Die Erneuerung holt Produktion (sonst
+    bliebe es bis zum Ablauf liegen, weil Staging nie mehr installiert wird)."""
+    import scheduler
+    import tls_acme_dns
+    import tls_cert
+    pem, key = _blatt(_ca(org="(STAGING) Let's Encrypt", cn="(STAGING) Fake R11"), "relay.example.com", 5)
+    tls_cert._schreiben(pem, key)
+    assert tls_cert.info()["staging"]
+    monkeypatch.setattr(scheduler, "_le_versuch_tag", "")
+    echt = tls_acme_dns.automatisch
+    monkeypatch.setattr(tls_acme_dns, "automatisch",
+                        lambda *a, **k: echt(*a, **{**k, "zeitlimit": 5, "intervall": 0.05}))
+    assert scheduler._tls_pruefen() == "renewed"
+    st = tls_cert.info()
+    assert not st["staging"] and st["tage_rest"] > 80
+
+
 # ── Erneuerung respektiert den Methodenschalter ──────────────────────────────
 
 def test_erneuerung_ueber_dns01_ohne_certbot(dns01, monkeypatch):

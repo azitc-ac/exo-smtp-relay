@@ -144,7 +144,6 @@ async def finish() -> dict:
     Rückgabe: {hostnames, not_after, staging}. Wirft ValueError mit klarer
     Meldung, wenn die Validierung scheitert (TXT falsch/nicht propagiert)."""
     import acme_client
-    import tls_cert
     p = pending()
     if not p:
         raise ValueError("Keine offene DNS-01-Bestellung — bitte zuerst starten.")
@@ -165,16 +164,35 @@ async def finish() -> dict:
         raise ValueError(f"Bestellung nicht abgeschlossen (Status {order.get('status')}).")
 
     cert_pem = await client.download_certificate(order["certificate"])
-    tls_cert._schreiben(cert_pem, _key_to_pem(domain_key).encode())
+    not_after = _installieren(cert_pem, domain_key, staging=bool(p["staging"]))
     verwerfen()
+    return {"hostnames": [p["domain"]], "not_after": not_after, "staging": bool(p["staging"])}
 
-    not_after = ""
+
+def _installieren(cert_pem: bytes, domain_key, *, staging: bool) -> str:
+    """Zertifikat und Schlüssel an den Listener-Pfad — EIN Weg für von Hand (finish) und
+    automatisch (Oberfläche, Zeitplaner).
+
+    Staging ist eine PROBE: Das Zertifikat wird geholt und gelesen, aber NICHT abgelegt.
+    Bis 0.2.64-beta landete es am Listener-Pfad — SMTP hätte sofort ein Zertifikat
+    ausgeliefert, dem Exchange Online nicht traut, und der nächste Neustart die Oberfläche
+    unbedienbar gemacht (Gateway b37e4e8, dort belegt). `staging` ist ohne Vorgabe, damit
+    kein Aufrufer die Frage übergeht. Test: tests/test_dns01_provider.py "Staging".
+    Rückgabe: Ablauf (ISO) oder ""."""
+    import tls_cert
+    if staging:
+        log.info("DNS-01: Staging-Zertifikat geholt und NICHT installiert (Probe)")
+        return _ablauf(cert_pem)
+    tls_cert._schreiben(cert_pem, _key_to_pem(domain_key).encode())
+    return _ablauf(cert_pem)
+
+
+def _ablauf(cert_pem: bytes) -> str:
     try:
         from cryptography import x509
-        not_after = x509.load_pem_x509_certificate(cert_pem).not_valid_after_utc.isoformat()
+        return x509.load_pem_x509_certificate(cert_pem).not_valid_after_utc.isoformat()
     except Exception:                                        # noqa: BLE001
-        pass
-    return {"hostnames": [p["domain"]], "not_after": not_after, "staging": bool(p["staging"])}
+        return ""
 
 
 def _build_csr(domain_key, domain: str | list[str]) -> bytes:
@@ -292,7 +310,6 @@ async def automatisch(namen: list[str], email: str, staging: bool = False, provi
     mit einer Meldung OHNE Geheimnis."""
     import acme_client
     import dns_provider
-    import tls_cert
     from dns_provider import dnsabfrage
     if not namen:
         raise ValueError("Kein Name im Zertifikat angegeben.")
@@ -362,12 +379,5 @@ async def automatisch(namen: list[str], email: str, staging: bool = False, provi
     if stand.get("status") != "valid":
         raise ValueError(f"Bestellung nicht abgeschlossen (Status {stand.get('status')}).")
     cert_pem = await client.download_certificate(stand["certificate"])
-    tls_cert._schreiben(cert_pem, _key_to_pem(domain_key).encode())
-
-    not_after = ""
-    try:
-        from cryptography import x509
-        not_after = x509.load_pem_x509_certificate(cert_pem).not_valid_after_utc.isoformat()
-    except Exception:                                        # noqa: BLE001
-        pass
-    return {"hostnames": list(namen), "not_after": not_after, "staging": bool(staging)}
+    return {"hostnames": list(namen), "not_after": _installieren(cert_pem, domain_key, staging=staging),
+            "staging": bool(staging)}
