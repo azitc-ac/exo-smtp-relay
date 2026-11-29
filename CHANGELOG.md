@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.64-beta — 2026-11-29 — Dateirechte: korrigierte Dateien werden namentlich protokolliert
+
+- **Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der
+  Geheimnisdateien auf 600 (Ordner 700) nach. Im Protokoll stand bisher nur die Anzahl. Jetzt
+  steht jede korrigierte Datei und jeder korrigierte Ordner mit ihrem Pfad relativ zum
+  Datenverzeichnis darin (INFO, ohne Inhalt). Gemeinsamer Baustein (`secure_io.py`) mit Gateway
+  und Hub. Zu tun: nichts.
+
 ## 0.2.63-beta — 2026-11-27 — Datenbankverbindungen werden geschlossen (Python 3.13, Debian 13)
 
 - **Offene Datenbankverbindungen.** Protokoll (`mail_audit`) und Geräteliste (`relay_hosts`)

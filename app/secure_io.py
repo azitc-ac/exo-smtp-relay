@@ -193,6 +193,10 @@ def harden_tree(root: Path | str, globs: tuple[str, ...] = SECRET_GLOBS) -> dict
             secret_dirs.add(f.parent)
             if harden_file(f):
                 changed_files += 1
+                # Nur der Name (relativ zu root), nie der Inhalt: Ohne ihn ist die
+                # Sammelwarnung unten nicht nachzuverfolgen — welche Stelle hat die
+                # Datei zu offen geschrieben?
+                log.info("secure_io: Rechte korrigiert: %s", f.relative_to(root))
     touched_dirs = secret_dirs
     # Elternkette bis (exklusive) root einsammeln: eine 600-Datei in einem
     # 755-Verzeichnis ist nur halb geschützt. `root` selbst bleibt absichtlich
@@ -212,6 +216,7 @@ def harden_tree(root: Path | str, globs: tuple[str, ...] = SECRET_GLOBS) -> dict
             if new != cur:
                 d.chmod(new)
                 changed_dirs += 1
+                log.info("secure_io: Rechte korrigiert: %s/", d.relative_to(root))
         except OSError as exc:
             log.warning("secure_io: chmod auf %s fehlgeschlagen: %s", d, exc)
     if changed_files or changed_dirs:
