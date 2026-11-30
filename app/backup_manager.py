@@ -74,6 +74,11 @@ import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePath
 
+
+def _neustart(art: str) -> str:
+    import aktualisierung
+    return aktualisierung.NEUSTART_BEFEHL[art]
+
 import config
 
 import secure_io
@@ -254,7 +259,8 @@ def create_backup(passwort: str = "") -> tuple[bytes, str]:
                "Schlüssel und Zugangsdaten im Klartext. Aufbewahren wie die Schlüssel selbst.\n\n")
             + "Wiederherstellung:\n"
               "  Weboberfläche → Backup → Datei hochladen → Dienst neu starten\n"
-              "  (Windows: Dienst ExoSmtpRelay, Docker: docker compose restart).\n"
+              f"  (Windows: {_neustart('windows')}, Linux: {_neustart('systemd')},\n"
+              f"   Docker: {_neustart('docker')}).\n"
         ))
 
         if DATA_DIR.exists():

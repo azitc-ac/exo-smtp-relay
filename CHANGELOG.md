@@ -12,6 +12,19 @@
 - **`install.ps1` aus der Installation selbst wird abgewiesen.** Quelle und Ziel wären derselbe
   Ordner: Die Sicherung hätte die eigene Quelle weggeschoben, und der Lauf wäre erst in der
   Rücknahme geendet. Jetzt bricht das Skript vorher mit einem Hinweis ab und ändert nichts.
+- **Eine gescheiterte Testmail ist kein Zustellfehler der Geräte.** Bisher erschien danach das
+  Band „Zustellfehler … Die Geräte erhielten 451“, obwohl kein Gerät eingeliefert hatte. Die
+  Testmail steht weiter im Mail-Protokoll, zählt aber nicht mehr im Band, in den Tageszählern und
+  in der Auswertung des Dashboards. Klappt eine Testmail, räumt sie das Band weiterhin ab: Der
+  Rückweg ist dann nachweislich offen.
+- **Hinweise passend zur Betriebsart.**
+  - Aktualisieren: Der Hinweis „Wechsel: `windows\install.ps1` aus dem anderen Paket“ erscheint
+    nur noch unter Windows. Für Linux gibt es kein Offline-Paket.
+  - Backup: Nach der Wiederherstellung nennt die Seite den Neustart-Befehl dieser Installation,
+    unter systemd also `sudo systemctl restart exo-smtp-relay`. Bisher fehlte systemd. Das
+    README im Archiv nennt alle drei Befehle.
+  - Let's Encrypt: Der Hinweis `apt install certbot` erscheint unter Windows nicht mehr.
+  Gefunden bei HV1s Linux-Test von 0.2.65-beta.
 
 ## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe, Register der Gateway-Module
 

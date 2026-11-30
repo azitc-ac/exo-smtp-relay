@@ -27,12 +27,19 @@ from webui.deps import templates, log, _gateway_name, _require_admin
 router = APIRouter()
 
 
+def _neustart_befehl() -> str:
+    """Der Neustart-Befehl DIESER Installation (leer bei „manuell“: kein Dienst)."""
+    import aktualisierung
+    return aktualisierung.NEUSTART_BEFEHL.get(aktualisierung.betriebsart(), "")
+
+
 @router.get("/backup", response_class=HTMLResponse)
 async def backup_page(request: Request, user: str = Depends(_require_admin)):
     return templates.TemplateResponse(
         request=request, name="backup.html",
         context={"active": "backup", "gateway_name": _gateway_name(),
                  "data_dir": config.DATA_DIR,
+                 "neustart": _neustart_befehl(),
                  "tls_cert": config.SMTP_TLS_CERT, "tls_key": config.SMTP_TLS_KEY})
 
 

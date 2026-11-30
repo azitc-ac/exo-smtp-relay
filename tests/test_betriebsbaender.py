@@ -145,3 +145,15 @@ def test_band_auf_echter_seite(protokoll, monkeypatch):
     req = SimpleNamespace(url=SimpleNamespace(path="/"))
     html = deps.templates.env.get_template("base.html").render(request=req, active="relay")
     assert 'id="zustellfehler-banner"' in html
+
+
+def test_zeilen_ohne_quelle_zaehlen_weiter(protokoll):
+    """Der Testmail-Filter darf Zeilen mit quelle NULL (ältere Einträge) nicht verschlucken —
+    `NULL NOT LIKE …` ist in SQL nicht wahr."""
+    import mail_audit
+    protokoll("relay_fehler")
+    with mail_audit._conn() as c:
+        c.execute("UPDATE mail_log SET quelle=NULL")
+    assert mail_audit.zustellfehler_offen() == 1
+    assert mail_audit.zaehler_heute().get("relay_fehler") == 1
+    assert mail_audit.auswertung(1)["gesamt"]["fehler"] == 1

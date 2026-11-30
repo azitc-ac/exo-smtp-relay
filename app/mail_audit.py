@@ -135,6 +135,20 @@ def query_events(*, action: str | None = None, quelle: str | None = None,
         return []
 
 
+# Testmails aus der Oberfläche (testmail.py) laufen durch den echten Listener und stehen im
+# Protokoll — aber unter dieser Quelle, nicht unter der IP des Geräts. In Zählungen über Geräte
+# (Band „Zustellfehler“, Tageszähler, Auswertung) zählen sie nicht: Kein Gerät hat eingeliefert,
+# keines bekam 451 (HV1-Test 0.2.65-beta, GELB 3). Ein ERFOLG der Testmail räumt das Band
+# dennoch ab: Er beweist, dass der Rückweg wieder offen ist.
+TESTMAIL_PRAEFIX = "Testmail ("
+_OHNE_TESTMAIL = "COALESCE(quelle, '') NOT LIKE 'Testmail (%'"   # NULL-Quelle zählt weiter
+
+
+def testmail_quelle(geraet: str) -> str:
+    """Die Quelle, unter der eine Testmail im Namen von `geraet` protokolliert wird."""
+    return f"{TESTMAIL_PRAEFIX}{geraet})"
+
+
 def zaehler_heute() -> dict[str, int]:
     """Je Aktion die Zahl der Ereignisse des laufenden Tages (UTC)."""
     if not _initialised:
@@ -143,7 +157,7 @@ def zaehler_heute() -> dict[str, int]:
     try:
         with _conn() as conn:
             zeilen = conn.execute(
-                "SELECT action, COUNT(*) AS n FROM mail_log WHERE ts >= ? GROUP BY action",
+                f"SELECT action, COUNT(*) AS n FROM mail_log WHERE ts >= ? AND {_OHNE_TESTMAIL} GROUP BY action",
                 (f"{heute}T00:00:00Z",)).fetchall()
         return {z["action"]: z["n"] for z in zeilen}
     except Exception as exc:                                  # noqa: BLE001
@@ -171,7 +185,7 @@ def zustellfehler_offen(stunden: int = ZUSTELLFEHLER_STUNDEN) -> int:
     try:
         with _conn() as conn:
             z = conn.execute(
-                "SELECT COUNT(*) AS n FROM mail_log WHERE action='relay_fehler' AND ts >= ? "
+                f"SELECT COUNT(*) AS n FROM mail_log WHERE action='relay_fehler' AND ts >= ? AND {_OHNE_TESTMAIL} "
                 "AND id > COALESCE((SELECT MAX(id) FROM mail_log WHERE action='relay'), 0)",
                 (grenze,)).fetchone()
         return int(z["n"] or 0)
@@ -204,7 +218,7 @@ def auswertung(tage: int = 30) -> dict:
                 "SUM(CASE WHEN action='relay' AND extern=1 THEN 1 ELSE 0 END) AS extern, "
                 "SUM(CASE WHEN action='relay_abgelehnt' THEN 1 ELSE 0 END) AS abgelehnt, "
                 "SUM(CASE WHEN action='relay_fehler' THEN 1 ELSE 0 END) AS fehler "
-                "FROM mail_log WHERE ts >= ? GROUP BY quelle", (grenze,)).fetchall()
+                f"FROM mail_log WHERE ts >= ? AND {_OHNE_TESTMAIL} GROUP BY quelle", (grenze,)).fetchall()
     except Exception as exc:                                  # noqa: BLE001
         log.warning("mail_audit: Auswertung fehlgeschlagen: %s", exc)
         return {"quellen": {}, "gesamt": leer()}

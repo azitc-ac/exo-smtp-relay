@@ -159,3 +159,26 @@ def test_kennung_gilt_nur_von_einer_eigenen_adresse(monkeypatch):
     assert testmail.einloesen(roh, "10.99.0.9") is None
     assert testmail.einloesen(roh, "127.0.0.1") == {"geraet": GERAET, "bis": 1e18}
     assert testmail.einloesen(roh, "127.0.0.1") is None, "einmalig"
+
+
+def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
+    """HV1-Test 0.2.65-beta, GELB 3: Eine Testmail mit totem Rückweg erschien als Zustellfehler
+    („Die Geräte erhielten 451“), obwohl kein Gerät eingeliefert hatte. Sie bleibt im Protokoll,
+    zählt aber weder im Band noch in Tageszählern oder der Auswertung. Ein echter Gerätefehler
+    zählt weiter (Gegenprobe im selben Lauf)."""
+    import mail_audit
+    import testmail
+    dienst["werte"]["EXO_PORT"] = _freier_port()          # dort lauscht niemand
+    lauf = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    assert not lauf["ok"] and "Rückweg zu Exchange" in lauf["fehler"], lauf
+    zeilen = mail_audit.query_events(quelle=mail_audit.testmail_quelle(GERAET))
+    assert [z["action"] for z in zeilen] == ["relay_fehler"], "Testmail fehlt im Protokoll"
+    assert mail_audit.zustellfehler_offen() == 0, "Testmail zählt als Zustellfehler der Geräte"
+    assert mail_audit.zaehler_heute().get("relay_fehler", 0) == 0
+    a = mail_audit.auswertung(1)
+    assert a["gesamt"]["fehler"] == 0 and not any(q.startswith("Testmail") for q in a["quellen"]), a
+    mail_audit.log_event(sender="s@firma.de", recipients=["chefin@firma.de"], subject="", message_id="",
+                         action="relay_fehler", quelle=GERAET)
+    assert mail_audit.zustellfehler_offen() == 1
+    assert mail_audit.zaehler_heute().get("relay_fehler") == 1
+    assert mail_audit.auswertung(1)["gesamt"]["fehler"] == 1

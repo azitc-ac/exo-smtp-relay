@@ -44,6 +44,14 @@ KANAELE = ("stable", "beta")
 INTERVALLE_H = (0, 6, 24, 168)          # 0 = keine planmässige Prüfung
 MAX_DOWNLOAD = 200 * 1024 * 1024        # Offline-Paket: Python, Modul, Wheels
 BETRIEBSARTEN = ("docker", "windows", "systemd", "manuell")
+
+# Dienst neu starten, je Betriebsart — EINE Quelle für Oberfläche und Backup-README
+# (HV1-Test 0.2.65-beta, GELB 2: systemd fehlte). „manuell“: kein Dienst, kein Befehl.
+NEUSTART_BEFEHL = {
+    "windows": "Restart-Service ExoSmtpRelay",
+    "systemd": "sudo systemctl restart exo-smtp-relay",
+    "docker": "docker compose restart",
+}
 SYSTEMD_TAUSCHER = "exo-smtp-relay-update.path"
 
 

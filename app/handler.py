@@ -106,7 +106,7 @@ class RelayHandler:
                 mail_audit.log_event(sender=sender, recipients=recipients, subject=subject,
                                      message_id=mid, action=action, size_bytes=len(raw),
                                      processing_ms=int((time.monotonic() - t0) * 1000),
-                                     error=error, quelle=(f"Testmail ({test['geraet']})" if test else peer_ip),
+                                     error=error, quelle=(mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
                                      tls=tls, extern=extern)
             except Exception as exc:                          # noqa: BLE001
                 log.warning("mail_audit: %s nicht protokolliert: %s", action, exc)
