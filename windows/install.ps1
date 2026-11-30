@@ -857,6 +857,16 @@ if ($NurDatenRechte) {
     exit 0
 }
 
+# -- Nicht aus der Installation selbst (Geschwister von uninstall.ps1, Abnahme 0.2.65-beta) --
+# Quelle = Ziel: Backup-RelayFassung verschoebe die Quelle nach .install-alt\, kopiert wuerde
+# nichts, der Lauf endete in der Ruecknahme. Erst hier (nach -NurDatenRechte, das der Updater aus
+# der Installation heraus aufruft).
+$quelleVoll = [IO.Path]::GetFullPath($quelle).TrimEnd('\', '/')
+$zielVoll = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\', '/')
+if ($quelleVoll.Equals($zielVoll, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "install.ps1 laeuft aus der Installation selbst ($InstallDir). Bitte das neue Paket entpacken und dessen windows\install.ps1 starten - die Installation bleibt unveraendert."
+}
+
 # -- Offline-Paket? (exo-smtp-relay-<version>-windows-offline.zip) ------------------
 # offline\inhalt.json + offline\wheels\ + offline\python\ + offline\module\: Python, alle
 # Wheels und ExchangeOnlineManagement liegen bei - es wird NICHTS heruntergeladen

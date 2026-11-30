@@ -25,6 +25,37 @@ $ErrorActionPreference = "Stop"
 function Write-Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Write-Ok([string]$msg)   { Write-Host "    OK: $msg" -ForegroundColor Green }
 
+# Liegt $Pfad in $Ordner (oder ist er es)? Gross/klein egal, "...\relay-alt" liegt NICHT in "...\relay".
+function Test-RelayUnter([string]$Pfad, [string]$Ordner) {
+    if (-not $Pfad -or -not $Ordner) { return $false }
+    $p = [IO.Path]::GetFullPath($Pfad).TrimEnd('\', '/')
+    $o = [IO.Path]::GetFullPath($Ordner).TrimEnd('\', '/')
+    if ($p.Equals($o, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    return $p.StartsWith($o + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -or
+           $p.StartsWith($o + "/", [StringComparison]::OrdinalIgnoreCase)
+}
+
+# Abnahme 0.2.65-beta (Alex): ".\uninstall.ps1 -RemoveData" aus ...\exo-smtp-relay\windows heraus
+# scheiterte an "Cannot remove the item ... because it is in use" - PowerShell loescht keinen
+# Ordner, in dem die eigene Sitzung steht. Deshalb vorher hinaus: Sitzungsort UND Prozess-
+# Arbeitsverzeichnis (pwsh 7 haelt es gleich, [IO]-Aufrufe nutzen es) auf den Elternordner.
+function Exit-RelayOrdner([string]$Ordner) {
+    $ausweich = Split-Path -Parent ([IO.Path]::GetFullPath($Ordner).TrimEnd('\', '/'))
+    if (-not $ausweich -or -not (Test-Path -LiteralPath $ausweich)) { $ausweich = [IO.Path]::GetTempPath() }
+    $gewechselt = $false
+    $ort = Get-Location
+    if ($ort.Provider.Name -eq "FileSystem" -and (Test-RelayUnter $ort.ProviderPath $Ordner)) {
+        Set-Location -LiteralPath $ausweich
+        $gewechselt = $true
+    }
+    if (Test-RelayUnter ([Environment]::CurrentDirectory) $Ordner) {
+        [Environment]::CurrentDirectory = $ausweich
+        $gewechselt = $true
+    }
+    if ($gewechselt) { return $ausweich }
+    return ""
+}
+
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -66,7 +97,23 @@ Write-Ok "entfernt"
 
 if ($RemoveData) {
     Write-Step "Loesche $InstallDir"
-    if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
+    if (Test-Path -LiteralPath $InstallDir) {
+        $ausweich = Exit-RelayOrdner $InstallDir
+        if ($ausweich) { Write-Host "    Arbeitsverzeichnis lag im Installationsordner - gewechselt nach $ausweich" }
+        Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $InstallDir) {
+        # Ein anderes Programm haelt noch etwas fest (Explorer-Fenster, Editor, zweite PowerShell).
+        # Keine rote Ausnahme: Dienst, Startmenue und Firewall sind schon weg, nur Dateien bleiben.
+        $rest = @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object { $_.FullName })
+        Write-Host ""
+        Write-Host "    WARNUNG: $InstallDir ist nicht vollstaendig geloescht - etwas darin ist noch in Benutzung." -ForegroundColor Yellow
+        if ($rest.Count -gt 0) { Write-Host "    Noch vorhanden u. a.: $($rest -join ', ')" -ForegroundColor Yellow }
+        Write-Host "    Dienst, Startmenue-Eintrag und Firewall-Regeln sind entfernt." -ForegroundColor Yellow
+        Write-Host "    Fenster und Programme schliessen, die dort Dateien offen haben, dann loeschen mit:" -ForegroundColor Yellow
+        Write-Host "      Remove-Item -Recurse -Force '$InstallDir'" -ForegroundColor Yellow
+        exit 3
+    }
     Write-Ok "geloescht"
 } else {
     Write-Host ""

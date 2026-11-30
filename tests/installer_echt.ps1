@@ -55,6 +55,11 @@
          Auftrag "nachbereiten" -> der alte Wrapper laedt den NEUEN update_tausch.py: data\-Rechte
          erzwungen, Wrapper-Neustart, Status "Nachbereitung", nachbereitet.json.
 
+     16. Deinstallation aus ...\windows heraus (Abnahme 0.2.65-beta): Exit 0, Ordner verlassen und
+         geloescht; eine offene Datei ergibt Exit 3 mit Meldung statt roter Ausnahme. Gegenprobe
+         ed5f3e3 (-Stand054): "in use", Ordner bleibt. Vorher: install.ps1 aus der Installation
+         selbst wird abgewiesen, nichts verschoben.
+
     -Stand054 gibt den Pfad eines ed5f3e3-Baums an (0.2.54-beta).
     -Gegenprobe051 gibt den Pfad eines 3095166-Baums an (0.2.51, vom Labtest gestoppt).
     -Gegenprobe050 gibt den Pfad eines aa45770-Baums an (0.2.50, vom Labtest gestoppt).
@@ -611,6 +616,60 @@ if ($Stand054) {
     $r = Install-Lauf (New-Baum "q1") "15-wiederherstellen"
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Bootstrap-Fall"
 }
+
+# 16 -- Deinstallation aus dem Installationsordner heraus (Abnahme 0.2.65-beta) -------------------
+# Alex: ".\uninstall.ps1 -RemoveData" in ...\exo-smtp-relay\windows -> "Cannot remove the item ...
+# because it is in use". Eigene PS-5.1-Sitzung, Prozess UND Sitzung stehen in $Ort.
+function Uninstall-Lauf([string]$Skript, [string]$Ort, [string]$Name) {
+    Write-Host "`n=== $Name ===" -ForegroundColor Cyan
+    $log = Join-Path $arbeit "$Name.log"
+    $alt = $env:PSModulePath
+    $env:PSModulePath = ""
+    try {
+        $p = Start-Process -FilePath "powershell.exe" -Wait -PassThru -NoNewWindow -WorkingDirectory $Ort `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                "Set-Location -LiteralPath '$Ort'; & '$Skript' -RemoveData; exit `$LASTEXITCODE")
+    } finally { $env:PSModulePath = $alt }
+    $err = "$(Get-Content "$log.err" -Raw -ErrorAction SilentlyContinue)"
+    $text = (Get-Content $log -Raw -ErrorAction SilentlyContinue) + "`n" + $err
+    Write-Host $text
+    return @{ Rc = $p.ExitCode; Text = $text; Err = $err.Trim() }
+}
+$winOrt = Join-Path $ziel "windows"
+# install.ps1 aus der Installation selbst: abgewiesen, bevor etwas verschoben wird.
+$hashVorher = Get-Baumhash (Join-Path $ziel "app")
+$r = Install-Lauf $ziel "16-install-aus-installation"
+Pruefe ($r.Rc -ne 0 -and $r.Text -match "laeuft aus der Installation selbst") "install.ps1 aus der Installation: abgewiesen mit Meldung"
+Pruefe ((Test-Laeuft $version) -and (Get-Baumhash (Join-Path $ziel "app")) -eq $hashVorher -and -not (Test-Path (Join-Path $ziel ".install-alt"))) "install.ps1 aus der Installation: nichts verschoben, Dienst laeuft"
+if ($Stand054) {
+    # Gegenprobe: das bisherige uninstall.ps1 (unveraendert seit 0.2.46) scheitert genau wie bei Alex.
+    Copy-Item -Force (Join-Path $Stand054 "windows\uninstall.ps1") (Join-Path $winOrt "uninstall.ps1")
+    $r = Uninstall-Lauf (Join-Path $winOrt "uninstall.ps1") $winOrt "16-gegenprobe-alt"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "in use" -and (Test-Path $ziel)) "Gegenprobe altes uninstall.ps1: scheitert im eigenen Ordner (in use), Ordner bleibt"
+}
+# Rest-Fall: eine offene Datei haelt etwas fest -> Exit 3, verstaendliche Meldung, keine rote Ausnahme.
+New-Item -ItemType Directory -Force -Path (Join-Path $ziel "data") | Out-Null
+$offen = Join-Path $ziel "data\offen-beim-deinstallieren.txt"
+Set-Content -LiteralPath $offen -Value "x"
+$neuSkript = Join-Path $arbeit "uninstall-neu.ps1"
+Copy-Item -Force (Join-Path $Quelle "windows\uninstall.ps1") $neuSkript
+if (-not (Test-Path $winOrt)) { New-Item -ItemType Directory -Force -Path $winOrt | Out-Null }
+$s = Start-DateiSperre $offen
+try {
+    $r = Uninstall-Lauf $neuSkript $winOrt "16-rest-gesperrt"
+    Pruefe ($r.Rc -eq 3) "Rest gesperrt: Exit 3"
+    Pruefe ($r.Text -match "noch in Benutzung" -and $r.Text -match "Dienst, Startmenue-Eintrag und Firewall-Regeln sind entfernt") "Rest gesperrt: verstaendliche Meldung"
+    Pruefe (-not $r.Err -and $r.Text -notmatch "in use|Exception") "Rest gesperrt: keine rote Ausnahme (stderr leer)"
+    Pruefe ((Test-Path $offen) -and -not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Rest gesperrt: nur die offene Datei bleibt, Dienst weg"
+} finally { Stop-Sperre $s }
+$r = Install-Lauf (New-Baum "q1") "16-neu-installieren"
+Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Neu installiert fuer die Deinstallation"
+$r = Uninstall-Lauf (Join-Path $winOrt "uninstall.ps1") $winOrt "16-deinstallieren-aus-windows"
+Pruefe ($r.Rc -eq 0 -and $r.Text -match "gewechselt nach" -and $r.Text -match "geloescht") "Deinstallation aus ...\windows heraus: Exit 0, Ordner verlassen, geloescht"
+Pruefe (-not (Test-Path $ziel)) "Installationsordner vollstaendig entfernt"
+Pruefe (-not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Dienst entfernt"
+Pruefe (@(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - *" -ErrorAction SilentlyContinue).Count -eq 0) "Firewall-Regeln entfernt"
 
 Write-Host "`nAlle Pruefungen bestanden." -ForegroundColor Green
 # Der Actions-Wrapper beendet mit $LASTEXITCODE - das letzte curl der Gegenprobe ist absichtlich gescheitert.

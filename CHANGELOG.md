@@ -1,5 +1,18 @@
 # Changelog — EXO SMTP Relay
 
+## Unveröffentlicht (nächste Beta nach 0.3.0)
+
+- **Deinstallation aus dem Installationsordner heraus.** `.\uninstall.ps1 -RemoveData`, in
+  `C:\ProgramData\exo-smtp-relay\windows` aufgerufen, entfernte Dienst, Startmenü-Eintrag und
+  Firewall-Regeln und brach dann rot ab („Cannot remove the item … because it is in use“). Der
+  Grund: PowerShell löscht keinen Ordner, in dem die eigene Sitzung steht. Jetzt wechselt das
+  Skript vorher in den Elternordner und sagt das an. Hält ein anderes Programm noch eine Datei
+  fest, kommt statt der Ausnahme eine gelbe Meldung mit dem Befehl zum Nachlöschen (Exit 3).
+  Gefunden bei der Abnahme von 0.2.65-beta.
+- **`install.ps1` aus der Installation selbst wird abgewiesen.** Quelle und Ziel wären derselbe
+  Ordner: Die Sicherung hätte die eigene Quelle weggeschoben, und der Lauf wäre erst in der
+  Rücknahme geendet. Jetzt bricht das Skript vorher mit einem Hinweis ab und ändert nichts.
+
 ## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe, Register der Gateway-Module
 
 Kandidat für 0.3.0.
