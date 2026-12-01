@@ -118,14 +118,14 @@ function Get-RelayProzesse([string]$Ordner) {
     })
 }
 Write-Step "Prozesse aus $InstallDir"
-$prozesse = Get-RelayProzesse $InstallDir
+$prozesse = @(Get-RelayProzesse $InstallDir)   # @(): eine leere Rueckgabe waere $null (StrictMode, CI)
 if ($prozesse.Count -gt 0) {
     foreach ($p in $prozesse) {
         Write-Host "    beende $($p.ProcessName) (PID $($p.Id))"
         Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     }
-    for ($i = 0; $i -lt 30 -and (Get-RelayProzesse $InstallDir).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
-    $rest = Get-RelayProzesse $InstallDir
+    for ($i = 0; $i -lt 30 -and @(Get-RelayProzesse $InstallDir).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+    $rest = @(Get-RelayProzesse $InstallDir)
     if ($rest.Count -gt 0) { Write-Warn "noch aktiv: $(($rest | ForEach-Object { "$($_.ProcessName) ($($_.Id))" }) -join ', ')" }
     else { Write-Ok "$($prozesse.Count) Prozess(e) beendet" }
 } else {

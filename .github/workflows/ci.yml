@@ -134,8 +134,10 @@ jobs:
           pip install playwright==1.65.2
           python -m playwright install --with-deps chromium-headless-shell
       - name: Tests
+        shell: bash                 # PIPESTATUS/grep: Git-Bash des Runners, sonst pwsh
         run: pytest tests/ -v -rs | tee pytest.log; test ${PIPESTATUS[0]} -eq 0
       - name: Browser-Tests liefen wirklich (nicht übersprungen)
+        shell: bash
         run: |
           if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
             echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
