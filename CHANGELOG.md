@@ -1,6 +1,6 @@
 # Changelog — EXO SMTP Relay
 
-## Unveröffentlicht (nächste Beta nach 0.3.0)
+## 0.2.66-beta — 2026-12-01 — Entra-Anmeldung vereinfacht, Deinstallation aus dem Installationsordner
 
 - **Geändert: Entra-Anmeldung im Assistenten vereinfacht.** In Schritt 3 klickst du nur noch
   „Jetzt anmelden“ und fügst danach die Adresse aus dem Anmeldefenster ein. Eine vorhandene
@@ -33,12 +33,10 @@
 - **Behoben: Antwort an nicht freigegebene Geräte** zeigte „Relay ? Geraete eintragen“ statt
   eines Pfeils.
 
-## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe, Register der Gateway-Module
+## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe
 
-Kandidat für 0.3.0.
-
-- **Staging installiert nichts mehr.** Bei Let's Encrypt über DNS-01 (von Hand und über einen
-  DNS-Provider) gibt es die Option „Testumgebung (Staging)“. Bisher legte das Relay das
+- **Geändert: Staging installiert nichts mehr.** Bei Let's Encrypt über DNS-01 (von Hand und über
+  einen DNS-Provider) gibt es die Option „Testumgebung (Staging)“. Bisher legte das Relay das
   Testzertifikat am Listener-Pfad ab. SMTP lieferte danach sofort ein Zertifikat aus, dem
   Exchange Online nicht traut, und nach dem nächsten Neustart galt das auch für die Oberfläche.
   Jetzt ist Staging eine **Probe**:
@@ -47,218 +45,154 @@ Kandidat für 0.3.0.
   - Die Probe ändert weder Methode noch Domain der automatischen Erneuerung.
   - Sie verlangt keinen Neustart.
   - Die Oberfläche meldet „Probe erfolgreich … nicht installiert“.
-  Gleicher Fix wie im Gateway (1.14.0).
-- **Erneuerung holt immer Produktion.** Liegt noch ein Staging-Zertifikat aus einer älteren
-  Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Zu tun: nichts. Wer ein
+- **Geändert: Erneuerung holt immer Produktion.** Liegt noch ein Staging-Zertifikat aus einer
+  älteren Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Zu tun: nichts. Wer ein
   Staging-Zertifikat in Betrieb hat, stellt unter Einstellungen → Let's Encrypt neu aus oder
   wartet die Erneuerung ab.
-- **Register der Gateway-Module** (`tools/gateway_register.py`). Jede Gateway-Datei mit
-  SMTP-, Relay-, TLS- oder Zustellbezug ist im Relay eingeordnet: gespiegelt, portiert, bewusst
-  nicht übernommen oder offen mit Frist. Ein neues, nicht eingeordnetes Gateway-Modul macht die
-  Gateway-CI rot und geht damit nicht mehr unter. Anlass war der Direktversand, der nie im
-  Relay ankam. Betrifft nur die Entwicklung, zu tun: nichts.
 
-## 0.2.64-beta — 2026-11-29 — Dateirechte: korrigierte Dateien werden namentlich protokolliert
+## 0.2.64-beta — 2026-11-29 — (nicht veröffentlicht, enthalten in 0.2.65-beta) Dateirechte: korrigierte Dateien werden namentlich protokolliert
 
-- **Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der
+- **Geändert: Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der
   Geheimnisdateien auf 600 (Ordner 700) nach. Im Protokoll stand bisher nur die Anzahl. Jetzt
   steht jede korrigierte Datei und jeder korrigierte Ordner mit ihrem Pfad relativ zum
-  Datenverzeichnis darin (INFO, ohne Inhalt). Gemeinsamer Baustein (`secure_io.py`) mit Gateway
-  und Hub. Zu tun: nichts.
+  Datenverzeichnis darin (INFO, ohne Inhalt). Zu tun: nichts.
 
 ## 0.2.63-beta — 2026-11-27 — Datenbankverbindungen werden geschlossen (Python 3.13, Debian 13)
 
-- **Offene Datenbankverbindungen.** Protokoll (`mail_audit`) und Geräteliste (`relay_hosts`)
-  öffneten für jede Abfrage eine SQLite-Verbindung und schlossen sie nicht: `with
-  sqlite3.connect(…)` übernimmt nur Commit bzw. Rollback, nicht das Schließen. Unter Python 3.13
-  mit dem Debian-Grenzwert von 1024 offenen Dateien scheiterte die Testreihe an „Too many open
-  files“; unter 3.11 fiel es nie auf. Die Installation per systemd nutzt das Python des Systems —
-  auf Debian 13 ist das 3.13. Jetzt wird jede Verbindung nach ihrem Block geschlossen. Zu tun:
-  nichts.
-- **CI prüft zusätzlich unter Python 3.13 mit `ulimit -n 1024`.** Ein neues Leck wird damit rot,
-  bevor es eine Installation erreicht.
+- **Behoben: Offene Datenbankverbindungen.** Unter Debian 13 (Python 3.13) konnte das Relay an
+  „Too many open files“ scheitern, weil es Datenbankverbindungen offen ließ. Betrifft die
+  Installation per systemd. Zu tun: nichts.
 
 ## 0.2.62-beta — 2026-11-27 — Testmail über den echten Weg, klare Abweisung nicht freigegebener Geräte
 
-- **Testmail** in Einrichtung Schritt 6 und unter Einstellungen → Rückweg: Absender, Empfänger und
-  das Gerät, dessen Regeln gelten sollen. Die Nachricht läuft über **denselben Weg wie Post eines
-  Geräts** — Annahme am eigenen Listener, Prüfung von Absenderdomäne und Ziel nach den Regeln des
-  gewählten Geräts (z. B. „extern erlaubt“), Rückweg zu Exchange Online. Ein „zugestellt“ belegt
-  damit den ganzen Weg, nicht nur die Verbindung (dafür gibt es weiter „Verbindung testen“).
+- **Neu: Testmail.** Unter Einrichtung Schritt 6 und Einstellungen → Rückweg schickt das Relay eine
+  Testmail, als käme sie von einem deiner Geräte: Du wählst Absender, Empfänger und das Gerät,
+  dessen Regeln gelten sollen. Die Nachricht läuft über **denselben Weg wie Post eines Geräts** —
+  Annahme am eigenen Listener, Prüfung von Absenderdomäne und Ziel nach den Regeln des gewählten
+  Geräts (z. B. „extern erlaubt“), Rückweg zu Exchange Online. Ein „zugestellt“ belegt damit den
+  ganzen Weg, nicht nur die Verbindung (dafür gibt es weiter „Verbindung testen“).
   Das Ergebnis bleibt stehen: Zeitpunkt, Absender und Empfänger, **Message-ID** und die **Antwort
   von Exchange** (mit dessen interner Kennung), dazu der Weg zur Nachrichtenablaufverfolgung im
   Exchange Admin Center. Scheitert sie, steht dort der Grund und die Antwort, die ein Gerät bekäme.
-  Der Server selbst wird dabei kein Gerät: Die Testmail trägt eine Einmal-Kennung, die nur der
-  laufende Dienst kennt, einmal gilt und nach fünf Minuten verfällt; die Zähler des gewählten Geräts
-  bleiben unberührt. In Schritt 6 ist die Testmail empfohlen, nicht Pflicht: Sie braucht ein
-  freigegebenes Gerät und die Postfachliste, und ein frisch angelegter Connector greift in
-  Exchange oft erst nach einigen Minuten.
-- **Antwort von Exchange im Protokoll:** Jede Zustellung protokolliert jetzt die Antwort von
+  Die Zähler des gewählten Geräts bleiben unberührt. In Schritt 6 ist die Testmail empfohlen,
+  nicht Pflicht: Sie braucht ein freigegebenes Gerät und die Postfachliste, und ein frisch
+  angelegter Connector greift in Exchange oft erst nach einigen Minuten.
+- **Neu: Antwort von Exchange im Protokoll.** Jede Zustellung protokolliert jetzt die Antwort von
   Exchange auf die Nachricht („250 2.6.0 <…> [InternalId=…] Queued mail for delivery“). Damit lässt
   sich eine Gerätemail in der Nachrichtenablaufverfolgung finden.
-- **Nicht freigegebene Geräte werden klar abgewiesen.** Bis 0.2.61 bekam ein Gerät, das nicht in
-  der Liste steht, ohne STARTTLS zuerst „530 Must issue a STARTTLS command first“ und danach
-  „554 5.7.1 Access denied“ — wer das las, suchte den Fehler am Zertifikat. Jetzt antwortet das
-  Relay schon auf den Empfänger mit „554 5.7.1 Geraet <IP> nicht freigegeben — … Einrichtung
+- **Geändert: Nicht freigegebene Geräte werden klar abgewiesen.** Bis 0.2.61 bekam ein Gerät, das
+  nicht in der Liste steht, ohne STARTTLS zuerst „530 Must issue a STARTTLS command first“ und
+  danach „554 5.7.1 Access denied“ — wer das las, suchte den Fehler am Zertifikat. Jetzt antwortet
+  das Relay schon auf den Empfänger mit „554 5.7.1 Geraet <IP> nicht freigegeben — … Einrichtung
   Schritt 5 bzw. Relay → Geräte eintragen“, ohne STARTTLS zu verlangen. Angenommen wird nach wie
-  vor nur von freigegebenen Geräten; die STARTTLS-Pflicht schützte bei nicht freigegebenen
-  Adressen nur die Befehle einer Sitzung, die ohnehin abgewiesen wurde. Unter *Relay* erscheinen
-  solche Versuche wie bisher mit Absender und Empfänger. Zu tun: nichts.
-- Tests: Ende zu Ende mit echtem Listener und einem Exchange-Ersatz mit STARTTLS (Weg, Ergebnis,
-  Regeln des Geräts, Einmal-Kennung gegen Wiederholung und erfundene Kennung, gesperrtes Gerät);
-  Abweisung bei RCPT für fremde, unbekannte, gesperrte Adressen, abgeschaltetes Relay und nach dem
-  Lernlauf; die eigene Adresse behält die STARTTLS-Pflicht.
+  vor nur von freigegebenen Geräten; bei allen anderen schützte die STARTTLS-Pflicht nur eine
+  Sitzung, die ohnehin abgewiesen wurde. Unter *Relay* erscheinen solche Versuche wie bisher mit Absender
+  und Empfänger. Zu tun: nichts.
 
 ## 0.2.61-beta — 2026-11-27 — Einrichtung: nächster Schritt am Kartenende, Ergebnisse bleiben stehen
 
-- **Login endete auf „DNS_PROBE_FINISHED_NXDOMAIN“.** Sobald der öffentliche Hostname an der
-  Login-App eingetragen war, nahm das Relay ihn als Rückadresse für jede Anmeldung — auch wenn der
-  Browser des Admins die Oberfläche über eine andere Adresse aufrief und den Namen gar nicht
-  auflösen konnte (Let's Encrypt über DNS-01 braucht nur einen TXT-Eintrag). Das Einfügefeld unter
-  „Rechte der App“ erschien in diesem Fall nicht, weil es nur beim localhost-Weg eingeblendet wurde.
-  Jetzt gilt die Adresse, über die du die Oberfläche gerade aufrufst; ist sie an der Login-App
-  nicht eingetragen, läuft die Anmeldung über localhost mit Einfügen. Nach der Anmeldung in
-  Schritt 3 trägt das Relay die Aufruf-Adresse an der Login-App nach. Neben jedem Anmeldeknopf
-  steht zusätzlich „Fenster zeigt eine Fehlerseite? Adresse hier einfügen“ — das Einfügefeld nimmt
-  die Adresse unter jedem Host an, entscheidend ist der `state`. Zu tun: nichts.
-- **Schritt 2, Hilfetext korrigiert:** Dort stand, der Hostname müsse „für den Rückweg von aussen
-  auflösbar sein“. Die Verbindung zu Exchange baut das Relay selbst auf; Microsoft nennt für den
-  Inbound-Connector mit Zertifikat keine DNS-Anforderung. Von aussen erreichbar sein muss der Name
-  nur für Let's Encrypt über HTTP-01.
-  Ebenso unter Einstellungen → TLS: Dort hieß es zusätzlich, der Name müsse zu einer akzeptierten
-  Domäne gehören. Microsoft nennt das als eine von zwei Möglichkeiten — die andere: alle
-  Absenderdomänen sind akzeptierte Domänen, was beim Relay der Regelfall ist.
-- **Schritt 4 (Inbound-Connector) neu geordnet.** Bis 0.2.60 stand „Connector anlegen“ mitten in
-  der Karte, darunter Postfachliste, Rechte und Schlüssel der App. Jetzt: oben die
-  Voraussetzungen (Zertifikat, Ergebnis des letzten Rechte-Laufs, „Modul und Anmeldung prüfen“),
-  in der Mitte eingeklappt „Postfachliste, Rechte und Schlüssel der App“, ganz unten das Feld für
-  die IP und der einzige blaue Knopf.
-- **Nach dem Anlegen ist Herabstufen der nächste Schritt — und der blaue Knopf.** Bis 0.2.60 war
-  im Zustand „Eingerichtet“ „Connector nachziehen“ blau und „Anmelden und herabstufen“ grau,
-  dazu ein gelber Kasten „Admin-Anmeldung abgelaufen …“, der wie ein Fehler aussah. Die App
-  behielte so dauerhaft Exchange-Administrator. Jetzt steht am Kartenende „Nächster Schritt:
-  Rechte der App herabstufen“ mit Erklärung und dem Knopf; „Connector nachziehen“ liegt
+- **Neu: Zustimmung angekündigt.** Vor jedem Anmeldeknopf (Einrichtung, Herabstufen, Admin-Recht
+  holen) steht, dass Microsoft nach einer Zustimmung fragt: „Accept“, ohne den Haken
+  „Consent on behalf of your organization“ — die eigene Zustimmung reicht, mit dem Haken gilt sie
+  für alle Benutzer des Tenants.
+- **Geändert: Schritt 4 (Inbound-Connector) neu geordnet.** Oben die Voraussetzungen (Zertifikat,
+  Ergebnis des letzten Rechte-Laufs, „Modul und Anmeldung prüfen“), in der Mitte eingeklappt
+  „Postfachliste, Rechte und Schlüssel der App“, ganz unten das Feld für die IP und der einzige
+  blaue Knopf.
+- **Geändert: Nach dem Anlegen ist Herabstufen der nächste Schritt — und der blaue Knopf.** Am
+  Kartenende steht „Nächster Schritt: Rechte der App herabstufen“ mit Erklärung und dem Knopf;
+  sonst behielte die App dauerhaft Exchange-Administrator. „Connector nachziehen“ liegt
   eingeklappt in der Pflege. Echte Fehler des letzten Herabstufens bleiben als Warnung sichtbar.
-- **Ergebnisse bleiben in der Karte stehen**, nicht nur kurz am Knopf: „✓ Connector angelegt am
-  … UTC. Exchange erkennt das Relay am Zertifikat für <Hostname>“ (bzw. „an der IP …“),
+- **Geändert: Ergebnisse bleiben in der Karte stehen**, nicht nur kurz am Knopf: „✓ Connector
+  angelegt am … UTC. Exchange erkennt das Relay am Zertifikat für <Hostname>“ (bzw. „an der IP …“),
   „✓ Rechte herabgestuft am … — Rolle Exchange-Administrator entfernt“ samt „Weiter mit Schritt 5“,
   die letzte Rechte-Messung, und in Schritt 5 „✓ Lernmodus läuft noch N Minuten für …“.
   Zeitpunkt und Variante des Connectors werden ab dieser Fassung gespeichert; ein früher
   angelegter Connector zeigt „✓ Connector angelegt.“ ohne Datum.
-- **Zustimmung angekündigt.** Vor jedem Anmeldeknopf (Einrichtung, Herabstufen, Admin-Recht
-  holen) steht, dass Microsoft nach einer Zustimmung fragt: „Accept“, ohne den Haken
-  „Consent on behalf of your organization“ — die eigene Zustimmung reicht, mit dem Haken gilt sie
-  für alle Benutzer des Tenants.
-- **Kein `offline_access` mehr bei der Anmeldung.** Das Relay benutzt nur das Zugriffstoken, nie
+- **Geändert: Einheitlich in allen Karten:** genau ein blauer Knopf für die nächste nötige Aktion,
+  danach kein weiteres Bedienelement. „Speichern“ beim Hostnamen wird grau, sobald einer gesetzt
+  ist (dann ist Let's Encrypt der Schritt), „Client-ID speichern“ in Schritt 3 ist optional und grau.
+- **Geändert: Platzhalter sehen nicht mehr wie Werte aus:** Beispiele beginnen mit „z. B.“
+  (öffentliche IP `z. B. 203.0.113.10`, Hostname, Bereiche, Adressen) in Einrichtung,
+  Einstellungen, Relay und Let's Encrypt.
+- **Entfernt: `offline_access` bei der Anmeldung.** Das Relay benutzt nur das Zugriffstoken, nie
   ein Refresh-Token; der Scope erschien im Dialog als „Maintain access to data you have given it
   access to“. Zu tun: nichts — eine bereits erteilte Zustimmung bleibt gültig, es wird nur
   weniger angefordert.
-- **Einheitlich in allen Karten:** genau ein blauer Knopf für die nächste nötige Aktion, danach
-  kein weiteres Bedienelement. „Speichern“ beim Hostnamen wird grau, sobald einer gesetzt ist
-  (dann ist Let's Encrypt der Schritt), „Client-ID speichern“ in Schritt 3 ist optional und grau.
-- **Platzhalter sehen nicht mehr wie Werte aus:** Beispiele beginnen mit „z. B.“ (öffentliche IP
-  `z. B. 203.0.113.10`, Hostname, Bereiche, Adressen) in Einrichtung, Einstellungen, Relay und
-  Let's Encrypt.
-- Tests: `tests/test_einrichtung_aufbau.py` rendert die Einrichtung in sieben Zuständen und prüft je
-  Karte „genau ein Primärknopf, am Ende“, den erwarteten Knopf in Schritt 4, eine bleibende
-  Ergebnisanzeige je Aktion (Inventur aller Knöpfe), den Zustimmungshinweis vor jedem
-  Anmeldeknopf, die festgeschriebene Scope-Liste und die Platzhalter.
+- **Behoben: Login endete auf „DNS_PROBE_FINISHED_NXDOMAIN“.** Sobald der öffentliche Hostname an
+  der Login-App eingetragen war, nahm das Relay ihn als Rückadresse für jede Anmeldung — auch wenn
+  der Browser die Oberfläche über eine andere Adresse aufrief und den Namen nicht auflösen konnte.
+  Jetzt gilt die Adresse, über die du die Oberfläche gerade aufrufst; ist sie an der Login-App
+  nicht eingetragen, läuft die Anmeldung über localhost mit Einfügen. Neben jedem Anmeldeknopf
+  steht zusätzlich „Fenster zeigt eine Fehlerseite? Adresse hier einfügen“. Zu tun: nichts.
+- **Behoben: Hilfetexte zu Hostname und TLS korrigiert.** Der Hostname muss nur für Let's Encrypt
+  über HTTP-01 von außen erreichbar sein.
 
 ## 0.2.60-beta — 2026-11-27 — Let's Encrypt im Einrichtungsassistenten, Aktualisierungsseite hängt nicht mehr
 
-- **Einrichtung, Schritt 2 (Hostname): Let's Encrypt als empfohlener Weg.** Sobald der Hostname
-  steht, stellt der Assistent das Zertifikat selbst aus: HTTP-01 (Port 80) oder DNS-01 mit
-  DNS-Provider (z. B. IONOS), dann „ausstellen“. Es ist **derselbe Block** wie unter
-  Einstellungen → TLS (neue Vorlage `_letsencrypt.html`, dieselben Felder, Endpunkte und dasselbe
-  JavaScript), keine zweite Logik. Liegt ein Zertifikat von Let's Encrypt vor, steht dort
-  „Ausgestellt von Let's Encrypt … gültig bis …“. Die Erkennung über die feste öffentliche IP ist
-  sichtbar als Alternative genannt.
-- **Schritt 4 (Connector)** sagt, welche Variante passt: mit Let's-Encrypt-Zertifikat das Feld für
-  die IP leer lassen, ohne Zertifikat geht nur die IP-Variante, mit Verweis auf Schritt 2.
-- **Aktualisierungsseite hing bei „Dienst startet neu …“** (Alex, Update 0.2.56 → 0.2.58-beta:
-  Tausch fertig, Seite stand trotzdem still). Bis 0.2.59 zeigte JEDER gescheiterte Abruf diesen
-  Text, ohne Zeitlimit: kein Netz, 401, eine Anmeldeseite statt JSON und 5xx. Jetzt nach dem Muster
-  des Gateways: Der Abschluss wird über den **Versionsvergleich** erkannt (gemeldete Fassung ≠
+- **Neu: Einrichtung, Schritt 2 (Hostname): Let's Encrypt als empfohlener Weg.** Sobald der
+  Hostname steht, stellt der Assistent das Zertifikat selbst aus: HTTP-01 (Port 80) oder DNS-01
+  mit DNS-Provider (z. B. IONOS), dann „ausstellen“ — mit denselben Möglichkeiten wie unter
+  Einstellungen → TLS. Liegt ein Zertifikat von Let's Encrypt vor, steht dort „Ausgestellt von
+  Let's Encrypt … gültig bis …“. Die Erkennung über die feste öffentliche IP ist sichtbar als
+  Alternative genannt.
+- **Geändert: Schritt 4 (Connector)** sagt, welche Variante passt: mit Let's-Encrypt-Zertifikat das
+  Feld für die IP leer lassen, ohne Zertifikat geht nur die IP-Variante, mit Verweis auf Schritt 2.
+- **Behoben: Aktualisierungsseite hing bei „Dienst startet neu …“.** Bis 0.2.59 zeigte JEDER
+  gescheiterte Abruf diesen Text, ohne Zeitlimit: kein Netz, 401, eine Anmeldeseite statt JSON
+  und 5xx. Jetzt wird der Abschluss über den **Versionsvergleich** erkannt (gemeldete Fassung ≠
   Fassung beim Laden der Seite), dann erscheint ein Dialog „Update erfolgreich! vX → vY“, „Neu
   laden“ lädt die Seite. 401 oder Anmeldeseite heißt: Dienst ist wieder da, die Seite lädt neu
   (bei abgelaufener Sitzung zur Anmeldung). Ist der Dienst 3 Minuten lang nicht erreichbar oder
   antwortet er weiter mit einem Fehler, steht die echte Meldung samt Pfad des Protokolls da, mit
-  „Seite neu laden“. Browser-Tests spielen die Fälle durch. Hinweis: Das greift ab der ersten Seite,
-  die von 0.2.60-beta ausgeliefert wurde. Ein Update, das noch von einer älteren Seite aus gestartet
-  wird, läuft mit deren JavaScript.
-- Geprüft: Sitzungen überleben einen Neustart (Geheimnis in `data/`, signiertes Merkmal). Daran lag
-  der Hänger also nicht.
-- **Log-Seite, gleiche Fehlerklasse:** Nach einem Neustart (oder nach einer Stunde) stand sie ewig
-  auf „Verbinde…“, weil das Token für den Live-Stream nur im Speicher des alten Prozesses lag.
-  Scheitert das Verbinden wiederholt, obwohl `/health` antwortet, lädt sie jetzt neu und holt sich
-  so ein neues Token.
+  „Seite neu laden“. Hinweis: Das greift ab der ersten Seite, die von 0.2.60-beta ausgeliefert
+  wurde. Ein Update, das noch von einer älteren Seite aus gestartet wird, läuft mit deren
+  JavaScript.
+- **Behoben: Log-Seite** stand nach einem Neustart auf „Verbinde…“. Jetzt lädt sie sich selbst neu.
 
-## 0.2.59-beta — 2026-11-27 — Pakete tragen das Commit-Datum statt 01.01.2020, Hinweis zur localhost-Fehlerseite
+## 0.2.59-beta — 2026-11-27 — Dateidatum in den Paketen, Hinweis zur localhost-Fehlerseite
 
-- **Zeitstempel der Dateien in den Release-Paketen:** Alle Einträge im Windows-ZIP, im
-  Windows-Offline-ZIP und im Linux-Archiv tragen jetzt das **Commit-Datum der gebauten Fassung**
-  statt des festen 01.01.2020. Der Windows-Explorer zeigt damit keine scheinbar veralteten
-  Dateien mehr. Die Pakete bleiben reproduzierbar: zweimal gebaut ergibt dieselben Bytes.
-- **Eine Quelle für den Zeitpunkt** (`update_paket.zeitstempel`): zuerst `SOURCE_DATE_EPOCH`,
-  sonst `git log -1 --format=%ct` des gebauten Stands (klappt auch im flachen Checkout der CI).
-  Den Ersatzwert 01.01.2020 gibt es nur noch für Testbäume ohne Git; `tools/release.py bauen`
-  bricht ab, statt ihn für ein echtes Release zu nehmen. ZIP speichert Ortszeit ohne Zone im
-  2-Sekunden-Raster ab 1980: der Wert wird in UTC geschrieben, auf gerade Sekunden abgerundet und
-  frühestens auf 1980 gesetzt.
-- **Einrichtung, erster Login:** Die Anleitung für die `localhost`-Fehlerseite steht jetzt in einem
-  Warnkasten statt im Fließtext: „**Die Fehlerseite ist normal.** Kopiere die **komplette Adresse
-  aus der Adressleiste** dieses Fensters und füge sie unten ins Feld ein.“ Derselbe Kasten (eine
-  Vorlage) erscheint auch beim Login für Rechte hoch- oder herabstufen. Im Dark Mode lesbar, bei
-  393 px ohne seitliches Scrollen (Browser-Test misst Kontrast und Breite in hell und dunkel).
+- **Geändert: Einrichtung, erster Login:** Die Anleitung für die `localhost`-Fehlerseite steht
+  jetzt in einem Warnkasten statt im Fließtext: „**Die Fehlerseite ist normal.** Kopiere die
+  **komplette Adresse aus der Adressleiste** dieses Fensters und füge sie unten ins Feld ein.“
+  Derselbe Kasten erscheint auch beim Login für Rechte hoch- oder herabstufen. Im Dark Mode lesbar,
+  auch auf schmalen Bildschirmen ohne seitliches Scrollen.
+- **Geändert: Dateidatum in den Paketen.** Die Dateien in den Paketen tragen das Datum der Fassung
+  statt 01.01.2020.
 
-## 0.2.58-beta — 2026-11-27 — „Über“-Fußzeile, Gleichlauf-Prüfung für den DNS-Provider-Katalog
+## 0.2.58-beta — 2026-11-27 — Fußzeile
 
-- **Fußzeile auf jeder Seite** der Oberfläche (auch Anmeldung und Rückmeldeseite der Einrichtung):
-  Logo, „Alexander Zarenko – IT Consulting“, Produkt und laufende Version, Links zu Produktseite,
-  GitHub, Blog, Lizenz (Apache-2.0), Impressum und Datenschutz. Eine Vorlage
-  (`templates/_fusszeile.html`), eingebunden über `base.html`; die Rückmeldeseite nutzt dieselbe
-  Vorlage. Das Logo liegt unter `/static/azitc-logo.svg` und wird lokal ausgeliefert, das Relay
-  lädt nichts von außen nach (auch offline vollständig). `style.css` bleibt unverändert, sie ist
-  mit dem Gateway gespiegelt. Ein Test prüft Version, Links und Logo und geht dabei jede HTML-Route
-  durch.
-- **DNS-Provider-Katalog, Gleichlauf mit dem Gateway:** neues Register `app/dns_provider/FASSUNGEN`
-  (Fassung plus Fingerabdruck des Manifests, Zeilen werden nur angehängt) und `LIESMICH.md` mit dem
-  Ablauf für Änderungen. Neue Tests werden rot, wenn das Manifest ohne Versionssprung neu
-  geschrieben wird, wenn eine Fassung zurückgeht oder wenn eine früher committete Fassung
-  nachträglich einen anderen Inhalt bekommt (Abgleich mit der Git-Historie). Der Katalog selbst
-  bleibt bei **1.0.0**, keine Datei des Katalogs wurde geändert.
+- **Neu: Fußzeile auf jeder Seite** der Oberfläche (auch Anmeldung und Rückmeldeseite der
+  Einrichtung): Logo, „Alexander Zarenko – IT Consulting“, Produkt und laufende Version, Links zu
+  Produktseite, GitHub, Blog, Lizenz (Apache-2.0), Impressum und Datenschutz. Das Logo wird lokal
+  ausgeliefert, das Relay lädt nichts von außen nach (auch offline vollständig).
 
 ## 0.2.57-beta — 2026-11-27 — Let's Encrypt DNS-01 über die DNS-API (IONOS; Azure DNS vorbereitet)
 
-- **DNS-01 automatisch:** Mit einem DNS-Provider legt das Relay den TXT-Record
+- **Neu: DNS-01 automatisch.** Mit einem DNS-Provider legt das Relay den TXT-Record
   `_acme-challenge.<name>` selbst an, wartet, bis er auf **jedem autoritativen Nameserver** steht
   (Zeitlimit `DNS01_WARTEN_S`, Vorgabe 300 s), löst die Prüfung aus und entfernt **immer** nur
   seinen eigenen Wert wieder, auch wenn etwas scheitert. Fremde TXT-Records unter demselben Namen
   (SPF, Nachweise, ein zweiter ACME-Wert) bleiben stehen. Mehrere Namen (Komma) und **Wildcards**
-  (`*.example.com`) gehen nur auf diesem Weg.
-- **Methodenschalter `LE_METHODE`** (`http01` | `dns01`) für Ausstellen UND Erneuern. Der Zeitplaner
-  erneuert DNS-01-Zertifikate über die DNS-API, ohne certbot zu fragen. Ein importiertes bzw.
-  fremdes Zertifikat überschreibt er nicht. Vorgabe unter Windows `dns01` (dort gibt es kein
-  certbot), sonst `http01`. Wer über HTTP-01 bzw. DNS-01 ausstellt, setzt den Schalter mit.
-- **Provider-Katalog `app/dns_provider/`** (Apache 2.0, Herkunft Relay, für den späteren Port ins
-  Gateway): Basisklasse, `ionos.py`, `azure.py`, schlanke DNS-Abfrage (`dnsabfrage.py`, nur
-  Standardbibliothek). `KATALOG_VERSION` 1.0.0 mit SHA-256 je Datei; ein Test gleicht Manifest und
-  Inhalt ab und prüft, dass der Katalog keine Relay-Module importiert.
-- **IONOS** (`api.hosting.ionos.com/dns/v1`, `X-API-Key: <Präfix>.<Geheimnis>`), gegen die offizielle
-  OpenAPI-Beschreibung geprüft. **Azure DNS** (ARM, App-Registrierung oder verwaltete Identität) ist
-  vorbereitet, aber nicht gegen ein echtes Azure erprobt.
-- **Oberfläche:** Einstellungen → TLS-Zertifikat → Let's Encrypt: Methode, Provider, Felder je
-  Provider (aus dem Katalog), „Verbindung testen“ (liest nur die Zonen), „Zertifikat über DNS-01
-  ausstellen“ (mit Testumgebung). DNS-01 von Hand bleibt für „kein Provider“.
-- **Geheimnisse** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`) liegen in `data/settings.json`
-  wie die übrigen Zugangsdaten. Die Oberfläche zeigt sie nur maskiert. Protokoll, Status und
-  API-Antworten enthalten sie nie, auch wenn die API den Schlüssel in ihrer Fehlermeldung
-  wiederholt. Ein Test prüft das.
-- **Keine neue Abhängigkeit:** Die DNS-Abfrage ist eine eigene Umsetzung (UDP, TCP bei TC, Verweise
-  ab den Wurzelservern), dnspython ist nicht nötig. Lock-Datei und Offline-Paket bleiben unverändert.
-- **Grenzen:** Die Sichtbarkeitsprüfung braucht UDP/TCP 53 nach außen. Ist das gesperrt, wartet das
-  Relay das Zeitlimit ab und versucht es trotzdem. Ein CNAME auf `_acme-challenge` wird nicht
+  (`*.example.com`) gehen nur auf diesem Weg. Keine neue Abhängigkeit; das Offline-Paket bleibt
+  unverändert.
+  **Grenzen:** Die Sichtbarkeitsprüfung braucht UDP/TCP 53 nach außen. Ist das gesperrt, wartet
+  das Relay das Zeitlimit ab und versucht es trotzdem. Ein CNAME auf `_acme-challenge` wird nicht
   verfolgt. HTTP-01 und DNS-01 von Hand nehmen weiter genau einen Namen ohne Wildcard.
+- **Neu: Methodenschalter `LE_METHODE`** (`http01` | `dns01`) für Ausstellen UND Erneuern. Der
+  Zeitplaner erneuert DNS-01-Zertifikate über die DNS-API, ohne certbot zu fragen. Ein importiertes
+  bzw. fremdes Zertifikat überschreibt er nicht. Vorgabe unter Windows `dns01` (dort gibt es kein
+  certbot), sonst `http01`. Wer über HTTP-01 bzw. DNS-01 ausstellt, setzt den Schalter mit.
+- **Neu: DNS-Provider IONOS und Azure DNS.** IONOS braucht einen API-Schlüssel der Form
+  `<Präfix>.<Geheimnis>`. **Azure DNS** (App-Registrierung oder verwaltete Identität) ist
+  vorbereitet, aber nicht gegen ein echtes Azure erprobt.
+- **Neu: Oberfläche:** Einstellungen → TLS-Zertifikat → Let's Encrypt: Methode, Provider, Felder je
+  Provider, „Verbindung testen“ (liest nur die Zonen), „Zertifikat über DNS-01 ausstellen“ (mit
+  Testumgebung). DNS-01 von Hand bleibt für „kein Provider“.
+- **Neu: Zugangsdaten der DNS-Provider** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`) liegen
+  in `data/settings.json` wie die übrigen Zugangsdaten. Die Oberfläche zeigt sie nur maskiert.
+  Protokoll, Status und API-Antworten enthalten sie nie, auch wenn die API den Schlüssel in ihrer
+  Fehlermeldung wiederholt.
 
 ## 0.2.56 — 2026-11-26 — Stable: Labtest-Korrekturen 0.2.43-beta bis 0.2.56-beta, Lieferkette, Offline-Paket, robuster Installer und Updater
 
