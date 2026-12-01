@@ -771,7 +771,7 @@ try {
     Pruefe ($r.Rc -eq 3 -and (Test-Path $pyd)) "18 Gegenprobe: Exit 3, .pyd bleibt"
     $r = Uninstall-Lauf (Join-Path $Quelle "windows\uninstall.ps1") $arbeit "18-deinstallieren"
     Pruefe ($r.Rc -eq 0 -and -not (Test-Path $ziel)) "18: Ordner vollstaendig entfernt trotz geladener .pyd"
-    Pruefe ($r.Text -match "servicemanager.pyd ist geladen" -and (Get-ChildItem (Join-Path (Split-Path -Parent $ziel) "exo-smtp-relay-rest") -ErrorAction SilentlyContinue).Count -ge 1) "18: .pyd nach exo-smtp-relay-rest verschoben, gemeldet"
+    Pruefe ($r.Text -match "servicemanager.pyd ist noch geladen" -and (Get-ChildItem (Join-Path (Split-Path -Parent $ziel) "exo-smtp-relay-rest") -ErrorAction SilentlyContinue).Count -ge 1) "18: .pyd nach exo-smtp-relay-rest verschoben, gemeldet"
     Pruefe (-not $halter.HasExited) "18: der Halter (kein Python) wurde NICHT beendet"
 } finally { Stop-Process -Id $halter.Id -Force -ErrorAction SilentlyContinue }
 
