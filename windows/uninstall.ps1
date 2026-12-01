@@ -108,6 +108,10 @@ function Get-RelayProzesse([string]$Ordner) {
         $p = $_
         try {
             if ($p.Path -and (Test-RelayUnter $p.Path $Ordner)) { return $true }
+            # Nur Python-Prozesse ueber ihre Module - nie einen Systemprozess (svchost des
+            # Ereignisprotokolls kann servicemanager.pyd ebenfalls geladen haben; dafuer unten das
+            # Wegschieben der Datei).
+            if ($p.ProcessName -notlike "python*") { return $false }
             foreach ($m in @($p.Modules)) { if (Test-RelayUnter $m.FileName $Ordner) { return $true } }
         } catch { }
         return $false
@@ -144,6 +148,32 @@ if ($RemoveData) {
         $ausweich = Exit-RelayOrdner $InstallDir
         if ($ausweich) { Write-Host "    Arbeitsverzeichnis lag im Installationsordner - gewechselt nach $ausweich" }
         Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    # Abnahme 0.2.66-beta (Alex): Uebrig blieb nur venv\...\win32\servicemanager.pyd - "Access
+    # denied" trotz Vollzugriff, kein Prozess mit diesem Modul sichtbar, Dienst und Ereignisquelle
+    # schon weg. Die Datei enthaelt die Meldungstexte der Ereignisquelle; vermutlich hielt sie das
+    # Ereignisprotokoll geladen (Annahme). Eine geladene DLL laesst sich nicht loeschen, aber auf
+    # demselben Laufwerk umbenennen: Programmdateien (.pyd/.dll/.exe) daher aus dem Ordner
+    # schieben und zum Loeschen beim Neustart vormerken - Daten (offene Dateien) NICHT, dort gilt
+    # die Meldung unten.
+    if (Test-Path -LiteralPath $InstallDir) {
+        $geladen = @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue |
+                     Where-Object { $_.Extension -in @(".pyd", ".dll", ".exe") })
+        if ($geladen.Count -gt 0) {
+            $restOrt = Join-Path (Split-Path -Parent ([IO.Path]::GetFullPath($InstallDir).TrimEnd('\'))) "exo-smtp-relay-rest"
+            New-Item -ItemType Directory -Force -Path $restOrt | Out-Null
+            Add-Type -Namespace Relay -Name Datei -MemberDefinition '[DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)] public static extern bool MoveFileEx(string a, string b, int f);' -ErrorAction SilentlyContinue
+            foreach ($d in $geladen) {
+                $neu = Join-Path $restOrt ("{0}-{1}" -f [guid]::NewGuid().ToString("N").Substring(0, 8), $d.Name)
+                try {
+                    Move-Item -LiteralPath $d.FullName -Destination $neu -Force -ErrorAction Stop
+                    try { [Relay.Datei]::MoveFileEx($neu, $null, 4) | Out-Null } catch { }   # 4 = MOVEFILE_DELAY_UNTIL_REBOOT
+                    Write-Host "    $($d.Name) ist geladen (vermutlich Ereignisprotokoll) - verschoben nach $restOrt, wird beim Neustart geloescht"
+                } catch { }
+            }
+            try { [Relay.Datei]::MoveFileEx($restOrt, $null, 4) | Out-Null } catch { }
+            Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     if (Test-Path -LiteralPath $InstallDir) {
         # Ein anderes Programm haelt noch etwas fest (Explorer-Fenster, Editor, zweite PowerShell).

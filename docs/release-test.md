@@ -59,7 +59,7 @@ ls -ldn data                                   # 1000 1000
 docker exec exo-smtp-relay grep -E '^(Uid|CapEff)' /proc/1/status   # Uid 1000
 ```
 
-Alle drei: `curl -sk https://<host>:<port>/health` →
+Alle drei: `curl -s http://<host>:<port>/health` (mit Zertifikat `curl -s https://<Hostname>:<port>/health`) →
 `{"ok":true,"smtp":true,"version":"<v>"}`.
 
 **Windows-Upgrade mit gesperrter Datei** (Labtest 0.2.45): in `data\` eine Datei, die

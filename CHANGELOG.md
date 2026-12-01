@@ -37,6 +37,12 @@
 - **Behoben: Erneuertes Zertifikat in der Oberfläche erst nach einem Neustart.** Nach einer
   automatischen Erneuerung lieferte die Oberfläche das alte Zertifikat bis zum nächsten Neustart
   aus. Jetzt übernimmt sie ein erneuertes (gleiche Namen) von selbst.
+- **Behoben: Deinstallation mit `-RemoveData` ließ Reste zurück.** Ein noch laufender
+  Python-Prozess des Relays oder eine von Windows weiter geladene `servicemanager.pyd` verhinderten
+  das Löschen („Access denied“), auch beim zweiten Aufruf, wenn der Dienst schon entfernt war.
+  Jetzt beendet `uninstall.ps1` übrig gebliebene Python-Prozesse des Relays; eine weiterhin geladene
+  Programmdatei schiebt es nach `C:\ProgramData\exo-smtp-relay-rest` und lässt sie beim nächsten
+  Neustart löschen — der Installationsordner ist danach weg.
 - **Behoben: Stand-Tabelle unter Aktualisierung.** Beschriftung und Wert standen nicht auf einer
   Höhe, „Installationsart“ rutschte unter die Beschriftung.
 

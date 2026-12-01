@@ -91,16 +91,18 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Aus = $aus; Ort = (Get-Locat
 
 
 def test_loeschen_nur_nach_dem_wechsel_und_ohne_rote_ausnahme():
-    """Der einzige Remove-Item-Aufruf auf $InstallDir (der Hinweistext zählt nicht) steht hinter Exit-RelayOrdner, läuft ohne beendenden
+    """Die Remove-Item-Aufrufe auf $InstallDir (der Hinweistext zählt nicht) stehen hinter Exit-RelayOrdner, laufen ohne beendenden
     Fehler, und ein Rest endet in einer Meldung mit eigenem Exit-Code statt in einer Ausnahme."""
     code = _code()
     loeschen = [m.start() for m in re.finditer(r"^\s*Remove-Item[^\n]*\$InstallDir", code, re.M)]
-    assert len(loeschen) == 1, "genau ein Remove-Item auf $InstallDir erwartet"
-    zeile = code[loeschen[0]:code.index("\n", loeschen[0])]
-    assert "-ErrorAction SilentlyContinue" in zeile, zeile
+    # Zwei seit 0.2.67: der Versuch und der zweite nach dem Wegschieben geladener Programmdateien.
+    assert len(loeschen) == 2, "Remove-Item auf $InstallDir: Versuch und Wiederholung erwartet"
+    for pos in loeschen:
+        zeile = code[pos:code.index("\n", pos)]
+        assert "-ErrorAction SilentlyContinue" in zeile, zeile
     wechsel = code.find("Exit-RelayOrdner $InstallDir")
     assert 0 <= wechsel < loeschen[0], "Exit-RelayOrdner fehlt vor dem Löschen"
-    rest = code[loeschen[0]:]
+    rest = code[loeschen[-1]:]
     assert re.search(r"if \(Test-Path -LiteralPath \$InstallDir\) \{.*?noch in Benutzung.*?exit 3", rest, re.S), \
         "Rest nach dem Löschen wird nicht verständlich gemeldet"
 
@@ -129,3 +131,16 @@ def test_prozesse_werden_auch_ohne_registrierten_dienst_beendet():
         else dienst_ende < schritt
     funktion = ps.split("function Get-RelayProzesse", 1)[1].split("\n}\n", 1)[0]
     assert "$p.Modules" in funktion and "$PID" in funktion
+
+
+def test_geladene_programmdatei_wird_weggeschoben_nicht_der_halter_beendet():
+    """Abnahme 0.2.66-beta: servicemanager.pyd blieb geladen (vermutlich Ereignisprotokoll). Ein
+    Systemprozess darf nie beendet werden — nur Python; die Datei wird umbenannt (geht bei einer
+    geladenen DLL) und beim Neustart gelöscht."""
+    from pathlib import Path
+    ps = (Path(__file__).resolve().parent.parent / "windows" / "uninstall.ps1").read_text(encoding="utf-8-sig")
+    funktion = ps.split("function Get-RelayProzesse", 1)[1].split("\n}\n", 1)[0]
+    assert '$p.ProcessName -notlike "python*"' in funktion
+    block = ps.split("$geladen = ", 1)[1].split("exit 3", 1)[0]
+    assert '".pyd", ".dll", ".exe"' in block and "Move-Item" in block and "MoveFileEx" in block
+    assert block.index("Move-Item") < block.index("Remove-Item -LiteralPath $InstallDir")

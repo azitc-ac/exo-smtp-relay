@@ -127,7 +127,9 @@ Pruefe ("$((Get-Service ExoSmtpRelay).Status)" -eq "Running") "Dienst laeuft"
 $version = (Get-Content (Join-Path $baum "VERSION") -Raw).Trim()
 $g = $null
 for ($n = 0; $n -lt 40 -and -not $g; $n++) {
-    $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null
+    # Ohne Zertifikat HTTP (seit 0.2.67), mit Zertifikat HTTPS - beide fragen.
+    $roh = & curl.exe -s --max-time 5 "http://localhost:8443/health" 2>$null
+    if (-not $roh) { $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null }
     if ($LASTEXITCODE -eq 0 -and $roh) { try { $g = $roh | ConvertFrom-Json } catch { } }
     if (-not $g) { Start-Sleep -Seconds 3 }
 }

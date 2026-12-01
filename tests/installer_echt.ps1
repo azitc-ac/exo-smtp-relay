@@ -710,6 +710,40 @@ Pruefe ($r.Rc -eq 3 -and (Test-Path $ziel)) "17 Gegenprobe ohne Prozess-Schritt:
 $r = Uninstall-Lauf (Join-Path $Quelle "windows\uninstall.ps1") $arbeit "17-deinstallieren"
 Pruefe ($r.Rc -eq 0 -and $r.Text -match "Prozess\(e\) beendet" -and -not (Test-Path $ziel)) "17: Prozess beendet, Ordner vollstaendig entfernt"
 
+# 18 -- Geladene .pyd, deren Halter nicht beendet werden darf (Abnahme 0.2.66-beta) -----------------
+# Bei Alex blieb nur servicemanager.pyd, ohne sichtbaren Prozess (vermutlich Ereignisprotokoll).
+# Nachgestellt mit einer PowerShell, die die Datei per LoadLibrary laedt - uninstall.ps1 beendet nur
+# Python-Prozesse, die PowerShell bleibt also, wie der Systemdienst bei Alex.
+function Start-DllHalter([string]$Datei) {
+    $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).pid"
+    $code = "Add-Type -Namespace H -Name K -MemberDefinition '[DllImport(""kernel32.dll"")] public static extern System.IntPtr LoadLibrary(string p);'; " +
+            "[void][H.K]::LoadLibrary('$Datei'); Set-Content '$pidDatei' `$PID; Start-Sleep -Seconds 900"
+    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 50 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
+    return $w
+}
+$pyd = Join-Path $ziel "venv\Lib\site-packages\win32\servicemanager.pyd"
+$r = Install-Lauf (New-Baum "q1") "18-neu-installieren"
+Pruefe ($r.Rc -eq 0 -and (Test-Path $pyd)) "18: installiert, $pyd vorhanden"
+$halter = Start-DllHalter $pyd
+try {
+    $loeschbar = $true
+    try { [IO.File]::Delete($pyd) } catch { $loeschbar = $false }
+    Pruefe (-not $loeschbar) "18: geladene .pyd laesst sich nicht loeschen (wie bei Alex)"
+    # Gegenprobe: ohne das Wegschieben bleibt der Ordner, Exit 3.
+    $ohne = Join-Path $arbeit "uninstall-ohne-wegschieben.ps1"
+    $text = Get-Content (Join-Path $Quelle "windows\uninstall.ps1") -Raw
+    $text = [regex]::Replace($text, '(?s)\r?\n    if \(Test-Path -LiteralPath \$InstallDir\) \{\r?\n        \$geladen = .*?\r?\n    \}\r?\n(?=    if \(Test-Path -LiteralPath \$InstallDir\) \{)', "`n")
+    Pruefe ($text -notmatch '\$geladen = ') "18 Gegenprobe: Wegschieben wirklich herausgenommen"
+    Set-Content -LiteralPath $ohne -Value $text -Encoding UTF8
+    $r = Uninstall-Lauf $ohne $arbeit "18-gegenprobe-ohne-wegschieben"
+    Pruefe ($r.Rc -eq 3 -and (Test-Path $pyd)) "18 Gegenprobe: Exit 3, .pyd bleibt"
+    $r = Uninstall-Lauf (Join-Path $Quelle "windows\uninstall.ps1") $arbeit "18-deinstallieren"
+    Pruefe ($r.Rc -eq 0 -and -not (Test-Path $ziel)) "18: Ordner vollstaendig entfernt trotz geladener .pyd"
+    Pruefe ($r.Text -match "servicemanager.pyd ist geladen" -and (Get-ChildItem (Join-Path (Split-Path -Parent $ziel) "exo-smtp-relay-rest") -ErrorAction SilentlyContinue).Count -ge 1) "18: .pyd nach exo-smtp-relay-rest verschoben, gemeldet"
+    Pruefe (-not $halter.HasExited) "18: der Halter (kein Python) wurde NICHT beendet"
+} finally { Stop-Process -Id $halter.Id -Force -ErrorAction SilentlyContinue }
+
 Write-Host "`nAlle Pruefungen bestanden." -ForegroundColor Green
 # Der Actions-Wrapper beendet mit $LASTEXITCODE - das letzte curl der Gegenprobe ist absichtlich gescheitert.
 exit 0
