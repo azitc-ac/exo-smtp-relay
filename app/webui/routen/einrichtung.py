@@ -63,6 +63,7 @@ def zustand() -> dict:
         "bootstrap_redirect_uris": s.get("BOOTSTRAP_REDIRECT_URIS") or [],
         "sso_redirect_uri": setup_wizard.sso_redirect_uri(),
         "localhost_redirect_uri": setup_wizard.aktuelle_localhost_uri(),
+        "erstlogin_uri": setup_wizard.fallback_redirect_uri(),
         "azure_app_created": bool(s.get("AZURE_APP_CREATED")),
         "tenant_domain": s.get("TENANT_DOMAIN") or "",
         "tenant_id": s.get("TENANT_ID") or "",
@@ -127,17 +128,6 @@ async def api_setup_hostname(request: Request, user: str = Depends(_require_admi
 
 # ── Schritt 3: Entra-Login ───────────────────────────────────────────────────
 
-@router.post("/api/setup/bootstrap-client")
-async def api_setup_bootstrap_client(request: Request, user: str = Depends(_require_admin)):
-    daten = await request.json()
-    client_id = (daten.get("client_id") or "").strip()
-    if not client_id:
-        return JSONResponse({"ok": False, "error": "Client-ID darf nicht leer sein."}, status_code=400)
-    settings_store.update({"BOOTSTRAP_CLIENT_ID": client_id})
-    log.info("Login-App durch %s gesetzt", user)
-    return JSONResponse({"ok": True})
-
-
 def _herkunft_uri(request: Request) -> str:
     """Die Rückadresse unter der Adresse, über die der Browser die Oberfläche GERADE aufruft.
     Die Oberfläche läuft nur über HTTPS (main._run_webui)."""
@@ -145,13 +135,16 @@ def _herkunft_uri(request: Request) -> str:
     return f"https://{host}/auth/callback" if host else ""
 
 
-def _setup_redirect_uri(localhost: bool, herkunft: str = "") -> str:
+def _setup_redirect_uri(zweck: str, herkunft: str = "") -> str:
     """HTTPS-Rückadresse nur, wenn der Browser des Admins sie erreicht UND die Login-App sie
     kennt: die Adresse, über die er die Oberfläche gerade aufruft (`herkunft`). Sonst
     localhost (Copy-Paste). Bis 0.2.60 war es ungeprüft der öffentliche Hostname aus dem
     Zertifikat — der löst oft nur von aussen auf (oder gar nicht: DNS-01 braucht nur TXT),
-    und das Login-Fenster landete auf DNS_PROBE_FINISHED_NXDOMAIN."""
-    if not localhost and herkunft and herkunft in (settings_store.get("BOOTSTRAP_REDIRECT_URIS") or []):
+    und das Login-Fenster landete auf DNS_PROBE_FINISHED_NXDOMAIN.
+    Einrichtung (Schritt 3): immer Graph-CLI-App (pkce.client_fuer), also `http://localhost`."""
+    if zweck == "einrichtung":
+        return setup_wizard.fallback_redirect_uri()
+    if herkunft and herkunft in (settings_store.get("BOOTSTRAP_REDIRECT_URIS") or []):
         return herkunft
     return setup_wizard.aktuelle_localhost_uri()
 
@@ -159,12 +152,11 @@ def _setup_redirect_uri(localhost: bool, herkunft: str = "") -> str:
 @router.get("/auth/start")
 async def auth_start(request: Request, user: str = Depends(_require_admin)):
     """Anmeldeadresse als JSON — für den Knopf im Assistenten."""
-    localhost = request.query_params.get("localhost") in ("1", "true")
     herkunft = _herkunft_uri(request)
-    redirect_uri = _setup_redirect_uri(localhost, herkunft)
     zweck = request.query_params.get("zweck") or "einrichtung"
     if zweck not in pkce_mod.ZWECKE:
         raise HTTPException(400, "Unbekannter Zweck")
+    redirect_uri = _setup_redirect_uri(zweck, herkunft)
     _state, auth_url = pkce_mod.create_session(redirect_uri, zweck, herkunft)
     return JSONResponse({"auth_url": auth_url, "redirect_uri": redirect_uri,
                          "paste": redirect_uri.startswith("http://localhost")})
@@ -195,7 +187,8 @@ async def _nach_login(code: str, state: str) -> dict:
     sitzung = pkce_mod.pop_session(state)
     if not sitzung:
         raise _SitzungAbgelaufen("Anmeldesitzung abgelaufen — bitte erneut auf „Jetzt anmelden“ klicken.")
-    antwort = await pkce_mod.exchange_code(code, sitzung["verifier"], sitzung["redirect_uri"])
+    antwort = await pkce_mod.exchange_code(code, sitzung["verifier"], sitzung["redirect_uri"],
+                                           sitzung.get("client_id") or "")
     token, gueltig = antwort["access_token"], antwort.get("expires_in")
     zweck = sitzung.get("zweck") or "einrichtung"
     # Nur die Rechte ändern — keine neue App, kein neues Zertifikat.

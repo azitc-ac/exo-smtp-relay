@@ -182,12 +182,19 @@ def aktuelle_localhost_uri() -> str:
 async def ensure_login_app(token: str) -> str:
     """Login-App (Public Client) anlegen oder wiederverwenden und ihre Client-ID merken.
 
-    Ist schon eine Client-ID gesetzt (eigene App, oder die des Gateways), bleibt sie.
-    Henne-Ei: Das Token für diesen Aufruf stammt aus dem ersten Login über die
-    Graph-CLI-App; ab jetzt meldet sich der Dienst über seine eigene App an."""
+    Reihenfolge: gesetzte Client-ID, wenn es die App im Tenant noch gibt — sonst die App
+    namens „<GATEWAY_NAME> Login“ — sonst neu anlegen. Eine gesetzte, aber gelöschte ID
+    (oder eine aus einem anderen Tenant, z. B. nach Wiederherstellung) wird ersetzt: Ein Feld
+    zum Ändern gibt es seit 0.3.1-beta nicht mehr. Grenze: Wurde GATEWAY_NAME geändert UND
+    ist die ID weg, findet die Namenssuche die alte App nicht, es entsteht eine zweite.
+    Henne-Ei: Das Token für diesen Aufruf stammt aus dem Login über die Graph-CLI-App
+    (pkce.client_fuer); die Rechte-Logins laufen danach über die eigene App."""
     gesetzt = (settings_store.get("BOOTSTRAP_CLIENT_ID") or "").strip()
     if gesetzt:
-        return gesetzt
+        da = await _gh("get", f"{GRAPH}/applications?$filter=appId eq '{_odata(gesetzt)}'&$select=id", token)
+        if da.get("value"):
+            return gesetzt
+        log.warning("Login-App %s gibt es im Tenant nicht (mehr) — wird erkannt oder neu angelegt", gesetzt)
     name = f"{settings_store.get('GATEWAY_NAME') or 'EXO SMTP Relay'} Login"
     uris = [localhost_redirect_uri()]
     if sso_redirect_uri():
@@ -279,7 +286,7 @@ async def run_post_auth_setup(token: str, gueltig_s: int | None = None, herkunft
     try:
         ergebnis["login_app_id"] = await ensure_login_app(token)
     except Exception as exc:                                  # noqa: BLE001
-        log.warning("Login-App nicht angelegt (Client-ID von Hand eintragen): %s", exc)
+        log.warning("Login-App nicht angelegt (nächster Login versucht es erneut): %s", exc)
         ergebnis["login_app_error"] = str(exc)
     await patch_bootstrap_redirect_uri(token, herkunft)
     return ergebnis

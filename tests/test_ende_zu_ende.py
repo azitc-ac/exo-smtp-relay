@@ -158,6 +158,38 @@ def test_smtp_ascii():
     assert main.smtp_ascii("451 Zeichen € bleibt erkennbar") == "451 Zeichen ? bleibt erkennbar"
 
 
+def test_jede_smtp_antwort_im_code_wird_lesbar_ascii():
+    """Bis 0.3.0 zeigte die Abweisung nicht freigegebener Geräte „Relay ? Geraete eintragen“:
+    Der Pfeil fehlte in main._ASCII_ERSATZ und wurde zu „?“. Jetzt: Jedes Zeichen außerhalb
+    ASCII in einer SMTP-Antwort im Code (Literal bzw. f-String, der mit „NNN N.N.N“ beginnt)
+    muss eine Umschreibung haben — ein neues Sonderzeichen macht diesen Test rot."""
+    import ast
+    import re
+    from pathlib import Path
+    import main
+    app = Path(main.__file__).resolve().parent
+    antwort = re.compile(r"^[245]\d\d[ -][245]\.\d")
+    fehlend, gefunden = {}, 0
+    for datei in app.rglob("*.py"):
+        for knoten in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
+            if isinstance(knoten, ast.JoinedStr):
+                teile = [v.value for v in knoten.values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+            elif isinstance(knoten, ast.Constant) and isinstance(knoten.value, str):
+                teile = [knoten.value]
+            else:
+                continue
+            if not teile or not antwort.match(teile[0]):
+                continue
+            gefunden += 1
+            for z in "".join(teile):
+                if ord(z) > 127 and ord(z) not in main._ASCII_ERSATZ:
+                    fehlend.setdefault(z, set()).add(datei.name)
+    assert gefunden >= 5, f"nur {gefunden} SMTP-Antworten gefunden — Muster prüfen"
+    assert not fehlend, f"ohne Umschreibung (würde zu „?“): {fehlend}"
+    from handler import abweisung_geraet
+    assert "?" not in main.smtp_ascii(abweisung_geraet("10.1.5.7")), main.smtp_ascii(abweisung_geraet("10.1.5.7"))
+
+
 def test_ablehnung_mit_umlaut_kommt_als_ascii_an(dienst):
     """Wie Gateway v1.12.24: Die Texte in smtp_relay.py (gespiegelt) tragen
     Umlaute. Ohne Umschreibung warf aiosmtpd (SMTPUTF8 aus) beim Senden, und

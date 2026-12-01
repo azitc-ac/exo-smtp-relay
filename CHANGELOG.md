@@ -2,29 +2,36 @@
 
 ## Unveröffentlicht (nächste Beta nach 0.3.0)
 
-- **Deinstallation aus dem Installationsordner heraus.** `.\uninstall.ps1 -RemoveData`, in
-  `C:\ProgramData\exo-smtp-relay\windows` aufgerufen, entfernte Dienst, Startmenü-Eintrag und
-  Firewall-Regeln und brach dann rot ab („Cannot remove the item … because it is in use“). Der
-  Grund: PowerShell löscht keinen Ordner, in dem die eigene Sitzung steht. Jetzt wechselt das
-  Skript vorher in den Elternordner und sagt das an. Hält ein anderes Programm noch eine Datei
-  fest, kommt statt der Ausnahme eine gelbe Meldung mit dem Befehl zum Nachlöschen (Exit 3).
-  Gefunden bei der Abnahme von 0.2.65-beta.
-- **`install.ps1` aus der Installation selbst wird abgewiesen.** Quelle und Ziel wären derselbe
-  Ordner: Die Sicherung hätte die eigene Quelle weggeschoben, und der Lauf wäre erst in der
-  Rücknahme geendet. Jetzt bricht das Skript vorher mit einem Hinweis ab und ändert nichts.
-- **Eine gescheiterte Testmail ist kein Zustellfehler der Geräte.** Bisher erschien danach das
-  Band „Zustellfehler … Die Geräte erhielten 451“, obwohl kein Gerät eingeliefert hatte. Die
-  Testmail steht weiter im Mail-Protokoll, zählt aber nicht mehr im Band, in den Tageszählern und
-  in der Auswertung des Dashboards. Klappt eine Testmail, räumt sie das Band weiterhin ab: Der
-  Rückweg ist dann nachweislich offen.
-- **Hinweise passend zur Betriebsart.**
+- **Geändert: Entra-Anmeldung im Assistenten vereinfacht.** In Schritt 3 klickst du nur noch
+  „Jetzt anmelden“ und fügst danach die Adresse aus dem Anmeldefenster ein. Eine vorhandene
+  Login-App des Relays wird dabei erkannt, sonst angelegt. Das gilt auch, wenn eine früher
+  eingetragene Login-App im Tenant nicht mehr existiert.
+- **Entfernt: Feld für eine fremde Login-App** (z. B. die des Gateways) in Schritt 3 und der
+  zusätzliche Link „per Localhost (Copy-Paste)“; der Knopf geht diesen Weg selbst. Zu tun:
+  nichts — eine bereits eingetragene Login-App wird weiter für die Rechte-Logins benutzt,
+  solange es sie im Tenant gibt.
+- **Behoben: Deinstallation aus dem Installationsordner heraus.** `.\uninstall.ps1 -RemoveData`,
+  in `C:\ProgramData\exo-smtp-relay\windows` aufgerufen, entfernte Dienst, Startmenü-Eintrag und
+  Firewall-Regeln und brach dann rot ab („Cannot remove the item … because it is in use“). Jetzt
+  wechselt das Skript vorher in den Elternordner und sagt das an. Hält ein anderes Programm noch
+  eine Datei fest, kommt statt der Ausnahme eine gelbe Meldung mit dem Befehl zum Nachlöschen
+  (Exit 3).
+- **Behoben: `install.ps1` aus der Installation selbst wird abgewiesen.** Quelle und Ziel wären
+  derselbe Ordner gewesen. Jetzt bricht das Skript vorher mit einem Hinweis ab und ändert nichts.
+- **Behoben: Eine gescheiterte Testmail ist kein Zustellfehler der Geräte.** Bisher erschien
+  danach das Band „Zustellfehler … Die Geräte erhielten 451“, obwohl kein Gerät eingeliefert
+  hatte. Die Testmail steht weiter im Mail-Protokoll, zählt aber nicht mehr im Band, in den
+  Tageszählern und in der Auswertung des Dashboards. Klappt eine Testmail, räumt sie das Band
+  weiterhin ab: Der Rückweg ist dann nachweislich offen.
+- **Behoben: Hinweise passend zur Betriebsart.**
   - Aktualisieren: Der Hinweis „Wechsel: `windows\install.ps1` aus dem anderen Paket“ erscheint
     nur noch unter Windows. Für Linux gibt es kein Offline-Paket.
   - Backup: Nach der Wiederherstellung nennt die Seite den Neustart-Befehl dieser Installation,
     unter systemd also `sudo systemctl restart exo-smtp-relay`. Bisher fehlte systemd. Das
     README im Archiv nennt alle drei Befehle.
   - Let's Encrypt: Der Hinweis `apt install certbot` erscheint unter Windows nicht mehr.
-  Gefunden bei HV1s Linux-Test von 0.2.65-beta.
+- **Behoben: Antwort an nicht freigegebene Geräte** zeigte „Relay ? Geraete eintragen“ statt
+  eines Pfeils.
 
 ## 0.2.65-beta — 2026-11-30 — Staging ist nur eine Probe, Register der Gateway-Module
 

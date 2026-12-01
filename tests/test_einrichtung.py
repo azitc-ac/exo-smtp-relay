@@ -40,6 +40,9 @@ class _Graph:
             f = q.get("$filter", "")
             if "appId eq 'boot-1'" in f:
                 return httpx.Response(200, json={"value": [{"id": "boot-obj", "publicClient": {"redirectUris": self.bootstrap_uris}}]})
+            if f.startswith("appId eq "):
+                app_id = f.split("'")[1]
+                return httpx.Response(200, json={"value": [{"id": a["id"]} for a in self.apps if a["appId"] == app_id]})
             name = f.split("'")[1].replace("''", "'")
             return httpx.Response(200, json={"value": [{"id": a["id"], "appId": a["appId"]} for a in self.apps if a["displayName"] == name]})
         if pfad == "/v1.0/applications" and request.method == "POST":
@@ -140,25 +143,52 @@ def test_vorhandener_smarthost_bleibt(graph, einstellungen):
 
 
 def test_rueckadresse_erst_nach_bekanntgabe(einstellungen):
-    """Beim allerersten Login kennt die Login-App die HTTPS-Rückadresse nicht —
-    dann bleibt es beim Localhost-Weg. Danach läuft es im Popup."""
+    """Rechte-Logins: Kennt die Login-App die HTTPS-Rückadresse noch nicht, bleibt es beim
+    Localhost-Weg. Danach läuft es im Popup."""
     from webui.routen import einrichtung
     einstellungen["BOOTSTRAP_CLIENT_ID"] = "boot-1"
     https = "https://relay.firma.de:8080/auth/callback"
     einstellungen["BOOTSTRAP_REDIRECT_URIS"] = []
-    assert einrichtung._setup_redirect_uri(False, https).startswith("http://localhost:")
+    assert einrichtung._setup_redirect_uri("herabstufen", https).startswith("http://localhost:")
     einstellungen["BOOTSTRAP_REDIRECT_URIS"] = [https]
-    assert einrichtung._setup_redirect_uri(False, https) == https
-    assert einrichtung._setup_redirect_uri(True, https).startswith("http://localhost:"), "ausdrücklich erzwungen"
+    assert einrichtung._setup_redirect_uri("herabstufen", https) == https
 
 
-def test_ohne_login_app_laeuft_der_erste_login_ueber_loopback_ohne_pfad(einstellungen):
-    """Ohne eigene Login-App gilt Microsofts Graph-CLI-App; deren Registrierung kennt nur
-    `http://localhost` — ein Pfad wie /auth/callback gaebe AADSTS50011."""
+@pytest.mark.parametrize("login_app", ["", "boot-1", "geloescht-im-tenant"])
+def test_einrichtungs_login_immer_ueber_graph_cli_und_loopback(einstellungen, login_app):
+    """Alex 01.12.2026: keine fremde Login-App mehr eintragen — „Jetzt anmelden“ geht immer den
+    Localhost-Weg über Microsofts Graph-CLI-App (deren Registrierung kennt nur `http://localhost`,
+    ein Pfad gäbe AADSTS50011). Auch mit gesetzter BOOTSTRAP_CLIENT_ID: Wäre die im Tenant
+    gelöscht, endete der Login sonst bei Microsoft (AADSTS700016), ohne Feld zum Ändern."""
+    import pkce
     from webui.routen import einrichtung
-    einstellungen["BOOTSTRAP_CLIENT_ID"] = ""
-    assert einrichtung._setup_redirect_uri(False) == "http://localhost"
-    assert einrichtung._setup_redirect_uri(True) == "http://localhost"
+    einstellungen["BOOTSTRAP_CLIENT_ID"] = login_app
+    einstellungen["BOOTSTRAP_REDIRECT_URIS"] = ["https://relay.firma.de:8080/auth/callback"]
+    assert einrichtung._setup_redirect_uri("einrichtung", "https://relay.firma.de:8080/auth/callback") == "http://localhost"
+    state, url = pkce.create_session("http://localhost", "einrichtung")
+    assert f"client_id={pkce._FALLBACK_CLIENT_ID}" in url
+    assert pkce.pop_session(state)["client_id"] == pkce._FALLBACK_CLIENT_ID
+
+
+def test_tausch_laeuft_mit_dem_client_der_sitzung(einstellungen, monkeypatch):
+    """Zwischen Anmeldeadresse und Tausch setzt ensure_login_app BOOTSTRAP_CLIENT_ID — der Tausch
+    muss trotzdem mit dem Client laufen, mit dem der Code ausgestellt wurde."""
+    import asyncio
+    import httpx
+    import pkce
+    gesendet = {}
+
+    class _Client:
+        def __init__(self, **kw): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def post(self, url, data):
+            gesendet.update(data)
+            return httpx.Response(200, json={"access_token": "t"})
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+    einstellungen["BOOTSTRAP_CLIENT_ID"] = "boot-neu"
+    asyncio.run(pkce.exchange_code("c", "v", "http://localhost", pkce._FALLBACK_CLIENT_ID))
+    assert gesendet["client_id"] == pkce._FALLBACK_CLIENT_ID
 
 
 def test_assistent_legt_die_login_app_selbst_an(graph, einstellungen):
@@ -185,6 +215,25 @@ def test_login_app_wird_wiederverwendet_und_eine_gesetzte_bleibt(graph, einstell
     vorher = len(graph.apps)
     asyncio.run(setup_wizard.run_post_auth_setup("token"))
     assert len(graph.apps) == vorher and einstellungen["BOOTSTRAP_CLIENT_ID"] == "boot-1"
+
+
+def test_gesetzte_aber_geloeschte_login_app_wird_ersetzt(graph, einstellungen):
+    """BOOTSTRAP_CLIENT_ID aus einer früheren Installation (App im Tenant gelöscht, oder ein
+    anderer Tenant nach Wiederherstellung): Ohne Feld zum Ändern wäre das eine Sackgasse.
+    Die vorhandene „… Login“-App wird erkannt, sonst eine neue angelegt."""
+    import setup_wizard
+    einstellungen["BOOTSTRAP_CLIENT_ID"] = "geloescht-im-tenant"
+    asyncio.run(setup_wizard.run_post_auth_setup("token"))
+    login = [a for a in graph.apps if a["displayName"] == "EXO SMTP Relay Login"]
+    assert len(login) == 1 and einstellungen["BOOTSTRAP_CLIENT_ID"] == login[0]["appId"]
+    einstellungen["BOOTSTRAP_CLIENT_ID"] = "geloescht-im-tenant"   # vorhandene erkennen, nicht doppelt anlegen
+    asyncio.run(setup_wizard.run_post_auth_setup("token"))
+    assert len([a for a in graph.apps if a["displayName"] == "EXO SMTP Relay Login"]) == 1
+    assert einstellungen["BOOTSTRAP_CLIENT_ID"] == login[0]["appId"]
+    # Gesetzt und vorhanden: bleibt, keine neue App.
+    vorher = len(graph.apps)
+    asyncio.run(setup_wizard.run_post_auth_setup("token"))
+    assert len(graph.apps) == vorher and einstellungen["BOOTSTRAP_CLIENT_ID"] == login[0]["appId"]
 
 
 def test_pkce_sitzung_ist_einmalig():

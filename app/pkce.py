@@ -4,11 +4,13 @@
 Administrator an; mit dem so erhaltenen Token legt `setup_wizard` die
 App-Registrierung an, erteilt die Zustimmung und lädt das Zertifikat hoch.
 
-Als Login-App dient eine eigene „Bootstrap-App" (Public Client, PKCE ohne
-Geheimnis) — `BOOTSTRAP_CLIENT_ID`. Wer das grosse Gateway betreibt, trägt
-dessen Login-App ein und ergänzt dort die Rückadresse dieses Dienstes. Ohne
-eigene App fällt der Ablauf auf Microsofts Graph-CLI-App zurück, die nur die
-Localhost-Rückadresse zulässt (Copy-Paste-Weg).
+Der Login der Einrichtung (Schritt 3) läuft immer über Microsofts Graph-CLI-App, die
+nur die Localhost-Rückadresse zulässt (Copy-Paste-Weg). Nach diesem Login erkennt
+`setup_wizard.ensure_login_app` die eigene Login-App des Relays („Bootstrap-App“, Public
+Client, PKCE ohne Geheimnis, `BOOTSTRAP_CLIENT_ID`) oder legt sie an; die Rechte-Logins
+(herab-/hochstufen) laufen über sie. Seit 0.3.1-beta gibt es kein Feld mehr, um eine fremde
+Login-App einzutragen (Entscheidung Alex 01.12.2026) — eine gesetzte, im Tenant nicht mehr
+vorhandene ID wäre sonst eine Sackgasse, die nur der Graph-CLI-Weg umgeht.
 """
 from __future__ import annotations
 
@@ -45,6 +47,13 @@ def _get_client_id() -> str:
     return custom or _FALLBACK_CLIENT_ID
 
 
+def client_fuer(zweck: str) -> str:
+    """Die App, über die sich der Admin für diesen Zweck anmeldet. Einrichtung: immer die
+    Graph-CLI-App — so hängt der Login nie an einer gesetzten, aber im Tenant gelöschten
+    Login-App (dafür gibt es kein Feld mehr). Rechte: die eigene Login-App, sobald es sie gibt."""
+    return _FALLBACK_CLIENT_ID if zweck == "einrichtung" else _get_client_id()
+
+
 def _b64url(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
@@ -68,13 +77,17 @@ def create_session(redirect_uri: str, zweck: str = "einrichtung", herkunft: str 
     _prune_sessions()
     state = secrets.token_urlsafe(24)
     verifier, challenge = generate_pkce_pair()
+    client_id = client_fuer(zweck)
     _sessions[state] = {"verifier": verifier, "redirect_uri": redirect_uri,
                         "created_at": time.monotonic(), "zweck": zweck,
+                        # Der Tausch MUSS mit demselben Client laufen (AADSTS70000/700016 sonst) —
+                        # auch wenn ensure_login_app zwischendurch BOOTSTRAP_CLIENT_ID setzt.
+                        "client_id": client_id,
                         # Rückadresse unter der Adresse, über die der Admin die Oberfläche aufrief —
                         # setup_wizard trägt sie nach dem Login an der Login-App nach.
                         "herkunft": herkunft}
     params = {
-        "client_id": _get_client_id(), "response_type": "code", "redirect_uri": redirect_uri,
+        "client_id": client_id, "response_type": "code", "redirect_uri": redirect_uri,
         "scope": " ".join(BOOTSTRAP_SCOPES), "state": state,
         "code_challenge": challenge, "code_challenge_method": "S256", "prompt": "select_account",
     }
@@ -96,12 +109,12 @@ def _prune_sessions() -> None:
         del _sessions[s]
 
 
-async def exchange_code(code: str, verifier: str, redirect_uri: str) -> dict:
+async def exchange_code(code: str, verifier: str, redirect_uri: str, client_id: str = "") -> dict:
     """Code gegen Token tauschen. Wirft RuntimeError."""
     import httpx
     import tls_vertrauen
     daten = {
-        "client_id": _get_client_id(), "grant_type": "authorization_code", "code": code,
+        "client_id": client_id or _get_client_id(), "grant_type": "authorization_code", "code": code,
         "redirect_uri": redirect_uri, "code_verifier": verifier,
         "scope": " ".join(BOOTSTRAP_SCOPES),
     }

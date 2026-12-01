@@ -204,7 +204,6 @@ def test_beispiel_platzhalter_beginnen_mit_z_b():
 BLEIBEND = {
     "passwortSetzen": ["Eigenes Passwort gesetzt"],
     "hostnameSpeichern": ['<span class="step-status done">{{ e.hostname }}</span>'],
-    "bootstrapSpeichern": ["✓ {{ e.bootstrap_client_id }}"],
     "anmelden": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>', 'id="rechte-ergebnis"'],
     "einfuegen": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>'],
     "connectorEinrichten": ['id="conn-ergebnis"'],
@@ -362,7 +361,7 @@ def test_einfuegen_nimmt_eine_rueckadresse_mit_fremdem_host(login_app, monkeypat
     import rechte
     gesehen = {}
 
-    async def tausch(code, verifier, redirect_uri):
+    async def tausch(code, verifier, redirect_uri, client_id=""):
         gesehen["code"] = code
         return {"access_token": "tok", "expires_in": 600}
 
@@ -441,3 +440,42 @@ def test_testmail_steht_in_schritt_6_und_unter_einstellungen(client, tmp_path, m
     assert 'value="10.99.0.7"' in schritt6
     einst = client.get("/einstellungen").text
     assert 'id="testmail-block"' in einst.split('id="testmail"', 1)[1]
+
+
+# ── Schritt 3: keine fremde Login-App, kein eigener Localhost-Link (Alex, 01.12.2026) ──────
+#
+# „Wir sollten nicht eine vorhandene Login-App unterstützen, sondern eine bestehende ggf.
+# erkennen … dann, wenn der User ‚Jetzt anmelden‘ klickt. Danach läuft es in die
+# per-Localhost-Schiene.“ Der Knopf geht diesen Weg selbst (pkce.client_fuer); ein zweiter
+# Link dafür und das Feld für eine fremde Client-ID kommen nicht zurück — in keinem Zustand.
+
+_VERBOTEN_SCHRITT3 = {
+    "Feld/Block fremde Login-App": re.compile(r'id="bootstrap-client-id"|bootstrapSpeichern|vorhandene Login-App'),
+    "Zwischenüberschrift 1 · Login-App": re.compile(r"1 · Login-App"),
+    "Link per Localhost": re.compile(r"per Localhost|anmelden\([^)]*,\s*true\)|localhost=1"),
+}
+
+
+@pytest.mark.parametrize("name", list(ZUSTAENDE))
+def test_schritt3_ohne_fremde_login_app_und_ohne_localhost_link(client, monkeypatch, name):  # noqa: F811
+    import rechte
+    import settings_store
+    werte, token, _ = ZUSTAENDE[name]
+    _anmelden(client)
+    settings_store.update({**werte, "BOOTSTRAP_CLIENT_ID": "boot-1"})
+    monkeypatch.setattr(rechte, "admin_token", lambda: "tok" if token else None)
+    seite = client.get("/einrichtung").text
+    for was, muster in _VERBOTEN_SCHRITT3.items():
+        assert not muster.search(seite), f"{name}: {was} ist wieder da"
+    # Der Notweg und der Hinweis „Ohne Entra-Login … von Hand“ bleiben.
+    schritt3 = seite.split('id="step-3"', 1)[1].split('id="step-4"', 1)[0]
+    assert "Fenster zeigt eine Fehlerseite? Adresse hier einfügen" in schritt3
+    assert "Ohne Entra-Login" in schritt3
+
+
+def test_endpunkt_fuer_fremde_login_app_ist_weg(client):  # noqa: F811
+    """Lebenszyklus: ohne Feld auch kein Endpunkt, über den BOOTSTRAP_CLIENT_ID von außen
+    gesetzt würde."""
+    _anmelden(client)
+    r = client.post("/api/setup/bootstrap-client", json={"client_id": "x"})
+    assert r.status_code in (404, 405), r.status_code

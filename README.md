@@ -262,9 +262,9 @@ sichtbarem Zustand:
    `Exchange.ManageAsApp`, kein Geheimnis), erteilt die Zustimmung, weist die
    Rolle Exchange-Administrator zu (nur bis der Connector steht, siehe
    *Rechte der App*), erzeugt das Auth-Zertifikat und lädt es
-   hoch, erkennt Tenant und Smarthost und holt die Postfachliste. Für den Login
-   dient eine kleine Login-App (Public Client); betreibst du das Gateway, trag
-   dessen „… Login"-App ein.
+   hoch, erkennt Tenant und Smarthost und holt die Postfachliste. Der Login läuft
+   über Microsofts Graph-CLI-App (Copy-Paste der Adresse); dabei erkennt der
+   Dienst seine kleine Login-App (Public Client) oder legt sie an.
 4. **Inbound-Connector** — Zertifikat- oder IP-Variante, per PowerShell.
 5. **Geräte** — starte den Lernmodus und löse an jedem Gerät einen Testversand
    aus, oder trag die Geräte von Hand ein.
