@@ -168,7 +168,7 @@ if ($RemoveData) {
                 try {
                     Move-Item -LiteralPath $d.FullName -Destination $neu -Force -ErrorAction Stop
                     try { [Relay.Datei]::MoveFileEx($neu, $null, 4) | Out-Null } catch { }   # 4 = MOVEFILE_DELAY_UNTIL_REBOOT
-                    Write-Host "    $($d.Name) ist geladen (vermutlich Ereignisprotokoll) - verschoben nach $restOrt, wird beim Neustart geloescht"
+                    Write-Host "    $($d.Name) ist noch geladen - verschoben nach $restOrt, wird beim Neustart geloescht"
                 } catch { }
             }
             try { [Relay.Datei]::MoveFileEx($restOrt, $null, 4) | Out-Null } catch { }

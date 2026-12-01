@@ -707,10 +707,21 @@ $text = Get-Content (Join-Path $Quelle "windows\uninstall.ps1") -Raw
 $text = [regex]::Replace($text, '(?s)Write-Step "Prozesse aus \$InstallDir".*?\r?\n\}\r?\n\r?\n', '')
 Set-Content -LiteralPath $ohne -Value $text -Encoding UTF8
 Pruefe ($text -notmatch 'Write-Step "Prozesse aus' -and $text -match 'Write-Step "Startmenue-Eintrag"') "17 Gegenprobe: Prozess-Schritt wirklich herausgenommen"
+# Den Ordner raeumt auch das Wegschieben (18) - die Gegenprobe prueft deshalb den PROZESS: ohne
+# den Schritt laeuft ein Relay-Python nach der Deinstallation weiter.
 $r = Uninstall-Lauf $ohne $arbeit "17-gegenprobe-ohne-prozesse"
-Pruefe ($r.Rc -eq 3 -and (Test-Path $ziel)) "17 Gegenprobe ohne Prozess-Schritt: Exit 3, Ordner bleibt"
+Pruefe (@($halter | Where-Object { -not $_.HasExited }).Count -gt 0) "17 Gegenprobe ohne Prozess-Schritt: der Python-Prozess laeuft weiter"
+$halter | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+$r = Install-Lauf (New-Baum "q1") "17-neu-installieren-2"
+Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "17: erneut installiert"
+Stop-Service ExoSmtpRelay -Force
+& sc.exe delete ExoSmtpRelay | Out-Null
+$halter = @(Start-Halter)
+Pruefe ($halter.Count -gt 0) "17: Halter erneut gestartet"
 $r = Uninstall-Lauf (Join-Path $Quelle "windows\uninstall.ps1") $arbeit "17-deinstallieren"
-Pruefe ($r.Rc -eq 0 -and $r.Text -match "Prozess\(e\) beendet" -and -not (Test-Path $ziel)) "17: Prozess beendet, Ordner vollstaendig entfernt"
+Start-Sleep -Seconds 1
+Pruefe ($r.Rc -eq 0 -and $r.Text -match "Prozess\(e\) beendet" -and -not (Test-Path $ziel)) "17: Prozess beendet gemeldet, Ordner vollstaendig entfernt"
+Pruefe (@($halter | Where-Object { -not $_.HasExited }).Count -eq 0) "17: kein Relay-Python laeuft mehr"
 
 # 18 -- Geladene .pyd, deren Halter nicht beendet werden darf (Abnahme 0.2.66-beta) -----------------
 # Bei Alex blieb nur servicemanager.pyd, ohne sichtbaren Prozess (vermutlich Ereignisprotokoll).
