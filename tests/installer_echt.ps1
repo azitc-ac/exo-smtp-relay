@@ -685,7 +685,9 @@ Pruefe (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninsta
 # Dienst entfernt, ein Python aus dem venv haelt servicemanager geladen.
 function Start-Halter {
     $py = Join-Path $ziel "venv\Scripts\python.exe"
-    $h = Start-Process -FilePath $py -ArgumentList @("-c", "import servicemanager, time; time.sleep(900)") -WindowStyle Hidden -PassThru
+    # EIN Argument-String mit Anfuehrungszeichen: PS 5.1 fuegt ein Array ohne Quoting zusammen,
+    # python -c bekaeme nur "import" (CI-Lauf 46703679377).
+    $h = Start-Process -FilePath $py -ArgumentList '-c "import servicemanager, time; time.sleep(900)"' -WindowStyle Hidden -PassThru
     for ($i = 0; $i -lt 50; $i++) {
         $da = @(Get-Process | Where-Object { try { @($_.Modules.FileName) -like "*\servicemanager*.pyd" } catch { $false } })
         if ($da.Count -gt 0) { return $da }
