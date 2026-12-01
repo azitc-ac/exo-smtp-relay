@@ -697,7 +697,7 @@ $r = Install-Lauf (New-Baum "q1") "17-neu-installieren"
 Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "17: installiert"
 Stop-Service ExoSmtpRelay -Force
 & sc.exe delete ExoSmtpRelay | Out-Null
-$halter = Start-Halter
+$halter = @(Start-Halter)    # @(): leere Rueckgabe waere $null (StrictMode)
 Pruefe ($halter.Count -gt 0) "17: Python-Prozess haelt servicemanager.pyd ohne registrierten Dienst"
 # Gegenprobe: uninstall.ps1 OHNE den Prozess-Schritt scheitert wie bei Alex.
 $ohne = Join-Path $arbeit "uninstall-ohne-prozesse.ps1"
