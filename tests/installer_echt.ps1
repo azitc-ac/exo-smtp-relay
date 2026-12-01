@@ -728,13 +728,22 @@ Pruefe (@($halter | Where-Object { -not $_.HasExited }).Count -eq 0) "17: kein R
 # Nachgestellt mit einer PowerShell, die die Datei per LoadLibrary laedt - uninstall.ps1 beendet nur
 # Python-Prozesse, die PowerShell bleibt also, wie der Systemdienst bei Alex.
 function Start-DllHalter([string]$Datei) {
-    $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).pid"
-    # Als Abbild OHNE Abhaengigkeiten (0x20 = LOAD_LIBRARY_AS_IMAGE_RESOURCE) - LoadLibrary allein
-    # scheitert still, weil die .pyd python3x.dll nicht findet (CI-Lauf 46712402753: nichts geladen).
-    $code = "Add-Type -Namespace H -Name K -MemberDefinition '[DllImport(""kernel32.dll"", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadLibraryEx(string p, System.IntPtr h, int f);'; " +
-            "`$m = [H.K]::LoadLibraryEx('$Datei', [IntPtr]::Zero, 0x20); Set-Content '$pidDatei' (`$m.ToInt64()); Start-Sleep -Seconds 900"
-    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
-    for ($i = 0; $i -lt 50 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
+    # Als eigene Datei mit -File: ueber -Command entfernt powershell.exe die Anfuehrungszeichen um
+    # "kernel32.dll", Add-Type scheiterte still (CI-Laeufe 46712402753, 46716667668: nichts geladen).
+    $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).txt"
+    $skript = Join-Path $arbeit "dllhalter.ps1"
+    Set-Content -LiteralPath $skript -Encoding UTF8 -Value @'
+param([string]$Datei, [string]$Aus)
+try {
+    Add-Type -Namespace H -Name K -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern System.IntPtr LoadLibraryEx(string p, System.IntPtr h, int f);'
+    # 0x20 = LOAD_LIBRARY_AS_IMAGE_RESOURCE: als Abbild, ohne Abhaengigkeiten (python3x.dll)
+    $m = [H.K]::LoadLibraryEx($Datei, [IntPtr]::Zero, 0x20)
+    Set-Content -LiteralPath $Aus -Value "$($m.ToInt64()) $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+} catch { Set-Content -LiteralPath $Aus -Value "0 $($_.Exception.Message)" }
+Start-Sleep -Seconds 900
+'@
+    $w = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$skript`" -Datei `"$Datei`" -Aus `"$pidDatei`"" -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 150 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
     $geladen = "$(Get-Content $pidDatei -ErrorAction SilentlyContinue)".Trim()
     return @{ Prozess = $w; Modul = $geladen }
 }
@@ -748,7 +757,7 @@ Start-Sleep -Seconds 2
 $h18 = Start-DllHalter $pyd
 $halter = $h18.Prozess
 try {
-    Pruefe ($h18.Modul -and $h18.Modul -ne "0") "18: Halter hat die .pyd geladen (Modul $($h18.Modul))"
+    Pruefe ($h18.Modul -and -not $h18.Modul.StartsWith("0")) "18: Halter hat die .pyd geladen (Modul/Fehler: $($h18.Modul))"
     $loeschbar = $true
     try { [IO.File]::Delete($pyd) } catch { $loeschbar = $false }
     Pruefe (-not $loeschbar -and (Test-Path $pyd)) "18: geladene .pyd laesst sich nicht loeschen (wie bei Alex)"
