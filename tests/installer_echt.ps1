@@ -729,20 +729,29 @@ Pruefe (@($halter | Where-Object { -not $_.HasExited }).Count -eq 0) "17: kein R
 # Python-Prozesse, die PowerShell bleibt also, wie der Systemdienst bei Alex.
 function Start-DllHalter([string]$Datei) {
     $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).pid"
-    $code = "Add-Type -Namespace H -Name K -MemberDefinition '[DllImport(""kernel32.dll"")] public static extern System.IntPtr LoadLibrary(string p);'; " +
-            "[void][H.K]::LoadLibrary('$Datei'); Set-Content '$pidDatei' `$PID; Start-Sleep -Seconds 900"
+    # Als Abbild OHNE Abhaengigkeiten (0x20 = LOAD_LIBRARY_AS_IMAGE_RESOURCE) - LoadLibrary allein
+    # scheitert still, weil die .pyd python3x.dll nicht findet (CI-Lauf 46712402753: nichts geladen).
+    $code = "Add-Type -Namespace H -Name K -MemberDefinition '[DllImport(""kernel32.dll"", CharSet=CharSet.Unicode)] public static extern System.IntPtr LoadLibraryEx(string p, System.IntPtr h, int f);'; " +
+            "`$m = [H.K]::LoadLibraryEx('$Datei', [IntPtr]::Zero, 0x20); Set-Content '$pidDatei' (`$m.ToInt64()); Start-Sleep -Seconds 900"
     $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
     for ($i = 0; $i -lt 50 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
-    return $w
+    $geladen = "$(Get-Content $pidDatei -ErrorAction SilentlyContinue)".Trim()
+    return @{ Prozess = $w; Modul = $geladen }
 }
 $pyd = Join-Path $ziel "venv\Lib\site-packages\win32\servicemanager.pyd"
 $r = Install-Lauf (New-Baum "q1") "18-neu-installieren"
 Pruefe ($r.Rc -eq 0 -and (Test-Path $pyd)) "18: installiert, $pyd vorhanden"
-$halter = Start-DllHalter $pyd
+# Erst den Dienst weg (wie bei Alex) - sonst haelt dessen Python die Datei und die Vorpruefung luegt.
+Stop-Service ExoSmtpRelay -Force
+& sc.exe delete ExoSmtpRelay | Out-Null
+Start-Sleep -Seconds 2
+$h18 = Start-DllHalter $pyd
+$halter = $h18.Prozess
 try {
+    Pruefe ($h18.Modul -and $h18.Modul -ne "0") "18: Halter hat die .pyd geladen (Modul $($h18.Modul))"
     $loeschbar = $true
     try { [IO.File]::Delete($pyd) } catch { $loeschbar = $false }
-    Pruefe (-not $loeschbar) "18: geladene .pyd laesst sich nicht loeschen (wie bei Alex)"
+    Pruefe (-not $loeschbar -and (Test-Path $pyd)) "18: geladene .pyd laesst sich nicht loeschen (wie bei Alex)"
     # Gegenprobe: ohne das Wegschieben bleibt der Ordner, Exit 3.
     $ohne = Join-Path $arbeit "uninstall-ohne-wegschieben.ps1"
     $text = Get-Content (Join-Path $Quelle "windows\uninstall.ps1") -Raw
