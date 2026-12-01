@@ -13,6 +13,7 @@ import pytest
 from aiosmtpd.controller import Controller
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+import zert_hilfe  # noqa: E402
 
 
 def _freier_port() -> int:
@@ -43,7 +44,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     monkeypatch.setattr(mail_audit, "DB_PATH", tmp_path / "mail_audit.db")
     mail_audit.init_db()

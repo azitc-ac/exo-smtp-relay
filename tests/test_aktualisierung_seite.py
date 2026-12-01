@@ -14,6 +14,8 @@ import time
 
 import pytest
 
+from test_oberflaeche import client  # noqa: F401  (Fixture)
+
 ALT, NEU = "0.2.58-beta", "0.2.60-beta"
 
 
@@ -34,7 +36,7 @@ def _json(d, status=200):
     return (status, "application/json", json.dumps(d))
 
 
-def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8):
+def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8, ziel=None, zaehler_aus=None):
     """Seite laden (Zustand laeuft → Verfolgen startet), /api/aktualisierung je Abruf aus
     `antworten` (letzte wiederholt sich). Rückgabe: Ergebnis von `warte_auf` und die Zahl der
     Seitenaufrufe (2 = neu geladen)."""
@@ -44,9 +46,13 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8):
     from webui.app import app
     from webui.deps import _check_auth
     monkeypatch.setattr(aktualisierung, "zustand", lambda: _zustand())
+    if ziel:                                       # Neustart wechselt die Adresse (neues Zertifikat)
+        import startmenue
+        monkeypatch.setattr(startmenue, "ziel_url", lambda: ziel)
     app.dependency_overrides[_check_auth] = lambda: "test"
     c = TestClient(app, base_url="https://testserver")
-    zaehler = {"api": 0, "seite": 0}
+    zaehler = zaehler_aus if zaehler_aus is not None else {}
+    zaehler.update({"api": 0, "seite": 0, "ziel": 0})
 
     def weiter(route):
         url = route.request.url.replace("https://testserver", "")
@@ -72,6 +78,12 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8):
             seite = b.new_page(viewport={"width": 393, "height": 800})
             seite.add_init_script("window.AKT_TEST = {takt: 100, frist: 1500, laufFrist: 3000};")
             seite.route("https://testserver/**", weiter)
+            if ziel and not ziel.startswith("https://testserver"):
+                def am_ziel(route):
+                    if "/aktualisierung" in route.request.url:
+                        zaehler["ziel"] += 1
+                    route.fulfill(status=200, body="{}", headers={"content-type": "application/json"})
+                seite.route(ziel.rstrip("/") + "/**", am_ziel)
             seite.goto("https://testserver/aktualisierung")
             ende = time.time() + frist_s
             ergebnis = None
@@ -80,7 +92,7 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8):
                     ergebnis = seite.evaluate(warte_auf)
                 except Exception:                      # Navigation (Neuladen) läuft gerade
                     ergebnis = None
-                if ergebnis or zaehler["seite"] >= 2:
+                if ergebnis or zaehler["seite"] >= 2 or zaehler["ziel"]:
                     break
                 seite.wait_for_timeout(100)
             status = ""
@@ -199,3 +211,100 @@ def test_logseite_laedt_neu_wenn_das_stream_token_nach_neustart_ungueltig_ist():
     finally:
         app.dependency_overrides.clear()
     assert zaehler["stream"] >= 2 and zaehler["seite"] >= 2, zaehler
+
+
+# ── Gleichlauf mit dem Gateway (Abnahme 0.2.66-beta: „gefällt mir dort besser“) ──────────────────
+
+def _seite_text() -> str:
+    from pathlib import Path
+    return (Path(__file__).resolve().parent.parent / "app" / "webui" / "templates" / "aktualisierung.html"
+            ).read_text(encoding="utf-8")
+
+
+# Bestandteile des Gateway-Ablaufs (EXO-Signature-Gateway backup.html) und ihr Gegenstück hier.
+GATEWAY_GEGENSTUECKE = {
+    "upd-status (Kasten „Update läuft…“ mit Protokoll)": 'id="akt-lauf-log"',
+    "upd-modal-title": 'id="akt-dialog-titel"',
+    "upd-modal-version": 'id="akt-dialog-version"',
+    "upd-modal-fazit": 'id="akt-dialog-text"',
+    "upd-modal-details (Protokoll eingeklappt)": 'id="akt-dialog-details"',
+    "upd-modal-log": 'id="akt-dialog-log"',
+    "upd-modal-copy": 'id="akt-dialog-kopieren"',
+    "upd-modal-later": 'id="akt-dialog-spaeter"',
+    "upd-modal-reload": 'id="akt-dialog-neu"',
+    "_updVorher (vorher nach F5)": "function _aktVorher(",
+    "_updClear (Dialog bestätigt)": "/api/aktualisierung/quittieren",
+}
+
+
+def test_ablauf_wie_im_gateway():
+    seite = _seite_text()
+    fehlt = [g for g, hier in GATEWAY_GEGENSTUECKE.items() if hier not in seite]
+    assert not fehlt, f"Gegenstück zum Gateway fehlt: {fehlt}"
+    from conftest import gateway_app
+    gw = gateway_app()
+    if gw:                                            # die Vorlage gibt es dort wirklich (noch)
+        backup = (gw / "webui" / "templates" / "backup.html").read_text(encoding="utf-8")
+        for g in GATEWAY_GEGENSTUECKE:
+            name = g.split(" ", 1)[0]
+            assert name in backup, f"Gateway hat {name} nicht mehr — Abgleich anpassen"
+
+
+def test_netzwerkfehler_steht_sofort_im_protokoll():
+    """Abnahme: drei Minuten „Dienst startet neu …“ ohne den Fehlertext des Browsers."""
+    teil = _seite_text().split("if (z.abrufFehler && !z.http) {", 1)[1].split("_aktLetzterKontakt = jetzt;", 1)[0]
+    sonst = teil.split("} else {", 1)[1]
+    assert "_aktProtokoll(" in sonst and "z.error" in sonst
+
+
+def test_neue_adresse_nach_dem_neustart_wird_gefunden():
+    teil = _seite_text().split("async function _aktZielErreichbar", 1)[1].split("async function _aktPoll", 1)[0]
+    assert "mode: 'no-cors'" in teil and "ziel.origin === location.origin" in teil
+    poll = _seite_text().split("async function _aktPoll", 1)[1]
+    assert poll.index("_aktZielErreichbar()") < poll.index("location.href = neu")
+
+
+def test_dialog_nach_f5_bis_er_bestaetigt_ist(client, monkeypatch):
+    import aktualisierung
+    from test_oberflaeche import _anmelden
+    _anmelden(client)
+    st = {"zustand": "ok", "text": "0.2.67-beta läuft (vorher 0.2.66-beta)", "zeit": "2026-12-01T18:00:00Z",
+          "von": "0.2.66-beta", "nach": "0.2.67-beta"}
+    monkeypatch.setattr(aktualisierung, "status", lambda: st)
+    assert "_aktErfolg(_aktVorher(" in client.get("/aktualisierung").text
+    assert client.post("/api/aktualisierung/quittieren", json={"zeit": st["zeit"]}).json()["ok"]
+    assert aktualisierung.quittiert() == st["zeit"]
+    assert "_aktErfolg(_aktVorher(" not in client.get("/aktualisierung").text, "bestätigt: nicht wieder"
+
+
+# ── Stand-Tabelle: Beschriftung und Wert auf einer Höhe (Abnahme 0.2.66-beta) ─────────────────────
+
+def test_jede_wertzeile_hat_den_versatz_der_beschriftung():
+    """Eine Zeile „Beschriftung | Text“ braucht class="wert" (6px wie die Beschriftung neben einem
+    Eingabefeld). Gilt für ALLE Vorlagen — die nächste Wertzeile soll nicht wieder springen."""
+    import re
+    from pathlib import Path
+    vorlagen = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
+    ohne = []
+    for f in vorlagen.glob("*.html"):
+        s = f.read_text(encoding="utf-8")
+        for m in re.finditer(r'<div class="settings-row"[^>]*>\s*<label[^>]*>.*?</label>\s*<(span|strong|code)([^>]*)>', s, re.S):
+            if 'class="wert"' not in m.group(2):
+                ohne.append(f"{f.name}:{s[:m.start()].count(chr(10)) + 1}")
+    assert not ohne, ohne
+    assert ".settings-row > label:first-child + .wert { padding-top: 6px" in _seite_text()
+
+
+def test_neustart_mit_neuer_adresse_wechselt_dorthin(monkeypatch):
+    """Genau die Abnahme 0.2.66-beta: Der Neustart brachte ein neues Zertifikat und damit eine neue
+    Adresse; die alte Seite bekam nur noch „Failed to fetch“. Jetzt findet sie den Dienst dort."""
+    z = {}
+    _ablauf(monkeypatch, [NETZ_WEG], "() => null", ziel="https://relay.azitc.org:8443/", zaehler_aus=z)
+    assert z["ziel"] >= 1, z
+
+
+def test_ohne_neue_adresse_kein_wechsel(monkeypatch):
+    """Gegenstück: Ziel = eigene Adresse → kein Sprung, sondern Warten bis zur Fehlermeldung."""
+    z = {}
+    fehler, _, _ = _ablauf(monkeypatch, [NETZ_WEG], _FEHLER, ziel="https://testserver/", zaehler_aus=z)
+    assert z["ziel"] == 0 and fehler and "nicht erreichbar" in fehler

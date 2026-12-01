@@ -13,6 +13,7 @@ import ssl
 import pytest
 from cryptography import x509
 from cryptography.x509.oid import NameOID
+import zert_hilfe  # noqa: E402
 
 
 def _freier_port() -> int:
@@ -34,7 +35,7 @@ def listener(monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    tls_cert.selbstsigniert_erzeugen("alt.firma.de")
+    zert_hilfe.ablegen("alt.firma.de")
     port = _freier_port()
     ctl = main._LenientController(_Still(), hostname="127.0.0.1", port=port,
                                   tls_context=main._build_tls_context(), require_starttls=True)
@@ -60,7 +61,7 @@ def _angebotener_name(port: int) -> str:
 def test_neues_zertifikat_wirkt_ohne_neustart(listener):
     import tls_cert
     assert _angebotener_name(listener) == "alt.firma.de"
-    tls_cert.selbstsigniert_erzeugen("neu.firma.de")
+    zert_hilfe.ablegen("neu.firma.de")
     assert _angebotener_name(listener) == "neu.firma.de"
 
 
@@ -71,7 +72,7 @@ def test_halb_geschriebenes_paar_behaelt_das_alte(listener, tmp_path):
     import config
     import tls_cert
     alt_key = (tmp_path / "key.pem").read_bytes()
-    tls_cert.selbstsigniert_erzeugen("neu.firma.de")
+    zert_hilfe.ablegen("neu.firma.de")
     neu_key = (tmp_path / "key.pem").read_bytes()
     (tmp_path / "key.pem").write_bytes(alt_key)
     assert _angebotener_name(listener) == "alt.firma.de"

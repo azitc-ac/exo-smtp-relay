@@ -13,17 +13,27 @@
 
 .PARAMETER RemoveData
     Auch das Installationsverzeichnis mit allen Daten loeschen.
+.PARAMETER AusApps
+    Aufruf ueber "Einstellungen -> Apps" (UninstallString aus install.ps1): fragt, ob die Daten
+    mit geloescht werden sollen - dort gibt es keine Kommandozeile fuer -RemoveData.
 #>
 param(
     [string]$InstallDir = "C:\ProgramData\exo-smtp-relay",
-    [switch]$RemoveData
+    [switch]$RemoveData,
+    [switch]$AusApps
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+if ($AusApps -and -not $RemoveData) {
+    $antwort = Read-Host "Auch die Daten loeschen (Einstellungen, Geraeteliste, Zertifikate)? [j/N]"
+    if ($antwort -match '^\s*(j|ja|y|yes)\s*$') { $RemoveData = $true }
+}
+
 function Write-Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Write-Ok([string]$msg)   { Write-Host "    OK: $msg" -ForegroundColor Green }
+function Write-Warn([string]$msg) { Write-Host "    WARNUNG: $msg" -ForegroundColor Yellow }
 
 # Liegt $Pfad in $Ordner (oder ist er es)? Gross/klein egal, "...\relay-alt" liegt NICHT in "...\relay".
 function Test-RelayUnter([string]$Pfad, [string]$Ordner) {
@@ -87,8 +97,41 @@ if ($dienst) {
     Write-Ok "Kein Dienst ExoSmtpRelay registriert"
 }
 
+# Abnahme 0.2.66-beta (Alex): Nach einer ersten Deinstallation ohne -RemoveData war der Dienst weg,
+# ein Prozess hielt aber noch venv\...\servicemanager.pyd ("Access denied" beim Loeschen). Deshalb
+# IMMER - auch ohne registrierten Dienst - jeden Prozess beenden, der Dateien aus dem
+# Installationsordner geladen hat. Kriterium sind die geladenen Module, nicht der Pfad der exe:
+# venv\Scripts\python.exe startet den eigentlichen Interpreter aus der Python-Installation.
+function Get-RelayProzesse([string]$Ordner) {
+    @(Get-Process | Where-Object {
+        if ($_.Id -eq $PID) { return $false }
+        $p = $_
+        try {
+            if ($p.Path -and (Test-RelayUnter $p.Path $Ordner)) { return $true }
+            foreach ($m in @($p.Modules)) { if (Test-RelayUnter $m.FileName $Ordner) { return $true } }
+        } catch { }
+        return $false
+    })
+}
+Write-Step "Prozesse aus $InstallDir"
+$prozesse = Get-RelayProzesse $InstallDir
+if ($prozesse.Count -gt 0) {
+    foreach ($p in $prozesse) {
+        Write-Host "    beende $($p.ProcessName) (PID $($p.Id))"
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+    }
+    for ($i = 0; $i -lt 30 -and (Get-RelayProzesse $InstallDir).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+    $rest = Get-RelayProzesse $InstallDir
+    if ($rest.Count -gt 0) { Write-Warn "noch aktiv: $(($rest | ForEach-Object { "$($_.ProcessName) ($($_.Id))" }) -join ', ')" }
+    else { Write-Ok "$($prozesse.Count) Prozess(e) beendet" }
+} else {
+    Write-Ok "keine"
+}
+
 Write-Step "Startmenue-Eintrag"
 Remove-Item -Path (Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "EXO SMTP Relay.url") -ErrorAction SilentlyContinue
+Write-Step "Eintrag unter Apps"
+Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay" -Recurse -ErrorAction SilentlyContinue
 Write-Ok "entfernt"
 
 Write-Step "Firewall-Regeln"
@@ -109,7 +152,7 @@ if ($RemoveData) {
         Write-Host ""
         Write-Host "    WARNUNG: $InstallDir ist nicht vollstaendig geloescht - etwas darin ist noch in Benutzung." -ForegroundColor Yellow
         if ($rest.Count -gt 0) { Write-Host "    Noch vorhanden u. a.: $($rest -join ', ')" -ForegroundColor Yellow }
-        Write-Host "    Dienst, Startmenue-Eintrag und Firewall-Regeln sind entfernt." -ForegroundColor Yellow
+        Write-Host "    Dienst, Startmenue-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt." -ForegroundColor Yellow
         Write-Host "    Fenster und Programme schliessen, die dort Dateien offen haben, dann loeschen mit:" -ForegroundColor Yellow
         Write-Host "      Remove-Item -Recurse -Force '$InstallDir'" -ForegroundColor Yellow
         exit 3

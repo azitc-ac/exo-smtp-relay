@@ -32,6 +32,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/runtime_state.py", "prozessweiter Laufzeitzustand"),
     ("app/login_drossel.py", "Backoff nach Fehlversuchen"),
     ("app/acme_client.py", "ACME-v2-Client (Let's Encrypt für das TLS-Zertifikat)"),
+    ("app/tls_stand.py", "welches TLS-Zertifikat die Oberfläche bedient, Neustart nötig?"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),
     ("app/webui/static/style.css", "Stylesheet"),
     ("app/webui/static/dark-mode.css", "Dunkelmodus"),

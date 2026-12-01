@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+import zert_hilfe  # noqa: E402
 
 
 @pytest.fixture
@@ -34,7 +35,7 @@ def server_ctx(monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")
     ctx = main._build_tls_context()
     assert ctx is not None
     return ctx

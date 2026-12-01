@@ -1141,12 +1141,38 @@ try {
     Write-Step "Startmenue-Eintrag"
     $startmenue = [Environment]::GetFolderPath("CommonPrograms")
     $verknuepfung = Join-Path $startmenue "EXO SMTP Relay.url"
-    # Rechnername statt localhost: das selbstsignierte TLS-Zertifikat des Dienstes traegt FQDN und kurzen
-    # Rechnernamen als SAN (tls_cert.rechnernamen), nie "localhost" - der Link zeigt auf den FQDN.
-    try { $rechnername = [System.Net.Dns]::GetHostEntry($env:COMPUTERNAME).HostName } catch { $rechnername = "" }
-    if (-not $rechnername) { $rechnername = "localhost" }
-    Set-Content -Path $verknuepfung -Encoding ASCII -Value @("[InternetShortcut]", "URL=https://${rechnername}:$WebPort/")
-    Write-Ok "$verknuepfung"
+    # Neu: http://localhost - ohne Zertifikat laeuft die Oberflaeche ueber HTTP (seit 0.2.67 kein
+    # selbstsigniertes mehr). Vorhanden: NICHT anfassen - der Dienst fuehrt den Link bei jedem Start
+    # nach (startmenue.ziel_url: mit Zertifikat https://<Name im Zertifikat>), und er startet hier vorher.
+    if (-not (Test-Path $verknuepfung)) {
+        Set-Content -Path $verknuepfung -Encoding ASCII -Value @("[InternetShortcut]", "URL=http://localhost:$WebPort/")
+    }
+    $weburl = "http://localhost:$WebPort/"
+    $zeile = Get-Content $verknuepfung -ErrorAction SilentlyContinue | Where-Object { $_ -like "URL=*" } | Select-Object -First 1
+    if ($zeile) { $weburl = $zeile.Substring(4) }
+    Write-Ok "$verknuepfung -> $weburl"
+
+    # -- Eintrag unter "Einstellungen -> Apps" / "Programme und Features" ----------------------
+    # Windows listet, was unter ...\CurrentVersion\Uninstall steht. Gegenstueck: uninstall.ps1
+    # entfernt ihn; DisplayVersion fuehrt der Dienst bei jedem Start nach (apps_eintrag.py) - ein
+    # Update ueber die Oberflaeche laeuft nicht ueber dieses Skript.
+    Write-Step "Eintrag unter Apps"
+    $appsSchluessel = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay"
+    $deinstSkript = Join-Path $InstallDir "windows\uninstall.ps1"
+    New-Item -Path $appsSchluessel -Force | Out-Null
+    $appsWerte = @{
+        DisplayName     = "EXO SMTP Relay"
+        DisplayVersion  = (Get-Content (Join-Path $InstallDir "VERSION") -Raw).Trim()
+        Publisher       = "Alexander Zarenko - IT Consulting"
+        InstallLocation = $InstallDir
+        URLInfoAbout    = "https://github.com/azitc-ac/exo-smtp-relay"
+        # -Command statt -File: Nach dem Skript wartet das Fenster auf Enter - sonst schloesse es
+        # sich, bevor man das Ergebnis lesen kann. `exit` im Skript beendet nur das Skript.
+        UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -Command `"& '$deinstSkript' -AusApps; Read-Host 'Fertig - Enter schliesst das Fenster'`""
+    }
+    foreach ($n in $appsWerte.Keys) { New-ItemProperty -Path $appsSchluessel -Name $n -Value $appsWerte[$n] -PropertyType String -Force | Out-Null }
+    foreach ($n in @("NoModify", "NoRepair")) { New-ItemProperty -Path $appsSchluessel -Name $n -Value 1 -PropertyType DWord -Force | Out-Null }
+    Write-Ok "$appsSchluessel"
 
     # Offene Ruecknahme des Updaters (data\update\ruecknahme_offen.json) gehoert zum Stand VOR
     # diesem Lauf - der Dienst-Wrapper holte sie beim Start nach und spielte damit eine aeltere
@@ -1212,6 +1238,6 @@ if ($kennwortStand -eq "eigenes") {
 
 Write-Host ""
 if ($istUpgrade) { $fertig = "Aktualisiert" } else { $fertig = "Fertig" }
-Write-Host "${fertig}. Weboberflaeche: https://${rechnername}:$WebPort  ($kennwortHinweis; Startmenue: EXO SMTP Relay)" -ForegroundColor Green
+Write-Host "${fertig}. Weboberflaeche: $weburl  ($kennwortHinweis; Startmenue: EXO SMTP Relay)" -ForegroundColor Green
 Write-Host "Protokoll: $InstallDir\data\logs\app.log"
 Write-Host "Entfernen: .\uninstall.ps1"

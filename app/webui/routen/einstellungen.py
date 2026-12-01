@@ -164,13 +164,34 @@ async def api_auth_cert_public(user: str = Depends(_require_admin)):
 
 # ── TLS-Zertifikat des Listeners ─────────────────────────────────────────────
 
-@router.post("/api/tls/selbstsigniert")
-async def api_tls_selbstsigniert(request: Request, user: str = Depends(_require_admin)):
-    daten = await request.json()
-    hostname = (daten.get("hostname") or settings_store.get("PUBLIC_HOSTNAME") or "").strip()
-    info = tls_cert.selbstsigniert_erzeugen(hostname)
-    log.info("TLS-Zertifikat durch %s neu erzeugt (%s) — SMTP sofort, Weboberfläche nach Neustart", user, hostname)
-    return JSONResponse({"ok": True, "neustart_webui": True, **info})
+@router.get("/api/tls/stand")
+async def api_tls_stand(user: str = Depends(_require_admin)):
+    """Liegt ein neueres Zertifikat bereit, als die Oberfläche bedient? Wohin geht es danach?
+    (tls_stand, gespiegelt vom Gateway; die Seite fragt es beim Laden und nach jeder Ausstellung.)"""
+    import startmenue
+    import tls_stand
+    return JSONResponse({"ok": True, **tls_stand.stand(), "ziel": startmenue.ziel_url()})
+
+
+@router.post("/api/tls/neustart")
+async def api_tls_neustart(user: str = Depends(_require_admin)):
+    """Den Dienst neu starten, damit die Oberfläche das neue Zertifikat ausliefert.
+
+    Der Prozess beendet sich (Code 3) kurz nach der Antwort; neu starten ihn der Dienst-Wrapper
+    (Windows), systemd (Restart=on-failure) oder Docker (restart: unless-stopped). Von Hand
+    gestartet gibt es niemanden, der das tut — dann nur der Hinweis."""
+    import aktualisierung
+    import startmenue
+    art = aktualisierung.betriebsart()
+    if art == "manuell":
+        return JSONResponse({"ok": False, "error": "Der Dienst wurde von Hand gestartet — bitte selbst "
+                             "beenden und neu starten."}, status_code=409)
+    ziel = startmenue.ziel_url()
+    log.warning("Neustart durch %s angefordert (neues TLS-Zertifikat) — danach %s", user, ziel)
+    import os
+    import threading
+    threading.Timer(1.0, os._exit, (3,)).start()
+    return JSONResponse({"ok": True, "ziel": ziel})
 
 
 @router.post("/api/tls/import")

@@ -375,6 +375,18 @@ def einspielen(angefordert_von: str) -> dict:
     return {"ok": True, "version": version}
 
 
+def quittiert() -> str:
+    """Zeit des zuletzt bestätigten Abschluss-Dialogs (Gateway: _updClear löscht den Status).
+    Solange ein erfolgreicher Vorgang nicht bestätigt ist, zeigt die Seite den Dialog auch nach
+    einem Neuladen oder einem Wechsel der Adresse (Neustart mit neuem Zertifikat)."""
+    return str(update_tausch.json_lesen(_bereich() / "quittiert.json").get("zeit") or "")
+
+
+def quittieren(zeit: str) -> None:
+    _bereich().mkdir(parents=True, exist_ok=True)
+    update_tausch.json_schreiben(_bereich() / "quittiert.json", {"zeit": str(zeit or "")[:40]})
+
+
 def zustand() -> dict:
     """Alles für die Seite /aktualisierung."""
     import settings_store
@@ -388,6 +400,6 @@ def zustand() -> dict:
             "paket": update_paket.paket_name("<neu>", paket_art(art)) if art != "docker" else "",
             "schluessel": bool(update_paket.RELEASE_SCHLUESSEL),
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
-            "stand": stand(), "status": status(),
+            "stand": stand(), "status": status(), "quittiert": quittiert(),
             "docker": {"image": f"{IMAGE}:{kanal}", "befehl": DOCKER_BEFEHL},
             "zeit": time.time()}

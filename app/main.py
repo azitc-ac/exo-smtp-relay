@@ -11,6 +11,7 @@ import signal
 import ssl
 import sys
 import threading
+import time
 from pathlib import Path
 
 import uvicorn
@@ -174,7 +175,7 @@ class _LenientController(Controller):
     """Controller, der ein geändertes TLS-Zertifikat ohne Neustart übernimmt.
 
     ⚠️ Bis v0.2.36 baute `_run_smtp` den TLS-Kontext EINMAL beim Start. Ein neues
-    Zertifikat (PFX-Import, selbstsigniert neu, Let's Encrypt samt automatischer
+    Zertifikat (PFX-Import, Let's Encrypt samt automatischer
     Erneuerung, Wiederherstellung aus dem Backup) lag danach auf der Platte, der
     Listener bot aber bis zum nächsten Neustart das alte an — bei einer
     Erneuerung nachts im Zeitplaner also das ablaufende.
@@ -255,8 +256,8 @@ def _build_tls_context() -> ssl.SSLContext | None:
     #
     # Nur HIER, auf der Geräteseite. Der Weg zu Exchange (smarthost.py) und die
     # Weboberfläche bleiben bei den strengen Vorgaben.
-    # kRSA setzt ein RSA-Zertifikat voraus (selbstsigniert: immer RSA; bei einem
-    # importierten EC-Zertifikat gehen nur die ECDHE-Suites).
+    # kRSA setzt ein RSA-Zertifikat voraus (bei einem EC-Zertifikat gehen nur die
+    # ECDHE-Suites).
     ctx.set_ciphers(GERAETE_CIPHERS)
     import warnings
     with warnings.catch_warnings():
@@ -276,6 +277,12 @@ def _run_webui() -> None:
     if cert.exists() and key.exists():
         ssl_kwargs = {"ssl_certfile": str(cert), "ssl_keyfile": str(key)}
         log.info("Web-UI mit TLS (https://%s:%d)", config.WEBUI_BIND, config.WEBUI_PORT)
+    else:
+        log.info("Web-UI ohne TLS (http://%s:%d) — noch kein Zertifikat", config.WEBUI_BIND, config.WEBUI_PORT)
+    # Welches Zertifikat diese Laufzeit bedient — Grundlage für „Neustart nötig“ nach jeder
+    # Ausstellung (tls_stand, gespiegelt vom Gateway).
+    import tls_stand
+    tls_stand.merken_beim_start(bool(ssl_kwargs))
 
     class _OhneRauschen(logging.Filter):
         _still = ("/health", "/api/whoami", "/static/", "/favicon")
@@ -284,9 +291,65 @@ def _run_webui() -> None:
             return not any(p in satz.getMessage() for p in self._still)
 
     logging.getLogger("uvicorn.access").addFilter(_OhneRauschen())
+    if ssl_kwargs:
+        # Den TLS-Kontext festhalten, um ein ERNEUERTES Zertifikat ohne Neustart nachzuladen
+        # (_webui_tls_nachladen). Gilt nur, solange die Oberfläche schon über HTTPS läuft; der
+        # Wechsel HTTP → HTTPS braucht den Neustart (Band „Neustart nötig“).
+        def _fabrik(_cfg, standard):
+            global _webui_ssl, _webui_namen
+            import tls_cert
+            _webui_ssl = standard()
+            _webui_namen = set(tls_cert.info().get("hostnames") or [])
+            return _webui_ssl
+        ssl_kwargs["ssl_context_factory"] = _fabrik
+        threading.Thread(target=_webui_tls_wache, name="webui-tls", daemon=True).start()
     uvicorn.run(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
                 log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
                 access_log=True, **ssl_kwargs)
+
+
+_webui_ssl: ssl.SSLContext | None = None
+_webui_namen: set[str] = set()
+
+
+def _webui_tls_nachladen() -> bool:
+    """Liegt ein anderes Zertifikat auf der Platte, als die Oberfläche bedient, wird es in den
+    laufenden TLS-Kontext geladen — neue Verbindungen bekommen es, bestehende behalten ihres.
+
+    Bis 0.2.66 lieferte die Oberfläche nach einer automatischen Erneuerung (Zeitplaner) das ALTE
+    Zertifikat weiter aus, bis zum nächsten Neustart — schlimmstenfalls bis über dessen Ablauf.
+    Passen Zertifikat und Schlüssel gerade nicht zusammen (zwischen den beiden Schreibvorgängen),
+    bleibt das bisherige, und der nächste Durchlauf versucht es erneut. True = nachgeladen.
+
+    NUR bei denselben Namen (Erneuerung). Fehlt im neuen Zertifikat ein Name des bisherigen, würde
+    der Browser unter seiner Adresse plötzlich abgewiesen — genau der stille Wechsel, der die
+    Aktualisierungsseite hängen ließ. Dann bleibt es beim angekündigten Neustart (Band)."""
+    global _webui_namen
+    import tls_stand
+    if _webui_ssl is None or not tls_stand.stand().get("neustart_noetig"):
+        return False
+    import tls_cert
+    neu = set(tls_cert.info().get("hostnames") or [])
+    if not _webui_namen <= neu:
+        return False
+    try:
+        _webui_ssl.load_cert_chain(certfile=config.SMTP_TLS_CERT, keyfile=config.SMTP_TLS_KEY)
+    except (OSError, ssl.SSLError) as exc:
+        log.warning("Weboberfläche: neues TLS-Zertifikat noch nicht ladbar (%s) — bisheriges bleibt", exc)
+        return False
+    tls_stand.merken_beim_start(True)
+    _webui_namen = neu
+    log.info("Weboberfläche: erneuertes TLS-Zertifikat ohne Neustart übernommen")
+    return True
+
+
+def _webui_tls_wache() -> None:
+    while True:
+        time.sleep(30)
+        try:
+            _webui_tls_nachladen()
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("Weboberfläche: TLS-Nachladen fehlgeschlagen: %s", exc)
 
 
 _beenden: asyncio.Event | None = None
@@ -377,16 +440,23 @@ def main() -> None:
     mail_audit.init_db()
     mail_audit.prune_old_events(int(settings_store.get("LOG_RETENTION_DAYS") or 90))
 
-    import startmenue                                          # nur Windows; fuehrt den Link nach (z. B. nach einer Neuinstallation)
-    startmenue.aktualisieren(settings_store.get("PUBLIC_HOSTNAME") or "")
-
     import tls_cert
     try:
-        st = tls_cert.sicherstellen(settings_store.get("PUBLIC_HOSTNAME") or "")
-        log.info("TLS-Zertifikat: %s (gültig bis %s)", ", ".join(st.get("hostnames") or []),
-                 st.get("not_after", "?"))
+        tls_cert.altlast_entfernen()
+        st = tls_cert.info()
+        if st.get("vorhanden"):
+            log.info("TLS-Zertifikat: %s (gültig bis %s)", ", ".join(st.get("hostnames") or []),
+                     st.get("not_after", "?"))
+        else:
+            log.info("Kein TLS-Zertifikat — Oberfläche über HTTP, SMTP ohne STARTTLS "
+                     "(Let's Encrypt oder PFX-Import unter Einstellungen → TLS)")
     except Exception as exc:                                  # noqa: BLE001
-        log.error("TLS-Zertifikat konnte nicht bereitgestellt werden: %s", exc)
+        log.error("TLS-Zertifikat nicht lesbar: %s", exc)
+
+    import startmenue                                          # nur Windows; NACH dem Zertifikat: der Link folgt ihm
+    startmenue.aktualisieren()
+    import apps_eintrag                                        # nur Windows; Version nach einem Update
+    apps_eintrag.version_nachfuehren()
 
     import relay_hosts
     relay_hosts.aufraeumen()

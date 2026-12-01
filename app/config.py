@@ -36,9 +36,8 @@ SMTP_BIND = _optional("SMTP_BIND", "0.0.0.0")
 WEBUI_PORT = int(_optional("WEBUI_PORT", "8080"))
 WEBUI_BIND = _optional("WEBUI_BIND", "0.0.0.0")
 
-# TLS-Zertifikat des Listeners. Fehlt es, erzeugt `tls_cert.sicherstellen()`
-# beim Start ein selbstsigniertes — Geräte im eigenen Netz prüfen den
-# Aussteller ohnehin nicht, und ohne Zertifikat gäbe es gar kein STARTTLS.
+# TLS-Zertifikat des Dienstes (Let's Encrypt oder PFX-Import, nie selbstsigniert). Fehlt es,
+# läuft die Oberfläche über HTTP und SMTP ohne STARTTLS (tls_cert-Docstring).
 SMTP_TLS_CERT = _optional("SMTP_TLS_CERT", str(Path(DATA_DIR) / "certs" / "cert.pem"))
 SMTP_TLS_KEY = _optional("SMTP_TLS_KEY", str(Path(DATA_DIR) / "certs" / "key.pem"))
 

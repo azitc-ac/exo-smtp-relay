@@ -20,7 +20,7 @@ ABWEICHUNGEN VOM GATEWAY (alle begründet):
   Schlüsseltausch (siehe `main._build_tls_context`) — mit einem EC-Zertifikat
   bekämen sie keinen Handshake.
 * **Übernahme über `tls_cert._schreiben`** statt `shutil.copy2`: derselbe Weg
-  wie PFX-Import und selbstsigniertes Zertifikat, mit `secure_io` für die
+  wie der PFX-Import, mit `secure_io` für die
   Rechte. Der Listener lädt das Zertifikat danach von selbst
   (`main._LenientController.tls_auffrischen`), der Rückweg zu Exchange bei
   jedem Versand — kein Neustart.

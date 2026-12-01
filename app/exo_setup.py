@@ -10,7 +10,7 @@ WARUM IP ODER ZERTIFIKAT
 Ein Inbound-Connector erkennt den Absender entweder am TLS-Zertifikat
 (`TlsSenderCertificateName`) oder an der Quelladresse (`SenderIPAddresses`).
 Exchange Online akzeptiert für die Zertifikatsvariante nur Zertifikate einer
-öffentlichen CA — ein selbstsigniertes reicht dort NICHT. Wer keines hat, nimmt
+öffentlichen CA. Wer keines hat, nimmt
 die Adressvariante; die braucht eine feste öffentliche IP. Beides ist in der
 Oberfläche wählbar, und das Skript bekommt genau eines von beiden.
 """
@@ -132,8 +132,8 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
         return {"ok": False, "output": grund}
     ips = [i.strip() for i in (sender_ips or []) if i.strip()]
     # Zertifikatsvariante nur mit einem Zertifikat einer CA (Quelle im Modulkopf
-    # von tls_cert.py: Microsoft verlangt ein CA-signiertes). Mit dem
-    # selbstsignierten entstünde ein Connector, der das Relay nicht erkennt.
+    # von tls_cert.py: Microsoft verlangt ein CA-signiertes). Ohne entstünde ein
+    # Connector, der das Relay nicht erkennt.
     # Hier und nicht in den Routen: Assistent und Einstellungen rufen beide hierher.
     # Ein Zertifikat von Let's Encrypt ist CA-signiert und zählt (seit 0.2.38) —
     # eines aus dessen Testumgebung nicht (`tls_cert.info`, Modulkopf).
@@ -141,7 +141,6 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
     tls = tls_cert.info()
     if not ips and not tls.get("ca_signiert"):
         art = ("stammt aus der Testumgebung von Let's Encrypt (Staging)" if tls.get("staging")
-               else "ist selbstsigniert" if tls.get("selbstsigniert")
                else "fehlt oder ist nicht lesbar")
         return {"ok": False, "output": (
             f"Das TLS-Zertifikat {art}. Exchange Online erkennt das Relay "

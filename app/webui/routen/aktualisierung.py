@@ -29,6 +29,8 @@ async def aktualisierung_page(request: Request, user: str = Depends(_require_adm
                  "s": settings_store.public_view(), "z": aktualisierung.zustand(),
                  "kanaele": aktualisierung.KANAELE,
                  "intervalle": aktualisierung.INTERVALLE_H,
+                 # Wohin nach einem Neustart (mit neuem Zertifikat ändert sich die Adresse).
+                 "ziel": __import__("startmenue").ziel_url(),
                  "protokoll": str(log_manager.LOG_DIR / log_manager._LOG_FILENAME)})
 
 
@@ -49,3 +51,11 @@ async def api_aktualisierung_einspielen(user: str = Depends(_require_admin)):
     if not r.get("ok"):
         log.warning("Aktualisierung durch %s nicht angefordert: %s", user, r.get("error"))
     return JSONResponse(r, status_code=200 if r.get("ok") else 409)
+
+
+@router.post("/api/aktualisierung/quittieren")
+async def api_aktualisierung_quittieren(request: Request, user: str = Depends(_require_admin)):
+    """Abschluss-Dialog gelesen („Später“ oder „Neu laden“) — danach erscheint er nicht wieder."""
+    daten = await request.json()
+    await asyncio.to_thread(aktualisierung.quittieren, daten.get("zeit") or "")
+    return JSONResponse({"ok": True})

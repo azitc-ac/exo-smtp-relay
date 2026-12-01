@@ -1,9 +1,10 @@
-"""TLS-Zertifikat des Listeners — selbstsigniert erzeugen oder aus PFX übernehmen.
+"""TLS-Zertifikat des Dienstes — aus PFX übernehmen oder von Let's Encrypt; nie selbstsigniert.
 
-Ohne Zertifikat gäbe es kein STARTTLS, und dann liefe JEDE Einlieferung im
-Klartext. Deshalb erzeugt `sicherstellen()` beim ersten Start ein
-selbstsigniertes Zertifikat auf den konfigurierten Hostnamen. Für Geräte im
-eigenen Netz genügt das: Ein Drucker prüft den Aussteller nicht.
+Ohne Zertifikat läuft die Oberfläche über HTTP und der SMTP-Listener ohne STARTTLS
+(`main._run_webui`, `main._build_tls_context`). Seit 0.2.67 erzeugt das Relay KEIN
+selbstsigniertes mehr (Muster des Gateways); ein vorhandenes entfernt `altlast_entfernen()`
+beim Start, und der PFX-Import nimmt keins an. Mit einem Zertifikat einer CA wechselt die
+Oberfläche nach einem Neustart auf HTTPS (`tls_stand`, Aufgabe „Neustart nötig“).
 
 Für den Rückweg zu Exchange reicht ein selbstsigniertes Zertifikat NICHT, wenn
 der Inbound-Connector den Dienst am Zertifikat erkennt (`TlsSenderCertificateName`):
@@ -11,7 +12,7 @@ Microsoft verlangt dafür „a valid certification authority-signed (CA-signed)
 certificate“, dessen Subject oder SAN eine akzeptierte Domäne des Tenants
 enthält (MS Learn: „Set up connectors to route mail …“, Prerequisites, Punkt 2;
 „How to set up a multifunction device or application …“, TLS certificate-based
-connector). Mit selbstsigniertem Zertifikat bleibt die Adressvariante
+connector). Ohne ein solches Zertifikat bleibt die Adressvariante
 (`SenderIPAddresses`, feste öffentliche IP); `exo_setup.connector_einrichten`
 lässt die Zertifikatsvariante dann nicht zu.
 Wer ein Zertifikat einer CA hat, importiert es als PFX — oder holt eines von
@@ -20,9 +21,10 @@ Zertifikat aus der TESTUMGEBUNG von Let's Encrypt („(STAGING)“ im Aussteller
 stammt von einer nicht vertrauenswürdigen CA und zählt hier NICHT als
 CA-signiert (`info()["ca_signiert"]`).
 
-EIN SCHREIBWEG: Selbstsigniert, PFX, Let's Encrypt — alle schreiben über
+EIN SCHREIBWEG: PFX, Let's Encrypt — alle schreiben über
 `_schreiben`. Der Listener lädt ein geändertes Paar bei der nächsten
-Verbindung von selbst (`main._LenientController.tls_auffrischen`).
+Verbindung von selbst (`main._LenientController.tls_auffrischen`); die Oberfläche erst nach
+einem Neustart (`tls_stand`).
 
 Alles mit `cryptography`, ohne `openssl`-Binary — das gibt es unter Windows
 nicht verlässlich.
@@ -31,8 +33,6 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
-import re
-import socket
 from pathlib import Path
 
 import config
@@ -87,77 +87,6 @@ def _schreiben(cert_pem: bytes, key_pem: bytes) -> None:
     secure_io.write_secret_bytes(key_pfad, key_pem)
 
 
-VORGABE_NAME = "exo-smtp-relay.local"
-_NAME_RE = re.compile(r"^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*$")
-
-
-def rechnernamen() -> list[str]:
-    """FQDN und kurzer Name DIESES Rechners — die Namen, auf die der
-    Startmenü-Link (install.ps1: GetHostEntry(COMPUTERNAME).HostName,
-    startmenue._zielname: gethostname) zeigt. Im Container leer: Dort ist der
-    Rechnername eine zufällige Container-ID, erreicht wird der Wirt."""
-    import aktualisierung
-    if aktualisierung.betriebsart() == "docker":
-        return []
-    namen: list[str] = []
-    for n in (socket.getfqdn(), socket.gethostname()):
-        n = (n or "").strip().lower().rstrip(".")
-        if (n and _NAME_RE.match(n) and n not in namen
-                and not n.startswith(("localhost", "ip6-"))):
-            namen.append(n)
-    return namen
-
-
-CN_MAX = 64                        # RFC 5280, ub-common-name; SAN-Namen dürfen länger sein
-
-
-def cn_waehlen(namen: list[str]) -> str:
-    """Erster Name, der als CN taugt (≤ 64 Zeichen). CI 0.2.46: Der FQDN des Windows-Runners
-    war 65 Zeichen lang, das Zertifikat scheiterte („Attribute's length must be >= 1 and <=
-    64“), die Oberfläche lief OHNE TLS. Die Clients prüfen ohnehin den SAN, der alle Namen
-    trägt; der CN ist nur Anzeige."""
-    for n in namen:
-        if 0 < len(n) <= CN_MAX:
-            return n
-    return VORGABE_NAME
-
-
-def selbstsigniert_erzeugen(hostname: str, tage: int = 3650) -> dict:
-    """Selbstsigniert auf `hostname` (CN), dazu FQDN und kurzer Name des
-    Rechners als SAN — damit passt es zum Startmenü-Link, auch solange kein
-    Hostname eingetragen ist (Labtest 0.2.42: Link auf den FQDN, Zertifikat
-    nur auf exo-smtp-relay.local)."""
-    from cryptography import x509
-    from cryptography.hazmat.primitives import hashes, serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
-    from cryptography.x509.oid import NameOID
-
-    hostname = (hostname or "").strip().lower()
-    namen = [hostname] if hostname else []
-    namen += [n for n in rechnernamen() if n not in namen]
-    if not namen:
-        namen = [VORGABE_NAME]
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn_waehlen(namen))])
-    jetzt = _dt.datetime.now(_dt.timezone.utc)
-    cert = (x509.CertificateBuilder()
-            .subject_name(name).issuer_name(name)
-            .public_key(key.public_key())
-            .serial_number(x509.random_serial_number())
-            .not_valid_before(jetzt - _dt.timedelta(minutes=5))
-            .not_valid_after(jetzt + _dt.timedelta(days=tage))
-            .add_extension(x509.SubjectAlternativeName([x509.DNSName(n) for n in namen]),
-                           critical=False)
-            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-            .sign(key, hashes.SHA256()))
-    _schreiben(cert.public_bytes(serialization.Encoding.PEM),
-               key.private_bytes(serialization.Encoding.PEM,
-                                 serialization.PrivateFormat.PKCS8,
-                                 serialization.NoEncryption()))
-    log.info("Selbstsigniertes TLS-Zertifikat für %s erzeugt (%d Tage)", ", ".join(namen), tage)
-    return info()
-
-
 def install_pfx(pfx_bytes: bytes, password: str, expected_host: str = "",
                 allow_mismatch: bool = False) -> dict:
     """PFX entpacken, gegen den Hostnamen prüfen, als cert.pem/key.pem ablegen."""
@@ -170,6 +99,9 @@ def install_pfx(pfx_bytes: bytes, password: str, expected_host: str = "",
         raise ValueError(f"PFX nicht lesbar (falsches Passwort?): {exc}") from exc
     if key is None or cert is None:
         raise ValueError("PFX enthält kein Zertifikat mit privatem Schlüssel.")
+    if cert.issuer == cert.subject:
+        raise ValueError("Das Zertifikat ist selbstsigniert. Das Relay nimmt nur Zertifikate einer CA "
+                         "(auch einer internen CA) oder von Let's Encrypt.")
     namen = cert_hostnames(cert)
     warnung = ""
     if expected_host and not host_matches(expected_host, namen):
@@ -212,9 +144,24 @@ def info() -> dict:
         return {"vorhanden": True, "fehler": str(exc)}
 
 
-def sicherstellen(hostname: str) -> dict:
-    """Beim Start: ohne Zertifikat ein selbstsigniertes anlegen."""
+def altlast_entfernen() -> bool:
+    """Beim Start: ein selbstsigniertes Zertifikat (bis 0.2.66 beim ersten Start erzeugt) entfernen.
+
+    Seit 0.2.67 gibt es keine selbstsignierten Zertifikate mehr (Entscheidung Alex 01.12.2026,
+    Muster des Gateways): Ohne Zertifikat läuft die Oberfläche über HTTP und SMTP ohne STARTTLS,
+    mit einem Zertifikat einer CA (Let's Encrypt, PFX-Import) über HTTPS. Ein selbstsigniertes
+    brachte Warnseiten, und sein stiller Wechsel gegen Let's Encrypt beim nächsten Neustart ließ
+    die Aktualisierungsseite drei Minuten an „Failed to fetch“ hängen (Abnahme 0.2.66-beta).
+    True, wenn eines entfernt wurde."""
     st = info()
-    if st.get("vorhanden") and not st.get("fehler"):
-        return st
-    return selbstsigniert_erzeugen(hostname)
+    if not (st.get("vorhanden") and st.get("selbstsigniert")):
+        return False
+    for pfad in (Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)):
+        try:
+            pfad.unlink()
+        except FileNotFoundError:
+            pass
+    log.warning("Selbstsigniertes TLS-Zertifikat (%s) entfernt — Oberfläche ohne TLS, SMTP ohne "
+                "STARTTLS, bis ein Zertifikat einer CA vorliegt (Let's Encrypt oder PFX-Import)",
+                ", ".join(st.get("hostnames") or []))
+    return True

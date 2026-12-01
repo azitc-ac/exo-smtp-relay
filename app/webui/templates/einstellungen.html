@@ -175,7 +175,7 @@
     Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
     erkennt den Dienst entweder am <strong>TLS-Zertifikat</strong> (nur mit einem
     Zertifikat einer öffentlichen CA, z. B. <a href="#letsencrypt">Let's Encrypt</a>) oder an der <strong>öffentlichen IP</strong>
-    (feste Adresse nötig — mit selbstsigniertem Zertifikat der einzige Weg).
+    (feste Adresse nötig — ohne Zertifikat einer CA der einzige Weg).
   </p>
   <div class="settings-row">
     <label for="conn-ips">Öffentliche IP(s)</label>
@@ -193,16 +193,17 @@
 
 <!-- ── TLS ───────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="tls">
-  <h2 style="margin-top:0">TLS-Zertifikat des Listeners</h2>
+  <h2 style="margin-top:0">TLS-Zertifikat</h2>
+  <p class="hint" style="margin-top:0">Gilt für SMTP (STARTTLS) und die Weboberfläche (HTTPS). Nur Zertifikate einer CA —
+    Let's Encrypt oder PFX-Import, auch von einer internen CA; selbstsignierte nimmt das Relay nicht an.</p>
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
-      <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} ·
-      {% if tls.selbstsigniert %}selbstsigniert{% else %}Aussteller: {{ tls.aussteller }}{% endif %}
+      <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller }}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
-    {% else %}<span data-state="err">Kein Zertifikat — der Listener bietet kein STARTTLS an.</span>{% endif %}
+    {% else %}<span data-state="err" id="tls-ohne">Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
+      Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
   </div>
   <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" onclick="tlsSelbst(this)">Selbstsigniert neu erzeugen</button>
     <label class="btn secondary" style="cursor:pointer">PFX importieren
       <input type="file" id="tls-pfx" accept=".pfx,.p12" style="display:none" onchange="tlsImport(this)"></label>
     <input type="password" id="tls-pfx-pw" placeholder="PFX-Passwort" style="width:160px" autocomplete="off">
@@ -328,14 +329,6 @@ async function authImport(input) {
   showAlert(box, 'success', 'Importiert — Thumbprint <code>' + esc(d.thumbprint) + '</code>.');
   setTimeout(function () { location.reload(); }, 1500);
 }
-async function tlsSelbst(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/tls/selbstsigniert', { hostname: wert('PUBLIC_HOSTNAME') });
-  btn.disabled = false;
-  const box = document.getElementById('tls-result');
-  if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
-  showAlert(box, 'success', 'Erzeugt für <code>' + esc((r.hostnames || []).join(', ')) + '</code> — SMTP sofort, Weboberfläche nach Neustart des Dienstes.');
-}
 async function tlsImport(input) {
   if (!input.files.length) return;
   const box = document.getElementById('tls-result');
@@ -347,7 +340,8 @@ async function tlsImport(input) {
   if (!d) return;
   showAlert(box, d.warnung ? 'warn' : 'success',
     'Importiert: <code>' + esc((d.hostnames || []).join(', ')) + '</code>, gültig bis ' + esc((d.not_after || '').slice(0, 10))
-    + (d.warnung ? '<br>' + esc(d.warnung) : '') + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes.');
+    + (d.warnung ? '<br>' + esc(d.warnung) : '') + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
+  setTimeout(function () { location.reload(); }, 2500);   // das Band „Neustart nötig“ kommt vom Server
 }
 async function connectorEinrichten(btn) {
   const alt = btn.textContent;

@@ -143,6 +143,28 @@ def _update_verfuegbar() -> str | None:
 templates.env.globals["update_verfuegbar"] = _update_verfuegbar
 
 
+def _tls_neustart() -> dict | None:
+    """Liegt ein anderes Zertifikat auf der Platte, als die Oberfläche ausliefert? Dann das Band
+    „Neustart nötig“ — mit dem Ziel danach (startmenue.ziel_url) und, von Hand gestartet, ohne Knopf.
+    Muster des Gateways (tls_stand, Aufgabe tls-neustart). Ohne Band blieb das neue Zertifikat bis
+    zum nächsten Update-Neustart liegen und wechselte dann unangekündigt (Abnahme 0.2.66-beta)."""
+    try:
+        import aktualisierung
+        import startmenue
+        import tls_stand
+        st = tls_stand.stand()
+        if not st.get("neustart_noetig"):
+            return None
+        art = aktualisierung.betriebsart()
+        return {"namen": ", ".join((st.get("datei") or {}).get("namen") or []),
+                "ziel": startmenue.ziel_url(), "knopf": art != "manuell"}
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
+templates.env.globals["tls_neustart"] = _tls_neustart
+
+
 def _gateway_name() -> str:
     return settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay"
 

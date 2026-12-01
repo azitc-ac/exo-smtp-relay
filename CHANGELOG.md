@@ -1,5 +1,45 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.67-beta — 2026-12-01 — Kein selbstsigniertes Zertifikat mehr, Hostname mit DNS-Prüfung, Update-Dialog wie im Gateway
+
+- **Neu: Eintrag unter „Einstellungen → Apps“ (Windows).** Das Relay lässt sich wie jedes Programm
+  deinstallieren. Dabei fragt es, ob auch die Daten gelöscht werden sollen; das Fenster bleibt bis
+  Enter offen. Die angezeigte Version folgt auch Updates über die Oberfläche. Der Eintrag entsteht
+  bei der nächsten Installation oder dem nächsten Aufruf von `install.ps1`.
+- **Neu: Hostname wird beim Eintragen geprüft (Einrichtung, Schritt 2).** Der Name muss im
+  internen DNS auf diesen Server zeigen — Geräte und Browser erreichen das Relay darüber. Fehlt
+  der Eintrag, zeigt er auf eine andere Adresse oder nur per hosts-Datei auf 127.0.0.1, nennt der
+  Schritt den nötigen Eintrag und bietet „DNS erneut prüfen“; erledigt ist er erst danach, und erst
+  dann folgt Let's Encrypt. Im öffentlichen DNS braucht ihn niemand (außer für HTTP-01).
+- **Neu: Band „Neustart nötig“ nach einem neuen Zertifikat.** Die Oberfläche übernimmt ein neues
+  Zertifikat erst nach einem Neustart. Das Band nennt die neue Adresse und startet per Knopf neu;
+  der Browser wechselt danach selbst dorthin, sobald er sie erreicht (neu anmelden). Erreicht er
+  sie nicht, sagt die Seite das, statt auf eine tote Adresse zu springen.
+- **Geändert: Kein selbstsigniertes Zertifikat mehr.** Ohne Zertifikat läuft die Oberfläche über
+  HTTP (`http://localhost:8443`) und SMTP ohne STARTTLS; mit einem Zertifikat von Let's Encrypt
+  oder als PFX-Import über HTTPS. Selbstsignierte Zertifikate brachten Warnseiten und wechselten
+  beim nächsten Update-Neustart unangekündigt gegen das neue. **Zu tun bei einer bestehenden
+  Installation mit selbstsigniertem Zertifikat:** Es wird beim ersten Start entfernt — die
+  Oberfläche ist danach unter `http://` erreichbar (der Startmenü-Link folgt), Lesezeichen mit
+  `https://` gehen nicht mehr, und Geräte liefern ohne STARTTLS ein, bis ein Zertifikat da ist.
+  Ein PFX mit selbstsigniertem Zertifikat wird abgewiesen; Zertifikate einer internen CA gehen.
+- **Geändert: Startmenü-Link folgt dem Zertifikat.** Ohne Zertifikat `http://localhost:<Port>`,
+  mit Zertifikat `https://<Hostname im Zertifikat>:<Port>` — nie mehr ein Name, den das Zertifikat
+  nicht trägt (bisher der Rechnername, mit Zertifikatswarnung).
+- **Geändert: Aktualisieren wie im Gateway.** Während des Einspielens zeigt ein Kasten die
+  vergangene Zeit und jeden Schritt; ist der Dienst nicht erreichbar, steht der Fehler des Browsers
+  sofort darin. Am Ende ein Dialog mit Fazit, aufklappbarem Protokoll, „Kopieren“, „Später“ und
+  „Neu laden“; er erscheint auch nach einem Neuladen der Seite, bis du ihn bestätigst. Ändert der
+  Neustart die Adresse, findet die Seite den Dienst dort.
+- **Behoben: Aktualisierungsseite hing nach einem Zertifikatswechsel.** Lag ein neues Zertifikat
+  bereit, wurde es erst beim Update-Neustart aktiv; die offene Seite bekam danach drei Minuten
+  „Failed to fetch“, obwohl das Update nach Sekunden fertig war.
+- **Behoben: Erneuertes Zertifikat in der Oberfläche erst nach einem Neustart.** Nach einer
+  automatischen Erneuerung lieferte die Oberfläche das alte Zertifikat bis zum nächsten Neustart
+  aus. Jetzt übernimmt sie ein erneuertes (gleiche Namen) von selbst.
+- **Behoben: Stand-Tabelle unter Aktualisierung.** Beschriftung und Wert standen nicht auf einer
+  Höhe, „Installationsart“ rutschte unter die Beschriftung.
+
 ## 0.2.66-beta — 2026-12-01 — Entra-Anmeldung vereinfacht, Deinstallation aus dem Installationsordner
 
 - **Geändert: Entra-Anmeldung im Assistenten vereinfacht.** In Schritt 3 klickst du nur noch

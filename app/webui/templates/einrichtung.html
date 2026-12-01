@@ -55,19 +55,19 @@
 </div>
 
 <!-- ── 2 Hostname ────────────────────────────────────────────────────────── -->
-<div class="wizard-step {% if e.hostname %}done{% endif %}" id="step-2">
+<div class="wizard-step {% if e.hostname and e.dns.ok %}done{% endif %}" id="step-2">
   <div class="step-header">
     <span class="step-badge">2</span><span class="step-title">Hostname</span>
-    {% if e.hostname %}<span class="step-status done">{{ e.hostname }}</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
+    {% if e.hostname and e.dns.ok %}<span class="step-status done">{{ e.hostname }}</span>{% elif e.hostname %}<span class="step-status pending">DNS-Eintrag fehlt</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
   </div>
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">
-      Der Name, unter dem Exchange Online diesen Dienst kennt — er steht im
-      TLS-Zertifikat und im Inbound-Connector (z. B. <code>relay.firma.de</code>). Die Verbindung
-      zu Exchange baut das Relay selbst auf; einen Eintrag im öffentlichen DNS verlangt Microsoft dafür nicht.
-      Nur Let's Encrypt über HTTP-01 braucht ihn von aussen erreichbar, DNS-01 nicht. Ein selbstsigniertes
-      Zertifikat wird automatisch darauf ausgestellt; <strong>empfohlen</strong> ist ein
-      Zertifikat von Let's Encrypt — gleich hier unten.
+      Der Name des Relays (z. B. <code>relay.firma.de</code>): Er steht im TLS-Zertifikat und im
+      Inbound-Connector, und unter ihm erreichen Geräte und dein Browser das Relay.
+      <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers —
+      der Name wird beim Speichern geprüft. Im öffentlichen DNS braucht ihn niemand (die Verbindung zu
+      Exchange baut das Relay selbst auf); nur Let's Encrypt über HTTP-01 muss ihn von aussen erreichen,
+      DNS-01 nicht. Danach das Zertifikat von Let's Encrypt — gleich hier unten.
     </p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
@@ -75,12 +75,16 @@
     </div>
     <div class="actions">
       <button class="btn {{ 'secondary' if e.hostname else 'primary' }}" id="hostname-btn" data-wache="hostname" onclick="hostnameSpeichern()">Speichern</button>
+      {% if e.hostname %}<button class="btn secondary" id="dns-btn" onclick="dnsPruefen(this)">DNS erneut prüfen</button>{% endif %}
     </div>
+    <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
     {% if e.tls.vorhanden %}
-    <p class="hint" style="margin-top:8px">TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · {% if e.tls.selbstsigniert %}selbstsigniert{% else %}{{ e.tls.aussteller }}{% endif %} · bis {{ e.tls.not_after[:10] }}</p>
+    <p class="hint" style="margin-top:8px">TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · {{ e.tls.aussteller }} · bis {{ e.tls.not_after[:10] }}</p>
+    {% else %}
+    <p class="hint" style="margin-top:8px" id="tls-ohne">Noch kein TLS-Zertifikat: Geräte liefern ohne STARTTLS (im Klartext) ein, die Weboberfläche läuft über HTTP.</p>
     {% endif %}
 
-    {% if e.hostname %}
+    {% if e.hostname and e.dns.ok %}
     {#- Let's Encrypt als empfohlener Weg, im Assistenten erledigt — dieselbe Vorlage wie
         Einstellungen → TLS (0.2.60-beta). Die IP-Variante (Schritt 4) bleibt Alternative. -#}
     {% set le_ok = e.tls.lets_encrypt and not e.tls.staging %}
@@ -103,7 +107,7 @@
       </details>
       <p class="hint" style="margin:8px 0 0" id="le-alternative"><strong>Alternative:</strong> ohne
         öffentliches Zertifikat erkennt Exchange das Relay an seiner <strong>festen öffentlichen IP</strong>
-        (Schritt 4) — dann genügt das selbstsignierte Zertifikat. Alles weitere zu Zertifikaten
+        (Schritt 4). Ohne Zertifikat bleibt SMTP dann ohne STARTTLS. Alles weitere zu Zertifikaten
         (PFX-Import) unter <a href="/einstellungen#tls">Einstellungen → TLS</a>.</p>
     </div>
     {% endif %}
@@ -181,8 +185,8 @@
       Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
       erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen; braucht ein Zertifikat
       einer öffentlichen CA, z. B. <a href="#le-block">Let's Encrypt aus Schritt 2</a>) oder — als
-      Alternative — <strong>an der öffentlichen IP</strong> (feste Adresse nötig; mit
-      selbstsigniertem Zertifikat der einzige Weg).
+      Alternative — <strong>an der öffentlichen IP</strong> (feste Adresse nötig; ohne
+      Zertifikat einer CA der einzige Weg).
       Läuft per PowerShell mit dem Modul ExchangeOnlineManagement ({{ e.pwsh }}).
     </p>
     {% if not e.azure_app_created %}
@@ -430,10 +434,28 @@ async function passwortSetzen(btn) {
   showMsg('pw-result', r.ok ? 'gesetzt' : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
+function dnsZeigen(dns) {
+  const box = document.getElementById('dns-status');
+  box.className = 'alert ' + (dns.ok ? 'success' : 'warn');
+  box.textContent = dns.hinweis || '';
+  box.style.display = 'block';
+}
 async function hostnameSpeichern() {
   const r = await postJSON('/api/setup/hostname', { hostname: document.getElementById('hostname').value });
-  wacheFertig('hostname-btn', r.ok, r.ok ? (r.tls_neu ? 'gespeichert — Zertifikat neu ausgestellt (SMTP sofort, Weboberfläche nach Neustart)' : undefined) : (r.error || 'nicht gespeichert'));
-  if (r.ok) setTimeout(function () { location.reload(); }, 1200);
+  wacheFertig('hostname-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  if (!r.ok) return;
+  dnsZeigen(r.dns);
+  // Erst mit aufgelöstem Namen geht es weiter: dann neu laden (Schritt erledigt, Let's Encrypt
+  // darunter). Sonst bleibt der Hinweis stehen — bis zum DNS-Eintrag und „DNS erneut prüfen“.
+  if (r.dns.ok) setTimeout(function () { location.reload(); }, 1500);
+}
+async function dnsPruefen(btn) {
+  btn.disabled = true;
+  const r = await postJSON('/api/setup/dns-pruefen', {});
+  btn.disabled = false;
+  if (!r.ok) { showAlert(document.getElementById('dns-status'), 'error', esc(r.error || 'Fehler')); return; }
+  dnsZeigen(r.dns);
+  if (r.dns.ok && !document.getElementById('step-2').classList.contains('done')) setTimeout(function () { location.reload(); }, 1500);
 }
 window.addEventListener('message', function (ev) {
   if (ev.origin !== window.location.origin || !ev.data) return;

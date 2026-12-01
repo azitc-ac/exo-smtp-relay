@@ -28,9 +28,9 @@ Erwartet: alle drei Pakete `OK`. Unter Windows:
 
 | Plattform | Weg | Weboberfläche |
 |---|---|---|
-| Windows-Dienst | ZIP entpacken, `windows\install.ps1 -Unattended` als Administrator | `https://<host>:8443` |
-| systemd | Schritte im Kopf von `linux/exo-smtp-relay.service` | `https://<host>:8080` |
-| Docker | `docker-compose.yml` mit `image: ghcr.io/azitc-ac/exo-smtp-relay:<kanal>`, `docker compose up -d` | `https://<host>:8443` |
+| Windows-Dienst | ZIP entpacken, `windows\install.ps1 -Unattended` als Administrator | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
+| systemd | Schritte im Kopf von `linux/exo-smtp-relay.service` | `http://<host>:8080`, mit Zertifikat `https://<Hostname>:8080` |
+| Docker | `docker-compose.yml` mit `image: ghcr.io/azitc-ac/exo-smtp-relay:<kanal>`, `docker compose up -d` | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
 
 **Windows** — auf einem frischen Windows Server ohne Python:
 ```powershell
@@ -328,11 +328,17 @@ Je Plattform: Version, Kanal, Anzahl der Prüfungen, Abweichungen mit Log-Zeile.
 Fehler auf frischen Systemen immer nachstellen, bevor ein Fix als bestätigt gilt:
 **ohne** den Fix rot, **mit** dem Fix grün.
 
-## 7 Selbstsigniertes Zertifikat
+## 7 Ohne Zertifikat, dann mit Zertifikat (seit 0.2.67)
 
-Frisch ausgestellt (nicht bei einer bestehenden Installation) trägt es unter
-Windows und systemd den Rechnernamen als SAN, damit der Startmenü-Link passt; im
-Container nur `exo-smtp-relay.local`:
+Frisch installiert gibt es KEIN Zertifikat: Oberfläche über HTTP, SMTP ohne STARTTLS, Startmenü-Link
+`http://localhost:<Port>/`. Ein selbstsigniertes aus älteren Fassungen entfernt der erste Start
+(Protokoll: „Selbstsigniertes TLS-Zertifikat … entfernt“).
 ```bash
-echo | openssl s_client -connect <host>:<port> 2>/dev/null | openssl x509 -noout -ext subjectAltName
+curl -s http://<host>:<port>/health            # antwortet
+echo | openssl s_client -starttls smtp -connect <host>:25 2>&1 | head -3   # kein STARTTLS
 ```
+Hostname eintragen (Schritt 2): ohne internen DNS-Eintrag „DNS-Eintrag fehlt“, mit Eintrag auf den
+Server erledigt. Zertifikat ausstellen → Band „Neustart nötig“ auf jeder Seite → „Jetzt neu starten“
+→ der Browser wechselt von selbst auf `https://<Hostname>:<Port>/` (neu anmelden), der
+Startmenü-Link zeigt dorthin. Gegenprobe: Erreicht der Browser den Namen nicht (Eintrag nur auf dem
+Server), bleibt die Seite stehen und nennt den Grund.

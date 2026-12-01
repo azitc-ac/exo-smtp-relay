@@ -31,8 +31,20 @@ jobs:
         run: |
           pip install --require-hashes --only-binary :all: -r app/requirements.lock
           pip install -r tests/requirements.txt
+      # Browser-Tests (Playwright, echtes Chromium). Bis 0.2.67 fehlte Playwright hier — die Tests
+      # der Aktualisierungsseite und der Layoutbreite wurden in JEDEM Lauf übersprungen, ohne dass
+      # es auffiel (Abnahme 0.2.66-beta). Nur für die Tests, nicht im Abbild.
+      - name: Browser für die Oberflächentests
+        run: |
+          pip install playwright==1.65.2
+          python -m playwright install --with-deps chromium-headless-shell
       - name: Tests
-        run: pytest tests/ -v
+        run: pytest tests/ -v -rs | tee pytest.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Browser-Tests liefen wirklich (nicht übersprungen)
+        run: |
+          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
+            echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
+          fi
 
       # Standardwerkzeuge wie im Gateway (seit v1.11.6). Fassungen gepinnt wie
       # alles andere. pip-audit prüft GENAU den Baum, der installiert wird
@@ -114,8 +126,20 @@ jobs:
         run: |
           pip install --require-hashes --only-binary :all: -r app/requirements.lock
           pip install -r tests/requirements.txt
+      # Browser-Tests (Playwright, echtes Chromium). Bis 0.2.67 fehlte Playwright hier — die Tests
+      # der Aktualisierungsseite und der Layoutbreite wurden in JEDEM Lauf übersprungen, ohne dass
+      # es auffiel (Abnahme 0.2.66-beta). Nur für die Tests, nicht im Abbild.
+      - name: Browser für die Oberflächentests
+        run: |
+          pip install playwright==1.65.2
+          python -m playwright install --with-deps chromium-headless-shell
       - name: Tests
-        run: pytest tests/ -v
+        run: pytest tests/ -v -rs | tee pytest.log; test ${PIPESTATUS[0]} -eq 0
+      - name: Browser-Tests liefen wirklich (nicht übersprungen)
+        run: |
+          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
+            echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
+          fi
       - name: PowerShell 5.1 parst die Skripte
         shell: powershell
         run: |

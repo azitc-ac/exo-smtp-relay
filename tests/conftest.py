@@ -72,3 +72,19 @@ def _windows_wege_aus(monkeypatch):
     das prüfen, schalten es gezielt ein (test_aktualisierung._windows)."""
     import update_tausch
     monkeypatch.setattr(update_tausch, "WINDOWS", False)
+
+
+import dns_pruefung  # noqa: E402
+
+# Die echte Prüfung — Tests der DNS-Prüfung holen sie sich zurück (test_tls_ohne_selbstsigniert).
+DNS_ECHT = dns_pruefung.pruefen
+
+
+@pytest.fixture(autouse=True)
+def _dns_ok(monkeypatch):
+    """Schritt 2 gilt nur mit aufgelöstem Hostnamen als erledigt (dns_pruefung). Die Testnamen
+    (relay.firma.de …) gibt es in keinem DNS; ohne diese Vorgabe hinge jeder Seitentest am Netz des
+    Testrechners. Tests der Prüfung selbst setzen DNS_ECHT wieder ein."""
+    monkeypatch.setattr(dns_pruefung, "pruefen", lambda name, **kw: {
+        "ok": bool(name), "name": name or "", "adressen": ["192.0.2.10"], "eigene": ["192.0.2.10"],
+        "hinweis": f"{name} löst auf diesen Server auf (192.0.2.10)." if name else ""})

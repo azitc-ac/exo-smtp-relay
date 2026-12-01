@@ -1,11 +1,18 @@
 """Startmenü-Eintrag der Weboberfläche (nur Windows).
 
-`install.ps1` legt „EXO SMTP Relay.url" an. Das selbstsignierte TLS-Zertifikat des Dienstes trägt
-den eingetragenen Hostnamen sowie FQDN und kurzen Rechnernamen (`tls_cert.rechnernamen`), nie
-„localhost" — der Link soll deshalb auf den Hostnamen zeigen, den der Betreiber im
-Assistenten (oder unter Einstellungen) setzt, SOFERN dieser auf dem Server selbst auflöst.
-Der Hostname ist der Name, unter dem Exchange den Dienst von aussen erreicht; hier muss er nicht
-auflösbar sein (Split-DNS, NAT). Dann zeigt der Link auf den Rechnernamen, zuletzt auf localhost.
+`install.ps1` legt „EXO SMTP Relay.url" an, der Dienst führt ihn bei JEDEM Start nach — passend
+zu dem, was die Oberfläche in dieser Laufzeit ausliefert (main: erst das Zertifikat, dann der Link):
+
+  * ohne Zertifikat (HTTP):  http://localhost:<Port>/ — keine Warnseite, der Link wird auf dem
+    Server selbst geöffnet.
+  * mit Zertifikat (HTTPS):  https://<Name im Zertifikat>:<Port>/ — der öffentliche Hostname, wenn
+    das Zertifikat ihn abdeckt, sonst der erste Name darin. Ein anderer Name (Rechnername,
+    localhost) gäbe eine Zertifikatswarnung; deshalb NIE ein Rückfall auf ihn.
+
+Bis 0.2.66 fiel der Link auf den Rechnernamen zurück, wenn der Hostname auf dem Server nicht
+auflöste. Das passte nur zum selbstsignierten Zertifikat, das den Rechnernamen trug — mit Let's
+Encrypt öffnete der Link eine Warnseite (Abnahme 0.2.66-beta). Ob der Name auflöst, prüft jetzt der
+Einrichtungsschritt 2 (`dns_pruefung`), nicht dieser Link.
 Der Dienst läuft als SYSTEM und darf die Datei im gemeinsamen Startmenü ändern. Fehlt sie (kein
 Windows-Installer), passiert nichts.
 """
@@ -13,7 +20,6 @@ from __future__ import annotations
 
 import logging
 import os
-import socket
 import sys
 from pathlib import Path
 
@@ -27,31 +33,34 @@ def _pfad() -> Path:
     return Path(basis) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "EXO SMTP Relay.url"
 
 
-def _loest_auf(name: str) -> bool:
-    try:
-        socket.getaddrinfo(name, None)
-        return True
-    except OSError:
-        return False
+def ziel_url() -> str:
+    """Die Adresse, unter der die Oberfläche in DIESER Laufzeit ohne Warnseite erreichbar ist."""
+    import settings_store
+    import tls_cert
+    st = tls_cert.info()
+    if not st.get("vorhanden") or st.get("fehler"):
+        return f"http://localhost{'' if config.WEBUI_PORT == 80 else f':{config.WEBUI_PORT}'}/"
+    port = "" if config.WEBUI_PORT == 443 else f":{config.WEBUI_PORT}"
+    namen = [n for n in (st.get("hostnames") or []) if not n.startswith("*.")]
+    import re
+    kandidaten = [settings_store.get("PUBLIC_HOSTNAME") or ""]
+    kandidaten += re.split(r"[,\s;]+", settings_store.get("LE_DOMAIN") or "")
+    for kandidat in kandidaten:
+        kandidat = kandidat.strip().strip(".").lower()
+        if kandidat and not kandidat.startswith("*.") and tls_cert.host_matches(kandidat, st.get("hostnames") or []):
+            return f"https://{kandidat}{port}/"
+    # Nur Wildcards im Zertifikat: kein Name, der ohne Warnung passt — dann der öffentliche Name.
+    return f"https://{namen[0] if namen else (settings_store.get('PUBLIC_HOSTNAME') or 'localhost')}{port}/"
 
 
-def _zielname(hostname: str) -> str:
-    for kandidat in (hostname, socket.gethostname()):
-        if kandidat and _loest_auf(kandidat):
-            return kandidat
-    return "localhost"
-
-
-def aktualisieren(hostname: str) -> bool:
-    """Zeigt den Startmenü-Link auf https://<Name>:<Port>/. True, wenn geändert."""
-    hostname = (hostname or "").strip()
-    if sys.platform != "win32" or not hostname:
+def aktualisieren() -> bool:
+    """Zeigt den Startmenü-Link auf `ziel_url()`. True, wenn geändert."""
+    if sys.platform != "win32":
         return False
     pfad = _pfad()
     if not pfad.exists():
         return False
-    port = "" if config.WEBUI_PORT == 443 else f":{config.WEBUI_PORT}"
-    ziel = f"https://{_zielname(hostname)}{port}/"
+    ziel = ziel_url()
     try:
         neu = f"[InternetShortcut]\r\nURL={ziel}\r\n".encode("ascii")   # Bytes: keine Zeilenenden-Umsetzung
         if pfad.read_bytes() == neu:

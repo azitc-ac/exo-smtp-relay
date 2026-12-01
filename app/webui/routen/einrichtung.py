@@ -3,7 +3,7 @@
 Sechs Schritte, jeder mit sichtbarem Zustand:
 
   1. Passwort setzen
-  2. Hostname (TLS-Zertifikat wird selbstsigniert darauf ausgestellt)
+  2. Hostname: DNS-Prüfung (interner Eintrag auf diesen Server), Zertifikat von Let's Encrypt
   3. Entra-Login → App-Registrierung, Zustimmung, Rolle, Zertifikat-Upload,
      Tenant, Smarthost — alles automatisch (`setup_wizard.run_post_auth_setup`)
   4. Inbound-Connector in Exchange Online (PowerShell)
@@ -24,6 +24,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 import auth_cert
 import config
+import dns_pruefung
 import exo_mailboxes
 import exo_setup
 import pkce as pkce_mod
@@ -58,6 +59,7 @@ def zustand() -> dict:
     return {
         "password_ok": not _password_change_required(),
         "hostname": s.get("PUBLIC_HOSTNAME") or "",
+        "dns": dns_pruefung.pruefen(s.get("PUBLIC_HOSTNAME") or ""),
         "tls": tls,
         "bootstrap_client_id": s.get("BOOTSTRAP_CLIENT_ID") or "",
         "bootstrap_redirect_uris": s.get("BOOTSTRAP_REDIRECT_URIS") or [],
@@ -113,26 +115,30 @@ async def api_setup_hostname(request: Request, user: str = Depends(_require_admi
         return JSONResponse({"ok": False, "error": "Bitte einen Hostnamen wie relay.firma.de angeben."},
                             status_code=400)
     settings_store.update({"PUBLIC_HOSTNAME": hostname})
-    # Ein selbstsigniertes Zertifikat gehört auf diesen Namen — ein importiertes
-    # bleibt unangetastet, das hat der Betreiber bewusst gewählt.
-    st = tls_cert.info()
-    neu = False
-    if not st.get("vorhanden") or st.get("selbstsigniert") or st.get("fehler"):
-        if hostname not in (st.get("hostnames") or []):
-            tls_cert.selbstsigniert_erzeugen(hostname)
-            neu = True
-    log.info("Hostname durch %s auf %s gesetzt%s", user, hostname,
-             " — TLS-Zertifikat neu ausgestellt (SMTP sofort, Weboberfläche nach Neustart)" if neu else "")
-    return JSONResponse({"ok": True, "tls_neu": neu, "tls": tls_cert.info()})
+    # Sofort prüfen, ob der Name im eigenen Netz auf diesen Server auflöst (Alex, Abnahme
+    # 0.2.66-beta): erst der DNS-Eintrag, dann das Zertifikat.
+    dns = await asyncio.to_thread(dns_pruefung.pruefen, hostname, frisch=True)
+    log.info("Hostname durch %s auf %s gesetzt — DNS: %s", user, hostname, dns["hinweis"])
+    return JSONResponse({"ok": True, "dns": dns, "tls": tls_cert.info()})
+
+
+@router.post("/api/setup/dns-pruefen")
+async def api_setup_dns_pruefen(user: str = Depends(_require_admin)):
+    hostname = (settings_store.get("PUBLIC_HOSTNAME") or "").strip()
+    if not hostname:
+        return JSONResponse({"ok": False, "error": "Erst einen Hostnamen eintragen."}, status_code=400)
+    return JSONResponse({"ok": True, "dns": await asyncio.to_thread(dns_pruefung.pruefen, hostname, frisch=True)})
 
 
 # ── Schritt 3: Entra-Login ───────────────────────────────────────────────────
 
 def _herkunft_uri(request: Request) -> str:
-    """Die Rückadresse unter der Adresse, über die der Browser die Oberfläche GERADE aufruft.
-    Die Oberfläche läuft nur über HTTPS (main._run_webui)."""
+    """Die Rückadresse unter der Adresse, über die der Browser die Oberfläche GERADE aufruft —
+    mit dem Schema dieser Laufzeit: ohne Zertifikat HTTP (main._run_webui, seit 0.2.67). Entra
+    nimmt HTTP nur für localhost; eine HTTP-Herkunft trägt patch_bootstrap_redirect_uri nicht ein."""
     host = (request.headers.get("host") or request.url.netloc or "").strip()
-    return f"https://{host}/auth/callback" if host else ""
+    schema = "https" if request.url.scheme == "https" else "http"
+    return f"{schema}://{host}/auth/callback" if host else ""
 
 
 def _setup_redirect_uri(zweck: str, herkunft: str = "") -> str:

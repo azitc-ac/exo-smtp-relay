@@ -115,3 +115,17 @@ def test_install_ps1_weist_lauf_aus_der_installation_ab():
     assert code.find("if ($NurDatenRechte) {") < waechter < code.find("Backup-RelayFassung -Ziel $InstallDir"), \
         "Abweisung muss nach -NurDatenRechte und vor der Sicherung stehen"
     assert "laeuft aus der Installation selbst" in code[waechter:waechter + 400]
+
+
+def test_prozesse_werden_auch_ohne_registrierten_dienst_beendet():
+    """Abnahme 0.2.66-beta: Dienst schon entfernt, ein Python-Prozess hielt servicemanager.pyd →
+    „Access denied“. Der Prozess-Schritt steht deshalb AUSSERHALB von `if ($dienst)` und VOR dem
+    Löschen; Kriterium sind die geladenen Module (venv-python startet den Basis-Interpreter)."""
+    from pathlib import Path
+    ps = (Path(__file__).resolve().parent.parent / "windows" / "uninstall.ps1").read_text(encoding="utf-8-sig")
+    schritt = ps.index('Write-Step "Prozesse aus $InstallDir"')
+    dienst_ende = ps.index('Write-Ok "Kein Dienst ExoSmtpRelay registriert"')
+    assert dienst_ende < schritt < ps.index('Write-Step "Loesche $InstallDir"') if 'Write-Step "Loesche $InstallDir"' in ps \
+        else dienst_ende < schritt
+    funktion = ps.split("function Get-RelayProzesse", 1)[1].split("\n}\n", 1)[0]
+    assert "$p.Modules" in funktion and "$PID" in funktion

@@ -67,8 +67,9 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
   - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → TLS, siehe
     [Let's Encrypt](#lets-encrypt-http-01-und-dns-01): HTTP-01 mit certbot, Linux/Docker; DNS-01
     über die DNS-API von IONOS mit automatischer Erneuerung oder von Hand, auch unter Windows)
-    bzw. als PFX importiert — **oder** IP-basiert mit selbstsigniertem
-    (feste Adresse nötig). Ein neues Zertifikat nutzt der Listener ohne Neustart.
+    bzw. als PFX importiert — **oder** IP-basiert (feste Adresse nötig). Ein neues Zertifikat nutzt
+    der Listener ohne Neustart; ohne Zertifikat gibt es kein STARTTLS (selbstsignierte Zertifikate
+    gibt es seit 0.2.67 nicht mehr).
   - Braucht ausgehenden **Port 25** (blockiert in vielen Netzen)
   - Dreier: `app/scripts/setup_relay_connector.ps1` richtet den Connector automatisch ein
 
@@ -154,8 +155,9 @@ git clone https://github.com/azitc-ac/exo-smtp-relay.git && cd exo-smtp-relay
 docker compose up -d --build
 ```
 
-Die Weboberfläche erreichst du unter `https://<host>:8443` (selbstsigniert;
-im Container lauscht sie auf 8080, `docker-compose.yml` bildet sie auf 8443 ab),
+Die Weboberfläche erreichst du unter `http://<host>:8443` — bis ein Zertifikat da ist über HTTP,
+danach unter `https://<Hostname>:8443` (im Container lauscht sie auf 8080, `docker-compose.yml`
+bildet sie auf 8443 ab),
 Anmeldung `admin` / `admin`. Mit diesem Auslieferungs-Kennwort ist nur Schritt 1
 der Einrichtung erreichbar, bis du ein eigenes gesetzt hast. Port 25 ist im
 Container freigegeben; das Abbild enthält PowerShell 7 und das
@@ -182,7 +184,7 @@ Das Skript:
 - Kopiert die Anwendung nach `C:\ProgramData\exo-smtp-relay`
 - Legt eine Python venv an und installiert die Abhängigkeiten **nur mit Prüfsummen** (`pip --require-hashes --only-binary :all:` aus `requirements.lock`; keine pip-Selbstaktualisierung aus dem Netz)
 - Registriert den Dienst **ExoSmtpRelay** mit Autostart
-- Legt einen Startmenü-Eintrag **EXO SMTP Relay** an, der die Weboberfläche öffnet (`https://<Rechnername>:8443`; anderer Port: `.\windows\install.ps1 -WebPort <Port>`, der Installer warnt, wenn er belegt ist). Ein erneuter Aufruf (Upgrade) ohne `-WebPort` behält den bisherigen Port; eigene Einträge in der Dienst-Umgebung (Registry, z. B. `WEBUI_PASSWORD`) bleiben erhalten
+- Legt einen Startmenü-Eintrag **EXO SMTP Relay** an, der die Weboberfläche öffnet (`http://localhost:8443`, mit Zertifikat `https://<Hostname>:8443` — der Dienst führt ihn bei jedem Start nach; anderer Port: `.\windows\install.ps1 -WebPort <Port>`, der Installer warnt, wenn er belegt ist). Ein erneuter Aufruf (Upgrade) ohne `-WebPort` behält den bisherigen Port; eigene Einträge in der Dienst-Umgebung (Registry, z. B. `WEBUI_PASSWORD`) bleiben erhalten
 - Öffnet die Firewall für Port 25 (eingehend von Geräten) und den Web-Port, in allen Netzwerkprofilen
 - Bietet die Installation des PowerShell-Moduls **ExchangeOnlineManagement** an (optional, aber für den Einrichtungsassistenten nötig): Fassung 3.10.1 als nupkg von der fest eingetragenen PowerShell-Gallery-Adresse, geprüft auf SHA256 und die Microsoft-Signatur jeder Skriptdatei — kein `Install-Module`
 
@@ -232,7 +234,7 @@ Sieh dir `linux/exo-smtp-relay.service` an — die Unit erklärt die Schritte im
 Kopf, ausgehend vom Linux-Archiv eines Releases. Für die Postfachabfrage
 installierst du `pwsh` getrennt.
 
-Die Weboberfläche erreichst du unter `https://<host>:8080` (selbstsigniert) —
+Die Weboberfläche erreichst du unter `http://<host>:8080` (mit Zertifikat `https://<Hostname>:8080`) —
 das ist die Vorgabe von `WEBUI_PORT`. Docker und der Windows-Installer zeigen
 8443, weil sie den Port anders abbilden bzw. setzen; der Dienst ist derselbe.
 Einen anderen Port setzt du mit einem Drop-in
@@ -255,8 +257,9 @@ Nach der Anmeldung führt dich die Startseite zum **Einrichtungsassistenten**
 sichtbarem Zustand:
 
 1. **Adminzugang sichern** — dein eigenes Passwort.
-2. **Hostname** — der Name, unter dem Exchange deinen Dienst kennt. Das
-   TLS-Zertifikat wird selbstsigniert darauf ausgestellt.
+2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
+   eintragen, der Assistent prüft das. Danach das Zertifikat von Let's Encrypt; nach einem
+   angekündigten Neustart läuft die Oberfläche unter `https://<Hostname>`.
 3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Im
    Hintergrund legt der Dienst die App-Registrierung an (nur
    `Exchange.ManageAsApp`, kein Geheimnis), erteilt die Zustimmung, weist die

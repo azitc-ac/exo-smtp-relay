@@ -21,7 +21,6 @@ REGISTER = {
     "app/smtp_acl.py":       {"status": "offen", "grund": "Phase 1 Schritt 3: im Zweifel verweigern, leere Liste = niemand (Alex 29.11.)", "bis": "2026-12-31", "wer": "Relay-Session"},
     "compose:mta":           {"status": "offen", "grund": "Phase 1 Schritt 4: Postfix-Dienst mit Spool, nur Docker-Variante", "bis": "2026-12-31", "wer": "Relay-Session"},
     # ── offen: ungeklärt, nicht geprüft ──
-    "app/tls_stand.py":      {"status": "offen", "grund": "prüfen: lädt das Relay ein neues Zertifikat ohne Neustart (README sagt ja, ungeprüft)?", "bis": "2026-12-31", "wer": "Relay-Session"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "prüfen: blockiert die Relay-Ausstellung den POST (Mobilbrowser-Abriss wie Gateway v1.13.17)?", "bis": "2026-12-31", "wer": "Relay-Session"},
     # ── offen: Phase 2 (bis 31.03.2027, Koordinator) ──
     "app/smtp_cert.py":      {"status": "offen", "grund": "Phase 2: eigenes Listener-Zertifikat", "bis": "2027-03-31", "wer": "Relay-Session"},

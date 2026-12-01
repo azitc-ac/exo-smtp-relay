@@ -153,6 +153,59 @@
     {% endif %}
     {% endif %}
 
+    {% set _tls_neu = tls_neustart() if active != 'login' else none %}
+    {% if _tls_neu %}
+    <div id="tls-neustart-banner"
+         style="background:#fffbeb;border-bottom:2px solid #fcd34d;padding:9px 16px;
+                font-size:13px;color:#92400e;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <strong>Neustart nötig</strong>
+      <span id="tls-neustart-text">Neues TLS-Zertifikat ({{ _tls_neu.namen }}) liegt bereit. Die Oberfläche nutzt es nach einem
+        Neustart des Dienstes; danach erreichst du sie unter <code>{{ _tls_neu.ziel }}</code> und meldest dich dort neu an.</span>
+      {% if _tls_neu.knopf %}
+      <button type="button" class="btn secondary btn-sm" id="tls-neustart-btn" style="margin-left:auto"
+              data-ziel="{{ _tls_neu.ziel }}" onclick="tlsNeustart(this)">Jetzt neu starten</button>
+      {% else %}
+      <span style="margin-left:auto">Von Hand gestartet: Prozess beenden und neu starten.</span>
+      {% endif %}
+    </div>
+    <script>
+    /* Neustart für das neue Zertifikat — danach WECHSELT die Adresse (HTTP → HTTPS, anderer Name).
+     * Die alte Seite kann den neuen Dienst nicht unter ihrer eigenen Adresse abfragen. Deshalb fragt
+     * sie das Ziel selbst ab (no-cors: nur „erreichbar ja/nein“, auch von http:// nach https://) und
+     * wechselt erst, wenn DIESER Browser es erreicht — sein DNS kann anders sein als das des Servers.
+     * Erreicht er es nicht, bleibt sie stehen und sagt warum, statt auf eine tote Adresse zu springen. */
+    async function tlsNeustart(btn) {
+      const text = document.getElementById('tls-neustart-text');
+      btn.disabled = true;
+      const r = await postJSON('/api/tls/neustart', {});
+      if (!r.ok) { btn.disabled = false; text.textContent = r.error || 'Neustart nicht angestoßen.'; return; }
+      const ziel = (r.ziel || btn.dataset.ziel).replace(/\/$/, '');
+      const start = Date.now(), FRIST = 90000;
+      btn.style.display = 'none';
+      async function versuch() {
+        const sek = Math.round((Date.now() - start) / 1000);
+        try {
+          await fetch(ziel + '/health?t=' + Date.now(), {mode: 'no-cors', cache: 'no-store'});
+          text.textContent = 'Dienst ist wieder da — wechsle zu ' + ziel + ' …';
+          location.href = ziel + location.pathname + location.search + location.hash;
+          return;
+        } catch (e) {
+          if (Date.now() - start > FRIST) {
+            text.innerHTML = 'Dieser Browser erreicht <code>' + esc(ziel) + '</code> nach ' + sek + ' s nicht (' + esc(String(e)) + '). '
+              + 'Löst dieser PC den Namen auf? Ein Eintrag im internen DNS auf die Adresse des Servers fehlt vermutlich. '
+              + '<a href="' + esc(ziel) + '/">' + esc(ziel) + '</a>';
+            return;
+          }
+          text.textContent = 'Dienst startet neu … seit ' + sek + ' s, danach ' + ziel;
+        }
+        setTimeout(versuch, 2000);
+      }
+      // Der alte Prozess endet ~1 s nach der Antwort: vorher nicht fragen, sonst antwortet er noch.
+      setTimeout(versuch, 4000);
+    }
+    </script>
+    {% endif %}
+
     {% if active not in ('login',) and password_change_required() %}
     <div id="passwort-banner"
          style="background:#fef2f2;border-bottom:2px solid #fca5a5;padding:9px 16px;

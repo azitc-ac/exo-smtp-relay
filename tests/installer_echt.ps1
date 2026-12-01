@@ -110,7 +110,9 @@ function Install-Lauf([string]$Baum, [string]$Name, [string[]]$Zusatz = @()) {
 
 function Get-Gesundheit {
     for ($i = 0; $i -lt 40; $i++) {
-        $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null
+        # Ohne Zertifikat HTTP (seit 0.2.67), mit Zertifikat HTTPS - beide fragen.
+        $roh = & curl.exe -s --max-time 5 "http://localhost:8443/health" 2>$null
+        if (-not $roh) { $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null }
         if ($LASTEXITCODE -eq 0 -and $roh) { try { return ($roh | ConvertFrom-Json) } catch { } }
         Start-Sleep -Seconds 3
     }
@@ -284,7 +286,8 @@ Pruefe ($null -ne $g -and $g.version -eq $version) "e4: /health auf 8443 meldet 
 if ($Gegenprobe046) {
     $r = Install-Lauf (New-StummerBaum $Gegenprobe046 "q4g") "7g-e4-2ea9192"
     Pruefe ($r.Rc -eq 0 -and $r.Text -match "Aktualisiert") "Gegenprobe e4 2ea9192: meldet 'Aktualisiert' (Exit $($r.Rc))"
-    $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null
+    $roh = & curl.exe -s --max-time 5 "http://localhost:8443/health" 2>$null
+    if (-not $roh) { $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null }
     Pruefe (-not $roh) "Gegenprobe e4 2ea9192: /health bleibt stumm"
     $r = Install-Lauf (New-Baum "q1") "7g-wiederherstellen"
     Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version) "Wiederherstellen nach e4-Gegenprobe"
@@ -659,17 +662,53 @@ $s = Start-DateiSperre $offen
 try {
     $r = Uninstall-Lauf $neuSkript $winOrt "16-rest-gesperrt"
     Pruefe ($r.Rc -eq 3) "Rest gesperrt: Exit 3"
-    Pruefe ($r.Text -match "noch in Benutzung" -and $r.Text -match "Dienst, Startmenue-Eintrag und Firewall-Regeln sind entfernt") "Rest gesperrt: verstaendliche Meldung"
+    Pruefe ($r.Text -match "noch in Benutzung" -and $r.Text -match "Dienst, Startmenue-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt") "Rest gesperrt: verstaendliche Meldung"
     Pruefe (-not $r.Err -and $r.Text -notmatch "in use|Exception") "Rest gesperrt: keine rote Ausnahme (stderr leer)"
     Pruefe ((Test-Path $offen) -and -not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Rest gesperrt: nur die offene Datei bleibt, Dienst weg"
 } finally { Stop-Sperre $s }
 $r = Install-Lauf (New-Baum "q1") "16-neu-installieren"
 Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Neu installiert fuer die Deinstallation"
+# Eintrag unter "Einstellungen -> Apps" (Abnahme 0.2.66-beta): angelegt, zeigt auf uninstall.ps1
+$apps = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay" -ErrorAction SilentlyContinue
+Pruefe ($null -ne $apps -and $apps.DisplayName -eq "EXO SMTP Relay" -and $apps.DisplayVersion -eq $version) "Apps-Eintrag: Name und Version $version"
+Pruefe ($null -ne $apps -and $apps.UninstallString -like "*$winOrt\uninstall.ps1*-AusApps*" -and (Test-Path (Join-Path $winOrt "uninstall.ps1"))) "Apps-Eintrag: UninstallString ruft das vorhandene uninstall.ps1 -AusApps"
 $r = Uninstall-Lauf (Join-Path $winOrt "uninstall.ps1") $winOrt "16-deinstallieren-aus-windows"
 Pruefe ($r.Rc -eq 0 -and $r.Text -match "gewechselt nach" -and $r.Text -match "geloescht") "Deinstallation aus ...\windows heraus: Exit 0, Ordner verlassen, geloescht"
 Pruefe (-not (Test-Path $ziel)) "Installationsordner vollstaendig entfernt"
 Pruefe (-not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Dienst entfernt"
 Pruefe (@(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - *" -ErrorAction SilentlyContinue).Count -eq 0) "Firewall-Regeln entfernt"
+Pruefe (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay")) "Apps-Eintrag entfernt"
+
+# 17 -- Prozess ueberlebt den Dienst (Abnahme 0.2.66-beta) -----------------------------------------
+# Alex: erst uninstall.ps1 ohne -RemoveData (Dienst weg), dann mit -RemoveData -> "Access to the path
+# 'servicemanager.pyd' is denied": ein Python-Prozess hielt das Modul noch geladen. Nachgestellt:
+# Dienst entfernt, ein Python aus dem venv haelt servicemanager geladen.
+function Start-Halter {
+    $py = Join-Path $ziel "venv\Scripts\python.exe"
+    $h = Start-Process -FilePath $py -ArgumentList @("-c", "import servicemanager, time; time.sleep(900)") -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 50; $i++) {
+        $da = @(Get-Process | Where-Object { try { @($_.Modules.FileName) -like "*\servicemanager*.pyd" } catch { $false } })
+        if ($da.Count -gt 0) { return $da }
+        Start-Sleep -Milliseconds 200
+    }
+    return @()
+}
+$r = Install-Lauf (New-Baum "q1") "17-neu-installieren"
+Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "17: installiert"
+Stop-Service ExoSmtpRelay -Force
+& sc.exe delete ExoSmtpRelay | Out-Null
+$halter = Start-Halter
+Pruefe ($halter.Count -gt 0) "17: Python-Prozess haelt servicemanager.pyd ohne registrierten Dienst"
+# Gegenprobe: uninstall.ps1 OHNE den Prozess-Schritt scheitert wie bei Alex.
+$ohne = Join-Path $arbeit "uninstall-ohne-prozesse.ps1"
+$text = Get-Content (Join-Path $Quelle "windows\uninstall.ps1") -Raw
+$text = [regex]::Replace($text, '(?s)Write-Step "Prozesse aus \$InstallDir".*?\r?\n\}\r?\n\r?\n', '')
+Set-Content -LiteralPath $ohne -Value $text -Encoding UTF8
+Pruefe ($text -notmatch 'Write-Step "Prozesse aus' -and $text -match 'Write-Step "Startmenue-Eintrag"') "17 Gegenprobe: Prozess-Schritt wirklich herausgenommen"
+$r = Uninstall-Lauf $ohne $arbeit "17-gegenprobe-ohne-prozesse"
+Pruefe ($r.Rc -eq 3 -and (Test-Path $ziel)) "17 Gegenprobe ohne Prozess-Schritt: Exit 3, Ordner bleibt"
+$r = Uninstall-Lauf (Join-Path $Quelle "windows\uninstall.ps1") $arbeit "17-deinstallieren"
+Pruefe ($r.Rc -eq 0 -and $r.Text -match "Prozess\(e\) beendet" -and -not (Test-Path $ziel)) "17: Prozess beendet, Ordner vollstaendig entfernt"
 
 Write-Host "`nAlle Pruefungen bestanden." -ForegroundColor Green
 # Der Actions-Wrapper beendet mit $LASTEXITCODE - das letzte curl der Gegenprobe ist absichtlich gescheitert.

@@ -8,12 +8,10 @@ from __future__ import annotations
 
 import re
 import secrets
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-import config
 import settings_store
 import sitzung
 
@@ -23,8 +21,12 @@ from webui.deps import (templates, log, _gateway_name, _check_auth, _check_passw
 router = APIRouter()
 
 
-def _cookie_secure() -> bool:
-    return Path(config.SMTP_TLS_CERT).exists()
+def _cookie_secure(request: Request) -> bool:
+    """Secure-Cookie genau dann, wenn die Seite über HTTPS kam. Bis 0.2.66 hing es an der
+    Zertifikatsdatei — die liegt nach einer Ausstellung schon da, während die Oberfläche bis zum
+    Neustart noch über HTTP läuft (tls_stand): Der Browser hätte das Cookie verworfen, und die
+    Anmeldung wäre ohne Meldung gescheitert."""
+    return request.url.scheme == "https"
 
 
 _ZIEL_RE = re.compile(r"^/(?![/\\])[^\s\\\x00-\x1f\x7f]*$")
@@ -77,7 +79,7 @@ async def auth_local(request: Request):
     antwort = JSONResponse({"ok": True, "password_change_required": _password_change_required()})
     antwort.set_cookie(sitzung.SESSION_COOKIE, sitzung.create_session_cookie(username),
                        max_age=sitzung.SESSION_TTL, httponly=True, samesite="lax",
-                       secure=_cookie_secure())
+                       secure=_cookie_secure(request))
     log.info("Anmeldung: %s von %s", username, ip)
     return antwort
 
@@ -113,5 +115,5 @@ async def api_password(request: Request, user: str = Depends(_check_auth)):
     if request.cookies.get(sitzung.SESSION_COOKIE):
         antwort.set_cookie(sitzung.SESSION_COOKIE, sitzung.create_session_cookie(user),
                            max_age=sitzung.SESSION_TTL, httponly=True, samesite="lax",
-                           secure=_cookie_secure())
+                           secure=_cookie_secure(request))
     return antwort

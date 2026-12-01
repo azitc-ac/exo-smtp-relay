@@ -1,5 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+/* Wertzeilen der Karte „Stand“: Beschriftung | Text (keine Eingabe). Die Beschriftung sitzt 6px
+   tiefer, damit sie neben Eingabefeldern fluchtet (style.css, .settings-row > label:first-child) —
+   ein reiner Text braucht denselben Versatz, sonst steht er höher (Abnahme 0.2.66-beta). Und
+   `flex: 1 1 0; min-width: 0` wie .settings-control, sonst rutscht ein langer Wert unter die
+   Beschriftung. Nur im Relay: style.css ist mit dem Gateway gespiegelt (tools/driftcheck.py). */
+.settings-row > label:first-child + .wert { padding-top: 6px; flex: 1 1 0; min-width: 0; }
+@media (max-width: 600px) { .settings-row > label:first-child + .wert { padding-top: 0; } }
+</style>
 <h1>Aktualisierung</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Neue Fassungen kommen als fertige, signierte Releases
   von GitHub. Eingespielt wird nur, was mit dem im Relay eingebauten Schlüssel signiert ist; die Daten
@@ -8,17 +17,17 @@
 <!-- ── Stand ──────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="stand">
   <h2 style="margin-top:0">Stand</h2>
-  <div class="settings-row"><label>Laufende Fassung</label><span><strong>v{{ z.aktuell }}</strong></span></div>
+  <div class="settings-row"><label>Laufende Fassung</label><span class="wert"><strong>v{{ z.aktuell }}</strong></span></div>
   <div class="settings-row"><label>Betriebsart</label>
-    <span id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd)', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span></div>
+    <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd)', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span></div>
   {% if z.betriebsart in ('windows', 'systemd') %}
   <div class="settings-row"><label>Installationsart</label>
-    <span id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Pakete von PyPI, nur mit Prüfsummen aus der Lock-Datei{% endif %}
+    <span class="wert" id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Pakete von PyPI, nur mit Prüfsummen aus der Lock-Datei{% endif %}
       <span class="hint">(geladen wird <code>{{ z.paket }}</code>{% if z.betriebsart == 'windows' %}; Wechsel: <code>windows\install.ps1</code> aus dem jeweils anderen Paket{% endif %})</span></span></div>
   {% endif %}
   <div class="settings-row"><label>Neueste im Kanal {{ z.kanal }}</label>
-    <span id="neueste">{% if z.stand.neueste %}v{{ z.stand.neueste }}{% if z.stand.url %} — <a href="{{ z.stand.url }}" target="_blank" rel="noopener">Release ansehen</a>{% endif %}{% elif z.stand.hinweis %}{{ z.stand.hinweis }}{% elif z.stand.error %}{{ z.stand.error }}{% else %}noch nicht geprüft{% endif %}</span></div>
-  <div class="settings-row"><label>Zuletzt geprüft</label><span id="geprueft">{{ z.stand.geprueft or '—' }}</span></div>
+    <span class="wert" id="neueste">{% if z.stand.neueste %}v{{ z.stand.neueste }}{% if z.stand.url %} — <a href="{{ z.stand.url }}" target="_blank" rel="noopener">Release ansehen</a>{% endif %}{% elif z.stand.hinweis %}{{ z.stand.hinweis }}{% elif z.stand.error %}{{ z.stand.error }}{% else %}noch nicht geprüft{% endif %}</span></div>
+  <div class="settings-row"><label>Zuletzt geprüft</label><span class="wert" id="geprueft">{{ z.stand.geprueft or '—' }}</span></div>
   <div class="actions">
     <button class="btn secondary" id="pruefen-btn" onclick="pruefen(this)">Jetzt prüfen</button>
   </div>
@@ -60,6 +69,13 @@
     {% endif %}
   </div>
   {% endif %}
+  <!-- Lauf-Kasten wie Gateway (_updShowRunning): Zustand mit vergangener Zeit und fortlaufendem
+       Protokoll. Ein Abbrechen-Knopf fehlt bewusst: Der Tauscher lässt sich mitten im Tausch nicht
+       anhalten — er nimmt selbst zurück, wenn die neue Fassung nicht hochkommt. -->
+  <div id="akt-lauf" hidden style="margin-top:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px;font-size:12px">
+    <strong style="color:#0369a1" id="akt-lauf-titel">Update läuft…</strong>
+    <pre id="akt-lauf-log" style="margin:8px 0 0;white-space:pre-wrap;font-size:11px;max-height:200px;overflow-y:auto;color:#374151"></pre>
+  </div>
   <div id="status" class="hint" style="margin-top:12px">
     {% if z.status.zustand and z.status.zustand != 'ruhe' %}
     Letzter Vorgang ({{ z.status.zeit }}): <strong>{{ z.status.zustand }}</strong> — {{ z.status.text }}
@@ -90,15 +106,29 @@
   </div>
 </div>
 
-<!-- Abschluss-Dialog (wie Gateway upd-modal): erst der Klick lädt neu, kein Timer. -->
+<!-- Abschluss-Dialog wie Gateway upd-modal: erst der Klick lädt neu, kein Timer. Fazit vorn, das
+     vollständige Protokoll eingeklappt, Kopieren für die Fehlersuche. „Später“ und „Neu laden“
+     bestätigen ihn (/api/aktualisierung/quittieren) — bis dahin erscheint er auch nach F5 wieder. -->
 <div id="akt-dialog" role="dialog" aria-modal="true" aria-labelledby="akt-dialog-titel"
      style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center;padding:16px">
-  <div class="dlg-card" style="width:100%;max-width:520px;padding:18px;box-sizing:border-box">
-    <div class="alert success" style="margin-bottom:10px"><strong id="akt-dialog-titel"></strong>
-      <div id="akt-dialog-version" style="margin-top:4px"></div></div>
-    <pre id="akt-dialog-text" class="hint" style="white-space:pre-wrap;margin:0 0 12px;overflow-wrap:anywhere"></pre>
-    <div class="actions" style="justify-content:flex-end">
-      <button class="btn primary" id="akt-dialog-neu" onclick="location.reload()">Neu laden</button>
+  <div class="dlg-card" style="width:100%;max-width:680px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;padding:0">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid #e2e8f0">
+      <div>
+        <strong id="akt-dialog-titel" style="font-size:15px;color:#15803d"></strong>
+        <div id="akt-dialog-version" style="font-size:13px;margin-top:2px"></div>
+      </div>
+      <button class="btn secondary btn-sm" id="akt-dialog-kopieren" title="Protokoll kopieren" style="flex-shrink:0" onclick="_aktKopieren(this)">Kopieren</button>
+    </div>
+    <div style="padding:14px 18px;overflow-y:auto;flex:1">
+      <pre id="akt-dialog-text" style="margin:0;white-space:pre-wrap;font-size:13px;line-height:1.55;overflow-wrap:anywhere"></pre>
+      <details id="akt-dialog-details" style="margin-top:12px">
+        <summary style="cursor:pointer;font-size:12px;color:#0369a1">Vollständiges Protokoll anzeigen</summary>
+        <pre id="akt-dialog-log" style="margin:8px 0 0;white-space:pre-wrap;font-size:11px;color:#64748b"></pre>
+      </details>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid #e2e8f0">
+      <button class="btn secondary" id="akt-dialog-spaeter" onclick="_aktSchliessen(false)">Später</button>
+      <button class="btn primary" id="akt-dialog-neu" onclick="_aktSchliessen(true)">Neu laden</button>
     </div>
   </div>
 </div>
@@ -124,80 +154,134 @@ async function einspielen(btn) {
   btn.disabled = true;
   const r = await postJSON('/api/aktualisierung/einspielen', {});
   if (!r.ok) { btn.disabled = false; showMsg('status', r.error || 'Nicht eingespielt', false); return; }
-  showMsg('status', r.nachholen ? 'Auftrag übergeben — die offene Rücknahme wird nachgeholt …'
-                              : 'Auftrag übergeben — v' + r.version + ' wird eingespielt …', true);
+  _aktProtokoll(r.nachholen ? 'Auftrag übergeben — die offene Rücknahme wird nachgeholt'
+                            : 'Auftrag übergeben — v' + r.version + ' wird eingespielt');
   statusVerfolgen();
 }
-/* Verfolgen eines Einspielens — Muster des Gateways (backup.html: _updPoll/_updShowSuccess).
- * Bis 0.2.59 zeigte JEDER gescheiterte Abruf „Dienst startet neu …“, ohne Ende: auch 401, eine
- * Anmeldeseite statt JSON und 5xx (Alex, Update 0.2.56 → 0.2.58-beta: fertig, Seite hing).
- * Jetzt:
+/* Verfolgen eines Einspielens — Ablauf des Gateways (backup.html: _updPoll, _updShowRunning,
+ * _updShowSuccess, _updVorher, _updCopy; Abnahme 0.2.66-beta: „gefällt mir dort besser“).
+ *   - Lauf-Kasten „Update läuft…“ mit vergangener Zeit und fortlaufendem Protokoll (je Takt eine
+ *     Zeile, wenn sich etwas ändert) — auch ein Netzwerkfehler steht SOFORT mit Text darin, nicht
+ *     erst nach der Frist (Abnahme: drei Minuten „Dienst startet neu …“ ohne Hinweis).
  *   - Abschluss über den VERSIONSVERGLEICH (gemeldete Fassung ≠ Fassung beim Laden der Seite),
- *     nicht nur über den Zustand; dann Dialog „vX → vY“, „Neu laden“ lädt die Seite.
- *   - Kein Netz (http 0) = Dienst weg → weiter warten, nach AKT_FRIST_MS eine echte Fehlermeldung.
- *   - 401 oder Anmeldeseite (keine JSON-Antwort mit HTTP 200) = Dienst ist wieder da → neu laden
- *     (führt bei abgelaufener Sitzung zur Anmeldung).
- *   - Andere HTTP-Fehler werden mit Code und Text angezeigt, nach der Frist als Fehler.
+ *     nicht nur über den Zustand; dann der Dialog — erst der Klick lädt neu.
+ *   - Kein Netz (http 0): weiter warten, nach AKT_FRIST_MS eine echte Fehlermeldung. Liegt ein
+ *     neues Zertifikat bereit, ändert der Neustart die Adresse (AKT_ZIEL): Dann fragt die Seite
+ *     dort nach (no-cors) und wechselt hin, sobald DIESER Browser sie erreicht.
+ *   - 401 oder Anmeldeseite (keine JSON-Antwort mit HTTP 200) = Dienst ist wieder da → neu laden.
+ *   - Andere HTTP-Fehler mit Code und Text, nach der Frist als Fehler.
+ *   - Erfolgreich, aber nicht bestätigt (quittiert): Dialog auch nach F5 oder Adresswechsel.
  * Die Felder `ok`, `aktuell`, `status.zustand`, `status.text` von /api/aktualisierung liest auch die
  * Seite einer ÄLTEREN Fassung, die gegen die neue API pollt — sie bleiben (Test). */
 const AKT_VERSION_SEITE = {{ z.aktuell|tojson }};
 const AKT_PROTOKOLL = {{ (protokoll or "")|tojson }};   // tojson: Windows-Pfad mit \\
+const AKT_ZIEL = {{ (ziel or "")|tojson }};
+const AKT_STATUS = {{ z.status|tojson }};
+const AKT_QUITTIERT = {{ (z.quittiert or "")|tojson }};
 const AKT_TAKT_MS = (window.AKT_TEST && window.AKT_TEST.takt) || 3000;
 const AKT_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.frist) || 3 * 60 * 1000;
 const AKT_LAUF_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.laufFrist) || 15 * 60 * 1000;
-let _aktTimer = null, _aktStart = 0, _aktLetzterKontakt = 0;
+let _aktTimer = null, _aktStart = 0, _aktLetzterKontakt = 0, _aktLetzteZeile = '', _aktStatusZeit = '';
+const _aktZeilen = [];
+
+function _aktUhr() { return new Date().toLocaleTimeString('de-DE'); }
+function _aktSek() { return Math.round((Date.now() - (_aktStart || Date.now())) / 1000); }
+
+function _aktProtokoll(text) {
+  if (text === _aktLetzteZeile) { _aktLaufZeigen(); return; }
+  _aktLetzteZeile = text;
+  _aktZeilen.push('[' + _aktUhr() + '] ' + text);
+  _aktLaufZeigen();
+}
+
+function _aktLaufZeigen(titel) {
+  const box = document.getElementById('akt-lauf');
+  box.hidden = false;
+  document.getElementById('akt-lauf-titel').textContent =
+    (titel || 'Update läuft…') + (_aktStart ? ' (seit ' + _aktSek() + ' s)' : '');
+  const pre = document.getElementById('akt-lauf-log');
+  pre.textContent = _aktZeilen.join('\n');
+  pre.scrollTop = pre.scrollHeight;
+}
 
 function statusVerfolgen() {
   _aktStart = _aktLetzterKontakt = Date.now();
   clearInterval(_aktTimer);
   _aktTimer = setInterval(_aktPoll, AKT_TAKT_MS);
+  _aktLaufZeigen();
 }
 
 function _aktStopp() { clearInterval(_aktTimer); _aktTimer = null; }
+
+let _aktZielPruefung = false;
+async function _aktZielErreichbar() {
+  // Nur wenn der Neustart die Adresse ändert (neues Zertifikat: HTTP → HTTPS oder anderer Name).
+  if (!AKT_ZIEL || _aktZielPruefung) return false;
+  let ziel;
+  try { ziel = new URL(AKT_ZIEL); } catch (e) { return false; }
+  if (ziel.origin === location.origin) return false;
+  _aktZielPruefung = true;
+  try {
+    await fetch(ziel.origin + '/health?t=' + Date.now(), {mode: 'no-cors', cache: 'no-store'});
+    return ziel.origin;
+  } catch (e) { return false; } finally { _aktZielPruefung = false; }
+}
 
 async function _aktPoll() {
   const z = await getJSON('/api/aktualisierung');
   const jetzt = Date.now();
   if (z.abrufFehler && !z.http) {                         // keine Verbindung: Dienst startet neu
+    const neu = await _aktZielErreichbar();
+    if (neu) {
+      _aktStopp();
+      _aktProtokoll('Dienst läuft wieder — unter neuer Adresse ' + neu + ' (neues Zertifikat), wechsle dorthin');
+      location.href = neu + '/aktualisierung';
+      return;
+    }
     if (jetzt - _aktLetzterKontakt > AKT_FRIST_MS) {
       _aktStopp();
       _aktFehler('Der Dienst ist seit ' + Math.round((jetzt - _aktLetzterKontakt) / 60000)
                  + ' Minuten nicht erreichbar (' + (z.error || 'kein Netz') + ').');
     } else {
-      showMsg('status', 'Dienst startet neu …', true);
+      _aktProtokoll('Dienst nicht erreichbar — Neustart läuft (' + (z.error || 'kein Netz') + ')');
     }
     return;
   }
   _aktLetzterKontakt = jetzt;
   if (z.http === 401 || (z.abrufFehler && z.http === 200)) {   // Dienst da, Anmeldung verlangt
     _aktStopp();
-    showMsg('status', 'Dienst ist wieder erreichbar — Seite wird neu geladen …', true);
+    _aktProtokoll('Dienst ist wieder erreichbar — Seite wird neu geladen (Anmeldung)');
     location.reload();
     return;
   }
   if (!z.ok) {
     const text = 'Dienst antwortet mit HTTP ' + (z.http || '?') + ': ' + (z.error || 'ohne Text');
     if (jetzt - _aktStart > AKT_FRIST_MS) { _aktStopp(); _aktFehler(text); }
-    else showMsg('status', text + ' — neuer Versuch …', true);
+    else _aktProtokoll(text + ' — neuer Versuch');
     return;
   }
   const st = z.status || {};
+  _aktStatusZeit = st.zeit || _aktStatusZeit;
   if (st.zustand === 'fehler' || st.zustand === 'zurueckgerollt') {
     _aktStopp(); _aktFehler(st.zustand + ' — ' + (st.text || '')); return;
   }
   if (z.aktuell && z.aktuell !== AKT_VERSION_SEITE) {    // andere Fassung läuft: fertig
     _aktStopp();
+    _aktProtokoll('v' + z.aktuell + ' meldet sich' + (st.text ? ' — ' + st.text : ''));
     _aktErfolg(AKT_VERSION_SEITE, z.aktuell, st.text || '');
     return;
   }
-  if (st.zustand === 'ok') { _aktStopp(); _aktErfolg(AKT_VERSION_SEITE, z.aktuell || AKT_VERSION_SEITE, st.text || ''); return; }
+  if (st.zustand === 'ok') {
+    _aktStopp(); _aktProtokoll(st.text || 'abgeschlossen');
+    _aktErfolg(AKT_VERSION_SEITE, z.aktuell || AKT_VERSION_SEITE, st.text || ''); return;
+  }
   if (st.zustand === 'wartet' || st.zustand === 'laeuft') {
     if (jetzt - _aktStart > AKT_LAUF_FRIST_MS) {
       _aktStopp();
       _aktFehler('Nach ' + Math.round(AKT_LAUF_FRIST_MS / 60000) + ' Minuten noch „' + st.zustand
                  + '“: ' + (st.text || ''));
     } else {
-      showMsg('status', st.zustand + ' — ' + (st.text || ''), true);
+      _aktProtokoll(st.zustand + ' — ' + (st.text || ''));
     }
     return;
   }
@@ -206,6 +290,8 @@ async function _aktPoll() {
 }
 
 function _aktFehler(text) {
+  _aktProtokoll('FEHLER: ' + text);
+  _aktLaufZeigen('Update nicht bestätigt');
   const el = document.getElementById('status');
   el.className = 'alert error';
   el.hidden = false; el.style.display = 'block';
@@ -215,16 +301,61 @@ function _aktFehler(text) {
     + '<div class="actions"><button class="btn secondary" onclick="location.reload()">Seite neu laden</button></div>';
 }
 
+// „Vorher“ im Dialog — Regel des Gateways (_updVorher): die Fassung, die DIESE Seite ausliefert;
+// wurde sie erst NACH dem Update geladen (F5, Adresswechsel), die aus dem Status (`von`).
+function _aktVorher(seite, st) {
+  const nachher = (st && st.nach) || '';
+  if (seite && seite !== nachher) return seite;
+  return (st && st.von) || seite || '?';
+}
+
+let _aktDialogText = '';
 function _aktErfolg(vorher, nachher, text) {
   const geaendert = vorher !== nachher;
-  document.getElementById('akt-dialog-titel').textContent =
-    geaendert ? 'Update erfolgreich!' : 'Vorgang abgeschlossen — Fassung unverändert.';
+  const titel = geaendert ? 'Update erfolgreich!' : 'Vorgang abgeschlossen — Fassung unverändert.';
+  document.getElementById('akt-lauf').hidden = true;
+  document.getElementById('akt-dialog-titel').textContent = titel;
   document.getElementById('akt-dialog-version').innerHTML = geaendert
     ? 'v' + esc(vorher) + ' → <strong>v' + esc(nachher) + '</strong>' : '<strong>v' + esc(nachher) + '</strong>';
   document.getElementById('akt-dialog-text').textContent = text;
+  const log = _aktZeilen.join('\n');
+  document.getElementById('akt-dialog-log').textContent = log;
+  const det = document.getElementById('akt-dialog-details');
+  det.open = false;
+  det.style.display = _aktZeilen.length ? '' : 'none';      // nichts mitgeschrieben (F5) → weg
+  _aktDialogText = titel + ' ' + (geaendert ? 'v' + vorher + ' -> v' + nachher : 'v' + nachher)
+    + '\n' + text + (log ? '\n\n' + log : '');
   document.getElementById('akt-dialog').style.display = 'flex';
   showMsg('status', geaendert ? 'v' + nachher + ' läuft.' : 'Abgeschlossen.', true);
 }
-{% if z.status.zustand in ('wartet', 'laeuft') %}statusVerfolgen();{% endif %}
+
+async function _aktSchliessen(neuLaden) {
+  document.getElementById('akt-dialog').style.display = 'none';
+  try { await postJSON('/api/aktualisierung/quittieren', {zeit: _aktStatusZeit}); } catch (e) {}
+  if (neuLaden) location.reload();
+}
+
+function _aktKopieren(btn) {
+  const fertig = function () {
+    const alt = btn.textContent; btn.textContent = 'Kopiert!';
+    setTimeout(function () { btn.textContent = alt; }, 1500);
+  };
+  const ersatz = function () {
+    const ta = document.createElement('textarea');
+    ta.value = _aktDialogText; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); fertig(); } catch (e) {} finally { ta.remove(); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(_aktDialogText).then(fertig).catch(ersatz);
+  } else { ersatz(); }
+}
+
+{% if z.status.zustand in ('wartet', 'laeuft') %}statusVerfolgen();
+{% elif z.status.zustand == 'ok' and z.status.nach and z.status.zeit and z.status.zeit != z.quittiert %}
+// Abgeschlossen, aber nicht bestätigt (Gateway: Status 'success' beim Laden) — z. B. nach F5 oder
+// nach dem Wechsel auf die neue Adresse: der Dialog kommt wieder.
+_aktStatusZeit = AKT_STATUS.zeit;
+_aktErfolg(_aktVorher(AKT_VERSION_SEITE, AKT_STATUS), AKT_STATUS.nach, AKT_STATUS.text || '');
+{% endif %}
 </script>
 {% endblock %}

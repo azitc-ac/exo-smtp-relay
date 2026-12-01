@@ -28,6 +28,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
+import zert_hilfe  # noqa: E402
 
 WURZEL = Path(__file__).resolve().parent.parent
 
@@ -162,7 +163,7 @@ def listener(umgebung):
         async def handle_DATA(self, server, session, envelope):
             return "250 OK"
 
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -187,7 +188,7 @@ def test_lebenszyklus_ausstellen_erneuern_benutzen(listener, monkeypatch):
     certbot = FakeCertbot(ca, tage=10)
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
 
-    assert _angeboten(listener).issuer == _angeboten(listener).subject   # selbstsigniert
+    assert "O=Test-CA" in _angeboten(listener).issuer.rfc4514_string()   # vorher: Test-CA (zert_hilfe)
     ok, info = le_certbot.ausstellen("relay.firma.de", "it@firma.de")
     assert ok, info
     le_certbot.lauf_vermerken(True, info, "http01")
@@ -253,7 +254,7 @@ def test_erneuerung_ueberschreibt_kein_importiertes_zertifikat(umgebung, monkeyp
     monkeypatch.setattr(le_certbot.subprocess, "run", FakeCertbot(_ca()))
     le_certbot.ausstellen("relay.firma.de", "it@firma.de")
     assert le_certbot.verwaltet()
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")      # steht für „anderes Zertifikat“
+    zert_hilfe.ablegen("relay.firma.de")      # steht für „anderes Zertifikat“
     vorher = (umgebung / "certs" / "cert.pem").read_bytes()
     assert not le_certbot.verwaltet()
     assert le_certbot.erneuern(force=True) == ("not_managed", "")
@@ -420,7 +421,7 @@ def test_backup_ohne_certbot_verzeichnisse_mit_dns01_zustand(umgebung, monkeypat
     import backup_manager as bm
     import tls_cert
     monkeypatch.setattr(bm, "DATA_DIR", umgebung)
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")
     for d in ("le-config/live/relay", "le-work", "le-logs", "acme-webroot"):
         (umgebung / d).mkdir(parents=True)
         (umgebung / d / "x.pem").write_text("x")

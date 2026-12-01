@@ -144,7 +144,7 @@ function leFertig(box, r) {
     return;
   }
   showAlert(box, 'success', 'Zertifikat für <code>' + esc((r.hostnames || []).join(', ')) + '</code> übernommen, gültig bis '
-    + esc((r.not_after || '').slice(0, 10)) + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes.');
+    + esc((r.not_after || '').slice(0, 10)) + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
   setTimeout(function () { location.reload(); }, 2500);
 }
 function leMethodeZeigen() {

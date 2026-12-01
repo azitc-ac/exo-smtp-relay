@@ -204,6 +204,7 @@ def test_beispiel_platzhalter_beginnen_mit_z_b():
 BLEIBEND = {
     "passwortSetzen": ["Eigenes Passwort gesetzt"],
     "hostnameSpeichern": ['<span class="step-status done">{{ e.hostname }}</span>'],
+    "dnsPruefen": ['id="dns-status"', "{{ e.dns.hinweis }}"],
     "anmelden": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>', 'id="rechte-ergebnis"'],
     "einfuegen": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>'],
     "connectorEinrichten": ['id="conn-ergebnis"'],

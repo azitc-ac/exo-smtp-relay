@@ -201,7 +201,7 @@ def _build_csr(domain_key, domain: str | list[str]) -> bytes:
     from cryptography.hazmat.primitives import hashes, serialization
     namen = [domain] if isinstance(domain, str) else list(domain)
     # CN höchstens 64 Zeichen (RFC 5280); längere Namen nur im SAN — Let's Encrypt nimmt
-    # CSRs ohne CN an. Geschwister von tls_cert.cn_waehlen (CI 0.2.46).
+    # CSRs ohne CN an (CI 0.2.46: FQDN des Windows-Runners mit 65 Zeichen).
     cn = next((n for n in namen if len(n) <= 64), None)
     subjekt = [x509.NameAttribute(NameOID.COMMON_NAME, cn)] if cn else []
     csr = (x509.CertificateSigningRequestBuilder()

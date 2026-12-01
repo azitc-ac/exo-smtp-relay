@@ -15,6 +15,7 @@ from pathlib import PurePosixPath, PureWindowsPath
 import pytest
 
 import backup_manager as bm
+import zert_hilfe  # noqa: E402
 
 PASSWORT = "lang-genug-1"
 
@@ -47,7 +48,7 @@ def relay(monkeypatch, data_dir):
     relay_hosts.speichern("10.0.0.5", kommentar="Drucker 2. OG")
     relay_hosts.speichern("10.0.0.6", kommentar="Scanner")
     import tls_cert
-    tls_cert.selbstsigniert_erzeugen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")
     auth_cert.erzeugen()
     mail_audit.init_db()
     mail_audit.log_event(sender="s@firma.de", recipients=["e@firma.de"], subject="x",
