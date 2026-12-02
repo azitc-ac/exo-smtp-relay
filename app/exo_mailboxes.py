@@ -155,8 +155,7 @@ def fetch_mailboxes() -> list[dict]:
         ps_path = f.name
     try:
         proc = subprocess.run(
-            [config.PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-             "-File", ps_path],
+            [*config.pwsh_aufruf(), "-File", ps_path],
             capture_output=True, text=True, timeout=300)
     except FileNotFoundError:
         _letzter_fehler = f"PowerShell nicht gefunden ({config.PWSH})"

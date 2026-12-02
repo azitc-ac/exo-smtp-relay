@@ -103,6 +103,12 @@ Server liegt (lesbar nur für den Dienst und lokale Administratoren). Nach dem H
 Connectoren, Transportregeln oder Postfächer ändern, nur noch die Postfachliste lesen.
 Für eine spätere Änderung am Connector holst du das Admin-Recht unter
 *Einrichtung → Schritt 4* kurz zurück; danach wird wieder herabgestuft.
+
+**Mehrere Relays in einem Tenant:** Jedes Relay legt seine eigene App
+(„EXO SMTP Relay (Hostname)“) und seinen eigenen Inbound-Connector an (seit 0.2.73) — keines
+ersetzt die Schlüssel oder den Connector eines anderen. Gemeinsam bleibt nur die Login-App
+„EXO SMTP Relay Login“ für die Anmeldefenster: Sie hat weder Schlüssel noch eigene Rechte, jedes
+Relay ergänzt dort nur seine Rückadressen (Entscheidung 03.12.2026).
 Dort misst *Rechte jetzt messen* auch, was die App gerade wirklich darf.
 
 Exchange übernimmt das Herabstufen **nicht sofort**: Die Entra-Rolle ist sofort

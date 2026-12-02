@@ -209,8 +209,8 @@ BLEIBEND = {
     "passwortSetzen": ["Eigenes Passwort gesetzt"],
     "hostnameSpeichern": ['<span class="step-status done">{{ e.hostname }}</span>'],
     "dnsPruefen": ['id="dns-status"', "{{ e.dns.hinweis }}"],
-    "anmelden": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>', 'id="rechte-ergebnis"'],
-    "einfuegen": ['App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong>'],
+    "anmelden": ['App-Registrierung <strong>{{ s.APP_NAME or s.GATEWAY_NAME }}</strong>', 'id="rechte-ergebnis"'],
+    "einfuegen": ['App-Registrierung <strong>{{ s.APP_NAME or s.GATEWAY_NAME }}</strong>'],
     "connectorEinrichten": ['id="conn-ergebnis"'],
     "herabstufen": ['id="rechte-ergebnis"'],
     "rechteMessen": ['id="messung-ergebnis"'],
@@ -641,3 +641,30 @@ def test_anmeldefenster_oeffnet_links_am_rand():
     assert aufrufe and all(art.strip() == "'links'" for _, art in aufrufe), aufrufe
     js = (pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "static" / "common.js").read_text(encoding="utf-8")
     assert "'links'" in js and "availLeft" in js, "gespiegeltes common.js ohne Fensterlage"
+
+
+def test_pwsh_aufruf_schaltet_skriptblock_logging_ab(monkeypatch, tmp_path):
+    """HV1 03.12.2026: pwsh schrieb beim Laden des EXO-Moduls dessen Quelltext ins Journal (9,5 MB in
+    12 min). Unter Linux bekommt jeder Aufruf -SettingsFile mit ausdrücklich abgeschaltetem
+    Skriptblock-Logging; unter Windows PowerShell 5.1 (kennt -SettingsFile nicht) bleibt er wie er war."""
+    import json
+    import config
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "PWSH", "pwsh")
+    monkeypatch.setattr(config.sys, "platform", "linux")
+    a = config.pwsh_aufruf()
+    datei = a[a.index("-SettingsFile") + 1]
+    einst = json.loads(open(datei, encoding="utf-8").read())
+    assert einst["PowerShellPolicies"]["ScriptBlockLogging"]["EnableScriptBlockLogging"] is False
+    monkeypatch.setattr(config, "PWSH", "powershell")
+    assert "-SettingsFile" not in config.pwsh_aufruf()
+
+
+def test_kein_pwsh_aufruf_an_der_gemeinsamen_stelle_vorbei():
+    """Eine Stelle für alle PowerShell-Aufrufe (config.pwsh_aufruf) — sonst fehlt die Einstellung wieder."""
+    import pathlib
+    app = pathlib.Path(__file__).resolve().parents[1] / "app"
+    treffer = [f"{p.name}:{i}" for p in app.rglob("*.py") if p.name != "config.py"
+               for i, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+               if "[config.PWSH" in z.replace(" ", "")]   # Aufruf als Liste — Anzeigen wie "pwsh": config.PWSH zählen nicht
+    assert not treffer, treffer

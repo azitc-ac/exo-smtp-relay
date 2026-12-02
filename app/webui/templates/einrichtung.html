@@ -130,7 +130,7 @@
   <div class="step-body">
     {% if e.azure_app_created %}
     <div class="alert success" style="margin-bottom:0">
-      App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong> mit <code>Exchange.ManageAsApp</code> eingerichtet{% if e.rechte.herabgestuft %} — Rolle Exchange-Administrator inzwischen entfernt, die App darf nur noch lesen{% else %}, mit Rolle Exchange-Administrator{% endif %}.<br>
+      App-Registrierung <strong>{{ s.APP_NAME or s.GATEWAY_NAME }}</strong> mit <code>Exchange.ManageAsApp</code> eingerichtet{% if e.rechte.herabgestuft %} — Rolle Exchange-Administrator inzwischen entfernt, die App darf nur noch lesen{% else %}, mit Rolle Exchange-Administrator{% endif %}.<br>
       App-ID: <code>{{ e.client_id }}</code> · Tenant: <code>{{ e.tenant_domain }}</code> · Smarthost: <code>{{ e.smarthost }}</code><br>
       {% if e.auth_cert.vorhanden %}Auth-Zertifikat hochgeladen, Thumbprint <code>{{ e.auth_cert.thumbprint }}</code>.{% endif %}
     </div>

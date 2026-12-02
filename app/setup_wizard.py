@@ -149,7 +149,7 @@ async def create_app_registration(token: str) -> dict:
     # Ab hier ist es die eigene App des Relays — erst damit darf `rechte` sie
     # herabstufen (siehe dort: die mitbenutzte App des Gateways nie).
     settings_store.update({"CLIENT_ID": app_id, "APP_OBJECT_ID": obj_id,
-                           "APP_SP_ID": sp_id, "APP_EIGEN": True})
+                           "APP_SP_ID": sp_id, "APP_EIGEN": True, "APP_NAME": name})
     import rechte
     try:
         await rechte.adminrolle_zuweisen(token)

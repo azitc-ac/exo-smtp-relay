@@ -57,7 +57,7 @@ def _voraussetzungen() -> tuple[bool, str]:
 
 
 def _run(args: list[str], timeout: int = 300) -> dict:
-    cmd = [config.PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", *args]
+    cmd = [*config.pwsh_aufruf(), *args]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                               encoding="utf-8", errors="replace")

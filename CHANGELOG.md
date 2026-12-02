@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.75-beta — 2026-12-03 — Protokoll unter Linux nicht mehr mit PowerShell-Quelltext gefüllt
+
+- **Behoben: Unter Linux füllte PowerShell das Systemprotokoll (Journal).** Bei jedem Abruf der
+  Postfachliste und beim Connector schrieb PowerShell den Quelltext des Exchange-Moduls ins Journal —
+  mehrere Megabyte pro Stunde. Das Relay ruft PowerShell jetzt mit eigenen Einstellungen auf, die das
+  verhindern. Es ist nichts zu tun.
+- **Behoben: Schritt 3 der Einrichtung zeigte den App-Namen ohne Hostnamen.** Es ist nichts zu tun.
+
 ## 0.2.74-beta — 2026-12-03 — Anmeldefenster links, Knopfzeile springt nicht mehr
 
 - **Geändert: Das Anmeldefenster bei Microsoft öffnet sich links am Bildschirmrand.** So bleiben

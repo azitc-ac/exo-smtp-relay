@@ -47,6 +47,7 @@ DEFAULTS: dict = {
     "APP_EIGEN": False,             # vom Assistenten angelegt — nur dann Rechte/Schlüssel anfassen
     "APP_OBJECT_ID": "",            # Objekt-ID der App (addKey/removeKey)
     "APP_SP_ID": "",                # Objekt-ID des Dienstprinzipals (Rollen, EXO)
+    "APP_NAME": "",                     # tatsächlicher Name der eigenen App (setup_wizard.app_name, seit 0.2.75)
     "AUTH_KEY_ID": "",              # keyId des aktuellen Schlüssels in Entra (für removeKey)
     "AUTH_KEY_ALT": {},             # noch auszutragender alter Schlüssel {key_id, seit, bis}
     "AUTH_CERT_LAUF": {},           # letzter Erneuerungsversuch {zeit, ok, text}

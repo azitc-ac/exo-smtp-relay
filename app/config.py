@@ -62,6 +62,29 @@ def _powershell() -> str:
 
 PWSH = _powershell()
 
+
+def pwsh_aufruf() -> list[str]:
+    """DER Anfang jedes PowerShell-Aufrufs des Relays (exo_setup, exo_mailboxes) — eine Stelle.
+
+    Unter Linux protokolliert pwsh „verdächtige“ Skriptblöcke selbsttätig nach syslog. Beim Laden des
+    Exchange-Moduls landete so dessen kompletter Quelltext im Journal: 9,5 MB in 12 Minuten (HV1,
+    relay-lnx-test, 03.12.2026). Eine eigene Einstellungsdatei schaltet das Skriptblock-Logging
+    AUSDRÜCKLICH ab (laut Microsoft unterbleibt dann auch das automatische Protokollieren) und lässt
+    nur Fehler ins Log. Windows PowerShell 5.1 kennt -SettingsFile nicht — dort unverändert."""
+    basis = [PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]
+    if sys.platform == "win32" or Path(PWSH).name.lower().startswith("powershell"):
+        return basis
+    datei = Path(DATA_DIR) / "powershell.config.json"
+    inhalt = ('{"LogLevel": "Error", "PowerShellPolicies": {"ScriptBlockLogging": '
+              '{"EnableScriptBlockLogging": false, "EnableScriptBlockInvocationLogging": false}}}\n')
+    try:
+        if not datei.exists() or datei.read_text(encoding="utf-8") != inhalt:
+            datei.parent.mkdir(parents=True, exist_ok=True)
+            datei.write_text(inhalt, encoding="utf-8")
+        return [PWSH, "-SettingsFile", str(datei), *basis[1:]]
+    except OSError:
+        return basis
+
 # ── Startwerte für settings.json (nur beim allerersten Start) ─────────────────
 _ENV_SEEDS: dict = {
     "LOG_LEVEL": _optional("LOG_LEVEL", "INFO").upper(),
