@@ -9,8 +9,8 @@
   <h2 style="margin-top:0">Backup erstellen</h2>
   <div class="alert warn" style="margin-bottom:16px">
     <strong>Vertraulich:</strong> Das Archiv enthält alle Geheimnisse des Relays — den privaten
-    Schlüssel des TLS-Zertifikats, das Anmeldezertifikat bei Exchange Online, die Zugangsdaten
-    des Rückwegs und den Hash des Anmeldekennworts. <strong>Ohne Passwort liegen sie im Klartext
+    Schlüssel des TLS-Zertifikats, den privaten Schlüssel des Auth-Zertifikats für Exchange Online,
+    die Zugangsdaten des Rückwegs und des DNS-Providers sowie den Hash des Anmeldepassworts. <strong>Ohne Passwort liegen sie im Klartext
     im ZIP.</strong> Bewahre ein unverschlüsseltes Archiv so sicher auf wie die Schlüssel selbst,
     also nicht in einem geteilten Ordner oder Postfach.
   </div>
@@ -22,7 +22,7 @@
         <li><code>settings.json</code> — Einstellungen, Rechte der App</li>
         <li><code>relay_hosts.db</code> — Geräteliste</li>
         <li><code>certs/</code> — TLS-Zertifikat und Schlüssel</li>
-        <li><code>auth.pfx</code> — Exchange-Anmeldezertifikat</li>
+        <li><code>auth.pfx</code> — Auth-Zertifikat für Exchange Online (mit privatem Schlüssel)</li>
         <li><code>mail_audit.db</code> — Mail-Protokoll</li>
       </ul>
     </div>
@@ -67,7 +67,7 @@
   <h2 style="margin-top:0">Backup wiederherstellen</h2>
   <div class="alert warn" style="margin-bottom:16px">
     <strong>Achtung:</strong> Ausgewählte Elemente überschreiben die vorhandenen. Mit den
-    Einstellungen gilt auch das <strong>Anmeldekennwort des gesicherten Relays</strong> — du wirst
+    Einstellungen gilt auch das <strong>Anmeldepasswort des gesicherten Relays</strong> — du wirst
     abgemeldet. Danach {% if neustart %}den Dienst neu starten (<code id="neustart-befehl">{{ neustart }}</code>){% else %}das Relay neu starten{% endif %},
     damit Listener und Zertifikat den neuen Stand nutzen.
   </div>
@@ -113,8 +113,8 @@
   <ol style="font-size:13px;color:#555;margin:0 0 0 18px;line-height:2">
     <li>Backup auf dem alten Relay herunterladen (oben), am besten mit Passwort.</li>
     <li>Relay auf dem neuen Server installieren (Docker, Linux oder Windows).</li>
-    <li>Anmelden und in der <a href="/einrichtung">Einrichtung</a> Schritt 1 abschließen (Startkennwort ändern).</li>
-    <li>Hier das Backup hochladen und wiederherstellen; danach gilt das Kennwort des alten Relays.</li>
+    <li>Anmelden und in der <a href="/einrichtung">Einrichtung</a> Schritt 1 abschließen (Startpasswort ändern).</li>
+    <li>Hier das Backup hochladen und wiederherstellen; danach gilt das Anmeldepasswort des alten Relays.</li>
     <li>Dienst neu starten.</li>
     <li>DNS-Eintrag und — bei Erkennung über die IP — den Inbound-Connector auf die neue Adresse umstellen;
         die Geräte auf den neuen Server zeigen lassen.</li>

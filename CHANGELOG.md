@@ -1,5 +1,25 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.72-beta — 2026-12-02 — Texte der Oberfläche durchgesehen und berichtigt
+
+- **Geändert: Texte der Oberfläche durchgesehen.** Einheitliche Begriffe (Auth-Zertifikat,
+  Startpasswort, Banner, Relay), verständlichere Hinweise und Zeitangaben überall im selben Format.
+  Es ist nichts zu tun.
+- **Geändert: Protokoll-Schalter heißen „Live“, „Mitlaufen“ und „DEBUG zeigen“.** „Live“ hält nur die
+  Anzeige an, nicht das Protokollieren. Es ist nichts zu tun.
+- **Geändert: Dashboard-Kachel „Abgewiesene Geräte“** statt „Unbekannte Absender“ — gezählt wurden
+  schon immer Geräte, nicht Absenderadressen. Es ist nichts zu tun.
+- **Behoben: Port 587 mit Konto (Rückweg).** Der Hinweis behauptete, Exchange schreibe den Absender
+  um. Tatsächlich lehnt Exchange die Mail ab, wenn das Konto kein „Senden als“ für die
+  Absenderadresse hat. **Zu tun, falls du diesen Weg nutzt:** „Senden als“ für jede
+  Geräteadresse am Konto prüfen.
+- **Behoben: Falsche oder irreführende Meldungen rund um die Anmeldung bei Microsoft.** „Erneut
+  anmelden“ sagt jetzt, dass die App wieder Exchange-Administrator bekommt; nach dem Herabstufen steht
+  nicht mehr „mit Rolle Exchange-Administrator“; das Anmeldefenster meldet je nach Zweck das Richtige.
+  Es ist nichts zu tun.
+- **Behoben: Die Anmeldeseite nennt `admin`/`admin` nur noch, solange das Startpasswort gilt.**
+  Es ist nichts zu tun.
+
 ## 0.2.71-beta — 2026-12-02 — Update-Dialog erscheint nur einmal
 
 - **Behoben: Nach einem Update lief die Anzeige nach „Neu laden“ ein zweites Mal.** Das Update selbst
@@ -9,7 +29,7 @@
 
 ## 0.2.70-beta — 2026-12-02 — Einfachere erste Anmeldung, klarere Texte, Knopfzeilen mittig
 
-- **Geändert: Verständlicher Text zu den Rechten der App (Einrichtung, Schritt 3).** Er erklärt
+- **Geändert: Verständlicher Text zu den Rechten der App (Einrichtung, Schritt 4).** Er erklärt
   sachlich, wozu das Herabstufen dient, und sagt je nach Stand, ob die App noch Admin-Rechte hat oder
   schon herabgestuft ist. Es ist nichts zu tun.
 - **Geändert: Erste Anmeldung bei Microsoft einfacher (Einrichtung, Schritt 3).** Nach „Jetzt

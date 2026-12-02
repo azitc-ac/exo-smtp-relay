@@ -58,7 +58,9 @@ async def login_page(request: Request, error: str = "", next: str = "/"):
     return templates.TemplateResponse(
         request=request, name="login.html",
         context={"active": "login", "gateway_name": _gateway_name(), "error": error,
-                 "next": _sicheres_ziel(next)})
+                 "next": _sicheres_ziel(next),
+                 # Startpasswort nur nennen, solange es gilt (Prüfer-Fund 25, 02.12.2026).
+                 "startpasswort": _password_change_required()})
 
 
 @router.post("/auth/local")

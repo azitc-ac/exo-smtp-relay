@@ -16,8 +16,8 @@ ZWEI WEGE
        - Ermöglicht "Send As" für mehrere Absenderadressen
 
     2. Basic Auth (Fallback) — SUBMIT_USER + SUBMIT_PASSWORD:
-       - Einfach einzurichten, aber Exchange schreibt den Absender um,
-         sofern dem Konto kein „Senden als" erteilt ist
+       - Einfach einzurichten; ohne „Senden als“ für die Absenderadresse lehnt Exchange
+         die Mail ab (SendAsDenied, 5.2.252) — es schreibt NICHT um (Microsoft Q&A, geprüft 02.12.2026)
        - SMTP AUTH muss am Konto aktiviert sein
 
 Beide Wege werfen bei einem Fehler. Der Handler übersetzt das in `451`, damit

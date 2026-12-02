@@ -48,7 +48,7 @@ async def _not_authenticated_handler(request: Request, exc: _NotAuthenticated):
 @app.exception_handler(_KennwortZuerst)
 async def _kennwort_zuerst_handler(request: Request, exc: _KennwortZuerst):
     if exc.is_api:
-        return JSONResponse({"detail": "Zuerst das Auslieferungs-Kennwort ändern "
+        return JSONResponse({"detail": "Zuerst das Startpasswort ändern "
                                        "(Einrichtung → Schritt 1)."}, status_code=403)
     return RedirectResponse("/einrichtung#step-1", status_code=302)
 

@@ -7,7 +7,7 @@
   <div class="settings-row">
     <label for="LE_DOMAIN">Name im Zertifikat</label>
     <input type="text" id="LE_DOMAIN" value="{{ s.LE_DOMAIN }}" placeholder="{{ s.PUBLIC_HOSTNAME or 'relay.example.com' }}" style="width:260px" autocomplete="off">
-    <span class="hint">Leer = öffentlicher Hostname. Mit DNS-01 und Provider auch mehrere Namen, durch Komma getrennt, und Wildcards (<code>*.example.com</code>).</span>
+    <span class="hint">Leer = Hostname des Relays. Mit DNS-01 und Provider auch mehrere Namen, durch Komma getrennt, und Wildcards (<code>*.example.com</code>).</span>
   </div>
   <div class="settings-row">
     <label for="LE_EMAIL">E-Mail für Let's Encrypt</label>
@@ -96,7 +96,7 @@
   <div id="le-teil-dns01-aktion" {% if le.methode != 'dns01' %}style="display:none"{% endif %}>
   <div id="dns01-auto" {% if not le.provider %}style="display:none"{% endif %}>
     <h4 style="margin:14px 0 4px;font-size:13px">DNS-01 über den DNS-Provider</h4>
-    <p class="hint" style="margin-top:0">Erst speichern und „Verbindung testen“, dann ausstellen. Dauert meist ein bis drei Minuten.</p>
+    <p class="hint" style="margin-top:0">Erst „Verbindung testen“, dann ausstellen — gespeichert wird dabei automatisch. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
       <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>

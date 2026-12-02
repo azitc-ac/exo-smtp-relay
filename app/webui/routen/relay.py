@@ -71,7 +71,7 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
     try:
         ipaddress.ip_address(ip)
     except ValueError:
-        return JSONResponse({"ok": False, "error": f"{ip!r} ist keine gültige IP-Adresse."},
+        return JSONResponse({"ok": False, "error": f"„{ip}“ ist keine gültige IP-Adresse."},
                             status_code=400)
     felder = {k: daten[k] for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")
               if k in daten}

@@ -251,7 +251,7 @@ def create_backup(passwort: str = "") -> tuple[bytes, str]:
             f"  settings.json   — Einstellungen samt Geheimnissen\n"
             f"  relay_hosts.db  — Geräte-/Host-Freigaben\n"
             f"  certs/          — TLS-Zertifikat und privater Schlüssel\n"
-            f"  auth.pfx        — Anmeldezertifikat bei Exchange Online\n"
+            f"  auth.pfx        — Auth-Zertifikat für Exchange Online (mit privatem Schlüssel)\n"
             f"  mail_audit.db   — Mail-Protokoll\n"
             f"\n"
             + ("" if passwort else
@@ -319,7 +319,7 @@ _BEREICHE: list[tuple[str, str, str]] = [
      "relay_hosts.db — freigegebene Geräte und Hosts, Sperren, Abweisungen"),
     ("tls", "TLS-Zertifikat des Listeners",
      "Zertifikat und privater Schlüssel, ggf. offene DNS-01-Bestellung bei Let's Encrypt"),
-    ("auth", "Exchange-Anmeldezertifikat",
+    ("auth", "Auth-Zertifikat für Exchange Online",
      "auth.pfx — Anmeldung der App bei Exchange Online"),
     ("datenbanken", "Mail-Protokoll",
      "mail_audit.db — Einlieferungen, Abweisungen, Zustellfehler"),

@@ -168,11 +168,18 @@ async def auth_start(request: Request, user: str = Depends(_require_admin)):
                          "paste": redirect_uri.startswith("http://localhost")})
 
 
-def _callback_page(ok: bool, msg: str = "") -> str:
-    icon, heading, body, color = (("✓", "Entra-Login abgeschlossen",
-                                   "App-Registrierung und Zertifikat eingerichtet. Dieses Fenster schliesst sich …",
+_ERFOLG = {   # Text je Zweck des Logins (Prüfer-Fund 3, 02.12.2026: stand immer „eingerichtet“)
+    "einrichtung": "App-Registrierung und Auth-Zertifikat eingerichtet.",
+    "herabstufen": "Anmeldung erfolgreich — die Rechte der App werden herabgestuft.",
+    "hochstufen": "Anmeldung erfolgreich — die App hat wieder Exchange-Administrator.",
+}
+
+
+def _callback_page(ok: bool, msg: str = "", zweck: str = "einrichtung") -> str:
+    icon, heading, body, color = (("✓", "Anmeldung abgeschlossen",
+                                   _ERFOLG.get(zweck, _ERFOLG["einrichtung"]) + " Dieses Fenster schließt sich …",
                                    "#16a34a") if ok
-                                  else ("✗", "Einrichtung fehlgeschlagen", msg or "Unbekannter Fehler", "#dc2626"))
+                                  else ("✗", "Anmeldung fehlgeschlagen", msg or "Unbekannter Fehler", "#dc2626"))
     import json as _json
     post = _json.dumps({"type": "setup-auth-done" if ok else "setup-auth-fail", "msg": msg})
     return f"""<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><title>{heading}</title></head>
@@ -200,11 +207,11 @@ async def _nach_login(code: str, state: str) -> dict:
     # Nur die Rechte ändern — keine neue App, kein neues Zertifikat.
     if zweck == "herabstufen":
         lauf = await rechte.herabstufen(token)
-        return {"rechte": lauf, "app_id": settings_store.get("CLIENT_ID")}
+        return {"rechte": lauf, "app_id": settings_store.get("CLIENT_ID"), "zweck": zweck}
     if zweck == "hochstufen":
         rechte.merke_admin_token(token, gueltig)
         lauf = await rechte.adminrolle_zuweisen(token)
-        return {"rechte": lauf, "app_id": settings_store.get("CLIENT_ID")}
+        return {"rechte": lauf, "app_id": settings_store.get("CLIENT_ID"), "zweck": zweck}
     ergebnis = await setup_wizard.run_post_auth_setup(token, gueltig, sitzung.get("herkunft") or "")
     # Die Postfachliste gleich holen — im Hintergrund, der Login soll nicht darauf warten.
     asyncio.get_running_loop().run_in_executor(None, exo_mailboxes.list_mailboxes, True)
@@ -219,19 +226,23 @@ async def auth_callback(request: Request, code: str = "", state: str = "", error
     if error:
         return HTMLResponse(_callback_page(False, f"{error}: {error_description}"))
     if not _get_session_user(request):
-        return HTMLResponse(_callback_page(False, "Nicht angemeldet — bitte die Adresse dieser Seite "
-                                                  "kopieren und im Assistenten unter „Per Localhost anmelden“ einfügen."))
+        return HTMLResponse(_callback_page(False, "Nicht angemeldet — kopiere die Adresse dieser Seite und füge sie "
+                                                  "in der Einrichtung über „Fenster zeigt eine Fehlerseite? Adresse "
+                                                  "hier einfügen“ ein."))
     # Läuft nicht über `_check_auth` — die Sperre des Auslieferungs-Kennworts
     # (deps._vorgabe_kennwort_sperre) gilt hier deshalb ausdrücklich.
     if _password_change_required():
-        return HTMLResponse(_callback_page(False, "Zuerst das Auslieferungs-Kennwort ändern "
+        return HTMLResponse(_callback_page(False, "Zuerst das Startpasswort ändern "
                                                   "(Einrichtung → Schritt 1)."))
     try:
-        await _nach_login(code, state)
+        ergebnis = await _nach_login(code, state)
     except Exception as exc:                                  # noqa: BLE001
         log.error("Einrichtung nach Login fehlgeschlagen: %s", exc)
         return HTMLResponse(_callback_page(False, str(exc)))
-    return HTMLResponse(_callback_page(True))
+    ergebnis = ergebnis or {}
+    if ergebnis.get("rechte", {}).get("ok") is False:
+        return HTMLResponse(_callback_page(False, ergebnis["rechte"].get("text") or "Rechte nicht geändert"))
+    return HTMLResponse(_callback_page(True, zweck=ergebnis.get("zweck") or "einrichtung"))
 
 
 @router.post("/api/setup/auth-paste")

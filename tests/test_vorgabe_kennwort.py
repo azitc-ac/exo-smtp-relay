@@ -40,7 +40,7 @@ def client():
 
 def test_api_mit_vorgabe_kennwort_gesperrt(stand, client):
     r = client.get("/api/relay/liste", auth=VORGABE)
-    assert r.status_code == 403 and "Auslieferungs-Kennwort" in r.json()["detail"]
+    assert r.status_code == 403 and "Startpasswort" in r.json()["detail"]
 
 
 def test_seite_mit_vorgabe_kennwort_fuehrt_zu_schritt_1(stand, client):
@@ -78,4 +78,4 @@ def test_microsoft_rueckruf_ist_mit_vorgabe_kennwort_gesperrt(stand, client, mon
     monkeypatch.setattr(einrichtung, "_nach_login", nach_login)
     client.post("/auth/local", json=dict(zip(("username", "password"), VORGABE)))
     r = client.get("/auth/callback", params={"code": "c", "state": "s"})
-    assert "Auslieferungs-Kennwort" in r.text and not gelaufen
+    assert "Startpasswort" in r.text and not gelaufen

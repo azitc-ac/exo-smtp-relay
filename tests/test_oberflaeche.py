@@ -313,7 +313,8 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
     settings_store.update({"RECHTE_WIRKSAM": {"zeit": "2026-10-07T05:00:00Z", "minuten": 290}})
     seite = client.get("/einrichtung").text
     assert "noch nicht übernommen" not in seite
-    assert "290 Minuten nach dem Herabstufen" in seite
+    # Prüfer-Fund 16: keine Scheingenauigkeit (gemessen wird stündlich) — 290 min → rund 5 Stunden
+    assert "rund 5 Stunden nach dem Herabstufen" in seite and "290 Minuten" not in seite
 
 
 _HINWEIS = re.compile(r'<div class="alert warn adressleiste-hinweis"[^>]*>(.*?)</div>', re.S)

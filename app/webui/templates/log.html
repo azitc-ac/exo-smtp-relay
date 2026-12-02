@@ -5,7 +5,7 @@
 <div class="settings-card" style="margin-bottom:20px">
   <h2 style="margin-top:0">Protokoll-Suche</h2>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-    <input readonly type="text" id="searchInput" placeholder="Suchbegriff (z.B. IP-Adresse, ERROR, [mail:…])"
+    <input readonly type="text" id="searchInput" placeholder="Suchbegriff (z. B. IP-Adresse, ERROR, [mail:…])"
       style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') doSearch()" onfocus="this.removeAttribute('readonly')">
     <button class="btn primary" onclick="doSearch()">Suchen</button>
     <button class="btn secondary" onclick="clearSearch()">Leeren</button>
@@ -47,9 +47,9 @@
     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
         <button class="btn secondary btn-sm" onclick="kopiereProtokoll(this)">Kopieren</button>
         <button class="btn secondary btn-sm" onclick="clearLog()">Leeren</button>
-        <button id="btnScroll"   class="btn-toggle active" onclick="toggleScroll()">autoscroll ✓</button>
-        <button id="btnVerbose"  class="btn-toggle"        onclick="toggleVerbose()">verbose ✗</button>
-        <button id="btnLogging"  class="btn-toggle active" onclick="toggleLogging()">logging ✓</button>
+        <button id="btnScroll"   class="btn-toggle active" onclick="toggleScroll()">Mitlaufen ✓</button>
+        <button id="btnVerbose"  class="btn-toggle"        onclick="toggleVerbose()">DEBUG zeigen ✗</button>
+        <button id="btnLogging"  class="btn-toggle active" onclick="toggleLogging()">Live ✓</button>
         <span id="connStatus" class="log-status connecting">Verbinde…</span>
     </div>
 </div>
@@ -255,7 +255,7 @@ function applyFilter() {
 function toggleScroll() {
     autoScroll = !autoScroll;
     var btn = document.getElementById('btnScroll');
-    btn.textContent = autoScroll ? 'autoscroll ✓' : 'autoscroll ✗';
+    btn.textContent = autoScroll ? 'Mitlaufen ✓' : 'Mitlaufen ✗';
     btn.classList.toggle('active', autoScroll);
     if (autoScroll) wrap.scrollTop = wrap.scrollHeight;
 }
@@ -263,7 +263,7 @@ function toggleScroll() {
 function toggleVerbose() {
     verboseOn = !verboseOn;
     var btn = document.getElementById('btnVerbose');
-    btn.textContent = verboseOn ? 'verbose ✓' : 'verbose ✗';
+    btn.textContent = verboseOn ? 'DEBUG zeigen ✓' : 'DEBUG zeigen ✗';
     btn.classList.toggle('active', verboseOn);
     renderBuffer();
 }
@@ -271,7 +271,7 @@ function toggleVerbose() {
 function toggleLogging() {
     loggingOn = !loggingOn;
     var btn = document.getElementById('btnLogging');
-    btn.textContent = loggingOn ? 'logging ✓' : 'logging ✗';
+    btn.textContent = loggingOn ? 'Live ✓' : 'Live angehalten';
     btn.classList.toggle('active', loggingOn);
     if (loggingOn) {
         connect();

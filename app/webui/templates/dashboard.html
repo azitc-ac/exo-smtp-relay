@@ -21,10 +21,10 @@
 <div class="db-kacheln" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px">
   <div class="stat-card"><div class="stat-value" id="k-zugestellt">–</div><div class="stat-label">Zugestellt</div></div>
   <div class="stat-card" id="c-tls"><div class="stat-value" id="k-tls">–</div><div class="stat-label">davon mit TLS<span id="k-tls-anteil"></span></div></div>
-  <div class="stat-card" id="c-extern"><div class="stat-value" id="k-extern">–</div><div class="stat-label">davon nach aussen</div></div>
+  <div class="stat-card" id="c-extern"><div class="stat-value" id="k-extern">–</div><div class="stat-label">davon nach außen</div></div>
   <div class="stat-card" id="c-abgelehnt"><div class="stat-value" id="k-abgelehnt">–</div><div class="stat-label">Abgelehnt / Fehler</div></div>
   <div class="stat-card"><div class="stat-value" id="k-geraete">–</div><div class="stat-label">Geräte</div></div>
-  <div class="stat-card" id="c-abgewiesen"><div class="stat-value" id="k-abgewiesen">–</div><div class="stat-label">Unbekannte Absender</div></div>
+  <div class="stat-card" id="c-abgewiesen"><div class="stat-value" id="k-abgewiesen">–</div><div class="stat-label">Abgewiesene Geräte</div></div>
 </div>
 
 <!-- ── Geräte ────────────────────────────────────────────────────────────── -->
@@ -124,8 +124,7 @@ function zeichneWarnungen(r) {
   if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden. <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an.');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
-  if (r.lernmodus && r.lernmodus.aktiv) w.push('<strong>Der Lernmodus läuft</strong> noch ' + Math.max(1, Math.round(r.lernmodus.rest_sek / 60)) + ' Minuten. <a href="/relay">SMTP-Relay</a>.');
-  if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' unbekannte Absender abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">SMTP-Relay</a>.');
+  if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' Geräte abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');
   if (r.exo && r.exo.letzter_fehler) w.push('<strong>Postfachliste:</strong> ' + esc(r.exo.letzter_fehler) + (r.exo.postfaecher ? ' — es gilt der letzte Stand (' + r.exo.postfaecher + ' Postfächer).' : ''));
   document.getElementById('db-warnungen').innerHTML = w.map(function (t) {
     return '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:13px;color:#92400e;margin-bottom:8px">' + t + '</div>';
@@ -136,7 +135,7 @@ function zeichneGeraete(liste) {
   const tb = document.getElementById('geraete-body');
   document.getElementById('geraete-anzahl').textContent = liste.length ? liste.length + ' Gerät' + (liste.length === 1 ? '' : 'e') : '';
   if (!liste.length) {
-    tb.innerHTML = '<tr><td colspan="11" style="color:#888">Noch kein Gerät eingetragen — unter <a href="/relay">SMTP-Relay</a> den Lernmodus starten oder eines von Hand eintragen.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="11" style="color:#888">Noch kein Gerät eingetragen — unter <a href="/relay">Relay</a> den Lernmodus starten oder eines von Hand eintragen.</td></tr>';
     return;
   }
   tb.innerHTML = '';

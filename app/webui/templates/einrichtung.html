@@ -129,12 +129,12 @@
   <div class="step-body">
     {% if e.azure_app_created %}
     <div class="alert success" style="margin-bottom:0">
-      App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong> mit <code>Exchange.ManageAsApp</code> und Rolle Exchange-Administrator eingerichtet.<br>
+      App-Registrierung <strong>{{ s.GATEWAY_NAME }}</strong> mit <code>Exchange.ManageAsApp</code> eingerichtet{% if e.rechte.herabgestuft %} — Rolle Exchange-Administrator inzwischen entfernt, die App darf nur noch lesen{% else %}, mit Rolle Exchange-Administrator{% endif %}.<br>
       App-ID: <code>{{ e.client_id }}</code> · Tenant: <code>{{ e.tenant_domain }}</code> · Smarthost: <code>{{ e.smarthost }}</code><br>
       {% if e.auth_cert.vorhanden %}Auth-Zertifikat hochgeladen, Thumbprint <code>{{ e.auth_cert.thumbprint }}</code>.{% endif %}
     </div>
     <details style="margin-top:12px">
-      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ Erneut anmelden (erneuert das Auth-Zertifikat)</summary>
+      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ Erneut anmelden — legt App und Auth-Zertifikat neu an und gibt der App wieder Exchange-Administrator (danach erneut herabstufen)</summary>
       <div style="margin-top:12px" id="login-block-retry">
         {{ zustimmung_hinweis() }}
         <div class="actions"><button class="btn secondary" onclick="anmelden(this, 'paste-retry')">Jetzt anmelden →</button>
@@ -195,7 +195,7 @@
       Läuft per PowerShell mit dem Modul ExchangeOnlineManagement ({{ e.pwsh }}).
     </p>
     {% if not e.azure_app_created %}
-    <div class="alert warn" style="margin-bottom:0">Erst Schritt 3 abschliessen.</div>
+    <div class="alert warn" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
     {% else %}
     {#- Aufbau (0.2.61-beta): oben was vorliegt, in der Mitte Pflege und Details (eingeklappt),
         am Ende genau EIN Primärknopf — die nächste NÖTIGE Aktion. Ist der Connector angelegt
@@ -240,7 +240,7 @@
     {% endif %}
     {% if r.eigene_app and r.lauf.text %}
     <div class="alert {{ 'success' if r.lauf.ok else 'warn' }}" style="margin-bottom:10px">{{ r.lauf.text }}
-      <span style="font-size:11px;opacity:.8">({{ r.lauf.zeit }})</span></div>
+      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
     {% endif %}
     <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
       <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
@@ -255,7 +255,7 @@
       {% elif c.zeit %}Exchange erkennt das Relay am Zertifikat für <code>{{ c.hostname or e.hostname }}</code>.{% endif %}</div>
     {% if r.eigene_app and r.lauf.text and not r.lauf.ok and not herab_offen %}
     <div class="alert warn" style="margin-bottom:8px">{{ r.lauf.text }}
-      <span style="font-size:11px;opacity:.8">({{ r.lauf.zeit }})</span></div>
+      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
     {% endif %}
     {% endif %}
 
@@ -264,17 +264,17 @@
       Rolle Exchange-Administrator entfernt, die App darf nur noch lesen.{% if not e.geraete %} Weiter mit <a href="#step-5">Schritt 5</a>.{% endif %}</div>
     {% if r.wirksam.zeit %}
     <div class="alert success" style="margin-bottom:8px">In Exchange wirksam: keine Schreibrechte mehr
-      {% if r.wirksam.minuten is not none %}— {{ r.wirksam.minuten }} Minuten nach dem Herabstufen{% endif %}
-      <span style="font-size:11px;opacity:.8">({{ r.wirksam.zeit }})</span></div>
+      {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Herabstufen){% endif %}
+      <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
     {% else %}
     <div class="alert warn" style="margin-bottom:8px">Exchange hat das Herabstufen noch nicht übernommen
       {% if r.messung.zeit %}— letzte Messung: {{ r.messung.text }}
-      <span style="font-size:11px;opacity:.8">({{ r.messung.zeit }})</span>{% else %}— noch nicht gemessen{% endif %}.
+      <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '')[:16] | replace('T', ' ') }} UTC)</span>{% else %}— noch nicht gemessen{% endif %}.
       Der Dienst misst stündlich nach.</div>
     {% endif %}
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
-      <summary style="cursor:pointer;font-size:13px;color:#64748b">{% if e.connector_created %}Connector, Postfachliste, Rechte und Schlüssel der App{% else %}Postfachliste, Rechte und Schlüssel der App{% endif %}</summary>
+      <summary style="cursor:pointer;font-size:13px;color:#64748b">{% if e.connector_created %}Connector, Postfachliste, Rechte und Auth-Zertifikat der App{% else %}Postfachliste, Rechte und Auth-Zertifikat der App{% endif %}</summary>
       <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg }}){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
 
       {% if e.connector_created %}
@@ -314,7 +314,7 @@
         </p>
         {% if r.messung.zeit %}
         <p class="hint" id="messung-ergebnis" style="margin:0 0 8px">Letzte Messung: {{ r.messung.text }}
-          <span style="font-size:11px;opacity:.8">({{ r.messung.zeit }})</span></p>
+          <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></p>
         {% endif %}
         {% if r.herabgestuft or (not e.connector_created and not r.admin_token) %}{{ zustimmung_hinweis() }}{% endif %}
         <div class="actions" style="flex-wrap:wrap;gap:8px">
@@ -335,15 +335,16 @@
         {% if not rechte_unten %}{{ rechte_login() }}{% endif %}
         {% endif %}
 
-        <h3 style="margin:14px 0 6px">Schlüssel der App</h3>
+        <h3 style="margin:14px 0 6px">Auth-Zertifikat der App</h3>
         <p class="hint" style="margin:0 0 8px">
           {% if e.auth_cert.not_after %}Gültig bis <strong>{{ e.auth_cert.not_after[:10] }}</strong>. {% endif %}
-          Der Dienst erneuert ihn selbst, 30 Tage vor Ablauf, für jeweils ein Jahr — ohne
-          zusätzliches Recht. Ist er abgelaufen, geht es nur noch über eine neue Anmeldung in Schritt 3.
+          Der Dienst erneuert es selbst 30 Tage vor Ablauf für ein Jahr: Er meldet das neue Zertifikat mit
+          dem noch gültigen alten bei Entra an, dafür braucht die App kein Admin-Recht. Ist es abgelaufen,
+          hilft nur eine neue Anmeldung in Schritt 3.
         </p>
         {% if e.auth_cert_lauf.text %}
         <div class="alert {{ 'success' if e.auth_cert_lauf.ok else 'warn' }}" style="margin-bottom:8px">{{ e.auth_cert_lauf.text }}
-          <span style="font-size:11px;opacity:.8">({{ e.auth_cert_lauf.zeit }})</span></div>
+          <span style="font-size:11px;opacity:.8">({{ (e.auth_cert_lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
         {% endif %}
         {% if r.eigene_app %}
         <div class="actions"><button class="btn secondary" onclick="schluesselErneuern(this)">Jetzt erneuern</button>
@@ -361,7 +362,7 @@
           der nächste Schritt, keine Störung. Echte Fehler des letzten Versuchs bleiben sichtbar. -#}
       {% if r.lauf.text and not r.lauf.ok and r.lauf.stufe != 'admin' %}
       <div class="alert warn" style="margin-bottom:8px">Letzter Versuch: {{ r.lauf.text }}
-        <span style="font-size:11px;opacity:.8">({{ r.lauf.zeit }})</span></div>
+        <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
       {% endif %}
       <p class="hint" style="margin:0 0 8px">Die App braucht Exchange-Administrator nur zum Anlegen des
         Connectors und liest künftig nur die Postfachliste.
@@ -395,7 +396,8 @@
       und jedes Gerät, das darin gültig einliefert, wird eingetragen. Löse dann an jedem
       Gerät einen Testdruck oder Testscan aus. Stell die Geräte ein auf: Server
       <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>,
-      keine Anmeldung, STARTTLS wenn möglich.
+      keine Anmeldung, STARTTLS wenn möglich. Gelernte und hier eingetragene Geräte dürfen nur an
+      interne Empfänger senden; „Extern erlaubt“ setzt du je Gerät unter <a href="/relay">Relay</a>.
     </p>
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
@@ -429,7 +431,7 @@
     {% include "_testmail.html" %}
     <p class="hint" style="margin:14px 0 10px">Danach führt dich die Startseite zum Dashboard. Alles Weitere — Rückweg, Zertifikate, Adressen — findest du unter Einstellungen.</p>
     <div class="actions">
-      <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete %}disabled{% endif %}>Einrichtung abschliessen</button>
+      <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete %}disabled{% endif %}>Einrichtung abschließen</button>
       <span id="abschluss-result" style="font-size:12px;margin-left:8px"></span>
     </div>
   </div>
@@ -477,7 +479,7 @@ async function dnsPruefen(btn) {
 window.addEventListener('message', function (ev) {
   if (ev.origin !== window.location.origin || !ev.data) return;
   if (ev.data.type === 'setup-auth-done') location.reload();
-  if (ev.data.type === 'setup-auth-fail') alert('Einrichtung fehlgeschlagen: ' + (ev.data.msg || ''));
+  if (ev.data.type === 'setup-auth-fail') alert('Anmeldung fehlgeschlagen: ' + (ev.data.msg || ''));
 });
 // Das zuletzt geöffnete Anmeldefenster: Nach angenommener Rückadresse schließt die Seite es selbst
 // (Alex, 02.12.2026). Lesen kann sie es nicht (fremder Ursprung), schließen darf sie es.

@@ -52,14 +52,15 @@
   {% elif not z.bereit %}
   <div class="alert warn" id="tauscher-hinweis">{{ z.hinweis }}</div>
   {% endif %}
-  <p class="hint">Lädt das Paket, prüft Prüfsumme und Ed25519-Signatur und übergibt es an den Tauscher
-    ({{ {'windows': 'Dienst-Wrapper', 'systemd': 'exo-smtp-relay-update.service'}.get(z.betriebsart, 'nur als Dienst unter Windows oder systemd') }}). Der Dienst
-    ist dabei kurz nicht erreichbar.</p>
+  <p class="hint">Lädt das Paket, prüft Prüfsumme und Ed25519-Signatur und spielt es ein
+    ({{ {'windows': 'über den Windows-Dienst', 'systemd': 'über exo-smtp-relay-update.service'}.get(z.betriebsart, 'geht nur, wenn das Relay als Dienst unter Windows oder systemd läuft') }}).
+    Das Relay ist dabei kurz nicht erreichbar.</p>
   <div class="actions">
     {% if z.ruecknahme_offen %}
-    <div class="alert warn" id="ruecknahme-offen">Eine Rücknahme ist noch offen (Sperre bei der letzten
-      Aktualisierung). Der nächste Dienststart holt sie nach und spielt die vorige Fassung zurück — auch
-      wenn die neue inzwischen läuft. Sofort: „Rücknahme nachholen“.</div>
+    <div class="alert warn" id="ruecknahme-offen">Bei der letzten Aktualisierung ließ sich die vorige
+      Fassung nicht vollständig zurückspielen (Dateien waren gesperrt, z. B. durch einen Virenscanner).
+      Das Relay holt das beim nächsten Dienststart nach und spielt die vorige Fassung zurück — auch wenn
+      die neue gerade läuft. Sofort: „Rücknahme nachholen“.</div>
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
             {% if not (z.bereit and z.schluessel) %}disabled{% endif %}>Rücknahme nachholen</button>
     {% else %}
@@ -78,7 +79,7 @@
   </div>
   <div id="status" class="hint" style="margin-top:12px">
     {% if z.status.zustand and z.status.zustand != 'ruhe' %}
-    Letzter Vorgang ({{ z.status.zeit }}): <strong>{{ z.status.zustand }}</strong> — {{ z.status.text }}
+    Letzter Vorgang ({{ (z.status.zeit or '')[:16] | replace('T', ' ') }} UTC): <strong>{{ {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) }}</strong> — {{ z.status.text }}
     {% endif %}
   </div>
 </div>
@@ -178,6 +179,10 @@ const AKT_PROTOKOLL = {{ (protokoll or "")|tojson }};   // tojson: Windows-Pfad 
 const AKT_ZIEL = {{ (ziel or "")|tojson }};
 const AKT_STATUS = {{ z.status|tojson }};
 const AKT_QUITTIERT = {{ (z.quittiert or "")|tojson }};
+// Zustände des Tauschers lesbar (Prüfer-Fund 19): nie die interne Kennung anzeigen.
+const AKT_ZUSTAND = {ok: 'abgeschlossen', fehler: 'Fehler', zurueckgerollt: 'zurückgenommen, die vorige Fassung läuft',
+                     laeuft: 'läuft', wartet: 'wartet'};
+function _aktZustand(z) { return AKT_ZUSTAND[z] || z || '–'; }
 const AKT_TAKT_MS = (window.AKT_TEST && window.AKT_TEST.takt) || 3000;
 const AKT_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.frist) || 3 * 60 * 1000;
 const AKT_LAUF_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.laufFrist) || 15 * 60 * 1000;
@@ -190,7 +195,6 @@ let _aktFassung = '';
 const _aktZeilen = [];
 
 function _aktUhr() { return new Date().toLocaleTimeString('de-DE'); }
-function _aktSek() { return Math.round((Date.now() - (_aktStart || Date.now())) / 1000); }
 
 function _aktProtokoll(text) {
   if (text === _aktLetzteZeile) { _aktLaufZeigen(); return; }
@@ -203,7 +207,7 @@ function _aktLaufZeigen(titel) {
   const box = document.getElementById('akt-lauf');
   box.hidden = false;
   document.getElementById('akt-lauf-titel').textContent =
-    (titel || 'Update läuft…') + (_aktStart ? ' (seit ' + _aktSek() + ' s)' : '');
+    (titel || 'Update läuft — das Relay startet dabei kurz neu.');   // kein Sekundenzähler (wie Gateway; Alex 02.12.2026)
   const pre = document.getElementById('akt-lauf-log');
   pre.textContent = _aktZeilen.join('\n');
   pre.scrollTop = pre.scrollHeight;
@@ -269,7 +273,7 @@ async function _aktPoll() {
   _aktStatusZeit = st.zeit || _aktStatusZeit;
   _aktFassung = st.nach || z.aktuell || _aktFassung;
   if (st.zustand === 'fehler' || st.zustand === 'zurueckgerollt') {
-    _aktStopp(); _aktFehler(st.zustand + ' — ' + (st.text || '')); return;
+    _aktStopp(); _aktFehler(_aktZustand(st.zustand) + ' — ' + (st.text || '')); return;
   }
   if (z.aktuell && z.aktuell !== AKT_VERSION_SEITE) {    // andere Fassung läuft: fertig
     _aktStopp();
@@ -284,15 +288,15 @@ async function _aktPoll() {
   if (st.zustand === 'wartet' || st.zustand === 'laeuft') {
     if (jetzt - _aktStart > AKT_LAUF_FRIST_MS) {
       _aktStopp();
-      _aktFehler('Nach ' + Math.round(AKT_LAUF_FRIST_MS / 60000) + ' Minuten noch „' + st.zustand
+      _aktFehler('Nach ' + Math.round(AKT_LAUF_FRIST_MS / 60000) + ' Minuten noch „' + _aktZustand(st.zustand)
                  + '“: ' + (st.text || ''));
     } else {
-      _aktProtokoll(st.zustand + ' — ' + (st.text || ''));
+      _aktProtokoll(_aktZustand(st.zustand) + ' — ' + (st.text || ''));
     }
     return;
   }
   _aktStopp();
-  _aktFehler('Kein laufender Vorgang mehr vermerkt (Zustand „' + (st.zustand || '–') + '“).');
+  _aktFehler('Kein laufender Vorgang mehr vermerkt (Zustand „' + _aktZustand(st.zustand) + '“).');
 }
 
 function _aktFehler(text) {

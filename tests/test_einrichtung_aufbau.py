@@ -435,13 +435,13 @@ def test_platzhalter_sind_blasser_als_werte():
 
 
 def test_testmail_steht_in_schritt_6_und_unter_einstellungen(client, tmp_path, monkeypatch):  # noqa: F811
-    """EINE Vorlage an beiden Orten; in Schritt 6 vor „Einrichtung abschliessen“ (nicht Pflicht)."""
+    """EINE Vorlage an beiden Orten; in Schritt 6 vor „Einrichtung abschließen“ (nicht Pflicht)."""
     import relay_hosts
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "geraete.db")
     relay_hosts.speichern("10.99.0.7", kommentar="Scanner")
     _anmelden(client)
     schritt6 = client.get("/einrichtung").text.split('id="step-6"', 1)[1]
-    assert schritt6.index('id="testmail-block"') < schritt6.index("Einrichtung abschliessen")
+    assert schritt6.index('id="testmail-block"') < schritt6.index("Einrichtung abschließen")
     assert 'value="10.99.0.7"' in schritt6
     einst = client.get("/einstellungen").text
     assert 'id="testmail-block"' in einst.split('id="testmail"', 1)[1]

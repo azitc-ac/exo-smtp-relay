@@ -199,7 +199,7 @@ def messen() -> dict:
     if schreib:
         m = {"stufe": "admin", "text": f"Schreibrechte vorhanden ({schreib})."}
     elif lesen:
-        m = {"stufe": "lesen", "text": "Nur Lesen: Postfachliste ja, Schreib-Cmdlets keine."}
+        m = {"stufe": "lesen", "text": "Postfachliste lesbar, keine Schreib-Cmdlets."}
     else:
         m = {"stufe": "keine", "text": "Angemeldet, aber die Postfachliste ist nicht lesbar."}
     _messung_merken(m)
@@ -290,14 +290,14 @@ async def herabstufen(token: str | None = None) -> dict:
     try:
         weg = await adminrolle_entfernen(token)
     except Exception as exc:                                  # noqa: BLE001
-        return _merke(False, f"Rollengruppe steht, aber die Admin-Rolle liess sich nicht "
+        return _merke(False, f"Rollengruppe steht, aber die Admin-Rolle ließ sich nicht "
                              f"entfernen: {exc}", "admin")
     vergiss_admin_token()
     settings_store.update({"RECHTE_HERABGESTUFT": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                            "RECHTE_WIRKSAM": {}})
     text = (f"Herabgestuft: Exchange-Administrator in Entra entfernt ({weg} Zuweisung"
             f"{'en' if weg != 1 else ''}), Lesen über „{gruppenname()}“. Exchange übernimmt das "
-            "verzögert — gemessen wurden drei bis viereinhalb Stunden. Der Dienst misst stündlich nach "
+            "verzögert — bei einer Messung nach gut drei bis gut vier Stunden; eine Frist nennt Microsoft nicht. Der Dienst misst stündlich nach "
             "und zeigt hier, ab wann die Schreibrechte wirklich weg sind.")
     return _merke(True, text, "lesen")
 

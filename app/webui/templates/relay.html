@@ -9,7 +9,7 @@
     ⚠️ Alles, was aus Einlieferungen stammt (Absender, Empfänger, Grund, DNS-Name
     aus dem Reverse-Lookup), ist von außen steuerbar — nur über esc()/escAttr()
     in die Seite. -#}
-<h1>SMTP-Relay</h1>
+<h1>Relay</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">
   Geräte und Anwendungen im eigenen Netz — Drucker, Scanner, Fachanwendungen —
   liefern hier ab. Nur Geräte aus der Liste dürfen einliefern; alle anderen werden
@@ -40,7 +40,7 @@
         <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px;margin-top:3px">
       </div>
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:6px">
-        <input type="checkbox" id="lern-extern"><span style="font-size:13px">auch nach aussen</span>
+        <input type="checkbox" id="lern-extern"><span style="font-size:13px">auch nach außen</span>
       </label>
       <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
@@ -102,8 +102,9 @@
   </div>
   <p style="font-size:13px;color:#555;margin:10px 0 12px">
     Meist ein noch nicht eingetragenes Gerät — dann genügt <em>Übernehmen</em>.
-    Steht die Adresse bereits in der Geräteliste, scheiterte sie an Absender- oder
-    Zielgrenze; der Grund steht daneben.
+    Steht die Adresse bereits in der Geräteliste, wurde die Mail selbst abgelehnt — etwa wegen
+    einer fremden Absenderdomäne oder eines externen Empfängers ohne „Extern erlaubt“. Der Grund
+    steht daneben.
   </p>
   <div class="tabellen-rollbereich">
     <table class="config-table" style="min-width:700px">
@@ -203,7 +204,7 @@ function zeichneLernmodus(l) {
   const min = Math.max(1, Math.round(l.rest_sek / 60));
   document.getElementById('lern-restzeit').textContent = 'Läuft noch ' + min + ' Minute' + (min === 1 ? '' : 'n');
   document.getElementById('lern-bereiche-aktiv').textContent = 'Bereich: ' + (l.bereiche || []).join(', ')
-    + (l.extern_vorgabe ? ' · neue Geräte dürfen auch nach aussen' : ' · neue Geräte dürfen nur intern');
+    + (l.extern_vorgabe ? ' · neue Geräte dürfen auch nach außen' : ' · neue Geräte dürfen nur intern');
 }
 
 // ── Aktionen ────────────────────────────────────────────────────────────────
