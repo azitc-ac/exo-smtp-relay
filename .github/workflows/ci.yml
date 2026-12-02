@@ -82,6 +82,9 @@ jobs:
 
       - name: Spiegelprüfung
         run: python tools/driftcheck.py
+      - name: Keine Reste abgebrochener Gegenproben (*.gegenprobe)
+        # Sicherung eines abgestürzten Laufs = daneben steht noch die Mutation (NUC-OOM 01./02.12.2026)
+        run: python tools/gegenprobe.py --reste
 
       # Release-Pakete bauen wie in release.yml — ohne Signatur und ohne
       # Veröffentlichung. Fällt hier auf, bevor ein Tag daran scheitert.
