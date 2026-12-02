@@ -219,7 +219,10 @@ function laeuftZeigen(el, text) {
 /* Neues Fenster IM KLICK öffnen — EIN Weg für jedes Fenster der Oberfläche.
  * Nach einem `await` gilt der Klick nicht mehr als Nutzergeste, und der Browser
  * blockiert das Fenster je nach Einstellung stumm (Safari immer). Deshalb zuerst
- * ein leeres Fenster, Inhalt danach. `popup`: kleines Fenster statt Tab. Holt das
+ * ein leeres Fenster, Inhalt danach. `popup`: kleines Fenster statt Tab; 'links'
+ * setzt es zusätzlich an den linken Bildschirmrand, damit rechts daneben die
+ * Seite mit Anleitung und Einfügefeld sichtbar bleibt (Relay-Erstanmeldung,
+ * Rückadresse kopieren; Alex 03.12.2026). Holt das
  * Fenster nach vorn — ein noch offenes gleichen Namens würde sonst im Hintergrund
  * wiederverwendet. Liefert das Fenster oder null (blockiert).
  * Geprüft von tests/test_popup_nutzergeste.py: window.open nur hier. */
@@ -227,7 +230,9 @@ const FENSTER_BLOCKIERT = 'Der Browser hat das Fenster blockiert — Popups für
 
 function fensterImKlick(name, popup) {
   let win = null;
-  try { win = window.open('about:blank', name || '_blank', popup ? 'width=520,height=700' : ''); } catch (e) { win = null; }
+  const lage = popup === 'links'
+    ? ',left=' + (screen.availLeft || 0) + ',top=' + (screen.availTop || 0) : '';
+  try { win = window.open('about:blank', name || '_blank', popup ? 'width=520,height=700' + lage : ''); } catch (e) { win = null; }
   if (win) { try { win.focus(); } catch (e) { /* manche Browser verweigern */ } }
   return win;
 }
@@ -235,6 +240,7 @@ function fensterImKlick(name, popup) {
 /* Anmelde-/Zustimmungsfenster (Microsoft-Login u. ä.): Fenster im Klick öffnen,
  * dann die Adresse holen und dort laden. `quelle`: URL eines Endpunkts, der
  * {auth_url} liefert, oder eine async-Funktion, die die Adresse liefert.
+ * `popup` wie bei fensterImKlick (true oder 'links').
  * Wirft nicht: {ok, fenster} oder {ok:false, blockiert, fehler}. */
 async function anmeldeFenster(quelle, name, popup) {
   const win = fensterImKlick(name, popup);
@@ -745,7 +751,8 @@ function _speicherStandContainer(container) {
 /* knopf   — der Speichern-Knopf (Element oder id)
  * felder  — Elemente oder ids, deren Änderung diesen Knopf betrifft
  * options — {hinweisId} für ein vorhandenes Meldungsfeld; sonst wird eines
- *           direkt hinter den Knopf gesetzt.
+ *           ans Ende der Knopfzeile (.actions) gesetzt, ohne Zeile direkt
+ *           hinter den Knopf.
  *
  * Rückgabe: {erledigt(), fehlgeschlagen(), zuruecksetzen()} — `erledigt()`
  * nach erfolgreichem Speichern aufrufen; es merkt sich den neuen Stand als
@@ -779,7 +786,12 @@ function speicherWache(knopf, felder, options) {
   let hinweis = opt.hinweisId ? document.getElementById(opt.hinweisId) : null;
   if (!hinweis) {
     hinweis = document.createElement('span');
-    btn.insertAdjacentElement('afterend', hinweis);
+    // Am ENDE der Knopfzeile, nicht direkt hinter dem Knopf: Dort schob das
+    // Ein- und Ausblenden von „✓ gespeichert“ nachfolgende Knöpfe und
+    // Ergebnisse seitlich hin und her (Relay-Abnahme 02.12.2026: 77 px).
+    const zeile = btn.closest('.actions');
+    if (zeile) zeile.appendChild(hinweis);
+    else btn.insertAdjacentElement('afterend', hinweis);
   }
   hinweis.classList.add('speicher-hinweis');
 

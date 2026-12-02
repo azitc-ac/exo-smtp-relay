@@ -231,8 +231,6 @@ _NACH_SPEICHERN = """async () => {
 }"""
 
 
-@pytest.mark.xfail(strict=True, reason="offen: Speicher-Hinweis der Wache steht hinter dem Knopf (common.js, "
-                   "gespiegelt) — Gateway-Session beauftragt 02.12.2026; nach dem Nachspiegeln xfail entfernen")
 @pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
 def test_nach_dem_speichern_springt_nichts_in_der_knopfzeile(pfad):
     """Abnahme Alex 02.12.2026 (0.2.69-beta): Beim Klick auf „Zertifikat über DNS-01 ausstellen“ war das

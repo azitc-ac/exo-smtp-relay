@@ -499,7 +499,7 @@ async function anmelden(btn, pasteId, zweck) {
     if (!d.ok) throw new Error(errText(d));
     paste = !!d.paste;
     return d.auth_url;
-  }, 'exo-relay-login', true);
+  }, 'exo-relay-login', 'links');   // links am Rand: Anleitung und Feld bleiben sichtbar (Alex 02.12.2026)
   btn.disabled = false;
   if (!r.ok) { alert('Anmeldung konnte nicht gestartet werden: ' + r.fehler); return; }
   ANMELDEFENSTER = r.fenster || null;

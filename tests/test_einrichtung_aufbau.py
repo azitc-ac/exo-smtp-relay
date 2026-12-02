@@ -630,3 +630,14 @@ def test_systemd_unit_gibt_pwsh_ein_beschreibbares_home():
     home = next(z.split("=", 2)[2] for z in zeilen if z.startswith("Environment=HOME="))
     rw = next(z.split("=", 1)[1] for z in zeilen if z.startswith("ReadWritePaths="))
     assert any(home == p or home.startswith(p.rstrip("/") + "/") for p in rw.split()), (home, rw)
+
+
+def test_anmeldefenster_oeffnet_links_am_rand():
+    """Alex 02.12.2026: Das Anmeldefenster verdeckte Anleitung und Einfügefeld. common.js (Gateway 89f04f9)
+    kennt dafür fensterImKlick(…, 'links'); EIN Aufruf im Relay, über den alle Logins laufen."""
+    import pathlib
+    html = (pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "templates" / "einrichtung.html").read_text(encoding="utf-8")
+    aufrufe = re.findall(r"anmeldeFenster\([\s\S]*?\}, '([^']+)', ([^)]+)\)", html)
+    assert aufrufe and all(art.strip() == "'links'" for _, art in aufrufe), aufrufe
+    js = (pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "static" / "common.js").read_text(encoding="utf-8")
+    assert "'links'" in js and "availLeft" in js, "gespiegeltes common.js ohne Fensterlage"

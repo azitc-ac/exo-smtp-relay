@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.74-beta — 2026-12-03 — Anmeldefenster links, Knopfzeile springt nicht mehr
+
+- **Geändert: Das Anmeldefenster bei Microsoft öffnet sich links am Bildschirmrand.** So bleiben
+  Anleitung und Eingabefeld der Einrichtung daneben sichtbar. Es ist nichts zu tun.
+- **Behoben: Nach „Speichern“ sprang die Knopfzeile kurz zur Seite.** Der Hinweis „✓ gespeichert“
+  steht jetzt am Ende der Zeile. Beim Ausstellen über DNS-01 sah das aus, als würde die Verbindung
+  neu getestet. Es ist nichts zu tun.
+
 ## 0.2.73-beta — 2026-12-03 — Mehrere Relays in einem Tenant, Postfachliste unter systemd
 
 - **Geändert: Jedes Relay hat seine eigene App-Registrierung und seinen eigenen Inbound-Connector.**
