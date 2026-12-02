@@ -1,5 +1,24 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.70-beta — 2026-12-02 — Einfachere erste Anmeldung, klarere Texte, Knopfzeilen mittig
+
+- **Geändert: Verständlicher Text zu den Rechten der App (Einrichtung, Schritt 3).** Er erklärt
+  sachlich, wozu das Herabstufen dient, und sagt je nach Stand, ob die App noch Admin-Rechte hat oder
+  schon herabgestuft ist. Es ist nichts zu tun.
+- **Geändert: Erste Anmeldung bei Microsoft einfacher (Einrichtung, Schritt 3).** Nach „Jetzt
+  anmelden“ steht die Anleitung direkt am Eingabefeld, das Feld ist schon ausgewählt. Sobald du die
+  Adresse aus dem Anmeldefenster einfügst, geht es von selbst weiter, und das Anmeldefenster
+  schließt sich. Es ist nichts zu tun.
+- **Geändert: „Banner“ statt „Band“** für die Hinweise oben auf der Seite. Es ist nichts zu tun.
+- **Geändert: Hostname (Einrichtung, Schritt 2) klarer erklärt.** Einen öffentlichen DNS-Eintrag
+  braucht nur Let's Encrypt über HTTP-01 — nur dabei wird das Relay von außen angesprochen. Es ist
+  nichts zu tun.
+- **Behoben: Text neben Knöpfen stand oben statt mittig.** Etwa das Ergebnis von „Verbindung testen“
+  (DNS-01) oder „Fenster zeigt eine Fehlerseite?“ neben „Jetzt anmelden“ — jetzt überall vertikal
+  zentriert. Es ist nichts zu tun.
+- **Behoben: Nach „Anmelden und herabstufen“ stand immer „Eingerichtet“.** Jetzt erscheint das
+  Ergebnis des Herabstufens, auch wenn es nicht geklappt hat. Es ist nichts zu tun.
+
 ## 0.2.69-beta — 2026-12-02 — Wechsel auf HTTPS wie im Gateway, „DNS erneut prüfen“ nach dem Speichern
 
 - **Behoben: Nach dem ersten Zertifikat blieb die Seite stehen.** Das Relay startete richtig neu und

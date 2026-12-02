@@ -179,3 +179,67 @@ def test_adressleiste_hinweis_bei_393_lesbar_und_ohne_seitlichen_ueberlauf(anlag
     kontrast = (hell + 0.05) / (dunkel + 0.05)
     assert kontrast >= 4.5 and m["gewicht"] >= 600, (thema, kontrast, m)
 
+
+
+_KNOPFZEILEN = """() => [...document.querySelectorAll('.actions')].filter(z => z.offsetParent).flatMap(z => {
+  const knopf = [...z.querySelectorAll(':scope > button')].find(b => b.offsetParent);
+  if (!knopf) return [];
+  const kb = knopf.getBoundingClientRect(), km = kb.top + kb.height / 2;
+  return [...z.querySelectorAll(':scope > span, :scope > a')].filter(s => s.offsetParent).map(s => {
+    if (s.tagName === 'SPAN') s.textContent = 'Verbunden — 4 Zone(n)';   // wie nach „Verbindung testen“
+    // Lage des TEXTS, nicht der Box: Ohne align-items streckt flex das span auf Zeilenhöhe —
+    // die Box ist dann mittig, der Text darin steht oben (die erste Fassung dieses Tests übersah das).
+    const r = document.createRange(); r.selectNodeContents(s);
+    const sb = r.getBoundingClientRect();
+    return [s.id || '?', Math.round(Math.abs(sb.top + sb.height / 2 - km))];
+  });
+})"""
+
+
+@pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
+def test_ergebnistext_steht_mittig_neben_den_knoepfen(pfad):
+    """Abnahme Alex 02.12.2026 (0.2.69-beta): Neben „Verbindung testen“ (Einstellungen → TLS, DNS-01)
+    stand „Verbunden — 4 Zone(n) …“ oben statt mittig, ebenso „Fenster zeigt eine Fehlerseite?
+    Adresse hier einfügen“ neben „Jetzt anmelden →“ (Einrichtung, Schritt 3). Alex: „vertikal
+    zentriert, in all diesen Fällen“. Jede sichtbare Knopfzeile: Mitte von Text bzw. Link = Mitte
+    des Knopfs (±2 px)."""
+    import settings_store
+    settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    abweichungen = _messen(pfad, 1280, "document.readyState === 'complete'", _KNOPFZEILEN)
+    assert abweichungen, "keine Knopfzeile mit Ergebnistext gemessen"
+    schief = [a for a in abweichungen if a[1] > 2]
+    assert not schief, f"nicht mittig (id, Abstand in px): {schief}"
+
+
+_NACH_SPEICHERN = """async () => {
+  const aus = [];
+  for (const btn of document.querySelectorAll('.actions > button[data-wache], .actions > button[data-wache-container]')) {
+    if (!btn.offsetParent || !btn.id) continue;
+    const zeile = btn.closest('.actions');
+    zeile.querySelectorAll(':scope > span:not(.speicher-hinweis)').forEach(s => { if (!s.textContent) s.textContent = 'Verbunden — 4 Zone(n)'; });
+    const andere = [...zeile.children].filter(e => e !== btn && e.offsetParent && !e.classList.contains('speicher-hinweis'));
+    const vorher = andere.map(e => e.getBoundingClientRect());
+    wacheFertig(btn.id, true);                          // wie nach dem Speichern (z. B. dns01Auto)
+    await new Promise(r => setTimeout(r, 50));
+    andere.forEach((e, i) => {
+      const n = e.getBoundingClientRect();
+      const dx = Math.round(n.left - vorher[i].left), dy = Math.round(n.top - vorher[i].top);
+      if (dx || dy) aus.push([btn.id, e.id || e.tagName, dx, dy]);
+    });
+  }
+  return aus;
+}"""
+
+
+@pytest.mark.xfail(strict=True, reason="offen: Speicher-Hinweis der Wache steht hinter dem Knopf (common.js, "
+                   "gespiegelt) — Gateway-Session beauftragt 02.12.2026; nach dem Nachspiegeln xfail entfernen")
+@pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
+def test_nach_dem_speichern_springt_nichts_in_der_knopfzeile(pfad):
+    """Abnahme Alex 02.12.2026 (0.2.69-beta): Beim Klick auf „Zertifikat über DNS-01 ausstellen“ war das
+    Ergebnis von „Verbindung testen“ kurz weg und kam wieder — „als ob neu getestet würde“. Ausstellen
+    speichert zuerst; der Hinweis „✓ gespeichert“ der Speicher-Wache stand direkt hinter „Speichern“
+    und schob alles Folgende um 77 px. Jede Knopfzeile mit Wache: nach dem Speichern bewegt sich nichts."""
+    import settings_store
+    settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "PUBLIC_HOSTNAME": "relay.firma.de"})
+    gesprungen = _messen(pfad, 1280, "document.readyState === 'complete'", _NACH_SPEICHERN)
+    assert gesprungen == [], f"springt nach dem Speichern (Knopf, Element, dx, dy): {gesprungen}"

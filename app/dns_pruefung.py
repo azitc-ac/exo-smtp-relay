@@ -73,7 +73,7 @@ def pruefen(name: str, *, container: bool | None = None, frisch: bool = False) -
     if not adressen:
         ergebnis = {"ok": False, "hinweis":
                     f"{name} löst nicht auf. Lege im internen DNS einen Eintrag {name} → {vorschlag} an "
-                    "und prüfe erneut. Ein Eintrag im öffentlichen DNS ist nicht nötig."}
+                    "und prüfe erneut. Öffentlich muss der Name nur für Let's Encrypt über HTTP-01 auflösen."}
     elif all(ipaddress.ip_address(a).is_loopback for a in adressen):
         ergebnis = {"ok": False, "hinweis":
                     f"{name} zeigt auf {', '.join(adressen)} — vermutlich ein Eintrag in der hosts-Datei. "

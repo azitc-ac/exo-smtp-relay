@@ -62,12 +62,13 @@
   </div>
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">
-      Der Name des Relays (z. B. <code>relay.firma.de</code>): Er steht im TLS-Zertifikat und im
-      Inbound-Connector, und unter ihm erreichen Geräte und dein Browser das Relay.
+      Der Name des Relays (z. B. <code>relay.firma.de</code>): Unter ihm erreichen Geräte und dein
+      Browser das Relay; er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat
+      erkennt, auch im Inbound-Connector.
       <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers —
-      der Name wird beim Speichern geprüft. Im öffentlichen DNS braucht ihn niemand (die Verbindung zu
-      Exchange baut das Relay selbst auf); nur Let's Encrypt über HTTP-01 muss ihn von aussen erreichen,
-      DNS-01 nicht. Danach das Zertifikat von Let's Encrypt — gleich hier unten.
+      der Name wird beim Speichern geprüft. Einen öffentlichen DNS-Eintrag braucht nur Let's Encrypt
+      über HTTP-01: Nur dabei wird das Relay von außen angesprochen, alle anderen Verbindungen baut es
+      selbst nach außen auf.
     </p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
@@ -302,10 +303,14 @@
         <p class="hint" style="margin:0">{{ r.hinweis }}</p>
         {% else %}
         <p class="hint" style="margin:0 0 8px">
-          Exchange-Administrator braucht die App nur zum Anlegen des Connectors. Danach liest sie
+          Exchange-Administrator braucht die App nur zum Anlegen des Connectors; danach liest sie
           nur noch die Postfachliste — über die Rollengruppe <code>{{ r.lesegruppe or (s.GATEWAY_NAME ~ ' - nur lesen') }}</code>
-          (<em>View-Only Recipients</em> + <em>View-Only Configuration</em>). Sobald Exchange das
-          übernommen hat, kann ein kopierter Schlüssel nichts mehr ändern.
+          (<em>View-Only Recipients</em> + <em>View-Only Configuration</em>). Sie meldet sich mit dem
+          Auth-Zertifikat dieses Servers an; dessen privater Schlüssel liegt geschützt auf diesem Server
+          (lesbar nur für den Dienst und lokale Administratoren). Das Herabstufen sichert zusätzlich ab.
+          {% if r.herabgestuft %}Herabgestuft — Exchange übernimmt das erst nach einiger Zeit (bis zu
+          einigen Stunden); das Relay misst stündlich und zeigt oben, ab wann es wirkt.{% else %}Noch
+          mit Admin-Rechten — nach dem Connector herabstufen.{% endif %}
         </p>
         {% if r.messung.zeit %}
         <p class="hint" id="messung-ergebnis" style="margin:0 0 8px">Letzte Messung: {{ r.messung.text }}
@@ -474,6 +479,9 @@ window.addEventListener('message', function (ev) {
   if (ev.data.type === 'setup-auth-done') location.reload();
   if (ev.data.type === 'setup-auth-fail') alert('Einrichtung fehlgeschlagen: ' + (ev.data.msg || ''));
 });
+// Das zuletzt geöffnete Anmeldefenster: Nach angenommener Rückadresse schließt die Seite es selbst
+// (Alex, 02.12.2026). Lesen kann sie es nicht (fremder Ursprung), schließen darf sie es.
+let ANMELDEFENSTER = null;
 async function anmelden(btn, pasteId, zweck) {
   btn.disabled = true;
   const q = [];
@@ -488,22 +496,62 @@ async function anmelden(btn, pasteId, zweck) {
   }, 'exo-relay-login', true);
   btn.disabled = false;
   if (!r.ok) { alert('Anmeldung konnte nicht gestartet werden: ' + r.fehler); return; }
-  if (paste) document.getElementById(pasteId).style.display = '';
+  ANMELDEFENSTER = r.fenster || null;
+  if (paste) pasteZeigen(pasteId, true);
 }
 // Notweg: Das Einfügefeld nimmt jede Rückadresse mit passendem state an, egal unter welchem
 // Host das Fenster landete (/api/setup/auth-paste liest nur code und state).
-function pasteZeigen(pasteId) {
+// Abnahme Alex 02.12.2026: Das Anmeldefenster verdeckte die Anleitung, auf der Fehlerseite
+// stand niemand bei. Jetzt: Feld offen und im Fokus, Kurzanleitung direkt darüber, und beim
+// Einfügen einer Rückadresse geht es von selbst weiter (kein Klick auf „fortsetzen“).
+function pasteZeigen(pasteId, nachAnmeldung) {
   const feld = document.getElementById(pasteId);
-  if (feld) { feld.style.display = ''; const e = document.getElementById(pasteId + '-url'); if (e) e.focus(); }
+  if (!feld) return;
+  feld.style.display = '';
+  const eingabe = document.getElementById(pasteId + '-url');
+  if (nachAnmeldung && !document.getElementById(pasteId + '-anleitung')) {
+    const a = document.createElement('div');
+    a.id = pasteId + '-anleitung';
+    a.className = 'alert warn';
+    a.style.margin = '0 0 8px';
+    a.innerHTML = '<strong>Jetzt:</strong> Im Anmeldefenster nach der Anmeldung die Adresse kopieren '
+      + '(<kbd>Strg</kbd>+<kbd>L</kbd>, dann <kbd>Strg</kbd>+<kbd>C</kbd>) und hier einfügen '
+      + '(<kbd>Strg</kbd>+<kbd>V</kbd>) — es geht dann von selbst weiter.';
+    feld.insertBefore(a, feld.firstChild);
+  }
+  if (eingabe) { eingabe.focus(); eingabe.scrollIntoView({block: 'center'}); }
 }
+function istRueckadresse(text) {
+  return /[?&]code=[^&\s]+/.test(text) && /[?&]state=[^&\s]+/.test(text);
+}
+document.addEventListener('DOMContentLoaded', function () {
+  ['paste', 'paste-retry', 'paste-rechte'].forEach(function (id) {
+    const eingabe = document.getElementById(id + '-url');
+    if (!eingabe) return;
+    eingabe.addEventListener('input', function () {
+      if (eingabe.dataset.laeuft || !istRueckadresse(eingabe.value)) return;
+      eingabe.dataset.laeuft = '1';
+      einfuegen(id).finally(function () { delete eingabe.dataset.laeuft; });
+    });
+  });
+});
 async function einfuegen(pasteId) {
   const box = document.getElementById(pasteId + '-result');
   const url = (document.getElementById(pasteId + '-url').value || '').trim();
   if (!url) { showAlert(box, 'error', 'Bitte die Adresse einfügen.'); return; }
-  showAlert(box, 'warn', 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
+  const rechte = pasteId === 'paste-rechte';
+  showAlert(box, 'warn', rechte ? 'Anmeldung wird übernommen …'
+                                : 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
   const r = await postJSON('/api/setup/auth-paste', { url: url });
   if (!r.ok) { showAlert(box, 'error', esc(errText(r))); return; }
-  showAlert(box, 'success', 'Eingerichtet: App <code>' + esc(r.app_id) + '</code>' + (r.auth_cert_error ? ' — Zertifikat: ' + esc(r.auth_cert_error) : ''));
+  if (ANMELDEFENSTER) { try { ANMELDEFENSTER.close(); } catch (e) { /* schon zu */ } ANMELDEFENSTER = null; }
+  if (rechte && r.rechte) {
+    // Herab-/Hochstufen: dessen Ergebnis zeigen — bis 0.2.69 stand hier immer grün „Eingerichtet“.
+    showAlert(box, r.rechte.ok ? 'success' : 'warn', esc(r.rechte.text || ''));
+    if (!r.rechte.ok) return;
+  } else {
+    showAlert(box, 'success', 'Eingerichtet: App <code>' + esc(r.app_id) + '</code>' + (r.auth_cert_error ? ' — Zertifikat: ' + esc(r.auth_cert_error) : ''));
+  }
   setTimeout(function () { location.reload(); }, 1500);
 }
 async function exoPruefen(btn) {

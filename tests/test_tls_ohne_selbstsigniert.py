@@ -285,3 +285,86 @@ def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
             b.close()
     finally:
         app.dependency_overrides.clear()
+
+
+def _einrichtung_im_browser(werte: dict, ablauf, antwort: dict):
+    """/einrichtung im Browser, /api/setup/auth-paste liefert `antwort`; `ablauf(seite)` misst."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    import json as _json
+    from fastapi.testclient import TestClient
+    import settings_store
+    from webui.app import app
+    from webui.deps import _check_auth, _require_admin
+    settings_store.update(werte)
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    app.dependency_overrides[_require_admin] = lambda: "test"
+    c = TestClient(app, base_url="http://testserver")
+    gesendet = []
+
+    def weiter(route):
+        url = route.request.url.replace("http://testserver", "")
+        if url.startswith("/api/setup/auth-paste"):
+            gesendet.append(route.request.post_data)
+            route.fulfill(status=200, body=_json.dumps(antwort), headers={"content-type": "application/json"})
+            return
+        r = c.get(url)
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page()
+            seite.route("http://testserver/**", weiter)
+            seite.goto("http://testserver/einrichtung")
+            ergebnis = ablauf(seite)
+            b.close()
+            return ergebnis, gesendet
+    finally:
+        app.dependency_overrides.clear()
+
+
+_RUECK = "http://localhost/?code=1.AXoA-abc&state=xyz&session_state=s"
+
+
+def test_browser_einfuegen_geht_von_selbst_weiter():
+    """Abnahme Alex 02.12.2026: Nach der Anmeldung Anleitung direkt am Feld, Feld im Fokus, und beim
+    Einfügen der Rückadresse geht es ohne Klick auf „Einrichtung fortsetzen“ weiter."""
+    def ablauf(seite):
+        # Ein „Anmeldefenster“ wie nach „Jetzt anmelden“ — nach dem Einfügen muss die Seite es schließen.
+        seite.evaluate("window.__testFenster = ANMELDEFENSTER = window.open('about:blank', 'exo-relay-login', 'width=300,height=300')")
+        seite.evaluate("pasteZeigen('paste', true)")
+        fokus = seite.evaluate("document.activeElement.id")
+        anleitung = seite.inner_text("#paste-anleitung")
+        seite.fill("#paste-url", _RUECK)                     # wie Strg+V: löst input aus
+        seite.wait_for_function("document.getElementById('paste-result').textContent.includes('Eingerichtet')",
+                                timeout=5000)
+        return fokus, anleitung, seite.evaluate("window.__testFenster.closed")
+    (fokus, anleitung, zu), gesendet = _einrichtung_im_browser({}, ablauf, {"ok": True, "app_id": "app-1"})
+    assert zu, "Anmeldefenster wurde nach dem Einfügen nicht geschlossen"
+    assert fokus == "paste-url"
+    assert "Strg" in anleitung and "von selbst weiter" in anleitung
+    assert len(gesendet) == 1 and "code=1.AXoA-abc" in gesendet[0], gesendet
+
+
+def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
+    """Prüfer-Fund 4 (02.12.2026): Beim Einfügen nach „Anmelden und herabstufen“ stand „Richte ein …“
+    und immer grün „Eingerichtet“ — auch wenn das Herabstufen scheiterte."""
+    def ablauf(seite):
+        seite.evaluate("pasteZeigen('paste-rechte', true)")
+        seite.fill("#paste-rechte-url", _RUECK)
+        seite.wait_for_function("document.getElementById('paste-rechte-result').textContent.includes('Rollengruppe')",
+                                timeout=5000)
+        box = seite.locator("#paste-rechte-result .alert, #paste-rechte-result").first
+        return seite.inner_text("#paste-rechte-result"), box.get_attribute("class") or ""
+    # Zustand, in dem „Anmelden und herabstufen“ sichtbar ist (test_einrichtung_aufbau,
+    # connector_admin_ohne_anmeldung) — nur dort erreicht ein Betreiber das Rechte-Feld.
+    werte = {"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "APP_EIGEN": True,
+             "CLIENT_ID": "c", "APP_SP_ID": "s", "EXO_CONNECTOR_CREATED": True,
+             "RECHTE_LAUF": {"zeit": "2026-11-27T10:00:00Z", "ok": False, "stufe": "admin",
+                             "text": "Admin-Anmeldung abgelaufen."}}
+    (text, klasse), _ = _einrichtung_im_browser(
+        werte, ablauf, {"ok": True, "app_id": "c", "rechte": {"ok": False, "text": "Rollengruppe nicht angelegt: x"}})
+    assert "Rollengruppe nicht angelegt" in text and "Eingerichtet" not in text

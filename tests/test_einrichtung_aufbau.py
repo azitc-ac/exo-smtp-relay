@@ -493,3 +493,23 @@ def test_regel_ueberspringt_nur_ausgeblendete_knoepfe():
     _regel_pruefen(karte.format('<button id="x" style="display:none">DNS</button>'))
     with pytest.raises(AssertionError, match="nach"):
         _regel_pruefen(karte.format('<button id="x">DNS</button>'))
+
+
+@pytest.mark.parametrize("herab, muss, darf_nicht", [
+    ("", "Noch mit Admin-Rechten", "Herabgestuft — Exchange übernimmt"),
+    ("2026-11-27T10:00:00Z", "Herabgestuft — Exchange übernimmt", "Noch mit Admin-Rechten"),
+])
+def test_rechte_text_folgt_dem_herabstufen(client, herab, muss, darf_nicht):  # noqa: F811
+    """Abnahme Alex 02.12.2026: „Sobald Exchange das übernommen hat, kann ein kopierter Schlüssel nichts
+    mehr ändern“ — unverständlich, und es gilt nur NACH dem Herabstufen. Vorher hat die App
+    Admin-Rechte; der Text sagt das jetzt je nach Stand — sachlich, als zusätzliche Absicherung
+    (Alex: „klingt so, als ob jeder Depp an den privaten Schlüssel kommt“)."""
+    import settings_store
+    _anmelden(client)
+    settings_store.update({**_GRUND, **_APP, "RECHTE_HERABGESTUFT": herab})
+    block = client.get("/einrichtung").text.split('id="rechte-block"', 1)[1].split("</p>", 2)
+    text = " ".join(" ".join(block[:2]).split())
+    assert muss in text and darf_nicht not in text, text[:400]
+    assert "kopierter Schlüssel" not in text
+    # Unter Windows lesen auch lokale Administratoren data\ (install.ps1) — nie „nur für den Dienst“.
+    assert "nur für den Dienst lesbar" not in text and "zeigt unten" not in text

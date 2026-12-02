@@ -98,7 +98,7 @@
     <select id="UPDATE_PRUEF_STUNDEN">
       {% for h in intervalle %}<option value="{{ h }}" {% if s.UPDATE_PRUEF_STUNDEN == h %}selected{% endif %}>{{ 'nie' if h == 0 else ('alle %d Stunden' % h if h < 168 else 'wöchentlich') }}</option>{% endfor %}
     </select>
-    <span class="hint">Nur Prüfen und Anzeigen (Band auf jeder Seite) — eingespielt wird nie von selbst.</span>
+    <span class="hint">Nur prüfen und anzeigen (als Banner oben auf jeder Seite) — eingespielt wird nie von selbst.</span>
   </div>
   <div class="actions">
     <button class="btn primary" id="update-einst-btn" data-wache="UPDATE_KANAL,UPDATE_PRUEF_STUNDEN"

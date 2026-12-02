@@ -24,7 +24,7 @@
   <div class="settings-row">
     <label for="LE_AUTO_RENEW">Automatisch erneuern</label>
     <input type="checkbox" id="LE_AUTO_RENEW" {% if s.LE_AUTO_RENEW %}checked{% endif %}>
-    <span class="hint">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Band erinnert.</span>
+    <span class="hint">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich {{ s.LE_RENEW_DAYS or 14 }} Tage vor Ablauf daran.</span>
   </div>
   <div class="settings-row">
     <label for="LE_RENEW_DAYS">Tage vor Ablauf</label>
@@ -150,7 +150,7 @@ function leFertig(box, r) {
     tlsWechseln(r.umschalten.ziel, function (h) { showAlert(box, 'success', kopf + '. ' + h); });
     return;
   }
-  showAlert(box, 'success', kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
+  showAlert(box, 'success', kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (siehe Banner oben).');
   setTimeout(function () { location.reload(); }, 2500);
 }
 function leMethodeZeigen() {
