@@ -271,10 +271,33 @@ def test_dialog_nach_f5_bis_er_bestaetigt_ist(client, monkeypatch):
     st = {"zustand": "ok", "text": "0.2.67-beta läuft (vorher 0.2.66-beta)", "zeit": "2026-12-01T18:00:00Z",
           "von": "0.2.66-beta", "nach": "0.2.67-beta"}
     monkeypatch.setattr(aktualisierung, "status", lambda: st)
+    import config
+    monkeypatch.setattr(config, "VERSION", st["nach"])     # der Dialog gehört zur LAUFENDEN Fassung
     assert "_aktErfolg(_aktVorher(" in client.get("/aktualisierung").text
-    assert client.post("/api/aktualisierung/quittieren", json={"zeit": st["zeit"]}).json()["ok"]
-    assert aktualisierung.quittiert() == st["zeit"]
+    assert client.post("/api/aktualisierung/quittieren", json={"fassung": st["nach"]}).json()["ok"]
+    assert aktualisierung.quittiert() == st["nach"]
     assert "_aktErfolg(_aktVorher(" not in client.get("/aktualisierung").text, "bestätigt: nicht wieder"
+
+
+def test_nach_dem_dialog_keine_zweite_anzeige_wenn_der_tauscher_nachzieht(client, monkeypatch):
+    """Abnahme Alex 02.12.2026 (0.2.69 → 0.2.70, relay-win): Dialog kam, als sich die neue Fassung
+    meldete — der Tauscher stand noch auf „läuft“. Nach „Neu laden“ lief die Anzeige erneut, dann kam
+    der Dialog ein zweites Mal (ein Tausch laut Ereignisprotokoll). Bestätigt wird jetzt die Fassung,
+    und ein „läuft“ mit schon laufender Zielfassung wird nicht mehr verfolgt."""
+    import aktualisierung
+    import config
+    from test_oberflaeche import _anmelden
+    _anmelden(client)
+    monkeypatch.setattr(config, "VERSION", "0.2.71-beta")
+    st = {"zustand": "laeuft", "text": "Nachkontrolle", "zeit": "2026-12-02T21:43:10Z",
+          "von": "0.2.70-beta", "nach": "0.2.71-beta"}
+    monkeypatch.setattr(aktualisierung, "status", lambda: st)
+    assert client.post("/api/aktualisierung/quittieren", json={"fassung": "0.2.71-beta"}).json()["ok"]
+    seite = client.get("/aktualisierung").text
+    # Im Code steht der Aufruf genau einmal (einspielen); ein zweiter käme aus der Vorlage (Verfolgen).
+    assert seite.count("statusVerfolgen();") == 1, "„läuft“ mit schon laufender Zielfassung wird verfolgt"
+    st.update({"zustand": "ok", "text": "0.2.71-beta läuft", "zeit": "2026-12-02T21:43:23Z"})
+    assert "_aktErfolg(_aktVorher(" not in client.get("/aktualisierung").text, "Dialog kommt ein zweites Mal"
 
 
 # ── Stand-Tabelle: Beschriftung und Wert auf einer Höhe (Abnahme 0.2.66-beta) ─────────────────────

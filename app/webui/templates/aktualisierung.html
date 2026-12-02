@@ -182,6 +182,11 @@ const AKT_TAKT_MS = (window.AKT_TEST && window.AKT_TEST.takt) || 3000;
 const AKT_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.frist) || 3 * 60 * 1000;
 const AKT_LAUF_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.laufFrist) || 15 * 60 * 1000;
 let _aktTimer = null, _aktStart = 0, _aktLetzterKontakt = 0, _aktLetzteZeile = '', _aktStatusZeit = '';
+// Bestätigt wird die FASSUNG, nicht der Zeitstempel des Stands (Abnahme Alex 02.12.2026): Der Dialog kam,
+// als die neue Fassung sich meldete — der Tauscher stand noch auf „läuft“ und schrieb Sekunden später „ok“
+// mit neuer Zeit. Die bestätigte Zeit passte dann nicht mehr: nach „Neu laden“ lief die Anzeige erneut
+// und der Dialog kam ein zweites Mal, obwohl nur EIN Tausch stattfand (Ereignisprotokoll relay-win).
+let _aktFassung = '';
 const _aktZeilen = [];
 
 function _aktUhr() { return new Date().toLocaleTimeString('de-DE'); }
@@ -262,6 +267,7 @@ async function _aktPoll() {
   }
   const st = z.status || {};
   _aktStatusZeit = st.zeit || _aktStatusZeit;
+  _aktFassung = st.nach || z.aktuell || _aktFassung;
   if (st.zustand === 'fehler' || st.zustand === 'zurueckgerollt') {
     _aktStopp(); _aktFehler(st.zustand + ' — ' + (st.text || '')); return;
   }
@@ -331,7 +337,7 @@ function _aktErfolg(vorher, nachher, text) {
 
 async function _aktSchliessen(neuLaden) {
   document.getElementById('akt-dialog').style.display = 'none';
-  try { await postJSON('/api/aktualisierung/quittieren', {zeit: _aktStatusZeit}); } catch (e) {}
+  try { await postJSON('/api/aktualisierung/quittieren', {fassung: _aktFassung || AKT_STATUS.nach || ''}); } catch (e) {}
   if (neuLaden) location.reload();
 }
 
@@ -350,11 +356,14 @@ function _aktKopieren(btn) {
   } else { ersatz(); }
 }
 
-{% if z.status.zustand in ('wartet', 'laeuft') %}statusVerfolgen();
-{% elif z.status.zustand == 'ok' and z.status.nach and z.status.zeit and z.status.zeit != z.quittiert %}
+{#- Verfolgen nur, solange die Zielfassung noch NICHT läuft: Nach dem Tausch schreibt der Tauscher
+    noch einige Sekunden „läuft“ (Nachkontrolle) — das ist kein laufendes Update mehr. -#}
+{% if z.status.zustand in ('wartet', 'laeuft') and z.status.nach != z.aktuell %}statusVerfolgen();
+{% elif z.status.zustand in ('ok', 'wartet', 'laeuft') and z.status.nach and z.status.nach == z.aktuell and z.status.nach != z.quittiert %}
 // Abgeschlossen, aber nicht bestätigt (Gateway: Status 'success' beim Laden) — z. B. nach F5 oder
 // nach dem Wechsel auf die neue Adresse: der Dialog kommt wieder.
 _aktStatusZeit = AKT_STATUS.zeit;
+_aktFassung = AKT_STATUS.nach;
 _aktErfolg(_aktVorher(AKT_VERSION_SEITE, AKT_STATUS), AKT_STATUS.nach, AKT_STATUS.text || '');
 {% endif %}
 </script>

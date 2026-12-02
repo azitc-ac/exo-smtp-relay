@@ -57,5 +57,7 @@ async def api_aktualisierung_einspielen(user: str = Depends(_require_admin)):
 async def api_aktualisierung_quittieren(request: Request, user: str = Depends(_require_admin)):
     """Abschluss-Dialog gelesen („Später“ oder „Neu laden“) — danach erscheint er nicht wieder."""
     daten = await request.json()
-    await asyncio.to_thread(aktualisierung.quittieren, daten.get("zeit") or "")
+    # Seit 0.2.71 die bestätigte FASSUNG (status.nach); „zeit“ schickt nur noch eine Seite, die vor
+    # dem Update geöffnet war — sie bestätigt damit nichts Neues, der Dialog kommt dann einmal mehr.
+    await asyncio.to_thread(aktualisierung.quittieren, daten.get("fassung") or daten.get("zeit") or "")
     return JSONResponse({"ok": True})

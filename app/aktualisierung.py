@@ -376,7 +376,8 @@ def einspielen(angefordert_von: str) -> dict:
 
 
 def quittiert() -> str:
-    """Zeit des zuletzt bestätigten Abschluss-Dialogs (Gateway: _updClear löscht den Status).
+    """Fassung des zuletzt bestätigten Abschluss-Dialogs (seit 0.2.71; vorher die Zeit des Stands —
+    die wechselte nach dem Dialog noch, Abnahme 02.12.2026). Gateway: _updClear löscht den Status.
     Solange ein erfolgreicher Vorgang nicht bestätigt ist, zeigt die Seite den Dialog auch nach
     einem Neuladen oder einem Wechsel der Adresse (Neustart mit neuem Zertifikat)."""
     return str(update_tausch.json_lesen(_bereich() / "quittiert.json").get("zeit") or "")

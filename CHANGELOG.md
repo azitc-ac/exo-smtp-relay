@@ -1,5 +1,12 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.71-beta — 2026-12-02 — Update-Dialog erscheint nur einmal
+
+- **Behoben: Nach einem Update lief die Anzeige nach „Neu laden“ ein zweites Mal.** Das Update selbst
+  lief nur einmal; die Seite hielt den Abschluss des Austauschs für ein neues Update und zeigte den
+  Dialog erneut. Jetzt bestätigt „Neu laden“ bzw. „Später“ die neue Fassung, und der Dialog kommt
+  nur einmal. Es ist nichts zu tun.
+
 ## 0.2.70-beta — 2026-12-02 — Einfachere erste Anmeldung, klarere Texte, Knopfzeilen mittig
 
 - **Geändert: Verständlicher Text zu den Rechten der App (Einrichtung, Schritt 3).** Er erklärt
