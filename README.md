@@ -440,7 +440,10 @@ tauglich; `tests/test_ps_skripte.py` prüft beides, die Windows-CI parst sie mit
 
 Ein Release entsteht **nur** durch ein Tag `v*` (`.github/workflows/release.yml`):
 `vX.Y.Z` ist Kanal `stable`, `vX.Y.Z-beta[.N]` Kanal `beta` (Vorabfassung).
-Das Tag muss zu `VERSION` passen. Der Lauf baut
+Das Tag muss zu `VERSION` passen. Verliert GitHub das Tag-Ereignis (Actions-Störung), startet
+`gh workflow run release.yml -f tag=vX.Y.Z` den Lauf für diesen vorhandenen Tag von Hand — nur,
+solange es zu ihm noch kein Release gibt (sonst setzte ein alter Tag `stable`/`beta` zurück).
+Der Lauf baut
 
 - das Windows-Paket `exo-smtp-relay-<version>-windows.zip` (entpacken,
   `windows\install.ps1` als Administrator), das Windows-Offline-Paket

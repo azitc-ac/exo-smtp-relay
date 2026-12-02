@@ -554,9 +554,12 @@ def test_installer_kopiert_lizenz_und_notice():
 def test_release_workflow_nur_durch_tag():
     yml = (WURZEL / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     kopf = yml.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
-    assert kopf.strip() == 'push:\n    tags: ["v*"]', kopf
+    code_kopf = "\n".join(z for z in kopf.splitlines() if not z.lstrip().startswith("#")).strip()
+    # Seit 0.2.69: zusätzlich Handstart für einen VORHANDENEN Tag (Actions-Störung 02.12.2026,
+    # tests/test_release_manuell.py) — weiterhin nie aus einem Branch.
+    assert code_kopf.startswith('push:\n    tags: ["v*"]\n  workflow_dispatch:'), kopf
     code = "\n".join(z for z in yml.splitlines() if not z.lstrip().startswith("#"))
-    assert "workflow_dispatch" not in code and "branches" not in code
+    assert "branches" not in code
     # Signatur und Gegenprobe im ersten Job; alles Veröffentlichende hängt daran.
     pakete = yml.split("\n  image:", 1)[0]
     assert "release.py signieren" in pakete and "release.py pruefen" in pakete

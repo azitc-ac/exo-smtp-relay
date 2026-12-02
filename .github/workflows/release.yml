@@ -15,16 +15,27 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Von Hand für einen VORHANDENEN Tag, wenn GitHub das Tag-Ereignis verliert (Actions-Störung
+  # 02.12.2026, v0.2.69-beta: Tag gepusht, kein Lauf). Statt den Tag zu löschen und neu zu pushen
+  # (Kunden könnten ihn schon geholt haben): gh workflow run release.yml -f tag=v0.2.69-beta
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Release-Tag, z. B. v0.2.69-beta"
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref }}
   cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/azitc-ac/exo-smtp-relay
+  # Der Tag dieses Laufs: beim Tag-Push dessen Name, von Hand der angegebene. Ausgecheckt wird
+  # GENAU dieser Tag; tools/release.py kanal prüft, dass VERSION dazu passt.
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   pakete:
@@ -35,14 +46,27 @@ jobs:
       kanal: ${{ steps.tag.outputs.kanal }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - name: Werkzeuge (Lock-Datei, nur mit Prüfsummen)
         run: pip install --require-hashes --only-binary ":all:" -r app/requirements.lock
+      # Handstart holt NUR einen verlorenen Lauf nach: Gibt es zum Tag schon ein Release, Abbruch —
+      # sonst setzte ein alter Tag die Abbild-Tags stable/beta zurück (Downgrade bei Kunden).
+      - name: Handstart nur für einen Tag ohne Release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Zu $TAG gibt es schon ein Release — der Handstart holt nur verlorene Läufe nach."
+            exit 1
+          fi
       - name: Tag, VERSION und Kanal
         id: tag
-        run: python tools/release.py kanal "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+        run: python tools/release.py kanal "$TAG" >> "$GITHUB_OUTPUT"
       # Offline-Paket: Python-Installer und ExchangeOnlineManagement von den FESTEN Adressen
       # aus windows/install.ps1, je gegen die dort eingetragene SHA256 geprueft; Wheels per
       # `pip download --require-hashes` gegen die Lock-Datei. Bricht bei jeder Abweichung ab.
@@ -73,6 +97,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -119,6 +145,8 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -184,6 +212,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/download-artifact@v4
         with:
           name: dist
@@ -193,6 +223,6 @@ jobs:
         run: |
           vorab=""
           [ "${{ needs.pakete.outputs.kanal }}" = "beta" ] && vorab="--prerelease"
-          gh release create "$GITHUB_REF_NAME" dist/* \
+          gh release create "$TAG" dist/* \
             --verify-tag --title "v${{ needs.pakete.outputs.version }}" \
             --notes-file dist-notizen.md $vorab
