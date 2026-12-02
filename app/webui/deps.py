@@ -155,9 +155,13 @@ def _tls_neustart() -> dict | None:
         st = tls_stand.stand()
         if not st.get("neustart_noetig"):
             return None
+        import tls_umschalten
         art = aktualisierung.betriebsart()
+        # auto: erstes Zertifikat — das Relay startet gerade von selbst neu (tls_umschalten); das
+        # Band sagt das und wechselt mit, statt einen Knopf anzubieten.
         return {"namen": ", ".join((st.get("datei") or {}).get("namen") or []),
-                "ziel": startmenue.ziel_url(), "knopf": art != "manuell"}
+                "ziel": startmenue.ziel_url(), "knopf": art != "manuell",
+                "auto": tls_umschalten.kommt() is not None}
     except Exception:                                         # noqa: BLE001
         return None
 

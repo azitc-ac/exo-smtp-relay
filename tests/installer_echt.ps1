@@ -7,6 +7,8 @@
     (C:\ProgramData\exo-smtp-relay), braucht Administratorrechte und Python 3.11+.
 
       1. Erstinstallation                      -> Exit 0, Dienst laeuft, /health meldet VERSION
+     1b. erstes Zertifikat (Test-CA) als Datei -> der Dienst startet von selbst neu, /health nur noch
+         ueber https; danach entfernt, wieder HTTP
       2. Upgrade mit gesperrter Datei (c2)      -> Exit 0, WARNUNG mit Exit 5 "Access is denied",
                                                  Dienst laeuft
       3. Gegenprobe 0.2.45 (die Labtest-Fehler): mit der gesperrten Datei Abbruch an "Access is
@@ -81,8 +83,8 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 $ziel = "C:\ProgramData\exo-smtp-relay"
-$arbeit = Join-Path $env:RUNNER_TEMP "installer-echt"
-if (-not $env:RUNNER_TEMP) { $arbeit = Join-Path $env:TEMP "installer-echt" }
+# Ausserhalb der CI (relay-ps51) fehlt RUNNER_TEMP; Join-Path mit $null bricht unter Stop sofort ab.
+$arbeit = Join-Path $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }) "installer-echt"
 New-Item -ItemType Directory -Force -Path $arbeit | Out-Null
 
 function Pruefe([bool]$Bedingung, [string]$Text) {
@@ -157,6 +159,57 @@ Pruefe ($r.Rc -eq 0) "Erstinstallation: Exit 0 (ist $($r.Rc))"
 Pruefe ((Get-DienstStatus) -eq "Running") "Dienst laeuft"
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet $version"
+
+# 1b -- Erstes Zertifikat: das Relay startet von selbst neu und laeuft danach ueber HTTPS ----------
+# Entscheidung Alex 01.12.2026 (vorher Knopf im Band "Neustart noetig"). Belegt: der Wrapper startet
+# den Prozess nach Exit 3 wirklich wieder, /health antwortet danach NUR noch ueber https. Das
+# Zertifikat stammt von einer Test-CA (selbstsignierte nimmt das Relay nicht), abgelegt wie jede
+# Ausstellung nur als Datei - die Wache im Dienst erkennt es (tls_umschalten). Danach wieder entfernt
+# und neu gestartet, damit die folgenden Abschnitte wie bisher ueber HTTP laufen.
+function Get-Health([string]$Schema) {
+    $roh = & curl.exe -sk --max-time 5 "${Schema}://localhost:8443/health" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $roh) { try { return ($roh | ConvertFrom-Json) } catch { } }
+    return $null
+}
+$certs = Join-Path $ziel "data\certs"
+Pruefe ($null -ne (Get-Health "http") -and $null -eq (Get-Health "https")) "1b: ohne Zertifikat nur HTTP"
+$pidVorher = (Get-CimInstance Win32_Service -Filter "Name='ExoSmtpRelay'").ProcessId
+$py = Join-Path $arbeit "testzert.py"
+[System.IO.File]::WriteAllText($py, @"
+import datetime, sys
+from pathlib import Path
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
+ziel = Path(sys.argv[1]); ziel.mkdir(parents=True, exist_ok=True)
+jetzt = datetime.datetime.now(datetime.timezone.utc)
+ca = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+cert = (x509.CertificateBuilder()
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")]))
+        .issuer_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test-CA installer_echt")]))
+        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(jetzt - datetime.timedelta(minutes=5)).not_valid_after(jetzt + datetime.timedelta(days=2))
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), critical=False)
+        .sign(ca, hashes.SHA256()))
+(ziel / "key.pem").write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+(ziel / "cert.pem").write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+print("abgelegt", ziel)
+"@, (New-Object System.Text.UTF8Encoding($false)))
+& (Join-Path $ziel "venv\Scripts\python.exe") $py $certs
+Pruefe ($LASTEXITCODE -eq 0) "1b: Testzertifikat (Test-CA) abgelegt"
+$https = $null
+for ($i = 0; $i -lt 30 -and $null -eq $https; $i++) { Start-Sleep -Seconds 2; $https = Get-Health "https" }
+$app = Get-Content (Join-Path $ziel "data\logs\app.log") -Raw -Encoding UTF8 -ErrorAction SilentlyContinue
+Pruefe ($null -ne $https -and $https.version -eq $version) "1b: nach $(2 * $i) s antwortet /health ueber https ($version)"
+Pruefe ($null -eq (Get-Health "http")) "1b: HTTP ist aus"
+Pruefe ("$app" -match "Erstes TLS-Zertifikat liegt vor") "1b: Protokoll nennt den Neustart von selbst"
+Pruefe ((Get-DienstStatus) -eq "Running" -and (Get-CimInstance Win32_Service -Filter "Name='ExoSmtpRelay'").ProcessId -eq $pidVorher) "1b: derselbe Dienst (Wrapper) hat den Prozess neu gestartet"
+Remove-Item -Force (Join-Path $certs "cert.pem"), (Join-Path $certs "key.pem")
+Restart-Service ExoSmtpRelay
+$g = Get-Gesundheit
+Pruefe ($null -ne $g -and $null -ne (Get-Health "http")) "1b: Zertifikat entfernt, wieder HTTP"
 
 # 2 -- Upgrade mit gesperrter Datei (Fall c2) ------------------------------------------------
 $gesperrt = Join-Path $ziel "data\gesperrt.json"

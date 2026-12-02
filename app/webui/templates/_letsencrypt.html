@@ -143,8 +143,14 @@ function leFertig(box, r) {
       + ' — <b>nicht installiert</b>, das bisherige Zertifikat bleibt in Betrieb.');
     return;
   }
-  showAlert(box, 'success', 'Zertifikat für <code>' + esc((r.hostnames || []).join(', ')) + '</code> übernommen, gültig bis '
-    + esc((r.not_after || '').slice(0, 10)) + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
+  const kopf = 'Zertifikat für <code>' + esc((r.hostnames || []).join(', ')) + '</code> übernommen, gültig bis '
+    + esc((r.not_after || '').slice(0, 10));
+  if (r.umschalten) {   // erstes Zertifikat: das Relay startet von selbst neu und läuft danach über HTTPS
+    showAlert(box, 'success', kopf + ' — das Relay startet neu und wechselt auf HTTPS.');
+    tlsWechseln(r.umschalten.ziel, function (h) { showAlert(box, 'success', kopf + '. ' + h); });
+    return;
+  }
+  showAlert(box, 'success', kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
   setTimeout(function () { location.reload(); }, 2500);
 }
 function leMethodeZeigen() {

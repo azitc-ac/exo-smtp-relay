@@ -81,6 +81,16 @@ DNS_ECHT = dns_pruefung.pruefen
 
 
 @pytest.fixture(autouse=True)
+def _tls_stand_frisch(monkeypatch):
+    """tls_stand merkt sich modulweit, womit die Oberfläche gestartet ist. Ein Test, der
+    merken_beim_start ruft, ließe das sonst stehen — und der nächste sähe „ohne TLS gestartet,
+    Zertifikat da“, also einen Neustart von selbst (tls_umschalten). Jeder Test beginnt mit None
+    (= nicht gemerkt, keine Aussage)."""
+    import tls_stand
+    monkeypatch.setattr(tls_stand, "_geladen", None)
+
+
+@pytest.fixture(autouse=True)
 def _dns_ok(monkeypatch):
     """Schritt 2 gilt nur mit aufgelöstem Hostnamen als erledigt (dns_pruefung). Die Testnamen
     (relay.firma.de …) gibt es in keinem DNS; ohne diese Vorgabe hinge jeder Seitentest am Netz des

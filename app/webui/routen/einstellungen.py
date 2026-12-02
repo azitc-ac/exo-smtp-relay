@@ -194,6 +194,14 @@ async def api_tls_neustart(user: str = Depends(_require_admin)):
     return JSONResponse({"ok": True, "ziel": ziel})
 
 
+def _umschalten() -> dict | None:
+    """{"ziel": …}, wenn die Oberfläche gleich von selbst auf HTTPS neu startet (erstes Zertifikat,
+    tls_umschalten) — die Seite wechselt dann dorthin. None: wie bisher Band „Neustart nötig“
+    bzw. nichts zu tun (Erneuerung wird ohne Neustart nachgeladen)."""
+    import tls_umschalten
+    return tls_umschalten.kommt()
+
+
 @router.post("/api/tls/import")
 async def api_tls_import(user: str = Depends(_require_admin), datei: UploadFile = File(...),
                          passwort: str = Form(""), hostname: str = Form(""),
@@ -204,8 +212,8 @@ async def api_tls_import(user: str = Depends(_require_admin), datei: UploadFile 
                                     allow_mismatch=uebergehen in ("1", "true", "on"))
     except ValueError as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
-    log.info("TLS-Zertifikat durch %s importiert — SMTP sofort, Weboberfläche nach Neustart", user)
-    return JSONResponse({"ok": True, "neustart_webui": True, **info})
+    log.info("TLS-Zertifikat durch %s importiert — SMTP sofort, Weboberfläche nachgeladen oder nach Neustart", user)
+    return JSONResponse({"ok": True, "neustart_webui": True, **info, "umschalten": _umschalten()})
 
 
 # ── Let's Encrypt (seit 0.2.38, wie Gateway) ─────────────────────────────────
@@ -265,7 +273,7 @@ async def api_letsencrypt(request: Request, user: str = Depends(_require_admin))
         log.error("certbot für %s fehlgeschlagen: %s", domain, info)
         return JSONResponse({"ok": False, "error": info}, status_code=502)
     log.info("Let's-Encrypt-Zertifikat für %s übernommen (gültig bis %s) durch %s", domain, info, user)
-    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info()})
+    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info(), "umschalten": _umschalten()})
 
 
 @router.post("/api/tls/dns01/start")
@@ -311,7 +319,7 @@ async def api_dns01_finish(user: str = Depends(_require_admin)):
         return JSONResponse(_probe_antwort(info))
     log.info("Let's-Encrypt-Zertifikat (DNS-01) für %s durch %s übernommen",
              ", ".join(info.get("hostnames") or []), user)
-    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info()})
+    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info(), "umschalten": _umschalten()})
 
 
 def _probe_antwort(info: dict) -> dict:
@@ -380,4 +388,4 @@ async def api_dns01_auto(request: Request, user: str = Depends(_require_admin)):
         return JSONResponse(_probe_antwort(info))
     log.info("Let's-Encrypt-Zertifikat (DNS-01, %s) für %s durch %s übernommen",
              provider, ", ".join(namen), user)
-    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info()})
+    return JSONResponse({"ok": True, "neustart_webui": True, **tls_cert.info(), "umschalten": _umschalten()})

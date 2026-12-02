@@ -338,7 +338,9 @@ curl -s http://<host>:<port>/health            # antwortet
 echo | openssl s_client -starttls smtp -connect <host>:25 2>&1 | head -3   # kein STARTTLS
 ```
 Hostname eintragen (Schritt 2): ohne internen DNS-Eintrag „DNS-Eintrag fehlt“, mit Eintrag auf den
-Server erledigt. Zertifikat ausstellen → Band „Neustart nötig“ auf jeder Seite → „Jetzt neu starten“
-→ der Browser wechselt von selbst auf `https://<Hostname>:<Port>/` (neu anmelden), der
-Startmenü-Link zeigt dorthin. Gegenprobe: Erreicht der Browser den Namen nicht (Eintrag nur auf dem
+Server erledigt. Zertifikat ausstellen (Let's Encrypt HTTP-01, DNS-01 oder PFX) → das Relay startet
+von selbst neu (Protokoll: „Erstes TLS-Zertifikat liegt vor — Neustart …“), der Browser wechselt
+ohne Knopf auf `https://<Hostname>:<Port>/` (neu anmelden), der Startmenü-Link zeigt dorthin.
+Das Band „Neustart nötig“ kommt nur noch bei einem Zertifikat mit anderen Namen, während schon HTTPS
+läuft, und bei von Hand gestartetem Dienst. Gegenprobe: Erreicht der Browser den Namen nicht (Eintrag nur auf dem
 Server), bleibt die Seite stehen und nennt den Grund.

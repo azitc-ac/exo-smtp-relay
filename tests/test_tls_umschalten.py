@@ -1,0 +1,249 @@
+"""Erstes Zertifikat → das Relay startet selbst neu und läuft danach über HTTPS (Entscheidung Alex,
+01.12.2026, Vorbild Gateway main._schedule_self_restart).
+
+Bis 0.2.67 blieb die Oberfläche nach Let's Encrypt / PFX auf HTTP, bis jemand im Band „Neustart
+nötig“ klickte. Jetzt: EIN Weg (tls_umschalten über die Wache in main), gleich für HTTP-01, DNS-01
+und PFX; die Seite wechselt geprüft auf die neue Adresse (tlsWechseln in base.html). Das Band
+bleibt für: anderer Name bei laufendem HTTPS, von Hand gestartet.
+
+Gegenprobe: Ohne `tls_umschalten.pruefen()` in der Wache (oder ohne den Wache-Thread im HTTP-Fall)
+fallen test_wache_ohne_tls_* rot; mit kommt() → None fallen die Routen- und Browser-Tests rot.
+"""
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+WURZEL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WURZEL / "app"))
+
+import zert_hilfe  # noqa: E402
+from test_oberflaeche import client, _anmelden  # noqa: E402,F401
+
+
+@pytest.fixture
+def ohne_tls_gestartet(monkeypatch):
+    import tls_stand
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    tls_stand.merken_beim_start(False)
+    return tls_stand
+
+
+def _pruefen():
+    import tls_umschalten
+    beendet = []
+    ausgeloest = tls_umschalten.pruefen(beenden=beendet.append, warten=lambda s: None)
+    return ausgeloest, beendet
+
+
+# ── Bedingung ────────────────────────────────────────────────────────────────
+
+def test_erstes_zertifikat_startet_neu_mit_code_3(client, ohne_tls_gestartet):
+    assert _pruefen() == (False, []), "ohne Zertifikat nichts"
+    zert_hilfe.ablegen("relay.firma.de")
+    assert _pruefen() == (True, [3]), "Code 3: Wrapper, systemd (on-failure) und Docker starten neu"
+
+
+@pytest.mark.parametrize("art", ["windows", "systemd", "docker"])
+def test_gilt_in_jeder_betriebsart_mit_neustarter(client, ohne_tls_gestartet, monkeypatch, art):
+    monkeypatch.setenv("RELAY_BETRIEBSART", art)
+    zert_hilfe.ablegen("relay.firma.de")
+    assert _pruefen() == (True, [3])
+
+
+def test_von_hand_gestartet_kein_neustart_sondern_band(client, ohne_tls_gestartet, monkeypatch):
+    monkeypatch.setenv("RELAY_BETRIEBSART", "manuell")
+    zert_hilfe.ablegen("relay.firma.de")
+    assert _pruefen() == (False, [])
+    _anmelden(client)
+    seite = client.get("/einstellungen").text
+    assert "Neustart nötig" in seite and "Von Hand gestartet" in seite
+
+
+def test_schon_https_anderer_name_kein_neustart_von_selbst(client, monkeypatch):
+    import tls_stand
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    zert_hilfe.ablegen("alt.firma.de")
+    tls_stand.merken_beim_start(True)
+    zert_hilfe.ablegen("neu.firma.de")
+    assert tls_stand.stand()["neustart_noetig"]
+    assert _pruefen() == (False, []), "Namenswechsel bei laufendem HTTPS: angekündigt (Band), nicht still"
+
+
+def test_nicht_gemerkt_keine_aussage(client, monkeypatch):
+    """Werkzeuge/Tests außerhalb des Dienstes (tls_stand None) starten nie etwas neu."""
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    zert_hilfe.ablegen("relay.firma.de")
+    assert _pruefen() == (False, [])
+
+
+def test_schluessel_passt_nicht_wartet_statt_neustart(client, ohne_tls_gestartet):
+    """Zwischen Zertifikat und Schlüssel (zwei Schreibvorgänge) — ein Neustart jetzt käme nicht
+    mehr hoch (uvicorn lädt das Paar beim Start). Erst wenn beides passt."""
+    import config
+    zert_hilfe.ablegen("relay.firma.de")
+    _c, fremd, _x, _y = zert_hilfe.erzeugen("relay.firma.de")
+    Path(config.SMTP_TLS_KEY).write_bytes(fremd)
+    assert _pruefen() == (False, [])
+    zert_hilfe.ablegen("relay.firma.de")
+    assert _pruefen() == (True, [3])
+
+
+# ── Wache: ein Weg für alle Quellen ──────────────────────────────────────────
+
+class _Halt(BaseException):
+    pass
+
+
+def test_wache_ohne_tls_fragt_tls_umschalten(monkeypatch):
+    import main
+    import tls_umschalten
+    gefragt = []
+
+    def schlaf(s):
+        # Begrenzt: Ruft die Wache pruefen() nicht (Mutation), endete die Schleife sonst nie —
+        # die Liste wuchs bis zum OOM-Killer (NUC, 01./02.12.2026).
+        if len(gefragt) > 10:
+            raise _Halt
+        gefragt.append(("schlaf", s))
+    monkeypatch.setattr(main.time, "sleep", schlaf)
+
+    def pruefen():
+        gefragt.append("pruefen")
+        raise _Halt
+    monkeypatch.setattr(tls_umschalten, "pruefen", pruefen)
+    with pytest.raises(_Halt):
+        main._webui_tls_wache(False)
+    assert gefragt == [("schlaf", 3), "pruefen"]
+
+
+def test_wache_ohne_tls_laeuft_auch_ohne_zertifikat_beim_start(monkeypatch, tmp_path):
+    """Der Thread muss im HTTP-Fall gestartet werden — bis 0.2.67 lief er nur mit TLS."""
+    import config
+    import main
+    import uvicorn
+    monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "fehlt.pem"))
+    monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "fehlt.key"))
+    gestartet = []
+
+    class _T:
+        def __init__(self, target=None, args=(), **kw):
+            gestartet.append((target, args))
+
+        def start(self):
+            pass
+    monkeypatch.setattr(main.threading, "Thread", _T)
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: None)
+    main._run_webui()
+    assert (main._webui_tls_wache, (False,)) in gestartet
+
+
+def test_kein_ausstellungsweg_ruft_den_neustart_selbst():
+    """Ein Weg: Routen melden nur `umschalten` (kommt), beenden tun sie nicht — sonst zwei Pfade,
+    die auseinanderlaufen (Arbeitsprinzip 5/8)."""
+    for datei in ("le_certbot.py", "tls_acme_dns.py", "tls_cert.py", "webui/routen/einrichtung.py"):
+        text = (WURZEL / "app" / datei).read_text(encoding="utf-8")
+        assert "tls_umschalten.pruefen" not in text and "os._exit" not in text, datei
+
+
+# ── Routen sagen der Seite, wohin ────────────────────────────────────────────
+
+def test_pfx_import_antwortet_mit_ziel(client, ohne_tls_gestartet):
+    import config
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.de"))},
+                    data={"passwort": "", "hostname": "relay.firma.de"})
+    assert r.status_code == 200
+    assert r.json()["umschalten"] == {"ziel": f"https://relay.firma.de:{config.WEBUI_PORT}/"}
+
+
+def test_pfx_import_bei_laufendem_https_ohne_umschalten(client, monkeypatch):
+    import tls_stand
+    _anmelden(client)
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    zert_hilfe.ablegen("relay.firma.de")
+    tls_stand.merken_beim_start(True)
+    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.de"))},
+                    data={"passwort": "", "hostname": "relay.firma.de"})
+    assert r.status_code == 200 and r.json()["umschalten"] is None
+
+
+def test_alle_installierenden_routen_melden_umschalten():
+    quelle = (WURZEL / "app" / "webui" / "routen" / "einstellungen.py").read_text(encoding="utf-8")
+    zeilen = [z for z in quelle.splitlines() if '"neustart_webui": True' in z]
+    assert len(zeilen) == 4, zeilen            # PFX, HTTP-01, DNS-01 von Hand, DNS-01 über API
+    assert all('"umschalten": _umschalten()' in z for z in zeilen), zeilen
+
+
+def test_band_beim_ersten_zertifikat_ohne_knopf_wechselt_selbst(client, ohne_tls_gestartet):
+    _anmelden(client)
+    zert_hilfe.ablegen("relay.firma.de")
+    seite = client.get("/einstellungen").text
+    assert "Wechsel auf HTTPS" in seite and 'id="tls-neustart-btn"' not in seite
+    assert "tlsWechseln(" in seite.split('id="tls-neustart-banner"', 1)[1].split("</div>", 1)[0]
+
+
+# ── Browser: die Seite wechselt nach der Ausstellung von selbst ──────────────
+
+ZIEL = "https://relay.firma.de:8443/"
+
+
+def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0) -> tuple[str, int]:
+    """/einstellungen laden, leFertig(box, antwort) wie nach Let's Encrypt aufrufen.
+    Rückgabe: (URL am Ende, Zahl der Ladevorgänge von /einstellungen)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    c = TestClient(app, base_url="http://testserver")
+    zaehler = {"seite": 0, "ziel": 0}
+
+    def weiter(route):
+        url = route.request.url.replace("http://testserver", "")
+        if url.split("?")[0] == "/einstellungen":
+            zaehler["seite"] += 1
+        r = c.get(url)
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+
+    def am_ziel(route):
+        zaehler["ziel"] += 1
+        route.fulfill(status=200, body="<!doctype html><title>Ziel</title>", headers={"content-type": "text/html"})
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page()
+            seite.add_init_script("window.TLS_TEST = {erst: 200};")
+            seite.route("http://testserver/**", weiter)
+            seite.route(ZIEL + "**", am_ziel)
+            seite.goto("http://testserver/einstellungen")
+            seite.evaluate("r => leFertig(document.getElementById('le-result'), r)", antwort)
+            ende = time.time() + frist_s
+            while time.time() < ende and not seite.url.startswith(ZIEL) and zaehler["seite"] < 2:
+                seite.wait_for_timeout(100)
+            url = seite.url
+            b.close()
+            return url, zaehler["seite"]
+    finally:
+        app.dependency_overrides.clear()
+
+
+_ANTWORT = {"ok": True, "neustart_webui": True, "hostnames": ["relay.firma.de"], "not_after": "2027-03-01"}
+
+
+def test_browser_wechselt_nach_erstem_zertifikat_auf_https(client, monkeypatch):
+    url, _ = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": {"ziel": ZIEL}})
+    assert url == ZIEL + "einstellungen", url
+
+
+def test_browser_ohne_umschalten_laedt_nur_neu(client, monkeypatch):
+    """Gegenstück (laufendes HTTPS, anderer Name): kein Sprung, sondern Neuladen → Band."""
+    url, seiten = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": None})
+    assert not url.startswith(ZIEL) and seiten >= 2, (url, seiten)

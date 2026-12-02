@@ -294,7 +294,7 @@ def _run_webui() -> None:
     if ssl_kwargs:
         # Den TLS-Kontext festhalten, um ein ERNEUERTES Zertifikat ohne Neustart nachzuladen
         # (_webui_tls_nachladen). Gilt nur, solange die Oberfläche schon über HTTPS läuft; der
-        # Wechsel HTTP → HTTPS braucht den Neustart (Band „Neustart nötig“).
+        # Wechsel HTTP → HTTPS braucht den Neustart (tls_umschalten, von selbst).
         def _fabrik(_cfg, standard):
             global _webui_ssl, _webui_namen
             import tls_cert
@@ -302,7 +302,8 @@ def _run_webui() -> None:
             _webui_namen = set(tls_cert.info().get("hostnames") or [])
             return _webui_ssl
         ssl_kwargs["ssl_context_factory"] = _fabrik
-        threading.Thread(target=_webui_tls_wache, name="webui-tls", daemon=True).start()
+    threading.Thread(target=_webui_tls_wache, args=(bool(ssl_kwargs),), name="webui-tls",
+                     daemon=True).start()
     uvicorn.run(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
                 log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
                 access_log=True, **ssl_kwargs)
@@ -343,13 +344,20 @@ def _webui_tls_nachladen() -> bool:
     return True
 
 
-def _webui_tls_wache() -> None:
+def _webui_tls_wache(mit_tls: bool) -> None:
+    """Ohne TLS gestartet: alle 3 s, ob das erste Zertifikat da ist → Neustart auf HTTPS
+    (tls_umschalten, ein Weg für Let's Encrypt, DNS-01 und PFX). Mit TLS: alle 30 s, ob ein
+    erneuertes Zertifikat nachzuladen ist."""
+    import tls_umschalten
     while True:
-        time.sleep(30)
+        time.sleep(30 if mit_tls else 3)
         try:
-            _webui_tls_nachladen()
+            if mit_tls:
+                _webui_tls_nachladen()
+            else:
+                tls_umschalten.pruefen()
         except Exception as exc:                              # noqa: BLE001
-            log.warning("Weboberfläche: TLS-Nachladen fehlgeschlagen: %s", exc)
+            log.warning("Weboberfläche: TLS-Wache: %s", exc)
 
 
 _beenden: asyncio.Event | None = None

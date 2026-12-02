@@ -104,9 +104,10 @@ def test_band_neustart_noetig_mit_ziel(client, monkeypatch):
     import tls_stand
     _anmelden(client)
     monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
-    monkeypatch.setattr(tls_stand, "_geladen", "")          # gestartet ohne TLS
+    zert_hilfe.ablegen("bisher.firma.de")
+    tls_stand.merken_beim_start(True)                       # läuft schon über HTTPS
     assert 'id="tls-neustart-banner"' not in client.get("/einstellungen").text, "ohne neues Zertifikat kein Band"
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.de")                    # anderer Name: kein Neustart von selbst
     import settings_store
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
     seite = client.get("/einstellungen").text
@@ -137,7 +138,7 @@ def test_seite_wechselt_erst_wenn_der_browser_das_ziel_erreicht():
     """Ohne Prüfung spränge die Seite auf eine Adresse, die dieser PC nicht auflöst — die Sackgasse
     der Abnahme in neuem Gewand."""
     base = (WURZEL / "app" / "webui" / "templates" / "base.html").read_text(encoding="utf-8")
-    teil = base.split("async function tlsNeustart", 1)[1].split("</script>", 1)[0]
+    teil = base.split("function tlsWechseln", 1)[1].split("</script>", 1)[0]
     pruefung = teil.index("mode: 'no-cors'")
     wechsel = teil.index("location.href = ziel")
     assert pruefung < wechsel

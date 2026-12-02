@@ -1,5 +1,14 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.68-beta — 2026-12-02 — Nach dem ersten Zertifikat selbst auf HTTPS
+
+- **Geändert: Nach dem ersten Zertifikat wechselt das Relay selbst auf HTTPS.** Sobald ein
+  Zertifikat vorliegt (Let's Encrypt über HTTP-01 oder DNS-01, PFX-Import), startet das Relay nach
+  wenigen Sekunden von selbst neu und läuft danach über HTTPS; der Browser wechselt mit. Der Knopf
+  im Band „Neustart nötig“ entfällt dafür. Das Band erscheint nur noch, wenn ein späteres
+  Zertifikat einen bisherigen Namen nicht mehr trägt oder das Relay von Hand gestartet wurde
+  (dann startet es niemand wieder). Es ist nichts zu tun.
+
 ## 0.2.67-beta — 2026-12-01 — Kein selbstsigniertes Zertifikat mehr, Hostname mit DNS-Prüfung, Update-Dialog wie im Gateway
 
 - **Neu: Eintrag unter „Einstellungen → Apps“ (Windows).** Das Relay lässt sich wie jedes Programm

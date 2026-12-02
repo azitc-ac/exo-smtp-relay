@@ -214,7 +214,7 @@
   <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
   <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). Über HTTP-01 muss der Name von aussen erreichbar sein, über DNS-01 nicht. Microsoft verlangt für das Weiterleiten ins Internet, dass der Zertifikatsname zu einer akzeptierten Domäne passt <em>oder</em> alle Absenderdomänen akzeptierte Domänen sind.</p>
   {% include "_letsencrypt.html" %}
-  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso der Rückweg zu Exchange (dort dient es als Client-Zertifikat). Die Weboberfläche zeigt es erst nach einem Neustart des Dienstes.</p>
+  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso der Rückweg zu Exchange (dort dient es als Client-Zertifikat). Die Weboberfläche wechselt beim ersten Zertifikat von selbst auf HTTPS (das Relay startet dazu neu); ein erneuertes mit denselben Namen übernimmt sie ohne Neustart, eines mit anderen Namen nach einem Neustart (Band oben).</p>
 </div>
 
 <!-- ── Passwort ──────────────────────────────────────────────────────────── -->
@@ -338,9 +338,15 @@ async function tlsImport(input) {
     uebergehen: document.getElementById('tls-uebergehen').checked ? '1' : '',
   }, box);
   if (!d) return;
-  showAlert(box, d.warnung ? 'warn' : 'success',
-    'Importiert: <code>' + esc((d.hostnames || []).join(', ')) + '</code>, gültig bis ' + esc((d.not_after || '').slice(0, 10))
-    + (d.warnung ? '<br>' + esc(d.warnung) : '') + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
+  const art = d.warnung ? 'warn' : 'success';
+  const kopf = 'Importiert: <code>' + esc((d.hostnames || []).join(', ')) + '</code>, gültig bis ' + esc((d.not_after || '').slice(0, 10))
+    + (d.warnung ? '<br>' + esc(d.warnung) : '');
+  if (d.umschalten) {   // erstes Zertifikat: das Relay startet von selbst neu und läuft danach über HTTPS
+    showAlert(box, art, kopf + ' — das Relay startet neu und wechselt auf HTTPS.');
+    tlsWechseln(d.umschalten.ziel, function (h) { showAlert(box, art, kopf + '<br>' + h); });
+    return;
+  }
+  showAlert(box, art, kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (Band oben).');
   setTimeout(function () { location.reload(); }, 2500);   // das Band „Neustart nötig“ kommt vom Server
 }
 async function connectorEinrichten(btn) {

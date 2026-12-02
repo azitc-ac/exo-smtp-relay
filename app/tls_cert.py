@@ -4,7 +4,8 @@ Ohne Zertifikat läuft die Oberfläche über HTTP und der SMTP-Listener ohne STA
 (`main._run_webui`, `main._build_tls_context`). Seit 0.2.67 erzeugt das Relay KEIN
 selbstsigniertes mehr (Muster des Gateways); ein vorhandenes entfernt `altlast_entfernen()`
 beim Start, und der PFX-Import nimmt keins an. Mit einem Zertifikat einer CA wechselt die
-Oberfläche nach einem Neustart auf HTTPS (`tls_stand`, Aufgabe „Neustart nötig“).
+Oberfläche auf HTTPS: beim ersten Zertifikat startet das Relay von selbst neu (`tls_umschalten`),
+ein späteres mit anderen Namen kündigt das Band „Neustart nötig“ an (`tls_stand`).
 
 Für den Rückweg zu Exchange reicht ein selbstsigniertes Zertifikat NICHT, wenn
 der Inbound-Connector den Dienst am Zertifikat erkennt (`TlsSenderCertificateName`):

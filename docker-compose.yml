@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     ports:
       - "25:25"             # SMTP: Geräte im eigenen Netz → Relay
-      - "8443:8080"         # Weboberfläche (HTTPS, selbstsigniert)
+      - "8443:8080"         # Weboberfläche (HTTP bis zum ersten Zertifikat, danach HTTPS)
       - "80:80"             # nur für Let's Encrypt über HTTP-01 — der Dienst öffnet
                             # Port 80 allein während Ausstellung/Erneuerung. Ohne
                             # Let's Encrypt oder mit DNS-01 entbehrlich.

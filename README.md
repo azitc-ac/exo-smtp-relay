@@ -258,8 +258,9 @@ sichtbarem Zustand:
 
 1. **Adminzugang sichern** — dein eigenes Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
-   eintragen, der Assistent prüft das. Danach das Zertifikat von Let's Encrypt; nach einem
-   angekündigten Neustart läuft die Oberfläche unter `https://<Hostname>`.
+   eintragen, der Assistent prüft das. Danach das Zertifikat von Let's Encrypt (oder ein PFX);
+   mit dem ersten Zertifikat startet das Relay von selbst neu, und der Browser wechselt auf
+   `https://<Hostname>`.
 3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Im
    Hintergrund legt der Dienst die App-Registrierung an (nur
    `Exchange.ManageAsApp`, kein Geheimnis), erteilt die Zustimmung, weist die
