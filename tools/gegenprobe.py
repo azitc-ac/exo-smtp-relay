@@ -3,6 +3,7 @@
 
     python tools/gegenprobe.py app/main.py "tls_umschalten.pruefen()" "pass" \\
         -- tests/test_tls_umschalten.py -k wache
+    python tools/gegenprobe.py --reste      vor dem Commit: Reste abgestürzter Läufe? (rc 1 = ja)
 
 Ablauf: erst ohne Mutation (muss grün sein), dann mit (muss rot sein), danach die Datei
 zurück — auch bei Abbruch, Strg+C oder Zeitüberschreitung (finally).
@@ -119,7 +120,19 @@ def gegenprobe(datei: pathlib.Path, alt: str, neu: str, pytest_args: list[str],
     return 0
 
 
+def reste(wurzel: pathlib.Path) -> list[pathlib.Path]:
+    """Sicherungen abgestürzter Läufe unter `wurzel` — daneben steht dann noch die Mutation."""
+    return sorted(x for x in wurzel.rglob("*" + ENDUNG)
+                  if not any(t in x.parts for t in (".git", ".venv", "venv", "node_modules")))
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--reste"]:
+        gefunden = reste(pathlib.Path(__file__).resolve().parents[1])
+        for x in gefunden:
+            print(f"gegenprobe: REST {x} — daneben steht vermutlich noch die Mutation")
+        print(f"gegenprobe: {len(gefunden)} Rest(e) abgestürzter Läufe")
+        return 1 if gefunden else 0
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("datei")
     p.add_argument("alt")

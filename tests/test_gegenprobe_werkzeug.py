@@ -111,3 +111,12 @@ def test_im_scope_ohne_grenze_abbruch(monkeypatch):
     with pytest.raises(SystemExit) as e:
         gp._absichern()
     assert "ABBRUCH" in str(e.value)
+
+
+def test_reste_findet_sicherung_eines_absturzes(tmp_path):
+    (tmp_path / "app").mkdir()
+    (tmp_path / "app" / "main.py.gegenprobe").write_text("x")
+    (tmp_path / "app" / "main.py").write_text("x")
+    assert [x.name for x in gp.reste(tmp_path)] == ["main.py.gegenprobe"]
+    (tmp_path / "app" / "main.py.gegenprobe").unlink()
+    assert gp.reste(tmp_path) == []
