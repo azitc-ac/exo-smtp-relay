@@ -33,6 +33,17 @@ log = logging.getLogger(__name__)
 SCRIPTS = config.APP_DIR / "scripts"
 
 
+ALTER_CONNECTOR = "EXO SMTP Relay - Inbound"     # bis 0.2.72 für ALLE Relays im Tenant derselbe
+
+
+def connector_name() -> str:
+    """Inbound-Connector DIESER Installation (Entscheidung Alex 02.12.2026, wie die App:
+    setup_wizard.app_name). Bis 0.2.72 hieß er für alle Relays gleich; das „Nachziehen“ eines zweiten
+    Relays überschrieb IP bzw. Zertifikatsnamen des ersten, Exchange nahm dann von ihm nichts mehr an."""
+    import setup_wizard
+    return f"{setup_wizard.app_name()} - Inbound"
+
+
 def _voraussetzungen() -> tuple[bool, str]:
     app_id = (settings_store.get("CLIENT_ID") or "").strip()
     org = (settings_store.get("TENANT_DOMAIN") or "").strip()
@@ -150,13 +161,12 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
     skript = SCRIPTS / "setup_relay_connector.ps1"
     if not skript.exists():
         return {"ok": False, "output": f"Skript fehlt: {skript}"}
-    name = settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay"
     args = ["-File", str(skript),
             "-AppId", settings_store.get("CLIENT_ID").strip(),
             "-Organization", settings_store.get("TENANT_DOMAIN").strip(),
             "-CertPath", str(auth_cert.PFX_PATH),
             "-RelayHostname", hostname.strip(),
-            "-ConnectorName", f"{name} - Inbound"]
+            "-ConnectorName", connector_name()]
     if ips:
         args += ["-SenderIPAddresses", ",".join(ips)]
     r = _run(args)
@@ -176,9 +186,10 @@ def connector_pruefen() -> dict:
     ok, grund = _voraussetzungen()
     if not ok:
         return {"ok": False, "text": grund}
-    name = settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay"
+    # Erst der eigene Connector, sonst (Bestand bis 0.2.72) der alte gemeinsame — nur lesend.
     r = _run_inline(_verbindung_kopf() + "\n" + "\n".join([
-        f"$c = Get-InboundConnector -Identity '{ps_text.lit(name)} - Inbound' -ErrorAction SilentlyContinue",
+        f"$c = Get-InboundConnector -Identity '{ps_text.lit(connector_name())}' -ErrorAction SilentlyContinue",
+        f"if ($null -eq $c) {{ $c = Get-InboundConnector -Identity '{ps_text.lit(ALTER_CONNECTOR)}' -ErrorAction SilentlyContinue }}",
         "if ($null -eq $c) { Write-Output 'CONNECTOR-FEHLT' } else {",
         "  $o = [ordered]@{ Name=$c.Name; Enabled=$c.Enabled; RequireTls=$c.RequireTls;",
         "    TlsSenderCertificateName=\"$($c.TlsSenderCertificateName)\";",

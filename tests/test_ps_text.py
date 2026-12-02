@@ -105,12 +105,12 @@ def test_connector_pruefung_setzt_den_namen_als_literal(monkeypatch):
     import exo_setup
     werte = {"GATEWAY_NAME": "O'Brien'; Remove-InboundConnector x; '",
              "CLIENT_ID": "11111111-2222-3333-4444-555555555555",
-             "TENANT_DOMAIN": "firma.onmicrosoft.com"}
+             "TENANT_DOMAIN": "firma.onmicrosoft.com", "PUBLIC_HOSTNAME": "relay.firma.de"}
     monkeypatch.setattr(exo_setup.settings_store, "get", lambda k, *a, **kw: werte.get(k, ""))
     monkeypatch.setattr(exo_setup, "_voraussetzungen", lambda: (True, ""))
     gesehen = {}
     monkeypatch.setattr(exo_setup, "_run_inline",
                         lambda s, **kw: gesehen.update(s=s) or {"ok": True, "output": "CONNECTOR-FEHLT"})
     exo_setup.connector_pruefen()
-    assert ("-Identity 'O''Brien''; Remove-InboundConnector x; '' - Inbound'"
+    assert ("-Identity 'O''Brien''; Remove-InboundConnector x; '' (relay.firma.de) - Inbound'"
             in gesehen["s"]), gesehen["s"]

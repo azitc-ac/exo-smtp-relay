@@ -95,7 +95,7 @@ def test_ein_login_richtet_alles_ein(graph, einstellungen):
     # Genau eine App mit genau einer Berechtigung — kein Graph, kein Geheimnis
     assert len(graph.apps) == 1
     app = graph.apps[0]
-    assert app["displayName"] == "EXO SMTP Relay"
+    assert app["displayName"].startswith("EXO SMTP Relay (")       # eigene App je Relay (0.2.73)
     assert app["signInAudience"] == "AzureADMyOrg"
     assert app["requiredResourceAccess"] == [{
         "resourceAppId": "00000002-0000-0ff1-ce00-000000000000",

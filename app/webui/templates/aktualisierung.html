@@ -22,12 +22,12 @@
     <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd)', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span></div>
   {% if z.betriebsart in ('windows', 'systemd') %}
   <div class="settings-row"><label>Installationsart</label>
-    <span class="wert" id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Pakete von PyPI, nur mit Prüfsummen aus der Lock-Datei{% endif %}
-      <span class="hint">(geladen wird <code>{{ z.paket }}</code>{% if z.betriebsart == 'windows' %}; Wechsel: <code>windows\install.ps1</code> aus dem jeweils anderen Paket{% endif %})</span></span></div>
+    <span class="wert" id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Python-Pakete werden aus dem Internet (PyPI) geladen und nur mit bekannten Prüfsummen installiert{% endif %}
+      <span class="hint">{% if z.paket %}(geladen wird <code>{{ z.paket }}</code>{% else %}(geladen wird das Paket der neuen Fassung{% endif %}{% if z.betriebsart == 'windows' %}; zwischen Online- und Offline-Installation wechselst du, indem du <code>windows\install.ps1</code> aus dem jeweils anderen Paket ausführst{% endif %})</span></span></div>
   {% endif %}
   <div class="settings-row"><label>Neueste im Kanal {{ z.kanal }}</label>
     <span class="wert" id="neueste">{% if z.stand.neueste %}v{{ z.stand.neueste }}{% if z.stand.url %} — <a href="{{ z.stand.url }}" target="_blank" rel="noopener">Release ansehen</a>{% endif %}{% elif z.stand.hinweis %}{{ z.stand.hinweis }}{% elif z.stand.error %}{{ z.stand.error }}{% else %}noch nicht geprüft{% endif %}</span></div>
-  <div class="settings-row"><label>Zuletzt geprüft</label><span class="wert" id="geprueft">{{ z.stand.geprueft or '—' }}</span></div>
+  <div class="settings-row"><label>Zuletzt geprüft</label><span class="wert" id="geprueft">{% if z.stand.geprueft %}{{ z.stand.geprueft[:16] | replace('T', ' ') }} UTC{% else %}—{% endif %}</span></div>
   <div class="actions">
     <button class="btn secondary" id="pruefen-btn" onclick="pruefen(this)">Jetzt prüfen</button>
   </div>

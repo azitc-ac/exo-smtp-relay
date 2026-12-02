@@ -218,7 +218,7 @@ BLEIBEND = {
     "abfragen": ["(Stand {{ e.exo.letzter_erfolg }})"],
     "lernStarten": ['id="lern-ergebnis"'],
     "geraetHinzufuegen": ["{{ e.geraete }} Gerät"],
-    "abschliessen": ['<span class="step-status done">Abgeschlossen</span>'],
+    "abschliessen": ['<span class="step-status done">Erledigt</span>'],
     "leHttp": ['id="le-status"'],
     "dns01Auto": ['id="le-status"'],
     "dns01Fertig": ['id="le-status"'],
@@ -513,3 +513,120 @@ def test_rechte_text_folgt_dem_herabstufen(client, herab, muss, darf_nicht):  # 
     assert "kopierter Schlüssel" not in text
     # Unter Windows lesen auch lokale Administratoren data\ (install.ps1) — nie „nur für den Dienst“.
     assert "nur für den Dienst lesbar" not in text and "zeigt unten" not in text
+
+
+def _graph_attrappe(apps_im_tenant):
+    """Graph-Attrappe für create_app_registration: Apps nach id, Anfragen werden mitgeschrieben."""
+    aufrufe = []
+
+    async def gh(art, url, token, json=None):
+        aufrufe.append((art, url, json))
+        if art == "get" and "/applications/" in url and "?$select=" in url:
+            obj = url.split("/applications/", 1)[1].split("?", 1)[0]
+            return apps_im_tenant[obj]
+        if art == "get" and "displayName eq" in url:
+            name = url.split("displayName eq '", 1)[1].split("'", 1)[0]
+            return {"value": [a for a in apps_im_tenant.values() if a["displayName"] == name]}
+        if art == "post" and url.endswith("/applications"):
+            neu = {"id": "obj-neu", "appId": "app-neu", "displayName": json["displayName"]}
+            apps_im_tenant["obj-neu"] = neu
+            return neu
+        if art == "get" and "servicePrincipals" in url:
+            return {"value": [{"id": "sp-1"}]}
+        return {}
+    return gh, aufrufe
+
+
+@pytest.mark.parametrize("gespeichert", [False, True])
+def test_zweites_relay_im_tenant_nimmt_nicht_die_app_des_ersten(monkeypatch, gespeichert):
+    """HV1-Test 02.12.2026 (ROT): Schritt 3 auf einem zweiten Relay fand die App über den gemeinsamen
+    Namen „EXO SMTP Relay“, ersetzte per PATCH alle ihre Schlüssel und sperrte das erste Relay
+    (relay-win) aus. Jetzt: eigene App je Installation, Name mit Hostname — auch wenn die gemeinsame
+    App als eigene gespeichert ist (Bestandsinstallation aus der Zeit davor)."""
+    import asyncio
+    import rechte
+    import settings_store
+    import setup_wizard
+    tenant = {"obj-alt": {"id": "obj-alt", "appId": "app-alt", "displayName": "EXO SMTP Relay"}}
+    gh, aufrufe = _graph_attrappe(tenant)
+    werte = {"PUBLIC_HOSTNAME": "relay2.firma.de", "GATEWAY_NAME": "EXO SMTP Relay"}
+    if gespeichert:
+        werte.update({"APP_OBJECT_ID": "obj-alt", "CLIENT_ID": "app-alt", "APP_EIGEN": True})
+    monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
+    monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
+    monkeypatch.setattr(setup_wizard, "_gh", gh)
+
+    async def keine_rolle(token):
+        return {"ok": True}
+    monkeypatch.setattr(rechte, "adminrolle_zuweisen", keine_rolle)
+    ergebnis = asyncio.run(setup_wizard.create_app_registration("tok"))
+    assert ergebnis["app_id"] == "app-neu", "die gemeinsame App des anderen Relays wurde genommen"
+    assert tenant["obj-neu"]["displayName"] == "EXO SMTP Relay (relay2.firma.de)"
+    assert not any(a == "patch" and "obj-alt" in u for a, u, _ in aufrufe), "fremde App verändert"
+
+
+def test_eigene_app_mit_passendem_namen_wird_wiederverwendet(monkeypatch):
+    """Gegenstück: Erneutes Anmelden derselben Installation legt keine zweite App an."""
+    import asyncio
+    import rechte
+    import settings_store
+    import setup_wizard
+    tenant = {"obj-1": {"id": "obj-1", "appId": "app-1", "displayName": "EXO SMTP Relay (relay.firma.de)"}}
+    gh, aufrufe = _graph_attrappe(tenant)
+    werte = {"PUBLIC_HOSTNAME": "relay.firma.de", "APP_OBJECT_ID": "obj-1", "CLIENT_ID": "app-1", "APP_EIGEN": True}
+    monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
+    monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
+    monkeypatch.setattr(setup_wizard, "_gh", gh)
+
+    async def keine_rolle(token):
+        return {"ok": True}
+    monkeypatch.setattr(rechte, "adminrolle_zuweisen", keine_rolle)
+    assert asyncio.run(setup_wizard.create_app_registration("tok"))["app_id"] == "app-1"
+    assert not any(a == "post" and u.endswith("/applications") for a, u, _ in aufrufe)
+
+
+def test_connector_je_relay_und_alter_wird_nur_gelesen(monkeypatch, tmp_path):
+    """Gleiche Fehlerklasse wie die App (HV1-Test 02.12.2026): Der Connector hieß für alle Relays
+    „EXO SMTP Relay - Inbound“ — ein zweites Relay überschrieb beim Nachziehen IP/Zertifikatsnamen des
+    ersten. Jetzt eigener Name je Installation; den alten liest „Prüfen“ nur noch als Rückfall."""
+    import exo_setup
+    import settings_store
+    werte = {"PUBLIC_HOSTNAME": "relay2.firma.de", "GATEWAY_NAME": "EXO SMTP Relay",
+             "CLIENT_ID": "app-1", "TENANT_DOMAIN": "firma.onmicrosoft.com"}
+    monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
+    monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
+    monkeypatch.setattr(exo_setup, "_voraussetzungen", lambda: (True, ""))
+    skript = tmp_path / "setup_relay_connector.ps1"
+    skript.write_text("")
+    monkeypatch.setattr(exo_setup, "SCRIPTS", tmp_path)
+    gerufen = {}
+    monkeypatch.setattr(exo_setup, "_run", lambda args, timeout=300: gerufen.setdefault("args", args) and {"ok": True, "output": ""})
+    monkeypatch.setattr(exo_setup, "_run_inline", lambda body, timeout=300: gerufen.setdefault("inline", body) and {"ok": True, "output": "CONNECTOR-FEHLT"})
+    exo_setup.connector_einrichten("relay2.firma.de", ["203.0.113.5"])     # IP-Variante (ohne CA-Zertifikat)
+    a = gerufen["args"]
+    assert a[a.index("-ConnectorName") + 1] == "EXO SMTP Relay (relay2.firma.de) - Inbound"
+    exo_setup.connector_pruefen()
+    body = gerufen["inline"]
+    assert body.index("EXO SMTP Relay (relay2.firma.de) - Inbound") < body.index("'EXO SMTP Relay - Inbound'")
+    assert "Set-InboundConnector" not in body and "New-InboundConnector" not in body
+
+
+def test_postfachliste_zeigt_die_ursache_nicht_das_ende_des_stacktraces():
+    """HV1 02.12.2026: „Postfachliste: … rder) at System.Management.Automation…“ — Anfang fehlte."""
+    import exo_mailboxes
+    ausgabe = ("Unhandled exception. System.TypeInitializationException: The type initializer for "
+               "'PowerShellConfig' threw an exception. ---> System.IO.IOException: Read-only file system : "
+               "'/opt/exo-smtp-relay/.cache'\n" + "\n".join(f"   at Frame{i}.Methode()" for i in range(40)))
+    kopf = exo_mailboxes.fehlerkopf(ausgabe)
+    assert "Read-only file system" in kopf and "Frame39" not in kopf and kopf.endswith("…")
+
+
+def test_systemd_unit_gibt_pwsh_ein_beschreibbares_home():
+    """HV1 02.12.2026: pwsh brach unter ProtectSystem=strict ab, weil $HOME (= /opt/exo-smtp-relay)
+    schreibgeschützt ist. HOME muss unter ReadWritePaths liegen."""
+    import pathlib
+    unit = (pathlib.Path(__file__).resolve().parents[1] / "linux" / "exo-smtp-relay.service").read_text(encoding="utf-8")
+    zeilen = [z for z in unit.splitlines() if not z.lstrip().startswith("#")]
+    home = next(z.split("=", 2)[2] for z in zeilen if z.startswith("Environment=HOME="))
+    rw = next(z.split("=", 1)[1] for z in zeilen if z.startswith("ReadWritePaths="))
+    assert any(home == p or home.startswith(p.rstrip("/") + "/") for p in rw.split()), (home, rw)

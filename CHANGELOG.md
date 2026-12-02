@@ -1,5 +1,28 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.73-beta — 2026-12-03 — Mehrere Relays in einem Tenant, Postfachliste unter systemd
+
+- **Geändert: Jedes Relay hat seine eigene App-Registrierung und seinen eigenen Inbound-Connector.**
+  Beide tragen jetzt den Hostnamen im Namen, z. B. „EXO SMTP Relay (relay.firma.de)“. Bisher hießen
+  sie für alle Relays gleich: Richtete ein zweites Relay im selben Tenant Schritt 3 ein, ersetzte es
+  das Auth-Zertifikat der gemeinsamen App, und das erste Relay konnte die Postfachliste nicht mehr
+  abrufen; „Connector nachziehen“ hätte den Connector des ersten überschrieben. **Zu tun, wenn
+  mehrere Relays im selben Tenant laufen:** auf jedem Relay Einrichtung → Schritt 3 („Erneut
+  anmelden“) und Schritt 4 („Connector nachziehen“) einmal ausführen. Danach die alte App
+  „EXO SMTP Relay“ und den alten Connector „EXO SMTP Relay - Inbound“ im Tenant löschen, sobald kein
+  Relay sie mehr benutzt. Mit nur einem Relay im Tenant ist nichts zu tun.
+- **Geändert: Weitere Texte nach einem unabhängigen Oberflächentest.** Unter anderem: Für die
+  Zertifikatsvariante des Connectors genügt jedes Zertifikat einer öffentlichen CA, nicht nur Let's
+  Encrypt; für STARTTLS genügt auch eines einer internen CA; einheitlich „Extern erlaubt“ und
+  „Erledigt“/„Ausstehend“. Es ist nichts zu tun.
+- **Behoben: Postfachliste und Connector unter systemd scheiterten.** PowerShell brach ab, weil es
+  im Heimatverzeichnis des Dienstkontos nicht schreiben durfte. Die Aktualisierung zieht die Unit
+  von selbst nach. Es ist nichts zu tun.
+- **Behoben: Fehlermeldungen der Postfachliste begannen mitten im Text.** Jetzt steht die Ursache
+  vorn. Es ist nichts zu tun.
+- **Behoben: Der DNS-Vorschlag in Schritt 2 nannte auch interne Adressen** (z. B. die von Docker).
+  Jetzt nur die Adresse, unter der Geräte den Server erreichen. Es ist nichts zu tun.
+
 ## 0.2.72-beta — 2026-12-02 — Texte der Oberfläche durchgesehen und berichtigt
 
 - **Geändert: Texte der Oberfläche durchgesehen.** Einheitliche Begriffe (Auth-Zertifikat,

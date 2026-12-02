@@ -96,10 +96,13 @@ Betreibst du das grosse Gateway, kannst du dessen `auth.pfx` und App-ID
 Die App braucht *Exchange-Administrator* nur, um den Inbound-Connector anzulegen.
 Gleich danach stuft der Assistent sie herab: Sie kommt in eine Exchange-Rollengruppe
 *„<Name> - nur lesen“* (*View-Only Recipients* + *View-Only Configuration*), und
-die Entra-Rolle wird entfernt. Ein kopierter Schlüssel kann dann nur noch die
-Postfachliste lesen — keine Connectoren, keine Transportregeln, keine Postfächer
-ändern. Für eine spätere Änderung am Connector holst du das Admin-Recht unter
-*Einrichtung → Rechte der App* kurz zurück; danach wird wieder herabgestuft.
+die Entra-Rolle wird entfernt. Das ist eine zusätzliche Absicherung: Die App meldet
+sich mit dem Auth-Zertifikat des Servers an, dessen privater Schlüssel geschützt auf dem
+Server liegt (lesbar nur für den Dienst und lokale Administratoren). Nach dem Herabstufen
+— Exchange übernimmt es erst nach einiger Zeit — könnte selbst damit niemand mehr
+Connectoren, Transportregeln oder Postfächer ändern, nur noch die Postfachliste lesen.
+Für eine spätere Änderung am Connector holst du das Admin-Recht unter
+*Einrichtung → Schritt 4* kurz zurück; danach wird wieder herabgestuft.
 Dort misst *Rechte jetzt messen* auch, was die App gerade wirklich darf.
 
 Exchange übernimmt das Herabstufen **nicht sofort**: Die Entra-Rolle ist sofort

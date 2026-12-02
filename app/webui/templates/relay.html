@@ -40,7 +40,7 @@
         <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px;margin-top:3px">
       </div>
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:6px">
-        <input type="checkbox" id="lern-extern"><span style="font-size:13px">auch nach außen</span>
+        <input type="checkbox" id="lern-extern"><span style="font-size:13px">neue Geräte: Extern erlaubt</span>
       </label>
       <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
@@ -204,7 +204,7 @@ function zeichneLernmodus(l) {
   const min = Math.max(1, Math.round(l.rest_sek / 60));
   document.getElementById('lern-restzeit').textContent = 'Läuft noch ' + min + ' Minute' + (min === 1 ? '' : 'n');
   document.getElementById('lern-bereiche-aktiv').textContent = 'Bereich: ' + (l.bereiche || []).join(', ')
-    + (l.extern_vorgabe ? ' · neue Geräte dürfen auch nach außen' : ' · neue Geräte dürfen nur intern');
+    + (l.extern_vorgabe ? ' · neue Geräte: Extern erlaubt' : ' · neue Geräte dürfen nur intern senden');
 }
 
 // ── Aktionen ────────────────────────────────────────────────────────────────

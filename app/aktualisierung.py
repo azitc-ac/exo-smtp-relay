@@ -398,7 +398,9 @@ def zustand() -> dict:
             "bereit": bereit, "hinweis": hinweis,
             "offline": art == "windows" and offline_installiert(),
             "ruecknahme_offen": ruecknahme_offen(),
-            "paket": update_paket.paket_name("<neu>", paket_art(art)) if art != "docker" else "",
+            # Echter Name der angebotenen Fassung (HV1 02.12.2026: „<neu>“ stand als Platzhalter da).
+            "paket": (update_paket.paket_name(stand().get("neueste") or "", paket_art(art))
+                      if art != "docker" and stand().get("neueste") else ""),
             "schluessel": bool(update_paket.RELEASE_SCHLUESSEL),
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
             "stand": stand(), "status": status(), "quittiert": quittiert(),

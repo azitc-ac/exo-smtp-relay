@@ -50,6 +50,17 @@ _cache: list[dict] = []
 _ABGELAUFEN = float("-inf")
 _cache_ts: float = _ABGELAUFEN
 _letzter_fehler: str = ""
+
+
+def fehlerkopf(text: str, grenze: int = 400) -> str:
+    """Die ERSTE aussagekräftige Zeile einer Fehlerausgabe — dort steht bei .NET/pwsh die Ursache
+    („… IOException: Read-only file system : '/opt/…/.cache'“). Bis 0.2.72 zeigte die Oberfläche die
+    letzten 400 Zeichen, also mitten aus dem Stacktrace („rder) at System.Management…“, HV1 02.12.2026)."""
+    zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]
+    if not zeilen:
+        return ""
+    kopf = zeilen[0][:grenze]
+    return kopf + (" …" if len(zeilen) > 1 or len(zeilen[0]) > grenze else "")
 _letzter_erfolg: str = ""
 
 
@@ -161,7 +172,7 @@ def fetch_mailboxes() -> list[dict]:
         except OSError:
             pass
     if proc.returncode != 0:
-        _letzter_fehler = (proc.stderr or proc.stdout or "")[-400:].strip()
+        _letzter_fehler = fehlerkopf(proc.stderr or proc.stdout or "")
         log.error("EXO-Postfachliste rc=%s: %s", proc.returncode, _letzter_fehler)
         return []
     out = proc.stdout or ""

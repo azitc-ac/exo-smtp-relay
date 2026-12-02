@@ -24,7 +24,7 @@
   <div class="settings-row">
     <label for="LE_AUTO_RENEW">Automatisch erneuern</label>
     <input type="checkbox" id="LE_AUTO_RENEW" {% if s.LE_AUTO_RENEW %}checked{% endif %}>
-    <span class="hint">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich {{ s.LE_RENEW_DAYS or 14 }} Tage vor Ablauf daran.</span>
+    <span class="hint">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
   <div class="settings-row">
     <label for="LE_RENEW_DAYS">Tage vor Ablauf</label>
@@ -89,7 +89,7 @@
     <button class="btn primary" onclick="leHttp(this)">Zertifikat über HTTP-01 ausstellen</button>
   </div>
   {% else %}
-  <p class="hint" style="margin-top:0" id="le-ohne-certbot">Auf diesem System ist <code>certbot</code> nicht installiert{% if le.windows %} — unter Windows gibt es certbot nicht mehr{% endif %}. Nimm DNS-01 oder importiere ein PFX.{% if not le.windows %} Linux ohne Docker: <code>apt install certbot</code>.{% endif %}</p>
+  <p class="hint" style="margin-top:0" id="le-ohne-certbot">Auf diesem System ist <code>certbot</code> nicht installiert{% if le.windows %} — unter Windows gibt es certbot nicht mehr{% endif %}. Nimm DNS-01 oder importiere ein PFX.{% if not le.windows %} Linux ohne Docker: <code>sudo apt install certbot</code>.{% endif %}</p>
   {% endif %}
   </div>
 

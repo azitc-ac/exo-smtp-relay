@@ -33,6 +33,20 @@ def _aufloesen(name: str) -> list[str]:
     return adressen
 
 
+def ausgangsadressen() -> set[str]:
+    """Die Quelladresse(n), die das System für eine Verbindung ins Netz wählen würde (UDP-connect
+    sendet nichts) — die Adresse, unter der Geräte den Server im LAN erreichen."""
+    aus: set[str] = set()
+    for familie, ziel in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):
+        try:
+            with socket.socket(familie, socket.SOCK_DGRAM) as s:
+                s.connect((ziel, 9))
+                aus.add(s.getsockname()[0].split("%", 1)[0])
+        except OSError:
+            pass
+    return {a for a in aus if not ipaddress.ip_address(a).is_loopback}
+
+
 def eigene_adressen() -> set[str]:
     """Adressen dieses Rechners, ohne Zusatzpaket: über den eigenen Namen und die Quelladresse,
     die das System für eine Verbindung ins Netz wählen würde (UDP-connect sendet nichts)."""
@@ -42,13 +56,7 @@ def eigene_adressen() -> set[str]:
             eigene.update(_aufloesen(name))
         except OSError:
             pass
-    for familie, ziel in ((socket.AF_INET, "192.0.2.1"), (socket.AF_INET6, "2001:db8::1")):
-        try:
-            with socket.socket(familie, socket.SOCK_DGRAM) as s:
-                s.connect((ziel, 9))
-                eigene.add(s.getsockname()[0].split("%", 1)[0])
-        except OSError:
-            pass
+    eigene.update(ausgangsadressen())
     return {a for a in eigene if not ipaddress.ip_address(a).is_loopback}
 
 
@@ -65,7 +73,12 @@ def pruefen(name: str, *, container: bool | None = None, frisch: bool = False) -
         import aktualisierung
         container = aktualisierung.betriebsart() == "docker"
     eigene = sorted(eigene_adressen())
-    vorschlag = ", ".join(a for a in eigene if ":" not in a) or ", ".join(eigene) or "die Adresse dieses Servers"
+    # Vorschlag nur die Adresse, über die der Server ins Netz geht — nicht jede lokale (unter
+    # systemd-resolved lieferte der eigene Name auch docker0 172.17.0.1, HV1 02.12.2026). Geprüft wird
+    # weiter gegen ALLE eigenen Adressen (`eigene`).
+    netz = [a for a in sorted(ausgangsadressen()) if a in eigene]
+    vorschlag = (", ".join(a for a in netz if ":" not in a) or ", ".join(netz)
+                 or ", ".join(a for a in eigene if ":" not in a) or ", ".join(eigene) or "die Adresse dieses Servers")
     try:
         adressen = _aufloesen(name)
     except OSError:

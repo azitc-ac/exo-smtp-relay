@@ -389,7 +389,7 @@ def test_assistent_bietet_lets_encrypt_als_empfohlenen_weg_auf_denselben_wegen(c
     assert _le_endpunkte(vorlage) <= routen, _le_endpunkte(vorlage) - routen
     # Schritt 4: ohne LE-Zertifikat Hinweis auf die IP-Variante und Schritt 2.
     settings_store.update({"AZURE_APP_CREATED": True})
-    assert re.search(r'id="conn-variante"[^>]*>[^<]*Noch kein Zertifikat von Let', client.get("/einrichtung").text)
+    assert re.search(r'id="conn-variante"[^>]*>[^<]*Noch kein Zertifikat einer öffentlichen', client.get("/einrichtung").text)
 
 
 def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
@@ -406,3 +406,14 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
     assert status and "Ausgestellt von Let" in status.group(1) and "2027-02-01" in status.group(1)
     assert "automatisch erneuert" in status.group(1)
     assert re.search(r'<div class="alert success" id="conn-variante"', seite), "Schritt 4 nennt die Zertifikatsvariante nicht"
+
+
+def test_adressquelle_nennt_den_fehlenden_grund_nur_einmal(client):  # noqa: F811
+    """HV1 02.12.2026 (relay-ps51): „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“."""
+    import exo_mailboxes
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"CLIENT_ID": ""})
+    exo_mailboxes.list_mailboxes(True)                       # setzt den Grund als letzten Fehler
+    block = client.get("/einstellungen").text.split('id="adressen-zustand"', 1)[1].split("</div>", 1)[0]
+    assert block.count("App-ID (CLIENT_ID) fehlt") == 1, block

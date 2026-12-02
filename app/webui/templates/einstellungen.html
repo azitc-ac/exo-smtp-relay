@@ -47,7 +47,7 @@
     <div class="settings-row">
       <label for="EXO_SMARTHOST">Smarthost</label>
       <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma-de.mail.protection.outlook.com" style="width:320px">
-      <span class="hint">Der MX des Tenants: <code>&lt;domäne-mit-bindestrichen&gt;.mail.protection.outlook.com</code>.</span>
+      <span class="hint">Der MX-Eintrag deiner Domäne bei Exchange Online, Form <code>firma-de.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen). Die Einrichtung trägt ihn in Schritt 3 selbst ein.</span>
     </div>
     <div class="settings-row">
       <label for="EXO_PORT">Port</label>
@@ -141,7 +141,7 @@
   <h2 style="margin-top:0">Adressquelle</h2>
   <p style="font-size:13px;color:#555;margin:0 0 14px">
     Das Relay braucht die Postfachadressen des Tenants: Die Absenderdomäne muss
-    eine eigene sein, und „nur interne Ziele" wird gegen die <em>Adressen</em>
+    eine eigene sein, und „nur intern senden“ wird gegen die <em>Adressen</em>
     geprüft — eine unbekannte Adresse der eigenen Domäne ergäbe einen
     Unzustellbarkeitsbericht nach außen. Ohne bekannte Adressen weist der Dienst
     jede Einlieferung vorübergehend ab.
@@ -150,7 +150,9 @@
     {{ exo.postfaecher }} Postfächer aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
     {% if exo.letzter_erfolg %}· Stand {{ exo.letzter_erfolg }}{% endif %}
     {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
-    {% if not exo.abfrage_moeglich %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
+    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (HV1 02.12.2026:
+        „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
+    {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
   </div>
   <div class="settings-row">
     <label for="EXO_ABFRAGE_AN">Stündlich abrufen</label>
@@ -181,7 +183,7 @@
   <div class="settings-row">
     <label for="conn-ips">Öffentliche IP(s)</label>
     <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:320px">
-    <span class="hint">Leer lassen für die Zertifikatsvariante mit dem Hostnamen oben.</span>
+    <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen oben — dann erkennt Exchange das Relay am Namen.</span>
   </div>
   <div class="actions" style="flex-wrap:wrap;gap:8px">
     <button class="btn primary" onclick="connectorEinrichten(this)">Connector anlegen / nachziehen</button>
@@ -189,7 +191,7 @@
     <span id="conn-result" style="font-size:12px"></span>
   </div>
   <pre id="conn-output" class="log-pre" style="display:none;margin-top:10px;max-height:260px;overflow:auto;font-size:11px"></pre>
-  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App schon herabgestuft, hol sie dir unter Einrichtung, Schritt 4 („Admin-Recht für Änderungen holen“) und stufe danach dort wieder herab.</p>
+  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App schon herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück (der Knopf „Admin-Recht für Änderungen holen“ steht dort, sobald herabgestuft ist) und stufe danach dort wieder herab.</p>
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
 </div>
 

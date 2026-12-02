@@ -4,7 +4,7 @@
     Als Warnkasten, weil der Satz im Fließtext übersehen wurde. Keine Farbe inline (Dark-Mode-Regel 2):
     .alert.warn hat in dark-mode.css eine eigene Fassung. -#}
 {% macro adressleiste_hinweis() -%}
-<div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> dieses Fensters und füge sie unten ins Feld ein.</div>
+<div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein.</div>
 {%- endmacro %}
 {#- Vor JEDEM Anmeldeknopf (einrichtung, herabstufen, hochstufen): Microsoft fragt nach einer
     Zustimmung. Die eigene reicht — der Haken für die Organisation gäbe die Rechte der Login-App
@@ -38,7 +38,7 @@
 <div class="wizard-step {% if e.password_ok %}done{% endif %}" id="step-1">
   <div class="step-header">
     <span class="step-badge">1</span><span class="step-title">Adminzugang sichern</span>
-    {% if e.password_ok %}<span class="step-status done">Erledigt</span>{% else %}<span class="step-status pending">Aktion erforderlich</span>{% endif %}
+    {% if e.password_ok %}<span class="step-status done">Erledigt</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
     {% if e.password_ok %}
@@ -104,7 +104,7 @@
       <p class="hint" id="le-status" style="margin:0 0 8px">Noch {% if e.tls.staging %}ein Testzertifikat (Staging){% else %}kein Zertifikat{% endif %} von Let's Encrypt.
         Mit ihm erkennt Exchange Online das Relay am Namen — ohne feste öffentliche IP, und
         Clients sehen keine Zertifikatswarnung. Methode HTTP-01 (Port 80) oder DNS-01 über deinen
-        DNS-Provider, dann „ausstellen“.</p>
+        DNS-Provider: Methode wählen, speichern, dann unten ausstellen.</p>
       {% endif %}
       <details id="le-details" data-baustein {% if not le_ok %}open{% endif %}>
         <summary style="cursor:pointer;font-size:13px">{% if le_ok %}Einstellungen und neu ausstellen{% else %}Let's Encrypt einrichten{% endif %}</summary>
@@ -112,8 +112,9 @@
       </details>
       <p class="hint" style="margin:8px 0 0" id="le-alternative"><strong>Alternative:</strong> ohne
         öffentliches Zertifikat erkennt Exchange das Relay an seiner <strong>festen öffentlichen IP</strong>
-        (Schritt 4). Ohne Zertifikat bleibt SMTP dann ohne STARTTLS. Alles weitere zu Zertifikaten
-        (PFX-Import) unter <a href="/einstellungen#tls">Einstellungen → TLS</a>.</p>
+        (Schritt 4). Für STARTTLS genügt jedes Zertifikat, auch ein PFX einer internen CA — ohne jedes
+        Zertifikat liefern Geräte im Klartext ein. Alles Weitere zu Zertifikaten (PFX-Import) unter
+        <a href="/einstellungen#tls">Einstellungen → TLS</a>.</p>
     </div>
     {% endif %}
   </div>
@@ -123,7 +124,7 @@
 <div class="wizard-step {% if e.azure_app_created %}done{% endif %}" id="step-3">
   <div class="step-header">
     <span class="step-badge">3</span><span class="step-title">Entra-Login — App-Registrierung automatisch</span>
-    {% if e.azure_app_created %}<span class="step-status done">Abgeschlossen</span>
+    {% if e.azure_app_created %}<span class="step-status done">Erledigt</span>
     {% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
@@ -209,7 +210,7 @@
     <div class="settings-row">
       <label for="conn-ips">Öffentliche IP(s)</label>
       <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:300px">
-      <span class="hint">Leer lassen für die Zertifikatsvariante mit <code>{{ e.hostname }}</code>.</span>
+      <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>
     </div>
     <div class="actions" style="flex-wrap:wrap;gap:8px">
       <button class="btn {{ 'primary' if primaer else 'secondary' }}" onclick="connectorEinrichten(this)">{% if e.connector_created %}Connector nachziehen{% else %}Connector anlegen{% endif %}</button>
@@ -234,9 +235,10 @@
     <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
       Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
     {% else %}
-    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat von Let's Encrypt — so geht
-      nur die IP-Variante. Empfohlen: erst in <a href="#le-block">Schritt 2</a> ausstellen, dann den Connector
-      ohne IP anlegen.</div>
+    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen
+      CA (z. B. Let's Encrypt; ein PFX einer öffentlichen CA geht auch) — dann erkennt Exchange das Relay nur
+      an seiner öffentlichen IP: trag sie unten ein. Empfohlen: erst in <a href="#le-block">Schritt 2</a>
+      ausstellen, dann den Connector ohne IP anlegen.</div>
     {% endif %}
     {% if r.eigene_app and r.lauf.text %}
     <div class="alert {{ 'success' if r.lauf.ok else 'warn' }}" style="margin-bottom:10px">{{ r.lauf.text }}
@@ -284,9 +286,10 @@
         <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
           Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
     {% else %}
-        <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat von Let's Encrypt — so geht
-          nur die IP-Variante. Empfohlen: erst in <a href="#le-block">Schritt 2</a> ausstellen, dann den Connector
-          ohne IP anlegen.</div>
+        <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen
+          CA (z. B. Let's Encrypt; ein PFX einer öffentlichen CA geht auch) — dann erkennt Exchange das Relay nur
+          an seiner öffentlichen IP: trag sie unten ein. Empfohlen: erst in <a href="#le-block">Schritt 2</a>
+          ausstellen, dann den Connector ohne IP anlegen.</div>
     {% endif %}
         <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
           <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
@@ -394,10 +397,11 @@
       Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den
       <strong>Lernmodus</strong>: Du gibst einen Bereich für höchstens zwei Stunden frei,
       und jedes Gerät, das darin gültig einliefert, wird eingetragen. Löse dann an jedem
-      Gerät einen Testdruck oder Testscan aus. Stell die Geräte ein auf: Server
+      Gerät eine Test-E-Mail oder einen Scan an eine Mailadresse (Scan-to-Mail) aus. Stell die Geräte ein auf: Server
       <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>,
-      keine Anmeldung, STARTTLS wenn möglich. Gelernte und hier eingetragene Geräte dürfen nur an
-      interne Empfänger senden; „Extern erlaubt“ setzt du je Gerät unter <a href="/relay">Relay</a>.
+      keine Anmeldung, STARTTLS wenn möglich. Hier gelernte und eingetragene Geräte dürfen nur an
+      interne Empfänger senden. „Extern erlaubt“ setzt du je Gerät unter <a href="/relay">Relay</a> — dort
+      kannst du es beim Lernmodus auch gleich für alle neuen Geräte wählen.
     </p>
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
@@ -421,7 +425,7 @@
 <div class="wizard-step {% if e.setup_complete %}done{% endif %}" id="step-6">
   <div class="step-header">
     <span class="step-badge">6</span><span class="step-title">Abschluss</span>
-    {% if e.setup_complete %}<span class="step-status done">Abgeschlossen</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
+    {% if e.setup_complete %}<span class="step-status done">Erledigt</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
     {#- Testmail empfohlen, nicht Pflicht: Sie braucht ein freigegebenes Gerät und die

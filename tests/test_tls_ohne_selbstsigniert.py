@@ -368,3 +368,15 @@ def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
     (text, klasse), _ = _einrichtung_im_browser(
         werte, ablauf, {"ok": True, "app_id": "c", "rechte": {"ok": False, "text": "Rollengruppe nicht angelegt: x"}})
     assert "Rollengruppe nicht angelegt" in text and "Eingerichtet" not in text
+
+
+def test_dns_vorschlag_nur_die_ausgangsadresse(dns, monkeypatch):
+    """HV1 02.12.2026: „Lege … relay.firma.de → 172.17.0.1, 192.168.1.212 an“ — docker0 gehört nicht in den
+    Vorschlag. Geprüft wird weiter gegen alle eigenen Adressen."""
+    import dns_pruefung
+    monkeypatch.setattr(dns_pruefung, "eigene_adressen", lambda: {"172.17.0.1", "192.168.1.212"})
+    monkeypatch.setattr(dns_pruefung, "ausgangsadressen", lambda: {"192.168.1.212"})
+    hinweis = dns_pruefung.pruefen("neu.firma.de", container=False, frisch=True)["hinweis"]
+    assert "→ 192.168.1.212 " in hinweis and "172.17.0.1" not in hinweis, hinweis
+    dns["neu.firma.de"] = ["172.17.0.1"]                      # zeigt auf eine eigene Adresse: gilt
+    assert dns_pruefung.pruefen("neu.firma.de", container=False, frisch=True)["ok"]

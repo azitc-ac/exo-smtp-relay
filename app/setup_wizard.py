@@ -80,14 +80,44 @@ async def _sp_id_for(token: str, app_id: str) -> str:
     return items[0]["id"]
 
 
+def app_name() -> str:
+    """Name der App-Registrierung — EINE App je Relay-Installation (Entscheidung Alex 02.12.2026).
+
+    Bis 0.2.72 hieß sie für alle Relays gleich („EXO SMTP Relay“) und wurde über den Namen
+    wiederverwendet; `_upload_key_credential` ersetzt die Schlüssel per PATCH komplett. Ein zweites
+    Relay im selben Tenant nahm dem ersten so die Exchange-Anmeldung (HV1-Test 02.12.2026, DEV-Tenant,
+    relay-win und relay-lnx-test). Der Hostname aus Schritt 2 unterscheidet die Installationen."""
+    import socket
+    basis = (settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay").strip()
+    host = (settings_store.get("PUBLIC_HOSTNAME") or "").strip() or socket.gethostname()
+    return f"{basis} ({host})"
+
+
 async def create_app_registration(token: str) -> dict:
-    name = settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay"
-    existing = await _gh("get", f"{GRAPH}/applications?$filter=displayName eq '{_odata(name)}'"
-                                "&$select=id,appId", token)
-    apps = existing.get("value", [])
+    name = app_name()
+    # Wiederverwenden NUR eine App, die zu DIESER Installation gehört: die gespeicherte eigene, wenn sie
+    # noch existiert und diesen Namen trägt — sonst eine gleichnamige (z. B. nach Neuinstallation).
+    # Eine gespeicherte App mit dem alten, gemeinsamen Namen wird NICHT weiterbenutzt: Andere Relays
+    # im Tenant hängen an ihr, ihre Schlüssel zu ersetzen sperrte sie aus.
+    apps = []
+    gespeichert = (settings_store.get("APP_OBJECT_ID") or "").strip()
+    if gespeichert and settings_store.get("APP_EIGEN"):
+        try:
+            eigene = await _gh("get", f"{GRAPH}/applications/{gespeichert}?$select=id,appId,displayName", token)
+            if eigene.get("displayName") == name:
+                apps = [eigene]
+            else:
+                log.warning("Gespeicherte App %s heißt „%s“, nicht „%s“ — evtl. von mehreren Relays geteilt; "
+                            "lege eine eigene an", eigene.get("appId"), eigene.get("displayName"), name)
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("Gespeicherte App %s nicht abrufbar (%s) — suche/lege neu an", gespeichert, exc)
+    if not apps:
+        existing = await _gh("get", f"{GRAPH}/applications?$filter=displayName eq '{_odata(name)}'"
+                                    "&$select=id,appId", token)
+        apps = existing.get("value", [])
     if apps:
         obj_id, app_id = apps[0]["id"], apps[0]["appId"]
-        log.info("App-Registrierung wiederverwendet: appId=%s", app_id)
+        log.info("App-Registrierung wiederverwendet: appId=%s (%s)", app_id, name)
     else:
         app = await _gh("post", f"{GRAPH}/applications", token, json={
             "displayName": name,
