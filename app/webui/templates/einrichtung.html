@@ -75,7 +75,11 @@
     </div>
     <div class="actions">
       <button class="btn {{ 'secondary' if e.hostname else 'primary' }}" id="hostname-btn" data-wache="hostname" onclick="hostnameSpeichern()">Speichern</button>
-      {% if e.hostname %}<button class="btn secondary" id="dns-btn" onclick="dnsPruefen(this)">DNS erneut prüfen</button>{% endif %}
+      {#- Immer in der Seite (ohne Namen nur ausgeblendet): Bis 0.2.68 entstand der Knopf nur,
+          wenn beim LADEN schon ein Name gespeichert war. Beim ersten Speichern ohne DNS-Eintrag
+          fehlte er, „Speichern“ war (Wache, Wert unverändert) gesperrt — Abnahme Alex 02.12.2026:
+          nur ein Umweg über einen anderen Namen half. -#}
+      <button class="btn {{ 'primary' if e.hostname and not e.dns.ok else 'secondary' }}" id="dns-btn" onclick="dnsPruefen(this)"{% if not e.hostname %} style="display:none"{% endif %}>DNS erneut prüfen</button>
     </div>
     <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
     {% if e.tls.vorhanden %}
@@ -445,6 +449,14 @@ async function hostnameSpeichern() {
   wacheFertig('hostname-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
   if (!r.ok) return;
   dnsZeigen(r.dns);
+  // Der Name ist gespeichert: Ab jetzt prüft „DNS erneut prüfen“ — nach dem DNS-Eintrag der
+  // nächste Klick (Speichern bleibt gesperrt, solange der Name gleich ist).
+  const dnsBtn = document.getElementById('dns-btn');
+  dnsBtn.style.display = '';
+  dnsBtn.className = 'btn ' + (r.dns.ok ? 'secondary' : 'primary');
+  // Genau ein Hauptknopf je Schritt (test_einrichtung_aufbau): fehlt der Eintrag, ist DNS-Prüfen
+  // der nächste Schritt, Speichern tritt zurück.
+  document.getElementById('hostname-btn').className = 'btn ' + (r.dns.ok ? 'primary' : 'secondary');
   // Erst mit aufgelöstem Namen geht es weiter: dann neu laden (Schritt erledigt, Let's Encrypt
   // darunter). Sonst bleibt der Hinweis stehen — bis zum DNS-Eintrag und „DNS erneut prüfen“.
   if (r.dns.ok) setTimeout(function () { location.reload(); }, 1500);

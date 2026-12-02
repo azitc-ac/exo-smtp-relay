@@ -191,8 +191,11 @@ def test_band_beim_ersten_zertifikat_ohne_knopf_wechselt_selbst(client, ohne_tls
 ZIEL = "https://relay.firma.de:8443/"
 
 
-def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0) -> tuple[str, int]:
+def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0,
+                alter_dienst_weg: bool = True) -> tuple[str, int]:
     """/einstellungen laden, leFertig(box, antwort) wie nach Let's Encrypt aufrufen.
+    `alter_dienst_weg`: /health der eigenen Adresse antwortet nicht mehr (der alte Prozess ist
+    beendet) — erst dann darf die Seite auf das Ziel wechseln (wie Gateway, seit 0.2.69).
     Rückgabe: (URL am Ende, Zahl der Ladevorgänge von /einstellungen)."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
@@ -204,6 +207,9 @@ def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0) -> tuple[str, 
 
     def weiter(route):
         url = route.request.url.replace("http://testserver", "")
+        if url.split("?")[0] == "/health" and alter_dienst_weg:
+            route.abort()
+            return
         if url.split("?")[0] == "/einstellungen":
             zaehler["seite"] += 1
         r = c.get(url)
@@ -220,7 +226,7 @@ def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0) -> tuple[str, 
             except Exception as exc:
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page()
-            seite.add_init_script("window.TLS_TEST = {erst: 200};")
+            seite.add_init_script("window.TLS_TEST = {erst: 200, takt: 100, danach: 300, frist: 60000};")
             seite.route("http://testserver/**", weiter)
             seite.route(ZIEL + "**", am_ziel)
             seite.goto("http://testserver/einstellungen")
@@ -247,3 +253,11 @@ def test_browser_ohne_umschalten_laedt_nur_neu(client, monkeypatch):
     """Gegenstück (laufendes HTTPS, anderer Name): kein Sprung, sondern Neuladen → Band."""
     url, seiten = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": None})
     assert not url.startswith(ZIEL) and seiten >= 2, (url, seiten)
+
+
+def test_browser_wechselt_nicht_solange_der_alte_dienst_antwortet(client, monkeypatch):
+    """Gegenstück: Läuft der alte Prozess noch (/health antwortet), springt die Seite nicht —
+    sonst landete der Browser auf einer Adresse, unter der noch nichts lauscht."""
+    url, _ = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": {"ziel": ZIEL}},
+                         frist_s=2.0, alter_dienst_weg=False)
+    assert not url.startswith(ZIEL), url

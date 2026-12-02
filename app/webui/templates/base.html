@@ -154,36 +154,35 @@
     {% endif %}
 
     <script>
-    /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name). Die alte Seite kann
-     * den neuen Dienst nicht unter ihrer eigenen Adresse abfragen. Deshalb fragt sie das Ziel selbst ab
-     * (no-cors: nur „erreichbar ja/nein“, auch von http:// nach https://) und wechselt erst, wenn DIESER
-     * Browser es erreicht — sein DNS kann anders sein als das des Servers. Erreicht er es nicht, bleibt
-     * sie stehen und sagt warum, statt auf eine tote Adresse zu springen.
+    /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name) — wie im Gateway.
      * Ein Weg für das Band („Jetzt neu starten“) und für den Neustart von selbst nach dem ersten
      * Zertifikat (tls_umschalten; Antworten der Zertifikats-Routen mit `umschalten`). */
     function tlsWechseln(ziel, zeigen) {
+      // Wie die Einrichtungsseite des Gateways (main._setup_ok_message): feste Wartezeit, dann die
+      // neue Adresse ÖFFNEN — nicht vorher per fetch abfragen. Bis 0.2.68 fragte die Seite
+      // https://<Name>/health aus der HTTP-Seite heraus ab; der Browser lehnte das ab („Failed to
+      // fetch“), obwohl der Dienst lief, und die Seite zählte „seit N s“ bis zur Fehlermeldung
+      // (Abnahme Alex 02.12.2026, relay-win, DNS-01). Ein Seitenaufruf scheitert daran nicht.
+      // Damit nicht zu früh gesprungen wird, wartet die Seite zuerst, bis der ALTE Dienst unter
+      // der EIGENEN Adresse nicht mehr antwortet (gleiche Herkunft, kein Hindernis im Browser).
       ziel = String(ziel || '').replace(/\/$/, '');
-      const start = Date.now(), FRIST = 90000;
-      async function versuch() {
-        const sek = Math.round((Date.now() - start) / 1000);
+      const T = window.TLS_TEST || {};
+      const start = Date.now();
+      zeigen('Dienst wird neu gestartet — danach öffnet sich die Seite unter <code>' + esc(ziel) + '</code>.');
+      function oeffnen() { location.href = ziel + location.pathname + location.search + location.hash; }
+      async function alterDienstWeg() {
         try {
-          await fetch(ziel + '/health?t=' + Date.now(), {mode: 'no-cors', cache: 'no-store'});
-          zeigen('Dienst ist wieder da — wechsle zu ' + esc(ziel) + ' …');
-          location.href = ziel + location.pathname + location.search + location.hash;
-          return;
+          // JEDE Antwort heißt: der alte Prozess lebt noch (auch 503 — /health meldet so ein
+          // hängendes SMTP). Nur ein Netzwerkfehler heißt: er ist beendet.
+          await fetch('/health?t=' + Date.now(), {cache: 'no-store'});
         } catch (e) {
-          if (Date.now() - start > FRIST) {
-            zeigen('Dieser Browser erreicht <code>' + esc(ziel) + '</code> nach ' + sek + ' s nicht (' + esc(String(e)) + '). '
-              + 'Löst dieser PC den Namen auf? Ein Eintrag im internen DNS auf die Adresse des Servers fehlt vermutlich. '
-              + '<a href="' + esc(ziel) + '/">' + esc(ziel) + '</a>');
-            return;
-          }
-          zeigen('Dienst startet neu … seit ' + sek + ' s, danach ' + esc(ziel));
+          setTimeout(oeffnen, T.danach || 12000);       // Gateway: _REDIRECT_COUNTDOWN = 12
+          return;
         }
-        setTimeout(versuch, 2000);
+        if (Date.now() - start > (T.frist || 45000)) { oeffnen(); return; }
+        setTimeout(alterDienstWeg, T.takt || 1000);
       }
-      // Der alte Prozess endet einige Sekunden nach der Antwort: vorher nicht fragen, sonst antwortet er noch.
-      setTimeout(versuch, (window.TLS_TEST || {}).erst || 6000);
+      setTimeout(alterDienstWeg, T.erst || 1000);
     }
     </script>
     {% set _tls_neu = tls_neustart() if active != 'login' else none %}

@@ -54,6 +54,10 @@ class _Karten(HTMLParser):
             return
         folge = self.karten[karte]["folge"]
         klassen = (a.get("class") or "").split()
+        # Ausgeblendet (style display:none) sieht niemand — erst das Skript blendet es ein, wenn der
+        # Schritt dorthin kommt (seit 0.2.69: „DNS erneut prüfen“ nach dem ersten Speichern).
+        if "display:none" in (a.get("style") or "").replace(" ", ""):
+            return
         alternativ = self._innen("data-alternative")
         if self._innen("data-baustein"):
             if tag == "button" and "primary" in klassen and not any(
@@ -480,3 +484,12 @@ def test_endpunkt_fuer_fremde_login_app_ist_weg(client):  # noqa: F811
     _anmelden(client)
     r = client.post("/api/setup/bootstrap-client", json={"client_id": "x"})
     assert r.status_code in (404, 405), r.status_code
+
+
+def test_regel_ueberspringt_nur_ausgeblendete_knoepfe():
+    """Gegenprobe zur Ausnahme oben: Ein SICHTBARER Knopf hinter dem Primärknopf fällt weiter durch."""
+    karte = ('<div class="wizard-step" id="step-2"><div class="step-body">'
+             '<button class="btn primary">Speichern</button>{}</div></div>')
+    _regel_pruefen(karte.format('<button id="x" style="display:none">DNS</button>'))
+    with pytest.raises(AssertionError, match="nach"):
+        _regel_pruefen(karte.format('<button id="x">DNS</button>'))

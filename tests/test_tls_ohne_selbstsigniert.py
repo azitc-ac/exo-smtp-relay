@@ -134,16 +134,15 @@ def test_neustart_endpunkt(client, monkeypatch):
     assert len(geplant) == 1 and geplant[0][2] == (3,), "Prozess endet mit Code 3 → Wrapper/systemd/Docker starten neu"
 
 
-def test_seite_wechselt_erst_wenn_der_browser_das_ziel_erreicht():
-    """Ohne Prüfung spränge die Seite auf eine Adresse, die dieser PC nicht auflöst — die Sackgasse
-    der Abnahme in neuem Gewand."""
+def test_wechsel_wie_gateway_ohne_abfrage_des_ziels_und_ohne_zaehler():
+    """Abnahme Alex 02.12.2026: Die Abfrage https://<Name>/health aus der HTTP-Seite scheiterte im
+    Browser („Failed to fetch“), obwohl der Dienst lief; dazu zählte die Seite „seit N s“. Wie im
+    Gateway: auf den eigenen alten Dienst warten, dann die neue Adresse öffnen."""
     base = (WURZEL / "app" / "webui" / "templates" / "base.html").read_text(encoding="utf-8")
     teil = base.split("function tlsWechseln", 1)[1].split("</script>", 1)[0]
-    pruefung = teil.index("mode: 'no-cors'")
-    wechsel = teil.index("location.href = ziel")
-    assert pruefung < wechsel
-    assert "FRIST" in teil and "internen DNS" in teil
-
+    assert "fetch(ziel" not in teil and "no-cors" not in teil, "das Ziel wird nicht abgefragt"
+    assert "fetch('/health" in teil and "location.href = ziel" in teil
+    assert "/ 1000" not in teil and "const sek" not in teil, "kein Sekundenzähler"
 
 # ── Erneuerung ohne Neustart ─────────────────────────────────────────────────
 
@@ -224,3 +223,65 @@ def test_schritt2_erst_mit_dns_erledigt(client, dns):
     seite = client.get("/einrichtung").text
     schritt = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
     assert "done" in schritt and 'id="le-block"' in seite
+
+
+def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
+    """Abnahme Alex 02.12.2026 (0.2.68-beta): Name eingetragen, gespeichert — DNS fehlte noch.
+    Danach den DNS-Eintrag angelegt: Es gab KEINEN Knopf „DNS erneut prüfen“ (er entstand nur,
+    wenn beim Laden schon ein Name gespeichert war), und „Speichern“ war bei gleichem Namen
+    gesperrt. Nur der Umweg über einen anderen Namen half. Jetzt: Der Knopf erscheint nach dem
+    Speichern, und sein Klick findet den neuen Eintrag."""
+    import time
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from fastapi.testclient import TestClient
+    import settings_store
+    from webui.app import app
+    from webui.deps import _check_auth, _require_admin
+    settings_store.update({"PUBLIC_HOSTNAME": ""})
+    # Betriebsart fest: Im Docker-Container (Testlauf auf der VM) meldet die DNS-Prüfung absichtlich
+    # anders („Ob das der Docker-Host ist …“) — hier geht es um den Knopf, nicht um diese Meldung.
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    app.dependency_overrides[_require_admin] = lambda: "test"
+    c = TestClient(app, base_url="http://testserver")
+
+    def weiter(route):
+        anfrage = route.request
+        url = anfrage.url.replace("http://testserver", "")
+        r = (c.post(url, content=anfrage.post_data_buffer, headers={"content-type": "application/json"})
+             if anfrage.method == "POST" else c.get(url))
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page()
+            konsole = []
+            seite.on("console", lambda m: konsole.append(f"{m.type}: {m.text}"))
+            seite.on("pageerror", lambda e: konsole.append(f"Fehler: {e}"))
+            seite.route("http://testserver/**", weiter)
+            seite.goto("http://testserver/einrichtung")
+            knopf = seite.locator("#dns-btn")
+
+            def warte_auf(text):
+                try:
+                    seite.wait_for_function(
+                        f"document.getElementById('dns-status').textContent.includes({text!r})", timeout=5000)
+                except Exception:
+                    raise AssertionError(f"{text!r} erschien nicht; Status: "
+                                         f"{seite.inner_text('#dns-status')!r}; Konsole: {konsole}") from None
+            assert not knopf.is_visible(), "ohne gespeicherten Namen ausgeblendet"
+            seite.fill("#hostname", "relay.firma.de")
+            seite.click("#hostname-btn")
+            warte_auf("löst nicht auf")
+            assert knopf.is_visible(), "nach dem Speichern ohne DNS-Eintrag muss der Knopf da sein"
+            assert "primary" in knopf.get_attribute("class")
+            dns["relay.firma.de"] = ["10.0.0.5"]               # jetzt im DNS angelegt
+            knopf.click()
+            warte_auf("auf diesen Server")
+            b.close()
+    finally:
+        app.dependency_overrides.clear()

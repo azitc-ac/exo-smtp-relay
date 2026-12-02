@@ -1,5 +1,18 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.69-beta — 2026-12-02 — Wechsel auf HTTPS wie im Gateway, „DNS erneut prüfen“ nach dem Speichern
+
+- **Behoben: Nach dem ersten Zertifikat blieb die Seite stehen.** Das Relay startete richtig neu und
+  lief über HTTPS, die Seite zählte aber „seit … s“ und meldete nach 90 Sekunden, die Adresse sei
+  nicht erreichbar. Jetzt wie im Gateway: Die Seite sagt „Dienst wird neu gestartet“, wartet, bis
+  der alte Dienst beendet ist, und öffnet dann die neue Adresse von selbst. Es ist nichts zu tun.
+
+- **Behoben: Nach dem ersten Speichern des Hostnamens fehlte „DNS erneut prüfen“ (Einrichtung,
+  Schritt 2).** Löste der Name beim Speichern noch nicht auf, gab es keinen Weg, nach dem
+  DNS-Eintrag erneut zu prüfen — „Speichern“ blieb bei gleichem Namen gesperrt, und nur ein Umweg
+  über einen anderen Namen half. Jetzt erscheint der Knopf direkt nach dem Speichern und ist
+  hervorgehoben, solange der Eintrag fehlt. Es ist nichts zu tun.
+
 ## 0.2.68-beta — 2026-12-02 — Nach dem ersten Zertifikat selbst auf HTTPS
 
 - **Geändert: Nach dem ersten Zertifikat wechselt das Relay selbst auf HTTPS.** Sobald ein
