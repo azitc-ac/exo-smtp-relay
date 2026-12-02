@@ -277,7 +277,7 @@
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
       <summary style="cursor:pointer;font-size:13px;color:#64748b">{% if e.connector_created %}Connector, Postfachliste, Rechte und Auth-Zertifikat der App{% else %}Postfachliste, Rechte und Auth-Zertifikat der App{% endif %}</summary>
-      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg }}){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
+      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg[:16] | replace('T', ' ') }} UTC){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
 
       {% if e.connector_created %}
       <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="conn-nachziehen">

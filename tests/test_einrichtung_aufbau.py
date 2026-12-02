@@ -215,7 +215,7 @@ BLEIBEND = {
     "herabstufen": ['id="rechte-ergebnis"'],
     "rechteMessen": ['id="messung-ergebnis"'],
     "schluesselErneuern": ["{{ e.auth_cert_lauf.text }}"],
-    "abfragen": ["(Stand {{ e.exo.letzter_erfolg }})"],
+    "abfragen": ["(Stand {{ e.exo.letzter_erfolg[:16] | replace('T', ' ') }} UTC)"],
     "lernStarten": ['id="lern-ergebnis"'],
     "geraetHinzufuegen": ["{{ e.geraete }} Gerät"],
     "abschliessen": ['<span class="step-status done">Erledigt</span>'],
@@ -668,3 +668,14 @@ def test_kein_pwsh_aufruf_an_der_gemeinsamen_stelle_vorbei():
                for i, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                if "[config.PWSH" in z.replace(" ", "")]   # Aufruf als Liste — Anzeigen wie "pwsh": config.PWSH zählen nicht
     assert not treffer, treffer
+
+
+def test_keine_rohe_iso_zeit_in_den_vorlagen():
+    """Prüfer-Fund 28 und HV1 03.12.2026 („Stand 2026-12-02T23:33:57Z“): Zeitwerte nie roh ausgeben.
+    Jede Ausgabe eines Feldes mit zeit/erfolg/geprueft im Namen braucht [:16] | replace('T', ' ')."""
+    import pathlib
+    vorlagen = pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
+    roh = [f"{p.name}: {m.group(0)}" for p in vorlagen.glob("*.html")
+           for m in re.finditer(r"\{\{ *[a-z_.]*(?:zeit|erfolg|geprueft)\b[^}]*\}\}", p.read_text(encoding="utf-8"))
+           if "replace('T'" not in m.group(0)]
+    assert not roh, roh

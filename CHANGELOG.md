@@ -1,5 +1,10 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.76-beta — 2026-12-03 — Zeitangaben einheitlich
+
+- **Behoben: Der Stand der Postfachliste stand im Rohformat da** („2026-12-02T23:33:57Z“). Jetzt wie
+  überall „2026-12-02 23:33 UTC“. Es ist nichts zu tun.
+
 ## 0.2.75-beta — 2026-12-03 — Protokoll unter Linux nicht mehr mit PowerShell-Quelltext gefüllt
 
 - **Behoben: Unter Linux füllte PowerShell das Systemprotokoll (Journal).** Bei jedem Abruf der
