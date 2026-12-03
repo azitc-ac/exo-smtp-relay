@@ -436,13 +436,21 @@ _KONSOLE = """() => { const p = document.getElementById('conn-output'); if (!p) 
 
 
 @pytest.mark.parametrize("thema", ["light", "dark"])
-@pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
-def test_connector_protokoll_ist_lesbar(anlage, pfad, thema):
+def test_connector_protokoll_ist_lesbar(anlage, thema):
     """Klicktest Lauf 2 M13 (03.12.2026): „[RELAY-SETUP] … [OK] Fertig.“ stand in sehr hellem Grau auf Weiß —
-    .log-pre ist für die dunkle Konsolenfläche (.log-wrap) gebaut, die hier fehlte."""
+    .log-pre ist für die dunkle Konsolenfläche (.log-wrap) gebaut, die hier fehlte. Gemessen auf
+    /einstellungen; dass JEDES Protokollfeld (auch Einrichtung Schritt 4) dieselbe Klasse trägt, prüft
+    test_jedes_connector_protokoll_auf_der_konsolenflaeche (kein Skip: die CI-Wache wertet Skips als Fehler)."""
+    pfad = "/einstellungen"
     m = _messen(pfad, 1280, "document.readyState === 'complete'", _KONSOLE, thema)
-    if m is None:
-        assert pfad == "/einrichtung", "Connector-Protokoll fehlt auf " + pfad
-        pytest.skip("Schritt 4 in diesem Zustand ohne Protokollfeld")
+    assert m is not None, "Connector-Protokoll fehlt auf " + pfad
     hell, dunkel = sorted((_leucht(m["farbe"]), _leucht(m["grund"])), reverse=True)
     assert (hell + 0.05) / (dunkel + 0.05) >= 4.5, (pfad, thema, m)
+
+
+def test_jedes_connector_protokoll_auf_der_konsolenflaeche():
+    vorlagen = Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
+    funde = {f.name: re.findall(r'<pre id="conn-output" class="([^"]*)"', f.read_text(encoding="utf-8"))
+             for f in vorlagen.glob("*.html") if 'id="conn-output"' in f.read_text(encoding="utf-8")}
+    assert set(funde) == {"einrichtung.html", "einstellungen.html"}, funde
+    assert all(k == ["log-wrap log-pre"] for k in funde.values()), funde
