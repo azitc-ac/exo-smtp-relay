@@ -20,5 +20,6 @@ def test_begruessung_ist_neutral():
         c.quit()
     finally:
         ctrl.stop()
-    text = gruss.decode()
-    assert code == 220 and text.endswith("ESMTP") and "Python" not in text and "1." not in text, text
+    # „<hostname> ESMTP“ — nur der Teil NACH dem Hostnamen zählt (CI-Runner heißen z. B. ip-10-0-134-101…).
+    _name, _, rest = gruss.decode().partition(" ")
+    assert code == 220 and rest == "ESMTP", gruss
