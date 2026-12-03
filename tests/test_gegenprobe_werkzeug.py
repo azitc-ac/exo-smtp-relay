@@ -1,7 +1,7 @@
 """tools/gegenprobe.py: Speichergrenze erkennen, Datei immer zurück, Absturzrest erkennen.
 
-Anlass 01./02.12.2026: Ein Mutationslauf von Hand lief in eine endlose Schleife, der OOM-Killer
-beendete die Session, die Mutation blieb im Arbeitsbaum.
+Gesichert wird: Ein Mutationslauf, der in eine endlose Schleife gerät, endet an der Speichergrenze
+statt am OOM-Killer, und die mutierte Datei bleibt nie im Arbeitsbaum zurück.
 """
 import importlib.util
 import pathlib
@@ -77,7 +77,7 @@ def test_datei_zurueck_auch_bei_abbruch(tmp_path):
 def test_rest_eines_absturzes_wird_wiederhergestellt(tmp_path):
     d = _datei(tmp_path)
     (tmp_path / "modul.py.gegenprobe").write_text("x = pruefen()\n")
-    d.write_text("x = None\n")                      # Mutation steht noch (Lage 02.12.2026)
+    d.write_text("x = None\n")                      # Mutation steht noch (Rest eines Absturzes)
     assert gp.gegenprobe(d, "pruefen()", "None", [], lauf=lambda a, t: 0) == 2
     assert d.read_text() == "x = pruefen()\n"
     assert not (tmp_path / "modul.py.gegenprobe").exists()

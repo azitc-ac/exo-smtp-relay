@@ -1,5 +1,5 @@
-"""Testzertifikate: von einer Test-CA ausgestellt (Aussteller ≠ Subjekt) — seit 0.2.67 nimmt das Relay
-keine selbstsignierten mehr an und entfernt sie beim Start (tls_cert.altlast_entfernen)."""
+"""Testzertifikate: von einer Test-CA ausgestellt (Aussteller ≠ Subjekt) — das Relay nimmt
+keine selbstsignierten an und entfernt sie beim Start (tls_cert.altlast_entfernen)."""
 from __future__ import annotations
 
 import datetime as _dt

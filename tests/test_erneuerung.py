@@ -1,10 +1,10 @@
-"""Anzeige und Zeitplaner sagen dasselbe über die Erneuerung (Klicktest Lauf 3 M5, 03.12.2026;
-Geschwister Gateway-Klicktest M6). Bisher stand „wird automatisch erneuert“, sobald der Schalter
-an war — auch bei DNS-01 von Hand, wo der Zeitplaner nur warnt.
+"""Anzeige und Zeitplaner sagen dasselbe über die Erneuerung. „Wird automatisch erneuert“ darf
+nicht schon deshalb dastehen, weil der Schalter an ist — bei DNS-01 von Hand warnt der Zeitplaner
+nur, und der Betreiber verließe sich auf eine Erneuerung, die nie kommt.
 
 Für JEDE Kombination aus Methode, DNS-Provider, Schalter, Aussteller, Namen, certbot und
 certbot-Verwaltung gilt: Der Zeitplaner versucht genau dann eine Erneuerung, wenn die Anzeige
-„automatisch“ verspricht. Dazu feste Erwartungen für die Fälle aus dem Klicktest, damit der
+„automatisch“ verspricht. Dazu feste Erwartungen für typische Fälle, damit der
 Vergleich nicht nur zwei gleich falsche Seiten bestätigt.
 """
 import itertools
@@ -78,8 +78,8 @@ def test_anzeige_und_zeitplaner_stimmen_in_jeder_kombination_ueberein(welt):
 
 
 @pytest.mark.parametrize("methode, provider, certbot, verwaltet, automatisch, grund", [
-    ("dns01", "ionos", False, False, True, ""),                        # der Klicktest-Weg (Windows, IONOS)
-    ("dns01", "", True, True, False, "DNS-01 von Hand"),               # Gateway-M6: grün trotz Handarbeit
+    ("dns01", "ionos", False, False, True, ""),                        # Windows mit IONOS
+    ("dns01", "", True, True, False, "DNS-01 von Hand"),               # nicht grün, solange Handarbeit nötig ist
     ("http01", "", False, False, False, "HTTP-01 ohne certbot (Windows)"),
     ("http01", "", True, True, True, ""),
     ("http01", "", True, False, False, "das Zertifikat wurde nicht über HTTP-01 ausgestellt"),
@@ -137,8 +137,8 @@ def test_seiten_zeigen_die_entscheidung(client, monkeypatch):  # noqa: F811
 
 
 def test_haken_kommt_mit_dem_provider_zurueck_und_gesperrt_wird_nicht_gespeichert():
-    """M5-Ursache in der Oberfläche: Provider „keiner“ sperrte und leerte den Haken; mit IONOS
-    wurde er bedienbar, blieb aber leer, und „Speichern“ schrieb „aus“."""
+    """Provider „keiner“ sperrt und leert den Haken; mit einem Provider (z. B. IONOS) muss er
+    bedienbar werden UND den gespeicherten Wert zurückbekommen — sonst schriebe „Speichern“ „aus“."""
     quelle = (Path(__file__).resolve().parent.parent / "app/webui/templates/_letsencrypt.html").read_text(encoding="utf-8")
     assert "if (erneuerbar && haken.disabled) haken.checked = haken.dataset.gespeichert === '1';" in quelle
     assert "if (el && el.type === 'checkbox' && el.disabled) return;" in quelle

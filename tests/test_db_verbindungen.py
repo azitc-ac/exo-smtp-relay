@@ -2,7 +2,7 @@
 
 ⚠️ `with sqlite3.connect(...) as c:` schließt nicht — der Kontextmanager von sqlite3
 macht nur commit/rollback. Unter Python 3.13 lief die Testreihe bei `ulimit -n 1024`
-(Debian-Vorgabe) in „Too many open files“ (27.11.2026, ~1000 ResourceWarnings
+(Debian-Vorgabe) in „Too many open files“ (~1000 ResourceWarnings
 „unclosed database“). Diese Tests scheitern, wenn `_conn()` wieder eine offene
 Verbindung zurücklässt.
 """

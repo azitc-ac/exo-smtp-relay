@@ -1,14 +1,13 @@
 """Altgeräte bekommen auf der Geräteseite wirklich TLS 1.0/1.1 und statisches RSA.
 
-ANLASS (2026-10-11)
--------------------
-`_build_tls_context()` setzte nur `minimum_version = TLSv1`. Unter OpenSSL 3
-genügt das nicht: Sicherheitsstufe 2 verbietet TLS 1.0/1.1, und mit Pythons
-Cipherliste blieb unter OpenSSL 3.5 (im ausgelieferten Abbild) keine
-kRSA-Suite übrig. Ein HP-Gerät, das nur TLS_RSA_WITH_AES_128_CBC_SHA256
-spricht, scheiterte am STARTTLS-Handshake. Der Kommentar versprach das
-Gegenteil, und `test_relay_tls.py` prüft nur die STARTTLS-Pflicht, keinen
-Handshake — deshalb fiel es nicht auf.
+HINTERGRUND
+-----------
+Nur `minimum_version = TLSv1` zu setzen genügt unter OpenSSL 3 nicht:
+Sicherheitsstufe 2 verbietet TLS 1.0/1.1, und mit Pythons Cipherliste bleibt
+unter OpenSSL 3.5 (im ausgelieferten Abbild) keine kRSA-Suite übrig. Ein Gerät,
+das nur TLS_RSA_WITH_AES_128_CBC_SHA256 spricht, scheiterte dann am
+STARTTLS-Handshake. `test_relay_tls.py` prüft nur die STARTTLS-Pflicht, keinen
+Handshake — deshalb braucht es diese Tests.
 
 Diese Tests machen einen ECHTEN Handshake gegen den Kontext des Dienstes. Die
 Gegenrichtung gehört dazu: Ein moderner Client muss weiter Forward Secrecy

@@ -1,13 +1,13 @@
 """Ein Port-Scanner darf die Fehlerstufe nicht unbrauchbar machen.
 
-ANLASS (24.08.2026)
--------------------
-Im Protokoll der Produktions-VM (24.07.–22.08.) waren **143 von 144 ERROR-Zeilen**
-abgebrochene Fremdverbindungen, jede mit vollständigem Traceback, jede beim
-TLS-Handshake. Wer nach einem Betriebsfehler suchte, fand 143 Scanner und einen
-Befund — die Stufe ERROR war als Suchmerkmal wertlos.
+HINTERGRUND
+-----------
+Ein Relay im Netz sieht ständig abgebrochene Fremdverbindungen beim
+TLS-Handshake. Stünde jede als ERROR mit vollständigem Traceback im Protokoll,
+fände der Betreiber bei der Fehlersuche fast nur Scanner — die Stufe ERROR wäre
+als Suchmerkmal wertlos.
 
-Gefährlich war das nie: Die Quell-IP-Prüfung sitzt in `handler.handle_DATA`,
+Gefährlich ist das nicht: Die Quell-IP-Prüfung sitzt in `handler.handle_DATA`,
 und diese Verbindungen brechen lange davor ab. Ein reines Diagnoseproblem — aber
 eines, das jede Fehlersuche im Protokoll behindert.
 
@@ -73,7 +73,7 @@ def test_gegenstelle_bleibt_erhalten(leiser):
                                      "unsuitable certificate purpose"])
 def test_zertifikatsfehler_nennt_die_pruefmeldung(leiser, meldung):
     """Fehlende Wurzel und falscher Verwendungszweck brauchen verschiedene
-    Gegenmaßnahmen — die Zeile muss sagen, welcher es war (11.11.2026)."""
+    Gegenmaßnahmen — die Zeile muss sagen, welcher es war."""
     innen = ssl.SSLCertVerificationError(1, "certificate verify failed")
     innen.verify_message = meldung
     huelle = RuntimeError("TLS-Aufbau")
@@ -120,9 +120,9 @@ def test_filter_haengt_am_logger():
 
 
 # ── Die Hülle, die aiosmtpd wirklich wirft ───────────────────────────────────
-# Bis 06.10.2026 griff der Filter im Betrieb NIE: aiosmtpd meldet nicht
-# `SSLError`, sondern `TLSSetupException() from SSLError`. Die Tests oben bauen
-# ihre Ausnahme selbst und konnten das nicht sehen.
+# aiosmtpd meldet nicht `SSLError`, sondern `TLSSetupException() from SSLError`.
+# Die Tests oben bauen ihre Ausnahme selbst und sähen nicht, wenn der Filter im
+# Betrieb die Hülle nicht auspackt.
 
 def _gehuellt(innen: BaseException) -> BaseException:
     from aiosmtpd.smtp import TLSSetupException

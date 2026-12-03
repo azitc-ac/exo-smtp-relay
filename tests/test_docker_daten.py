@@ -1,8 +1,8 @@
-"""Docker: ein root-eigenes ./data darf den Start nicht verhindern (0.2.43).
+"""Docker: ein root-eigenes ./data darf den Start nicht verhindern.
 
-Labtest 0.2.42: docker-compose.yml bindet ./data ein; fehlt es, legt Docker es
-als root an. Das Abbild lief als appuser → PermissionError auf
-/app/data/logs, Neustartschleife. Jetzt startet der Container als root,
+docker-compose.yml bindet ./data ein; fehlt es, legt Docker es als root an.
+Liefe das Abbild als appuser, käme PermissionError auf /app/data/logs und eine
+Neustartschleife. Deshalb startet der Container als root,
 docker-entrypoint.sh setzt den Besitz und wechselt auf appuser.
 
 Der Ablauf wird hier mit Attrappen für id/chown/setpriv/getent geprüft (kein

@@ -90,9 +90,8 @@ def test_eingetragenes_geraet_liefert_ohne_starttls_ein(dienst):
 
 
 def test_unbekanntes_geraet_wird_bei_rcpt_mit_grund_abgewiesen(dienst, monkeypatch):
-    """Bis 0.2.61: ohne STARTTLS „530 Must issue a STARTTLS command first“, danach
-    „554 5.7.1 Access denied“ — wer das las, suchte den Fehler am Zertifikat. Jetzt
-    schon bei RCPT, ohne STARTTLS, mit Adresse und Weg zur Freigabe; nichts kommt durch.
+    """Nicht „530 Must issue a STARTTLS command first“ und danach „554 5.7.1 Access denied“ —
+    wer das liest, sucht den Fehler am Zertifikat. Abgewiesen wird schon bei RCPT, ohne STARTTLS, mit Adresse und Weg zur Freigabe; nichts kommt durch.
     Als „fremde“ Adresse dient 127.0.0.1, indem die eigenen Adressen umgebogen werden."""
     import testmail
     monkeypatch.setattr(testmail, "eigene_quellen", lambda: {"10.99.0.250"})
@@ -160,8 +159,8 @@ def test_smtp_ascii():
 
 
 def test_jede_smtp_antwort_im_code_wird_lesbar_ascii():
-    """Bis 0.3.0 zeigte die Abweisung nicht freigegebener Geräte „Relay ? Geraete eintragen“:
-    Der Pfeil fehlte in main._ASCII_ERSATZ und wurde zu „?“. Jetzt: Jedes Zeichen außerhalb
+    """Die Abweisung nicht freigegebener Geräte darf nicht „Relay ? Geraete eintragen“ zeigen (ein
+    Zeichen ohne Eintrag in main._ASCII_ERSATZ wird zu „?“). Deshalb: Jedes Zeichen außerhalb
     ASCII in einer SMTP-Antwort im Code (Literal bzw. f-String, der mit „NNN N.N.N“ beginnt)
     muss eine Umschreibung haben — ein neues Sonderzeichen macht diesen Test rot."""
     import ast
@@ -192,9 +191,9 @@ def test_jede_smtp_antwort_im_code_wird_lesbar_ascii():
 
 
 def test_ablehnung_mit_umlaut_kommt_als_ascii_an(dienst):
-    """Wie Gateway v1.12.24: Die Texte in smtp_relay.py (gespiegelt) tragen
-    Umlaute. Ohne Umschreibung warf aiosmtpd (SMTPUTF8 aus) beim Senden, und
-    das Gerät bekam „500 Error: (UnicodeEncodeError)“ statt der 550."""
+    """Wie im Gateway: Die Texte in smtp_relay.py (gespiegelt) tragen
+    Umlaute. Ohne Umschreibung würfe aiosmtpd (SMTPUTF8 aus) beim Senden, und
+    das Gerät bekäme „500 Error: (UnicodeEncodeError)“ statt der 550."""
     dienst["relay_hosts"].speichern("127.0.0.1")
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         with pytest.raises(smtplib.SMTPDataError) as e:

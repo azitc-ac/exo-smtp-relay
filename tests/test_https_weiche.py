@@ -1,4 +1,4 @@
-"""Kunden-Klicktest M20 (03.12.2026): http:// am HTTPS-Port der Oberfläche lieferte ERR_EMPTY_RESPONSE.
+"""http:// am HTTPS-Port der Oberfläche darf nicht mit ERR_EMPTY_RESPONSE enden.
 Echter uvicorn mit echtem Zertifikat: https:// antwortet, http:// leitet auf https:// weiter."""
 import http.client
 import socket

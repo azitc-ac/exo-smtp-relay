@@ -1,13 +1,13 @@
-"""Erstes Zertifikat → das Relay startet selbst neu und läuft danach über HTTPS (Entscheidung Alex,
-01.12.2026, Vorbild Gateway main._schedule_self_restart).
+"""Erstes Zertifikat → das Relay startet selbst neu und läuft danach über HTTPS (Vorbild Gateway
+main._schedule_self_restart).
 
-Bis 0.2.67 blieb die Oberfläche nach Let's Encrypt / PFX auf HTTP, bis jemand im Band „Neustart
-nötig“ klickte. Jetzt: EIN Weg (tls_umschalten über die Wache in main), gleich für HTTP-01, DNS-01
+Die Oberfläche soll nach Let's Encrypt / PFX nicht auf HTTP bleiben, bis jemand im Band „Neustart
+nötig“ klickt. Deshalb EIN Weg (tls_umschalten über die Wache in main), gleich für HTTP-01, DNS-01
 und PFX; die Seite wechselt geprüft auf die neue Adresse (tlsWechseln in base.html). Das Band
 bleibt für: anderer Name bei laufendem HTTPS, von Hand gestartet.
 
-Gegenprobe: Ohne `tls_umschalten.pruefen()` in der Wache (oder ohne den Wache-Thread im HTTP-Fall)
-fallen test_wache_ohne_tls_* rot; mit kommt() → None fallen die Routen- und Browser-Tests rot.
+Die Wache-Tests sichern, dass `tls_umschalten.pruefen()` in der Wache läuft (auch im HTTP-Fall);
+die Routen- und Browser-Tests sichern, dass ein neues Zertifikat wirklich zum Wechsel führt.
 """
 import sys
 import time
@@ -103,7 +103,7 @@ def test_wache_ohne_tls_fragt_tls_umschalten(monkeypatch):
 
     def schlaf(s):
         # Begrenzt: Ruft die Wache pruefen() nicht (Mutation), endete die Schleife sonst nie —
-        # die Liste wuchs bis zum OOM-Killer (NUC, 01./02.12.2026).
+        # die Liste wüchse bis zum OOM-Killer.
         if len(gefragt) > 10:
             raise _Halt
         gefragt.append(("schlaf", s))
@@ -119,7 +119,7 @@ def test_wache_ohne_tls_fragt_tls_umschalten(monkeypatch):
 
 
 def test_wache_ohne_tls_laeuft_auch_ohne_zertifikat_beim_start(monkeypatch, tmp_path):
-    """Der Thread muss im HTTP-Fall gestartet werden — bis 0.2.67 lief er nur mit TLS."""
+    """Der Thread muss auch im HTTP-Fall gestartet werden, nicht nur mit TLS."""
     import config
     import main
     import uvicorn
@@ -195,7 +195,7 @@ def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0,
                 alter_dienst_weg: bool = True) -> tuple[str, int]:
     """/einstellungen laden, leFertig(box, antwort) wie nach Let's Encrypt aufrufen.
     `alter_dienst_weg`: /health der eigenen Adresse antwortet nicht mehr (der alte Prozess ist
-    beendet) — erst dann darf die Seite auf das Ziel wechseln (wie Gateway, seit 0.2.69).
+    beendet) — erst dann darf die Seite auf das Ziel wechseln (wie im Gateway).
     Rückgabe: (URL am Ende, Zahl der Ladevorgänge von /einstellungen)."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
@@ -264,10 +264,10 @@ def test_browser_wechselt_nicht_solange_der_alte_dienst_antwortet(client, monkey
 
 
 def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monkeypatch):
-    """Klicktest Lauf 2 M9 (03.12.2026): Rund eine Minute stand nur „offline“ oben rechts, kein Hinweis,
-    dass der Dienst neu startet und die Seite gleich selbst wechselt. Jetzt: fester Hinweis unter der
+    """Rund eine Minute nur „offline“ oben rechts ließe den Betreiber rätseln. Er braucht den Hinweis,
+    dass der Dienst neu startet und die Seite gleich selbst wechselt: fester Hinweis unter der
     Kopfleiste — sichtbar, auch wenn die Seite gerollt ist — in zwei Schritten mit Laufanzeige (ohne
-    Sekundenzähler, Abnahme Alex 02.12.2026)."""
+    Sekundenzähler)."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
     from webui.app import app
@@ -315,4 +315,4 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
         for teil in ("bitte warten", "etwa eine Minute", "relay.firma.de:8443", "offline"):
             assert teil in m["text"], (teil, m["text"])
     assert "Schritt 1 von 2" in frueh["text"] and "Schritt 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])
-    assert "Dort meldest du dich einmal neu an" in spaet["text"], spaet["text"]   # Klicktest Lauf 3 M7
+    assert "Dort meldest du dich einmal neu an" in spaet["text"], spaet["text"]

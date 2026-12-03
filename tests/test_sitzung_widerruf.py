@@ -1,7 +1,7 @@
-"""Sitzungen enden mit dem Kennwortwechsel (v0.2.26, wie Gateway v1.11.3).
+"""Sitzungen enden mit dem Kennwortwechsel (wie im Gateway).
 
-Bis v0.2.25 galt ein Sitzungsmerkmal seine vollen 8 Stunden, auch nachdem das
-Kennwort geändert war.
+Ein Sitzungsmerkmal darf nicht seine vollen 8 Stunden gelten, nachdem das
+Kennwort geändert ist — sonst bliebe ein Angreifer mit altem Kennwort angemeldet.
 """
 import sys
 from pathlib import Path

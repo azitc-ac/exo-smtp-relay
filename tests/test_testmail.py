@@ -163,10 +163,10 @@ def test_kennung_gilt_nur_von_einer_eigenen_adresse(monkeypatch):
 
 
 def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
-    """HV1-Test 0.2.65-beta, GELB 3: Eine Testmail mit totem Rückweg erschien als Zustellfehler
-    („Die Geräte erhielten 451“), obwohl kein Gerät eingeliefert hatte. Sie bleibt im Protokoll,
-    zählt aber weder im Band noch in Tageszählern oder der Auswertung. Ein echter Gerätefehler
-    zählt weiter (Gegenprobe im selben Lauf)."""
+    """Eine Testmail mit totem Rückweg darf nicht als Zustellfehler der Geräte erscheinen („Die Geräte
+    erhielten 451“), wenn kein Gerät eingeliefert hat. Sie bleibt im Protokoll, zählt aber weder im
+    Band noch in Tageszählern oder der Auswertung. Ein echter Gerätefehler zählt weiter (im selben
+    Test geprüft)."""
     import mail_audit
     import testmail
     dienst["werte"]["EXO_PORT"] = _freier_port()          # dort lauscht niemand
@@ -186,8 +186,8 @@ def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
 
 
 def test_betreff_traegt_datum_und_uhrzeit_in_der_ortszeit(dienst):
-    """Klicktest Lauf 2 M16 (03.12.2026): fester Betreff „Testmail vom EXO SMTP Relay“ — mehrere Testmails
-    waren im Postfach nicht zu unterscheiden. Jetzt mit Datum und Uhrzeit (Zeitzone der Oberfläche)."""
+    """Mit festem Betreff „Testmail vom EXO SMTP Relay“ wären mehrere Testmails im Postfach nicht zu
+    unterscheiden. Daher mit Datum und Uhrzeit (Zeitzone der Oberfläche)."""
     import re
     import testmail
     dienst["werte"]["LOG_TIMEZONE"] = "Europe/Berlin"

@@ -1,8 +1,7 @@
-"""Mit dem Auslieferungs-Kennwort lässt sich nur das Kennwort ändern (v0.2.25,
-wie Gateway v1.10.113).
+"""Mit dem Auslieferungs-Kennwort lässt sich nur das Kennwort ändern (wie im Gateway).
 
-Bis v0.2.24 meldete `admin` (Vorgabe von WEBUI_PASSWORD) voll an. Das
-Kopfbanner wies darauf hin, gesperrt war nichts.
+`admin` (Vorgabe von WEBUI_PASSWORD) darf nicht voll anmelden — ein Hinweis im
+Kopfbanner allein sperrt nichts.
 """
 import sys
 from pathlib import Path
@@ -83,7 +82,7 @@ def test_microsoft_rueckruf_ist_mit_vorgabe_kennwort_gesperrt(stand, client, mon
 
 
 def test_neues_passwort_muss_bestaetigt_werden(stand, client):
-    """Kunden-Klicktest M9 (03.12.2026): ohne Bestätigungsfeld sperrte ein Tippfehler den Admin aus."""
+    """Ohne Bestätigungsfeld sperrte ein Tippfehler im neuen Passwort den Admin aus."""
     r = client.post("/api/password", auth=VORGABE, json={"current": "admin", "new": NEU, "repeat": NEU + "x"})
     assert r.status_code == 400 and "stimmen nicht überein" in r.json()["error"]
     assert not stand.get("ADMIN_PASSWORD_HASH")

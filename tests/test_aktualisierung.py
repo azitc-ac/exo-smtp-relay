@@ -479,7 +479,7 @@ def test_echtes_paket_enthaelt_lizenz_notice_und_installer(tmp_path):
 
 
 
-# Zeitstempel der Einträge (0.2.59-beta): Commit-Datum bzw. SOURCE_DATE_EPOCH statt 01.01.2020.
+# Zeitstempel der Einträge: Commit-Datum bzw. SOURCE_DATE_EPOCH statt 01.01.2020.
 
 def _offline_stufe(ziel: Path) -> Path:
     for teil, datei in (("wheels", "x-1-py3-none-any.whl"), ("python", "py.exe"), ("module", "m.nupkg")):
@@ -555,7 +555,7 @@ def test_release_workflow_nur_durch_tag():
     yml = (WURZEL / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     kopf = yml.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
     code_kopf = "\n".join(z for z in kopf.splitlines() if not z.lstrip().startswith("#")).strip()
-    # Seit 0.2.69: zusätzlich Handstart für einen VORHANDENEN Tag (Actions-Störung 02.12.2026,
+    # Zusätzlich Handstart für einen VORHANDENEN Tag (falls Actions beim Tag-Push ausfällt,
     # tests/test_release_manuell.py) — weiterhin nie aus einem Branch.
     assert code_kopf.startswith('push:\n    tags: ["v*"]\n  workflow_dispatch:'), kopf
     code = "\n".join(z for z in yml.splitlines() if not z.lstrip().startswith("#"))
@@ -609,10 +609,10 @@ def test_tag_muss_zu_version_passen():
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Sperrsemantik offener Dateien nur unter Windows")
 def test_os_replace_ordner_mit_offener_datei_atomar(tmp_path):
-    """Labtest 0.2.50: PowerShells Move-Item verschiebt einen Ordner mit offener Datei TEILWEISE.
+    """PowerShells Move-Item verschiebt einen Ordner mit offener Datei TEILWEISE.
     update_tausch verschiebt mit os.replace (MoveFileExW, ein Rename): Es scheitert ganz und
     bewegt nichts. Python öffnet Dateien unter Windows ohne FILE_SHARE_DELETE — wie die
-    Labtest-Sperre (Share Read, kein Delete)."""
+    Sperre durch einen fremden Leser (Share Read, kein Delete)."""
     quelle = tmp_path / "app"
     (quelle / "sub").mkdir(parents=True)
     for i in range(60):
@@ -646,7 +646,7 @@ def test_zurueck_nur_fuer_die_marke_des_eigenen_tauschs(tmp_path):
 
 
 def test_tauscher_gleiche_fassung_kein_tausch_und_rueckfall_nie_ergaenzend(anlage, schluessel, tmp_path):
-    """Labtest 0.2.51 Z4 (install.ps1): gleiche Fassung, kaputt — „ergänzt“ statt zurückgerollt.
+    """Gegenstück zum Fall in install.ps1 (gleiche Fassung, kaputt — „ergänzt“ statt zurückgerollt).
     Der Updater kann diesen Pfad nicht nehmen: Er tauscht gleiche Fassungen gar nicht erst
     (phase_pruefen), und seine Rücknahme (phase_zurueck) legt das Neue immer GANZ beiseite und
     holt das Alte GANZ zurück — es gibt dort kein Ergänzen."""
@@ -691,9 +691,9 @@ def _sperre(monkeypatch, pfad_als_quelle):
 ])
 def test_alter_rueckfallstand_ohne_eigene_lauf_id_wird_nie_zurueckgenommen(anlage, schluessel, tmp_path,
                                                                          monkeypatch, alte_marke):
-    """Labtest 0.2.53 l6: Sperre in .update-alt\\windows — tauschen scheitert beim Beiseitelegen
-    des ALTEN .update-alt, bevor der neue Merker steht. Bisher nahm die Rücknahme den alten Merker
-    (ohne „nach“ = „eigener“ Tausch) und holte app\\ aus der vorvorigen Fassung. Jetzt: nichts."""
+    """Sperre in .update-alt\\windows — tauschen scheitert beim Beiseitelegen des ALTEN
+    .update-alt, bevor der neue Merker steht. Die Rücknahme darf dann nicht den alten Merker nehmen
+    (ohne „nach“ = „eigener“ Tausch) und app\\ aus der vorvorigen Fassung holen: Sie tut nichts."""
     w, daten = anlage["wurzel"], anlage["daten"]
     alt = w / ut.ALT
     for teil in ("app", "windows"):
@@ -715,10 +715,9 @@ def test_alter_rueckfallstand_ohne_eigene_lauf_id_wird_nie_zurueckgenommen(anlag
 
 @pytest.mark.parametrize("gesperrt_teil", ["app", "windows"])
 def test_rueckfall_scheitert_ehrlich_und_wird_nachgeholt(anlage, schluessel, tmp_path, monkeypatch, gesperrt_teil):
-    """Labtest 0.2.53 l4b: neue Fassung startet nicht UND app\\main.py ist während der Rücknahme
-    gesperrt. Bisher verwarf ablauf() das Ergebnis und meldete „läuft wieder“ — bei neuer VERSION
-    und ohne Listener. Jetzt: Status FEHLER mit Hinweis, Merker für die Rücknahme; beim nächsten
-    Versuch (Dienststart) gelingt sie."""
+    """Neue Fassung startet nicht UND app\\main.py ist während der Rücknahme gesperrt. ablauf() darf
+    dann nicht „läuft wieder“ melden (bei neuer VERSION und ohne Listener), sondern: Status FEHLER mit
+    Hinweis, Merker für die Rücknahme; beim nächsten Versuch (Dienststart) gelingt sie."""
     w, daten = anlage["wurzel"], anlage["daten"]
     dist = _release(tmp_path, schluessel)
     _auftrag_direkt(anlage, dist)
@@ -809,7 +808,7 @@ def test_pip_scheitert_in_der_ruecknahme_merker_bleibt(anlage, monkeypatch):
     assert len(aufrufe) == 2 and not alt.exists()
 
 
-# ── 0.2.55: Labtest 0.2.54 ───────────────────────────────────────────────────
+# ── Offene Rücknahme und gesperrte Statusdatei ───────────────────────────────
 
 def _offene_ruecknahme_anlegen(anlage, schluessel, tmp_path, monkeypatch):
     """Neue Fassung startet nicht, app\\ während der Rücknahme gesperrt → offene Rücknahme."""
@@ -833,8 +832,8 @@ def _offene_ruecknahme_anlegen(anlage, schluessel, tmp_path, monkeypatch):
 
 
 def test_knopf_holt_offene_ruecknahme_nach_statt_abzulehnen(anlage, schluessel, tmp_path, monkeypatch):
-    """Labtest 0.2.54 ROT 1c: bei offener Rücknahme lehnte der Knopf mit 409 „Keine neuere Fassung
-    bekannt“ ab. Jetzt beauftragt er das Nachholen; der Tauscher holt es nach."""
+    """Bei offener Rücknahme lehnt der Knopf nicht mit 409 „Keine neuere Fassung bekannt“ ab, sondern
+    beauftragt das Nachholen; der Tauscher holt es nach."""
     import aktualisierung
     _offene_ruecknahme_anlegen(anlage, schluessel, tmp_path, monkeypatch)
     w, daten = anlage["wurzel"], anlage["daten"]
@@ -849,7 +848,7 @@ def test_knopf_holt_offene_ruecknahme_nach_statt_abzulehnen(anlage, schluessel, 
 
 
 def test_dienststart_holt_nach_gemeinsamer_pfad(anlage, schluessel, tmp_path, monkeypatch):
-    """ROT 1a/b: Unter systemd wurde die offene Rücknahme nie nachgeholt. Jetzt beim Dienststart —
+    """Eine offene Rücknahme wird auf jeder Plattform beim Dienststart nachgeholt —
     systemd über ExecStartPre (update_tausch.py nachholen), Windows über service.py — beide über
     beim_dienststart()."""
     _offene_ruecknahme_anlegen(anlage, schluessel, tmp_path, monkeypatch)
@@ -874,7 +873,8 @@ def test_hinweis_plattformrichtig_und_kuendigt_ruecksprung_an(anlage):
 
 @pytest.mark.parametrize("inhalt", [b"\xef\xbb\xbf{\"lauf\": \"", b"kaputt", b"[1, 2]"])
 def test_unlesbare_offene_ruecknahme_ist_fehler_nicht_nichts_offen(anlage, inhalt):
-    """ROT 3: {} galt als „nichts offen“, gemeldet wurde „nachgeholt“. Unlesbar ist FEHLER."""
+    """{} oder Unlesbares gilt nicht als „nichts offen“ (sonst würde „nachgeholt“ gemeldet).
+    Unlesbar ist FEHLER."""
     w, daten = anlage["wurzel"], anlage["daten"]
     ut.ruecknahme_offen_pfad(daten).parent.mkdir(parents=True, exist_ok=True)
     ut.ruecknahme_offen_pfad(daten).write_bytes(inhalt)
@@ -893,7 +893,7 @@ def test_offene_ruecknahme_mit_bom_wird_gelesen(anlage):
 
 def _status_gesperrt(monkeypatch, daten, mal):
     """os.replace auf status.json scheitert `mal` Mal (None = immer) — fremder Leser ohne
-    FileShare.Delete (Labtest 0.2.54 ROT 2)."""
+    FileShare.Delete."""
     echt = ut.os.replace
     zaehler = {"n": 0}
 
@@ -915,8 +915,8 @@ def test_status_schreiben_wiederholt(anlage, monkeypatch):
 
 
 def test_gesperrter_status_bricht_den_ablauf_nie_ab(anlage, schluessel, tmp_path, monkeypatch):
-    """ROT 2: Eine dauerhaft gesperrte status.json beendete ablauf() — die neue Fassung lief ohne
-    Überwachung, ohne Rücknahme. Jetzt geht der Ablauf weiter und rollt zurück."""
+    """Eine dauerhaft gesperrte status.json darf ablauf() nicht beenden — sonst liefe die neue Fassung
+    ohne Überwachung und ohne Rücknahme. Der Ablauf geht weiter und rollt zurück."""
     w, daten = anlage["wurzel"], anlage["daten"]
     dist = _release(tmp_path, schluessel)
     _auftrag_direkt(anlage, dist)
@@ -956,7 +956,7 @@ def test_unlesbarer_status_ist_nicht_ruhe(anlage):
     assert aktualisierung.status()["zustand"] == "ok"
 
 
-# ── 0.2.55: systemd-Units ziehen mit ─────────────────────────────────────────
+# ── systemd-Units ziehen mit ───────────────────────────────────────────────
 
 def _units_anlage(tmp_path, monkeypatch, schluessel):
     """/etc/systemd/system nachgebaut: Dienst-Unit in bekannter alter Fassung, .path vom Betreiber
@@ -1022,7 +1022,7 @@ def test_aktuelle_units_stehen_in_der_liste_bekannter_fassungen():
     assert set(einheiten_bekannt.EINHEITEN) == set(ut.EINHEITEN)
 
 
-# ── 0.2.55: Windows — data\-Rechte und Dienst-Wrapper nach dem Knopf-Update ───
+# ── Windows — data\-Rechte und Dienst-Wrapper nach dem Knopf-Update ─────────
 
 def _release_mit(tmp_path, k, dateien: dict, version=NEU_V):
     quelle = _baum(tmp_path / f"q-{version}-mit", version)
@@ -1172,7 +1172,7 @@ def test_wrapper_meldet_seine_fassung_beim_start():
     assert code.index("self._waechter_melden()\n        self._nachholen()") > 0
 
 
-# ── 0.2.56: Bootstrap — getauscht hat ein ÄLTERER Updater ───────────────────
+# ── Bootstrap — getauscht hat ein ÄLTERER Updater ──────────────────────────
 
 @pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
 def test_neue_fassung_bereitet_nach_wenn_ein_alter_updater_tauschte(anlage, schluessel, tmp_path, monkeypatch):
@@ -1254,7 +1254,7 @@ def test_nachbereitung_fehler_sind_warnungen_app_laeuft(anlage, monkeypatch):
 
 def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
     """Verzögert (ein laufender alter Tausch muss fertig sein, sonst hielte er den Auftrag für
-    „unvollständig“) — und der Weg trägt: Der Wrapper bis 0.2.54 lädt update_tausch.py je Auftrag
+    „unvollständig“) — und der Weg trägt: Der Wrapper älterer Installationen lädt update_tausch.py je Auftrag
     frisch aus APP, die systemd-Update-Unit startet app/update_tausch.py."""
     import aktualisierung
     main = (WURZEL / "app" / "main.py").read_text(encoding="utf-8")
@@ -1270,11 +1270,11 @@ def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
 
 
 
-# ── 0.2.56: Labtest 0.2.55-beta ──────────────────────────────────────────────
+# ── Rücknahme unter systemd und Windows ────────────────────────────────────
 
 def test_pip_und_phasen_laufen_in_der_installationswurzel(tmp_path, monkeypatch):
-    """ROT 1: systemd startet ExecStartPre mit WorkingDirectory=app/. Die Rücknahme tauscht app/ weg,
-    pip scheiterte an os.getcwd(). Jetzt cwd = Installationswurzel."""
+    """systemd startet ExecStartPre mit WorkingDirectory=app/. Die Rücknahme tauscht app/ weg, pip
+    scheiterte dann an os.getcwd(). Deshalb cwd = Installationswurzel."""
     aufrufe = []
 
     class _R:
@@ -1307,8 +1307,8 @@ def test_main_verlaesst_das_arbeitsverzeichnis(anlage, tmp_path):
 
 @pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
 def test_teilweise_ruecknahme_laesst_die_neue_unit_stehen(anlage, schluessel, tmp_path, monkeypatch):
-    """ROT 2: Scheiterte die Rücknahme teilweise, war die ALTE Unit (ohne ExecStartPre) schon zurück —
-    ein Neustart holte nichts mehr nach. Jetzt kommen die alten Units erst nach VOLLSTÄNDIGER
+    """Scheitert die Rücknahme teilweise, darf die ALTE Unit (ohne ExecStartPre) noch nicht zurück
+    sein — sonst holte ein Neustart nichts mehr nach. Die alten Units kommen erst nach VOLLSTÄNDIGER
     Rücknahme; bis dahin bleibt die neue Unit stehen."""
     etc, neu_laden, dist = _units_anlage(tmp_path, monkeypatch, schluessel)
     w, daten = anlage["wurzel"], anlage["daten"]
@@ -1338,7 +1338,7 @@ def test_unit_ignoriert_fehlschlag_des_nachholens():
 
 
 def test_neustart_wrapper_beendet_sich_nach_dem_ablauf(anlage, schluessel, tmp_path, monkeypatch):
-    """ROT 3: Die geplante Aufgabe blieb „Queued“. Jetzt beendet sich der Wrapper nach dem Ablauf
+    """Die geplante Aufgabe darf nicht auf „Queued“ hängen bleiben: Der Wrapper beendet sich nach dem Ablauf
     selbst (nach Anhalten der Anwendung), die SCM-Wiederherstellung startet ihn neu."""
     aufrufe = _windows(monkeypatch)
     _wrapper(anlage, b"# wrapper alt\n")
@@ -1376,7 +1376,7 @@ def test_unbestaetigter_neustart_wird_nach_frist_warnung(anlage):
 
 
 def test_gesperrter_end_status_wird_nachgetragen(anlage, schluessel, tmp_path, monkeypatch):
-    """GELB 1: Blieb status.json länger gesperrt, hing der Status dauerhaft auf „startet“."""
+    """Bleibt status.json länger gesperrt, darf der Status nicht dauerhaft auf „startet“ hängen."""
     import aktualisierung
     w, daten = anlage["wurzel"], anlage["daten"]
     dist = _release(tmp_path, schluessel)
@@ -1394,7 +1394,7 @@ def test_gesperrter_end_status_wird_nachgetragen(anlage, schluessel, tmp_path, m
 
 
 def test_bootstrap_ab_0254_loest_nachbereitung_aus(anlage, monkeypatch):
-    """GELB 2: Knopf von ≤0.2.54 auf 0.2.56 — der alte Tauscher schreibt kein nachbereitet.json,
+    """Knopf-Update von ≤0.2.54 auf eine neuere Fassung — der alte Tauscher schreibt kein nachbereitet.json,
     also fordert die neue Fassung beim ersten Start die Nachbereitung an."""
     import aktualisierung
     import config

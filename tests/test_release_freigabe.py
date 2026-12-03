@@ -51,7 +51,7 @@ def test_veroeffentlichung_nur_nach_freigabe():
 
     for name in ("image", "manifest", "release"):
         assert haengt_ab(name, "freigabe"), f"{name} veröffentlicht ohne Freigabe"
-        # v0.2.52-beta: Images gingen raus, obwohl der Offline-Test rot war.
+        # Kein Image darf rausgehen, solange der Offline-Test rot ist.
         assert haengt_ab(name, "offline"), f"{name} veröffentlicht ohne grünen Offline-Test"
 
 

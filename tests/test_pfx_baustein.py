@@ -1,8 +1,10 @@
-"""Kunden-Klicktest 03.12.2026 — PFX-Import und eindeutige Knöpfe.
-M11/M22: zwei gleich beschriftete „PFX importieren“, Kennwort ohne Beschriftung hinter dem Knopf, Import
-startete bei der Dateiauswahl (wer zuerst wählte, importierte ohne Kennwort). M18: Statuszeile blieb auf
-„Kein Zertifikat“. M19: kein Hinweis auf die interne CA. M10/M17: PFX nicht im Assistenten, „Let's Encrypt
-empfohlen“ auch für .home.local, „Automatisch erneuern“ angehakt, obwohl es nicht wirkt."""
+"""PFX-Import und eindeutige Knöpfe.
+
+Gesichert wird: kein Knopftext doppelt auf einer Seite (nicht zweimal „PFX importieren“), das Kennwort
+beschriftet und VOR dem Knopf, der Import startet erst auf Klick (nicht schon bei der Dateiauswahl, sonst
+importierte man ohne Kennwort), die Statuszeile folgt dem Import, der Hinweis auf die interne CA steht da,
+PFX ist im Assistenten erreichbar, „Let's Encrypt empfohlen“ erscheint nicht für interne Namen wie
+.home.local, und „Automatisch erneuern“ ist nicht angehakt, wo es nicht wirkt."""
 import collections
 import re
 from pathlib import Path
@@ -39,7 +41,7 @@ _ERLAUBT_DOPPELT = {"Speichern"}
 
 @pytest.mark.parametrize("pfad", ["/", "/relay", "/einstellungen", "/einrichtung", "/backup", "/aktualisierung", "/log"])
 def test_kein_knopftext_zweimal_auf_einer_seite(client, pfad):  # noqa: F811
-    """Geschwister-Suchlauf M11 als Test: gleich beschriftete Knöpfe auf EINER Seite."""
+    """Keine gleich beschrifteten Knöpfe auf EINER Seite — sonst weiß der Betreiber nicht, welcher was tut."""
     import settings_store
     _anmelden(client)
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
@@ -50,7 +52,7 @@ def test_kein_knopftext_zweimal_auf_einer_seite(client, pfad):  # noqa: F811
 
 
 class _Beschriftungen(HTMLParser):
-    """Texte aller <label> und <legend> — so finden Nutzer (und Klicktest-Werkzeuge) ein Feld."""
+    """Texte aller <label> und <legend> — so finden Nutzer (und Testwerkzeuge) ein Feld."""
     def __init__(self):
         super().__init__()
         self.texte, self._stapel = [], []
@@ -70,9 +72,8 @@ class _Beschriftungen(HTMLParser):
 
 @pytest.mark.parametrize("pfad", ["/", "/relay", "/einstellungen", "/einrichtung", "/backup", "/aktualisierung", "/log"])
 def test_keine_feldbeschriftung_doppelt_oder_in_einer_anderen(client, pfad):  # noqa: F811
-    """Klicktest Lauf 2 M8/M15 (03.12.2026): „PFX-Datei“ fand zwei Felder (steckt in „Kennwort der
-    PFX-Datei“), „Adresse“ auch „Adresse aus der Adressleiste“. Geschwister-Suchlauf als Test: Keine
-    Beschriftung darf auf derselben Seite doppelt vorkommen oder als ganzes Wort in einer anderen stehen."""
+    """„PFX-Datei“ darf nicht zwei Felder finden (steckt in „Kennwort der PFX-Datei“), „Adresse“ nicht
+    auch „Adresse aus der Adressleiste“. Über alle Seiten: Keine Beschriftung darf auf derselben Seite doppelt vorkommen oder als ganzes Wort in einer anderen stehen."""
     import settings_store
     _anmelden(client)
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
@@ -110,7 +111,7 @@ def test_einstellungen_zwei_eindeutige_pfx_bloecke_kennwort_vor_datei_vor_knopf(
 
 
 def _reihenfolge_le_vor_interner_ca(schritt: str):
-    """Alex 03.12.2026 (Klicktest Lauf 2 M10): Let's Encrypt steht oben und ist „Empfohlen“; das
+    """Let's Encrypt steht oben und ist „Empfohlen“; das
     Zertifikat der internen CA darunter als „2. Wahl“ — mit Grund und der Folge für den Connector."""
     le, empf = schritt.index("TLS-Zertifikat von Let's Encrypt"), schritt.index('id="le-empfohlen"')
     weg = schritt.index('id="pfx-weg"')
@@ -180,7 +181,7 @@ def test_test_ca_gilt_als_nicht_oeffentlich_und_wird_benannt(client):  # noqa: F
 
 
 def test_readme_nennt_lets_encrypt_zuerst_und_die_interne_ca_als_zweite_wahl():
-    """Alex 03.12.2026 (Klicktest Lauf 2 M10): README in derselben Reihenfolge und mit derselben
+    """README in derselben Reihenfolge und mit derselben
     Begründung wie der Assistent."""
     from pathlib import Path
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
@@ -192,8 +193,8 @@ def test_readme_nennt_lets_encrypt_zuerst_und_die_interne_ca_als_zweite_wahl():
 
 
 def test_zustimmung_ist_bedingt_angekuendigt(client):  # noqa: F811
-    """Klicktest Lauf 2 M11: „Microsoft fragt dabei nach einer Zustimmung … Klicke Accept“ — nach früherer
-    Zustimmung kam aber kein Dialog. Formulierung bedingt."""
+    """Nach einer früheren Zustimmung kommt kein Dialog; „Microsoft fragt dabei nach einer Zustimmung …
+    Klicke Accept“ wäre dann falsch. Die Formulierung ist deshalb bedingt."""
     _anmelden(client)
     seite = client.get("/einrichtung").text
     assert "Fragt Microsoft nach einer Zustimmung" in seite and "nicht noch einmal" in seite
@@ -201,8 +202,8 @@ def test_zustimmung_ist_bedingt_angekuendigt(client):  # noqa: F811
 
 
 def test_zustimmung_nennt_microsofts_beschriftungen_in_beiden_sprachen(client):  # noqa: F811
-    """Klicktest Lauf 3 M9: Der Hinweis nannte nur „Permissions requested“, „Accept“ und „Consent on behalf
-    of your organization“ — Microsoft zeigte „Angeforderte Berechtigungen“, „Akzeptieren“ und „Zustimmung
+    """Nur „Permissions requested“, „Accept“ und „Consent on behalf of your organization“ zu nennen
+    reicht nicht — Microsoft zeigt je nach Sprache „Angeforderte Berechtigungen“, „Akzeptieren“ und „Zustimmung
     im Namen Ihrer Organisation“. Jede Beschriftung in beiden Sprachen, an JEDER Stelle des Hinweises."""
     import re
     _anmelden(client)
@@ -217,7 +218,7 @@ def test_zustimmung_nennt_microsofts_beschriftungen_in_beiden_sprachen(client): 
 
 
 def test_fingerabdruck_ist_sha256_wie_im_browser(einstellungen, monkeypatch, tmp_path):
-    """Klicktest Lauf 2 M18: Fingerabdruck zum Vergleich mit der Zertifikatsanzeige des Browsers."""
+    """Fingerabdruck zum Vergleich mit der Zertifikatsanzeige des Browsers."""
     import hashlib
 
     import config
@@ -235,7 +236,7 @@ def test_fingerabdruck_ist_sha256_wie_im_browser(einstellungen, monkeypatch, tmp
 class _Felder(HTMLParser):
     """Eingabefelder und ihre Beschriftung: <label for>, umschließendes <label>, aria-label oder
     aria-labelledby. Ein Platzhalter zählt nicht — er verschwindet beim Tippen und wird von
-    Hilfsmitteln nicht als Name gelesen (Klicktest Lauf 3 M11)."""
+    Hilfsmitteln nicht als Name gelesen."""
     OHNE_NAMEN = {"hidden", "submit", "button", "reset", "image"}
 
     def __init__(self):
@@ -262,8 +263,8 @@ class _Felder(HTMLParser):
 
 @pytest.mark.parametrize("pfad", ["/", "/relay", "/einstellungen", "/einrichtung", "/backup", "/aktualisierung", "/log"])
 def test_jedes_feld_hat_eine_beschriftung(client, pfad):  # noqa: F811
-    """Klicktest Lauf 3 M11: Das Suchfeld der Protokoll-Suche hatte nur einen Platzhalter. Geschwister-
-    Suchlauf als Test über alle Seiten."""
+    """Jedes Eingabefeld braucht eine Beschriftung, ein Platzhalter allein (etwa im Suchfeld der
+    Protokoll-Suche) genügt nicht. Geprüft über alle Seiten."""
     import settings_store
     _anmelden(client)
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
@@ -279,8 +280,8 @@ DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domain liegen (z. B. relay.
 
 
 def test_dns_bedarf_in_oberflaeche_und_readme_gleich(client):  # noqa: F811
-    """Klicktest Lauf 3 M3: Schritt 2 sagte „Einen öffentlichen DNS-Eintrag braucht nur Let's Encrypt über HTTP-01“,
-    die README „Braucht einen öffentlichen DNS-Namen“. Jetzt EIN Satz, wörtlich an beiden Stellen."""
+    """Oberfläche und README dürfen sich beim DNS-Bedarf nicht widersprechen („braucht nur Let's Encrypt
+    über HTTP-01“ gegen „braucht einen öffentlichen DNS-Namen“). EIN Satz, wörtlich an beiden Stellen."""
     import settings_store
     _anmelden(client)
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.local"})
@@ -294,8 +295,8 @@ def test_dns_bedarf_in_oberflaeche_und_readme_gleich(client):  # noqa: F811
 
 
 def test_aussteller_mit_organisation_nicht_nur_yr1(client, monkeypatch):  # noqa: F811
-    """Klicktest Lauf 3 M7: „TLS-Zertifikat: relay-klick.azitc.org · YR1 · bis 2027-03-03“ — „YR1“ ohne Erklärung.
-    Jetzt „Aussteller: Let's Encrypt YR1“ (Organisation + CN), auf beiden Seiten."""
+    """„TLS-Zertifikat: relay.firma.de · YR1 · bis 2027-03-03“ — „YR1“ ohne Erklärung sagt dem Betreiber
+    nichts. Deshalb „Aussteller: Let's Encrypt YR1“ (Organisation + CN), auf beiden Seiten."""
     from cryptography import x509
     from cryptography.x509.oid import NameOID
     import settings_store

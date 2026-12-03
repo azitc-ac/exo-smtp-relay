@@ -1,8 +1,8 @@
-"""Ausgehende TLS-Verbindungen vertrauen Systemspeicher UND certifi (0.2.43).
+"""Ausgehende TLS-Verbindungen vertrauen Systemspeicher UND certifi.
 
-Labtest 0.2.42 (Windows Server 2025, frisch): „Aktualisierung prüfen“ brach
-mit CERTIFICATE_VERIFY_FAILED ab — Windows lädt Wurzeln erst bei Bedarf über
-CryptoAPI nach, Python sieht nur den vorhandenen Speicher. Dasselbe traf
+Auf einem frischen Windows Server bräche „Aktualisierung prüfen“ sonst mit
+CERTIFICATE_VERIFY_FAILED ab — Windows lädt Wurzeln erst bei Bedarf über
+CryptoAPI nach, Python sieht nur den vorhandenen Speicher. Dasselbe gilt für
 STARTTLS zu Exchange Online (smarthost.py).
 """
 import ast

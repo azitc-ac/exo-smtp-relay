@@ -1,4 +1,4 @@
-"""Backup und Wiederherstellung (v0.2.35, wie Gateway f0c95af).
+"""Backup und Wiederherstellung (wie im Gateway).
 
 Kern ist der Rundlauf: einrichten → sichern → Datenverzeichnis leeren →
 zurückspielen → derselbe Zustand (Einstellungen samt Geheimnissen,

@@ -1,16 +1,15 @@
 """STARTTLS: für Geräte keine Pflicht — und wer nicht freigegeben ist, kommt nicht durch.
 
-STAND 0.2.62: Bis 0.2.61 galt die Pflicht für jede nicht freigegebene Adresse.
-Geschützt hat sie dort nur die Befehle einer Sitzung, die ohnehin abgewiesen
-wurde — Annahme setzt in `handler.handle_DATA` immer die Freigabe voraus. Dafür
-las ein nicht eingetragenes Gerät zuerst „Must issue a STARTTLS command first“
-und suchte den Fehler am Zertifikat. Jetzt wird es bei RCPT mit Grund
-abgewiesen, ohne STARTTLS (`handler.handle_RCPT`). Pflicht bleibt STARTTLS nur
+Ein nicht freigegebenes Gerät wird bei RCPT mit Grund abgewiesen, ohne
+STARTTLS (`handler.handle_RCPT`). Eine STARTTLS-Pflicht schützte hier nur die
+Befehle einer Sitzung, die ohnehin abgewiesen wird — Annahme setzt in
+`handler.handle_DATA` immer die Freigabe voraus —, und der Betreiber läse
+„Must issue a STARTTLS command first“ und suchte den Fehler am Zertifikat. Pflicht bleibt STARTTLS nur
 für die eigenen Adressen des Servers (Testmail-Weg). Die Gegenrichtung prüfen
 die Tests unten weiter — nur ist die Schutzfunktion jetzt die Abweisung.
 
-ANLASS (2026-08-25)
--------------------
+HINTERGRUND
+-----------
 Ein Etikettendrucker von 2011 kann kein STARTTLS, ein Scanner nur TLS 1.0.
 Genau diese Geräte sind der Grund für das Relay; bestünde die Pflicht, liefe
 das Feature für seinen Hauptanwendungsfall nicht.

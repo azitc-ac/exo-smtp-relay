@@ -15,7 +15,7 @@ sys.path.insert(0, str(WURZEL / "app"))
 # Startpasswort und auch, wenn der Wert nur ein Variablenname ist.
 STARTKENNUNG = "admin"
 # Ein eigenes Startkennwort aus der Umgebung (WEBUI_PASSWORD): Mit dem
-# Auslieferungs-Kennwort wäre seit v0.2.25 nur Schritt 1 erreichbar
+# Auslieferungs-Kennwort ist nur Schritt 1 erreichbar
 # (tests/test_vorgabe_kennwort.py prüft das gesondert).
 STARTWERT = "start-wert-1"
 PROBEWERT = "geheim123"
@@ -102,8 +102,8 @@ def test_seiten_nach_anmeldung(client):
         assert r.status_code == 200, pfad
         assert "<nav" in r.text
     # Verwaltung (Lernmodus, Geräteliste, Abweisungen) lebt NUR auf /relay; das
-    # Dashboard zeigt die Auswertung und verweist dorthin. Bis v0.2.4 stand alles
-    # im Dashboard — eine zweite Verwaltungsseite daneben wäre ein zweiter Weg.
+    # Dashboard zeigt die Auswertung und verweist dorthin — eine zweite
+    # Verwaltungsseite daneben wäre ein zweiter Weg.
     relay = client.get("/relay")
     assert relay.status_code == 200
     for merkmal in ('id="lern-formular"', 'id="geraete-btn"', 'id="abgewiesen-body"', 'id="neu-ip"'):
@@ -217,7 +217,7 @@ def test_sicherheits_header(client):
 @pytest.mark.parametrize("pfad", ["/auth/login", "/auth/login?next=/", "/", "/relay",
                                   "/static/style.css", "/health", "/gibt-es-nicht"])
 def test_keine_seite_in_den_suchindex(client, pfad):
-    """Wie Gateway v1.9.172: Google führte dort /auth/login?next=/ im Index."""
+    """Wie im Gateway: Sonst führt eine Suchmaschine /auth/login?next=/ im Index."""
     r = client.get(pfad, follow_redirects=False)
     assert r.headers.get("X-Robots-Tag") == "noindex, nofollow", (pfad, r.status_code)
 
@@ -229,7 +229,7 @@ def test_kein_robots_disallow(client):
 
 
 def test_protokollstufe_wirkt_sofort(client):
-    """Wie Gateway v1.11.55: Die Stufe aus der Oberfläche erreicht den
+    """Wie im Gateway: Die Stufe aus der Oberfläche erreicht den
     Wurzel-Logger sofort, nicht nur uvicorn beim nächsten Start."""
     import logging
     wurzel = logging.getLogger()
@@ -262,7 +262,7 @@ def test_protokollstufe_beim_start_und_unbekannte_stufe():
 def test_connector_am_zertifikat_nur_mit_ca_zertifikat(client, monkeypatch):
     """Microsoft verlangt für die Zertifikatsvariante ein CA-signiertes
     Zertifikat (Quelle im Modulkopf von tls_cert.py). Ohne entstünde ein Connector, der das
-    Relay nicht erkennt (bis v0.2.32 möglich). Seit 0.2.67 heißt „ohne“: gar kein Zertifikat."""
+    Relay nicht erkennt. „Ohne“ heißt: gar kein Zertifikat."""
     import exo_setup
     import settings_store
     import tls_cert
@@ -300,7 +300,7 @@ def test_vorlagen_javascript_nutzt_nur_bekannte_helfer():
 
 
 def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
-    """Exchange übernimmt das Herabstufen verzögert (live 07.10.2026: über drei
+    """Exchange übernimmt das Herabstufen verzögert (live gemessen: über drei
     Stunden). Die Seite darf deshalb nicht nur „herabgestuft" sagen."""
     import settings_store
     _anmelden(client)
@@ -310,7 +310,7 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
                                               "text": "Schreibrechte vorhanden (Set-Mailbox)."}})
     settings_store.update({"RECHTE_MESSUNG": {}})
     seite = client.get("/einrichtung").text
-    # Klicktest Lauf 3 M12: ohne Messung keine Aussage, ob Exchange übernommen hat
+    # Ohne Messung keine Aussage, ob Exchange übernommen hat
     assert "Ob Exchange das Herabstufen übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach." \
         in seite and "noch nicht übernommen" not in seite
     settings_store.update({"RECHTE_MESSUNG": {"zeit": "2026-10-07T03:21:37Z", "stufe": "admin",
@@ -320,7 +320,7 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
     settings_store.update({"RECHTE_WIRKSAM": {"zeit": "2026-10-07T05:00:00Z", "minuten": 290}})
     seite = client.get("/einrichtung").text
     assert "noch nicht übernommen" not in seite
-    # Prüfer-Fund 16: keine Scheingenauigkeit (gemessen wird stündlich) — 290 min → rund 5 Stunden
+    # Keine Scheingenauigkeit (gemessen wird stündlich) — 290 min → rund 5 Stunden
     assert "rund 5 Stunden nach dem Herabstufen" in seite and "290 Minuten" not in seite
 
 
@@ -328,8 +328,8 @@ _HINWEIS = re.compile(r'<div class="alert warn adressleiste-hinweis"[^>]*>(.*?)<
 
 
 def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(client):
-    """0.2.59-beta: „komplette Adresse aus der Adressleiste … einfügen“ ging im Fließtext unter.
-    Jetzt EIN Warnkasten (.alert.warn, im Dark Mode eigene Farben), an jeder Paste-Stelle."""
+    """„Komplette Adresse aus der Adressleiste … einfügen“ darf nicht im Fließtext untergehen:
+    EIN Warnkasten (.alert.warn, im Dark Mode eigene Farben), an jeder Paste-Stelle."""
     import settings_store
     _anmelden(client)
     seite = client.get("/einrichtung").text
@@ -338,7 +338,7 @@ def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(clien
     assert len(kasten) == 1, "Anleitung beim ersten Login nicht im Warnkasten"
     assert "<strong>komplette Adresse aus der Adressleiste</strong>" in kasten[0]
     assert "<strong>Die Fehlerseite ist normal.</strong>" in kasten[0]
-    # Klicktest Lauf 2 M19: WARUM die Fehlerseite kommt und warum das Kopieren sicher ist.
+    # WARUM die Fehlerseite kommt und warum das Kopieren sicher ist.
     for teil in ("localhost", "einmaligen Anmeldecode", "nur wenige Minuten", "PKCE", "sicher"):
         assert teil in kasten[0], teil
     assert "<em>das ist normal</em>" not in seite, "alte, unauffällige Fassung steht noch da"
@@ -356,7 +356,7 @@ def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(clien
 
 
 
-# ── Let's Encrypt im Einrichtungsassistenten (0.2.60-beta) ───────────────────
+# ── Let's Encrypt im Einrichtungsassistenten ─────────────────────────────────
 
 def _le_teil(seite: str) -> str:
     """Der Block aus _letsencrypt.html, wie er in einer Seite steht (ab LE_DOMAIN bis zum Skript)."""
@@ -406,7 +406,7 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
     import settings_store
     import tls_cert
     _anmelden(client)
-    # Wirklich automatisch: DNS-01 mit Provider (Schalter allein reicht nicht mehr — Klicktest Lauf 3 M5,
+    # Wirklich automatisch: DNS-01 mit Provider (der Schalter allein reicht nicht —
     # erneuerung.zustand; die Fälle ohne Automatik prüft tests/test_erneuerung.py)
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "LE_AUTO_RENEW": True,
                            "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "LE_DOMAIN": "relay.firma.de"})
@@ -422,7 +422,7 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
 
 
 def test_adressquelle_nennt_den_fehlenden_grund_nur_einmal(client):  # noqa: F811
-    """HV1 02.12.2026 (relay-ps51): „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“."""
+    """Der fehlende Grund steht nur einmal da, nicht „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“."""
     import exo_mailboxes
     import settings_store
     _anmelden(client)

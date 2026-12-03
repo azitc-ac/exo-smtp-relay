@@ -1,7 +1,7 @@
-"""Betriebszustände als Band auf jeder Seite (v0.2.34, wie Gateway 5bd5b1b).
+"""Betriebszustände als Band auf jeder Seite (wie im Gateway).
 
-„Relay abgeschaltet“ und „keine Postfachadressen“ standen bis dahin nur in der
-Übersicht, Zustellfehler nur als Zahl in einer Kachel. Geprüft:
+„Relay abgeschaltet“ und „keine Postfachadressen“ muss der Betreiber auf jeder
+Seite sehen, nicht nur in der Übersicht. Geprüft:
 1. die Bänder kommen aus base.html (Jinja-Globals), nicht mehr aus Übersicht
    oder Geräteseite,
 2. die Anmeldeseite zeigt keinen Betriebszustand,
@@ -56,8 +56,7 @@ def test_farben_abgeschaltet_gelb_fehler_rot(monkeypatch):
 
 
 def test_anmeldeseite_zeigt_keinen_betriebszustand(monkeypatch):
-    """Wer nicht angemeldet ist, erfährt nichts — auch nicht den Lernmodus,
-    der bis v0.2.33 auf der Anmeldeseite stand."""
+    """Wer nicht angemeldet ist, erfährt nichts — auch nicht den Lernmodus."""
     html = _seite(monkeypatch, active="login", aus=True, adressen=True, fehler=1, lern=5)
     for kennung in KENNUNGEN + ("lernmodus-banner",):
         assert kennung not in html, kennung

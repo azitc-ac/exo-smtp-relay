@@ -1,9 +1,8 @@
 """Aktualisierungsseite: Verfolgen eines Einspielens im Browser (0.2.60-beta).
 
-ANLASS: Alex, Update 0.2.56 → 0.2.58-beta auf Windows. Der Tausch lief durch (Protokoll ok,
-„data/ unverändert"), die Seite stand aber dauerhaft auf „Dienst startet neu …" — nach dem Neuladen
-von Hand war alles gut. Bis 0.2.59 zeigte JEDER gescheiterte Abruf diesen Text, ohne Zeitlimit:
-kein Netz, 401, eine Anmeldeseite statt JSON, 5xx.
+Gesichert wird: Ein gescheiterter Abruf (kein Netz, 401, eine Anmeldeseite statt JSON, 5xx) darf
+die Seite nicht endlos auf „Dienst startet neu …" stehen lassen, während der Tausch längst durch
+ist. Der Betreiber soll sehen, was wirklich los ist, statt von Hand neu laden zu müssen.
 
 Geprüft wird im echten Chromium (Playwright; fehlt es, übersprungen) gegen eine nachgestellte
 /api/aktualisierung, deren Antworten der Test je Abruf vorgibt. Takt und Fristen setzt der Test
@@ -213,7 +212,7 @@ def test_logseite_laedt_neu_wenn_das_stream_token_nach_neustart_ungueltig_ist():
     assert zaehler["stream"] >= 2 and zaehler["seite"] >= 2, zaehler
 
 
-# ── Gleichlauf mit dem Gateway (Abnahme 0.2.66-beta: „gefällt mir dort besser“) ──────────────────
+# ── Gleichlauf mit dem Gateway: derselbe Ablauf beim Einspielen in beiden Produkten ─────────────
 
 def _seite_text() -> str:
     from pathlib import Path
@@ -251,7 +250,8 @@ def test_ablauf_wie_im_gateway():
 
 
 def test_netzwerkfehler_steht_sofort_im_protokoll():
-    """Abnahme: drei Minuten „Dienst startet neu …“ ohne den Fehlertext des Browsers."""
+    """Ein Netzfehler steht sofort im Protokoll — nicht minutenlang „Dienst startet neu …“ ohne den
+    Fehlertext des Browsers."""
     teil = _seite_text().split("if (z.abrufFehler && !z.http) {", 1)[1].split("_aktLetzterKontakt = jetzt;", 1)[0]
     sonst = teil.split("} else {", 1)[1]
     assert "_aktProtokoll(" in sonst and "z.error" in sonst
@@ -280,10 +280,10 @@ def test_dialog_nach_f5_bis_er_bestaetigt_ist(client, monkeypatch):
 
 
 def test_nach_dem_dialog_keine_zweite_anzeige_wenn_der_tauscher_nachzieht(client, monkeypatch):
-    """Abnahme Alex 02.12.2026 (0.2.69 → 0.2.70, relay-win): Dialog kam, als sich die neue Fassung
-    meldete — der Tauscher stand noch auf „läuft“. Nach „Neu laden“ lief die Anzeige erneut, dann kam
-    der Dialog ein zweites Mal (ein Tausch laut Ereignisprotokoll). Bestätigt wird jetzt die Fassung,
-    und ein „läuft“ mit schon laufender Zielfassung wird nicht mehr verfolgt."""
+    """Der Dialog kommt, sobald sich die neue Fassung meldet — der Tauscher steht dann evtl. noch auf
+    „läuft“. Nach „Neu laden“ darf die Anzeige nicht erneut laufen und der Dialog nicht ein zweites
+    Mal kommen (es war nur ein Tausch). Bestätigt wird die Fassung, und ein „läuft“ mit schon
+    laufender Zielfassung wird nicht verfolgt."""
     import aktualisierung
     import config
     from test_oberflaeche import _anmelden
@@ -300,7 +300,7 @@ def test_nach_dem_dialog_keine_zweite_anzeige_wenn_der_tauscher_nachzieht(client
     assert "_aktErfolg(_aktVorher(" not in client.get("/aktualisierung").text, "Dialog kommt ein zweites Mal"
 
 
-# ── Stand-Tabelle: Beschriftung und Wert auf einer Höhe (Abnahme 0.2.66-beta) ─────────────────────
+# ── Stand-Tabelle: Beschriftung und Wert auf einer Höhe ─────────────────────────────────────────
 
 def test_jede_wertzeile_hat_den_versatz_der_beschriftung():
     """Eine Zeile „Beschriftung | Text“ braucht class="wert" (6px wie die Beschriftung neben einem
@@ -319,8 +319,8 @@ def test_jede_wertzeile_hat_den_versatz_der_beschriftung():
 
 
 def test_neustart_mit_neuer_adresse_wechselt_dorthin(monkeypatch):
-    """Genau die Abnahme 0.2.66-beta: Der Neustart brachte ein neues Zertifikat und damit eine neue
-    Adresse; die alte Seite bekam nur noch „Failed to fetch“. Jetzt findet sie den Dienst dort."""
+    """Bringt der Neustart ein neues Zertifikat und damit eine neue Adresse, bekäme die alte Seite nur
+    noch „Failed to fetch“. Sie muss den Dienst unter der neuen Adresse finden."""
     z = {}
     _ablauf(monkeypatch, [NETZ_WEG], "() => null", ziel="https://relay.azitc.org:8443/", zaehler_aus=z)
     assert z["ziel"] >= 1, z

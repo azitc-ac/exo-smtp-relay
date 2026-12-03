@@ -1,9 +1,9 @@
 """Aufbau der Einrichtungskarten: genau EIN Primärknopf, und zwar am Ende.
 
-Anlass (0.2.61-beta): In Schritt 4 stand „Connector anlegen“ mitten in der Karte, darunter
-Postfachliste, Rechte und Schlüssel — Erledigtes unter der nächsten Aktion. Im Zustand
-„Eingerichtet“ war „Connector nachziehen“ blau, das nötige „Anmelden und herabstufen“ grau:
-Die App behielte so dauerhaft Exchange-Administrator.
+Warum: Steht „Connector anlegen“ mitten in der Karte und darunter Postfachliste, Rechte und
+Schlüssel, liegt Erledigtes unter der nächsten Aktion. Wäre im Zustand „Eingerichtet“ „Connector
+nachziehen“ blau und das nötige „Anmelden und herabstufen“ grau, übersähe der Betreiber das
+Herabstufen — die App behielte dauerhaft Exchange-Administrator.
 
 Regel je Karte (.wizard-step), zustandsabhängig gerendert:
   * offene Karte mit Bedienelementen → genau ein Primärknopf; erledigte → höchstens einer;
@@ -55,7 +55,7 @@ class _Karten(HTMLParser):
         folge = self.karten[karte]["folge"]
         klassen = (a.get("class") or "").split()
         # Ausgeblendet (style display:none) sieht niemand — erst das Skript blendet es ein, wenn der
-        # Schritt dorthin kommt (seit 0.2.69: „DNS erneut prüfen“ nach dem ersten Speichern).
+        # Schritt dorthin kommt (z. B. „DNS erneut prüfen“ nach dem ersten Speichern).
         if "display:none" in (a.get("style") or "").replace(" ", ""):
             return
         alternativ = self._innen("data-alternative")
@@ -163,8 +163,8 @@ def test_genau_ein_primaerknopf_am_kartenende(client, monkeypatch, name):  # noq
 
 
 def test_regel_erkennt_den_alten_aufbau():
-    """Gegenprobe ohne Server: der Aufbau bis 0.2.60 (Pflege unter „Connector anlegen“,
-    zwei Primärknöpfe) fällt durch."""
+    """Gegenprobe ohne Server: der alte Aufbau (Pflege unter „Connector anlegen“, zwei
+    Primärknöpfe) fällt durch."""
     alt = ('<div class="wizard-step" id="step-4"><div class="step-body">'
            '<button class="btn primary">Connector anlegen</button>'
            '<button class="btn secondary">Rechte jetzt messen</button></div></div>')
@@ -200,8 +200,8 @@ def test_beispiel_platzhalter_beginnen_mit_z_b():
 
 # ── Jede Aktion endet mit einer BLEIBENDEN Ergebnisanzeige in ihrer Karte ────
 #
-# Anlass: Nach „Connector anlegen“ stand das Ergebnis nur kurz am Knopf; danach zeigte die
-# Karte nur das Abzeichen „Eingerichtet“. Je Aktion (onclick/onchange in der Einrichtung samt
+# Steht das Ergebnis nur kurz am Knopf und zeigt die Karte danach nur das Abzeichen
+# „Eingerichtet“, sieht der Betreiber nach dem Neuladen nicht mehr, was passiert ist. Je Aktion (onclick/onchange in der Einrichtung samt
 # Let's-Encrypt-Baustein) steht hier, woran ihr Ergebnis nach dem Neuladen zu sehen ist —
 # eine neue Aktion ohne Eintrag lässt den Test scheitern.
 
@@ -349,9 +349,9 @@ def login_app(client, monkeypatch):  # noqa: F811
 
 
 def test_rueckadresse_folgt_der_aufruf_adresse_nicht_dem_zertifikatsnamen(login_app):
-    """Bis 0.2.60: Rückadresse = öffentlicher Hostname, sobald er an der Login-App stand —
-    auch wenn der Admin das Relay über eine andere Adresse aufrief und den Namen gar nicht
-    auflösen kann (DNS-01 braucht nur TXT). Das Fenster endete auf NXDOMAIN."""
+    """Die Rückadresse darf nicht einfach der öffentliche Hostname sein, sobald er an der Login-App
+    steht — ruft der Admin das Relay über eine andere Adresse auf und kann den Namen gar nicht
+    auflösen (DNS-01 braucht nur TXT), endete das Fenster auf NXDOMAIN."""
     intern = login_app.get("/auth/start", params={"zweck": "herabstufen"},
                            headers={"host": "10.99.0.5:8443"}).json()
     assert intern["redirect_uri"] == "http://localhost:8443/auth/callback" and intern["paste"], intern
@@ -448,11 +448,10 @@ def test_testmail_steht_in_schritt_6_und_unter_einstellungen(client, tmp_path, m
     assert 'id="testmail-block"' in einst.split('id="testmail"', 1)[1]
 
 
-# ── Schritt 3: keine fremde Login-App, kein eigener Localhost-Link (Alex, 01.12.2026) ──────
+# ── Schritt 3: keine fremde Login-App, kein eigener Localhost-Link ──────────────────────────
 #
-# „Wir sollten nicht eine vorhandene Login-App unterstützen, sondern eine bestehende ggf.
-# erkennen … dann, wenn der User ‚Jetzt anmelden‘ klickt. Danach läuft es in die
-# per-Localhost-Schiene.“ Der Knopf geht diesen Weg selbst (pkce.client_fuer); ein zweiter
+# Eine vorhandene Login-App wird nicht eingetragen, sondern bei Bedarf erkannt, wenn der Betreiber
+# „Jetzt anmelden“ klickt; danach läuft die Anmeldung über Localhost. Der Knopf geht diesen Weg selbst (pkce.client_fuer); ein zweiter
 # Link dafür und das Feld für eine fremde Client-ID kommen nicht zurück — in keinem Zustand.
 
 _VERBOTEN_SCHRITT3 = {
@@ -501,10 +500,10 @@ def test_regel_ueberspringt_nur_ausgeblendete_knoepfe():
     ("2026-11-27T10:00:00Z", "Herabgestuft — Exchange übernimmt", "Noch mit Admin-Rechten"),
 ])
 def test_rechte_text_folgt_dem_herabstufen(client, herab, muss, darf_nicht):  # noqa: F811
-    """Abnahme Alex 02.12.2026: „Sobald Exchange das übernommen hat, kann ein kopierter Schlüssel nichts
-    mehr ändern“ — unverständlich, und es gilt nur NACH dem Herabstufen. Vorher hat die App
-    Admin-Rechte; der Text sagt das jetzt je nach Stand — sachlich, als zusätzliche Absicherung
-    (Alex: „klingt so, als ob jeder Depp an den privaten Schlüssel kommt“)."""
+    """„Sobald Exchange das übernommen hat, kann ein kopierter Schlüssel nichts mehr ändern“ gilt nur
+    NACH dem Herabstufen; vorher hat die App Admin-Rechte. Der Text sagt das je nach Stand —
+    sachlich, als zusätzliche Absicherung, ohne den Eindruck zu wecken, der private Schlüssel
+    läge offen herum."""
     import settings_store
     _anmelden(client)
     settings_store.update({**_GRUND, **_APP, "RECHTE_HERABGESTUFT": herab})
@@ -540,9 +539,9 @@ def _graph_attrappe(apps_im_tenant):
 
 @pytest.mark.parametrize("gespeichert", [False, True])
 def test_zweites_relay_im_tenant_nimmt_nicht_die_app_des_ersten(monkeypatch, gespeichert):
-    """HV1-Test 02.12.2026 (ROT): Schritt 3 auf einem zweiten Relay fand die App über den gemeinsamen
-    Namen „EXO SMTP Relay“, ersetzte per PATCH alle ihre Schlüssel und sperrte das erste Relay
-    (relay-win) aus. Jetzt: eigene App je Installation, Name mit Hostname — auch wenn die gemeinsame
+    """Schritt 3 auf einem zweiten Relay darf die App des ersten nicht über den gemeinsamen Namen
+    „EXO SMTP Relay“ finden — sonst ersetzte es per PATCH alle ihre Schlüssel und sperrte das erste
+    Relay aus. Deshalb: eigene App je Installation, Name mit Hostname — auch wenn die gemeinsame
     App als eigene gespeichert ist (Bestandsinstallation aus der Zeit davor)."""
     import asyncio
     import rechte
@@ -587,9 +586,9 @@ def test_eigene_app_mit_passendem_namen_wird_wiederverwendet(monkeypatch):
 
 
 def test_connector_je_relay_und_alter_wird_nur_gelesen(monkeypatch, tmp_path):
-    """Gleiche Fehlerklasse wie die App (HV1-Test 02.12.2026): Der Connector hieß für alle Relays
-    „EXO SMTP Relay - Inbound“ — ein zweites Relay überschrieb beim Nachziehen IP/Zertifikatsnamen des
-    ersten. Jetzt eigener Name je Installation; den alten liest „Prüfen“ nur noch als Rückfall."""
+    """Gleiche Fehlerklasse wie die App: Hieße der Connector für alle Relays „EXO SMTP Relay -
+    Inbound“, überschriebe ein zweites Relay beim Nachziehen IP/Zertifikatsnamen des ersten. Deshalb
+    eigener Name je Installation; den alten liest „Prüfen“ nur noch als Rückfall."""
     import exo_setup
     import settings_store
     werte = {"PUBLIC_HOSTNAME": "relay2.firma.de", "GATEWAY_NAME": "EXO SMTP Relay",
@@ -613,7 +612,8 @@ def test_connector_je_relay_und_alter_wird_nur_gelesen(monkeypatch, tmp_path):
 
 
 def test_postfachliste_zeigt_die_ursache_nicht_das_ende_des_stacktraces():
-    """HV1 02.12.2026: „Postfachliste: … rder) at System.Management.Automation…“ — Anfang fehlte."""
+    """Der Fehlerkopf zeigt den Anfang der Ausgabe, nicht „Postfachliste: … rder) at
+    System.Management.Automation…“ ohne die eigentliche Ursache."""
     import exo_mailboxes
     ausgabe = ("Unhandled exception. System.TypeInitializationException: The type initializer for "
                "'PowerShellConfig' threw an exception. ---> System.IO.IOException: Read-only file system : "
@@ -623,7 +623,7 @@ def test_postfachliste_zeigt_die_ursache_nicht_das_ende_des_stacktraces():
 
 
 def test_systemd_unit_gibt_pwsh_ein_beschreibbares_home():
-    """HV1 02.12.2026: pwsh brach unter ProtectSystem=strict ab, weil $HOME (= /opt/exo-smtp-relay)
+    """pwsh bricht unter ProtectSystem=strict ab, wenn $HOME (= /opt/exo-smtp-relay)
     schreibgeschützt ist. HOME muss unter ReadWritePaths liegen."""
     import pathlib
     unit = (pathlib.Path(__file__).resolve().parents[1] / "linux" / "exo-smtp-relay.service").read_text(encoding="utf-8")
@@ -634,7 +634,7 @@ def test_systemd_unit_gibt_pwsh_ein_beschreibbares_home():
 
 
 def test_anmeldefenster_oeffnet_links_am_rand():
-    """Alex 02.12.2026: Das Anmeldefenster verdeckte Anleitung und Einfügefeld. common.js (Gateway 89f04f9)
+    """Das Anmeldefenster darf Anleitung und Einfügefeld nicht verdecken. common.js (aus dem Gateway)
     kennt dafür fensterImKlick(…, 'links'); EIN Aufruf im Relay, über den alle Logins laufen."""
     import pathlib
     html = (pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "templates" / "einrichtung.html").read_text(encoding="utf-8")
@@ -645,8 +645,8 @@ def test_anmeldefenster_oeffnet_links_am_rand():
 
 
 def test_pwsh_aufruf_schaltet_skriptblock_logging_ab(monkeypatch, tmp_path):
-    """HV1 03.12.2026: pwsh schrieb beim Laden des EXO-Moduls dessen Quelltext ins Journal (9,5 MB in
-    12 min). Unter Linux bekommt jeder Aufruf -SettingsFile mit ausdrücklich abgeschaltetem
+    """pwsh schreibt beim Laden des EXO-Moduls sonst dessen Quelltext ins Journal (rund 10 MB in
+    wenigen Minuten). Unter Linux bekommt jeder Aufruf -SettingsFile mit ausdrücklich abgeschaltetem
     Skriptblock-Logging; unter Windows PowerShell 5.1 (kennt -SettingsFile nicht) bleibt er wie er war."""
     import json
     import config
@@ -672,9 +672,9 @@ def test_kein_pwsh_aufruf_an_der_gemeinsamen_stelle_vorbei():
 
 
 def test_keine_rohe_iso_zeit_in_den_vorlagen():
-    """Prüfer-Fund 28 und HV1 03.12.2026 („Stand 2026-12-02T23:33:57Z“): Zeitwerte nie roh ausgeben.
-    Jede Ausgabe eines Feldes mit zeit/erfolg/geprueft/herabgestuft im Namen braucht den Filter
-    „ortszeit“ — Kunden-Klicktest M15 (03.12.2026): UTC wirkte wie „gestern“."""
+    """Zeitwerte nie roh ausgeben (nicht „Stand 2026-12-02T23:33:57Z“). Jede Ausgabe eines Feldes mit
+    zeit/erfolg/geprueft/herabgestuft im Namen braucht den Filter „ortszeit“ — eine UTC-Zeit kurz
+    vor Mitternacht wirkt sonst wie „gestern“."""
     import pathlib
     vorlagen = pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
     roh = [f"{p.name}: {m.group(0)}" for p in vorlagen.glob("*.html")
@@ -687,7 +687,7 @@ def test_keine_rohe_iso_zeit_in_den_vorlagen():
 
 
 def test_ortszeit_rechnet_in_die_eingestellte_zone(monkeypatch):
-    """M15: 2026-12-02T23:53Z ist in Berlin der 03.12. 00:53 — nicht „gestern“."""
+    """2026-12-02T23:53Z ist in Berlin der 03.12. 00:53 — nicht „gestern“."""
     from webui import deps
     monkeypatch.setattr(deps.settings_store, "get", lambda k, *a: {"LOG_TIMEZONE": "Europe/Berlin"}.get(k))
     assert deps.ortszeit("2026-12-02T23:53:10Z") == "03.12.2026 00:53"
@@ -700,8 +700,8 @@ def test_ortszeit_rechnet_in_die_eingestellte_zone(monkeypatch):
 
 
 def test_rechte_des_admin_logins_stehen_vor_dem_knopf(client):  # noqa: F811
-    """Kunden-Klicktest M13 (03.12.2026): Die Oberfläche nannte nur Exchange.ManageAsApp, Microsoft fragte
-    für den Admin nach vier weitreichenden Rechten. Jedes angefragte Recht steht mit Zweck vor dem Knopf."""
+    """Microsoft fragt den Admin nach mehreren weitreichenden Rechten, nicht nur nach
+    Exchange.ManageAsApp. Jedes angefragte Recht steht mit Zweck vor dem Knopf."""
     import pkce
     _anmelden(client)
     seite = client.get("/einrichtung").text
@@ -715,8 +715,8 @@ def test_rechte_des_admin_logins_stehen_vor_dem_knopf(client):  # noqa: F811
 
 
 def test_schritt5_listet_geraete_und_beschriftet_jedes_feld(client):  # noqa: F811
-    """Kunden-Klicktest M14 (03.12.2026): eingetragenes Gerät nur als „1 Gerät“, zweites Handfeld ohne
-    Beschriftung, Fehlermeldungen blieben nach dem Ausfüllen stehen."""
+    """Ein eingetragenes Gerät erscheint mit Adresse, nicht nur als „1 Gerät“; jedes Handfeld ist
+    beschriftet, und Fehlermeldungen verschwinden nach dem Ausfüllen."""
     import relay_hosts
     _anmelden(client)
     relay_hosts.speichern("10.1.5.7", kommentar="Kopierer Empfang")

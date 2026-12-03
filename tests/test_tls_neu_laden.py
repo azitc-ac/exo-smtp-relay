@@ -1,8 +1,8 @@
-"""Der Listener übernimmt ein neues TLS-Zertifikat ohne Neustart (v0.2.37).
+"""Der Listener übernimmt ein neues TLS-Zertifikat ohne Neustart.
 
-Bis v0.2.36 baute `_run_smtp` den Kontext einmal beim Start. Ein neues
+Baute `_run_smtp` den Kontext nur einmal beim Start, läge ein neues
 Zertifikat — ob von Hand, aus dem Backup oder durch die automatische
-Erneuerung von Let's Encrypt — lag dann auf der Platte, der Listener bot aber
+Erneuerung von Let's Encrypt — auf der Platte, der Listener böte aber
 das alte an. Geprüft wird mit einem ECHTEN STARTTLS-Handshake, welches
 Zertifikat der Listener ausliefert.
 """

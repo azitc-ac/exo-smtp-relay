@@ -1,9 +1,9 @@
-"""Startmenü-Link folgt dem, was die Oberfläche ausliefert (seit 0.2.67).
+"""Startmenü-Link folgt dem, was die Oberfläche ausliefert.
 
 Ohne Zertifikat http://localhost:<Port>/, mit Zertifikat https://<Name im Zertifikat>:<Port>/ —
-nie ein Name, den das Zertifikat nicht trägt. Abnahme 0.2.66-beta: Der Link zeigte auf den
-Rechnernamen, das Let's-Encrypt-Zertifikat trug nur relay.azitc.org → Warnseite, und die
-Aktualisierungsseite hing nach dem Neustart an „Failed to fetch“.
+nie ein Name, den das Zertifikat nicht trägt. Zeigte der Link auf den Rechnernamen, das
+Let's-Encrypt-Zertifikat trägt aber nur den öffentlichen Namen, landete der Betreiber auf einer
+Warnseite, und die Aktualisierungsseite hinge nach dem Neustart an „Failed to fetch“.
 """
 import sys
 from pathlib import Path
@@ -56,7 +56,7 @@ def test_mit_zertifikat_der_hostname_im_zertifikat(link, einstellungen):
 
 
 def test_nie_ein_name_ausserhalb_des_zertifikats(link, einstellungen, monkeypatch):
-    """Genau der Fall der Abnahme: Hostname und Rechnername stehen NICHT im Zertifikat."""
+    """Der heikle Fall: Hostname und Rechnername stehen NICHT im Zertifikat."""
     import startmenue
     einstellungen["PUBLIC_HOSTNAME"] = "anders.firma.de"
     monkeypatch.setattr("socket.gethostname", lambda: "relay-manuell")
@@ -86,7 +86,7 @@ def test_port_443_ohne_angabe(link, monkeypatch):
 
 def test_hostname_aendern_schreibt_den_link_nicht_mehr():
     """Der Link hängt am Zertifikat, nicht am eingetragenen Namen — er wird beim Start nachgeführt
-    (main), nicht beim Speichern (bis 0.2.66 settings_store.update)."""
+    (main), nicht beim Speichern (settings_store.update)."""
     src = (WURZEL / "app" / "settings_store.py").read_text(encoding="utf-8")
     assert "startmenue" not in src
     main_py = (WURZEL / "app" / "main.py").read_text(encoding="utf-8")

@@ -3,7 +3,7 @@
 ⚠️ DATA_DIR wird gesetzt, BEVOR irgendein Anwendungsmodul importiert wird: Die
 Module lesen `config.DATA_DIR` beim Import und legen daraus ihre Pfade fest.
 Ein Wegwerf-Verzeichnis, das es ausserhalb des Laufs nicht gibt, kann niemand
-versehentlich treffen (im Gateway am 26.07.2026 beinahe passiert).
+versehentlich treffen — auch nicht die echten Daten eines Betreibers.
 """
 import os
 import sys
@@ -65,17 +65,16 @@ def einstellungen(monkeypatch):
     return werte
 
 
-# Gemessen 03.12.2026 (relay-testlauf, --durations): längster Test 24,4 s (Ankersprung), alle anderen < 5 s.
-# Rund das Dreifache plus Reserve für langsamere Runner — bei 300 s fiel ein Hänger kaum früher auf (Alex).
+# Gemessen mit --durations: längster Test rund 25 s (Ankersprung), alle anderen < 5 s.
+# Rund das Dreifache plus Reserve für langsamere Runner — ein höheres Limit ließe Hänger zu spät auffallen.
 ZEITLIMIT_S = 90
 
 
 @pytest.fixture(autouse=True)
 def _zeitlimit_je_test(request):
-    """Ein hängender Test wird ROT statt still (03.12.2026: ein Browsertest auf /log hing am endlosen
-    Live-Stream, der VM-Lauf stand ~45 min, ohne dass es jemand merkte; die GitHub-CI hätte bis zu
-    ihrem 6-h-Limit gewartet). SIGALRM unterbricht auch blockierende Aufrufe (PEP 475: der Handler
-    läuft, seine Ausnahme bricht den Aufruf ab). Unter Windows gibt es kein SIGALRM — dort greift
+    """Ein hängender Test wird ROT statt still (etwa ein Browsertest, der an einem endlosen
+    Live-Stream hängt — die GitHub-CI würde sonst bis zu ihrem 6-h-Limit warten).
+    SIGALRM unterbricht auch blockierende Aufrufe (PEP 475: der Handler läuft, seine Ausnahme bricht den Aufruf ab). Unter Windows gibt es kein SIGALRM — dort greift
     nur das Zeitlimit des Laufs. Eigene Grenze je Test: @pytest.mark.zeitlimit(s)."""
     import signal
     if not hasattr(signal, "SIGALRM"):

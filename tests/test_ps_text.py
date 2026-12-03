@@ -1,8 +1,8 @@
-"""Werte in PowerShell-Skripttext nur als Literal (v0.2.28, wie Gateway v1.10.117).
+"""Werte in PowerShell-Skripttext nur als Literal (wie im Gateway).
 
-Bis v0.2.27 setzten einige Skripte Werte aus den Einstellungen (Relay-Name,
-App-ID, Organisation, Zertifikatspfad) roh in einfache Anführungszeichen ein.
-Ein Apostroph im Relay-Namen brach das Skript, ein `'` gefolgt von PowerShell-
+Werte aus den Einstellungen (Relay-Name, App-ID, Organisation, Zertifikatspfad)
+dürfen nie roh in einfache Anführungszeichen gesetzt werden: Ein Apostroph im
+Relay-Namen bräche das Skript, ein `'` gefolgt von PowerShell-
 Code liefe mit den Rechten der Exchange-Anmeldung. Siehe `app/ps_text.py`.
 """
 from __future__ import annotations

@@ -1,11 +1,11 @@
-"""Labtest 0.2.43 (Windows Server 2025): zwei Upgrade-Befunde.
+"""Meldungen beim Upgrade unter Windows müssen stimmen.
 
-1. install.ps1 meldete nach einem UPGRADE weiter „admin / admin - bitte aendern“,
-   obwohl das Kennwort längst geändert war. Jetzt fragt der Installer dieselbe
+1. install.ps1 darf nach einem UPGRADE nicht „admin / admin - bitte aendern“
+   melden, wenn das Kennwort längst geändert ist. Der Installer fragt dieselbe
    Regel wie die Oberfläche (`app/kennwort_stand.py`).
 2. data\\logs\\service.log (stdout/stderr des Kindprozesses, geschrieben vom
-   Dienst-Wrapper windows/service.py) stand in cp1252 („�bersprungen“), app.log
-   in UTF-8. Der Wrapper setzt jetzt PYTHONIOENCODING=utf-8 für das Kind.
+   Dienst-Wrapper windows/service.py) muss wie app.log UTF-8 sein, nicht cp1252
+   („�bersprungen“). Der Wrapper setzt PYTHONIOENCODING=utf-8 für das Kind.
 """
 import ast
 import importlib.util
@@ -185,15 +185,15 @@ def test_install_ps1_fuehrt_umgebung_zusammen():
     # Port nur bei ausdrücklichem -WebPort weiterreichen, danach den wirksamen übernehmen.
     assert '$PSBoundParameters.ContainsKey("WebPort")' in code
     assert "$WebPort = [int]($umgebungAusgabe[-1])" in code
-    # Exit-Code geprüft (seit 0.2.46 über Invoke-RelayNativ, dort `$rc -ne 0` → throw).
+    # Exit-Code geprüft (über Invoke-RelayNativ, dort `$rc -ne 0` → throw).
     assert '$umgebungAusgabe = @(Invoke-RelayNativ "Dienst-Umgebung (dienst_umgebung.py)"' in code
     # Zuweisung vor der ersten Nutzung (Firewall).
     assert code.index("$WebPort = [int]") < code.index("Sync-RelayFirewall -WebPort $WebPort")
 
 
 # ── 4. Firewall: Upgrade öffnet nie weiter als vorher ──────────────────────────
-# Bis 0.2.43 löschte install.ps1 die Relay-Regeln und legte sie mit -Profile Any
-# ohne RemoteAddress neu an — eigene Einschränkungen gingen verloren.
+# Löschte install.ps1 die Relay-Regeln und legte sie mit -Profile Any ohne
+# RemoteAddress neu an, gingen eigene Einschränkungen des Betreibers verloren.
 
 import re
 import shutil
@@ -227,7 +227,7 @@ function Regel($n, $dn, $port, $ra, $prof, $en) {
         RemoteAddress = $ra; Profile = $prof; Enabled = $en }) }
 '''
 
-# Die Logik bis 0.2.43 — nur für die eingebaute Gegenprobe.
+# Die frühere Logik — nur für die eingebaute Gegenprobe.
 _ALT = r'''
 function Sync-RelayFirewall([int]$WebPort) {
     foreach ($regel in @(@{ Name = "EXO SMTP Relay - SMTP 25"; Port = 25 },
@@ -246,7 +246,7 @@ _BESTAND = {
     "zwei_web": ('Regel "s1" "EXO SMTP Relay - SMTP 25" 25 "10.0.0.0/8" "Domain" "True"\n'
                  'Regel "w1" "EXO SMTP Relay - Web 8443" 8443 "10.1.0.0/16" "Domain" "True"\n'
                  'Regel "w2" "EXO SMTP Relay - Web 9443" 9443 "10.2.0.0/16" "Private" "True"\n'),
-    # Labtest 0.2.44: eine eingeschraenkte alte Regel und eine offene. Die offene passt sogar zum
+    # Eine eingeschraenkte alte Regel und eine offene. Die offene passt sogar zum
     # neuen Port - behalten werden muss trotzdem die eingeschraenkte (nie weiter oeffnen als vorher).
     "offen_und_eingeschraenkt": ('Regel "s1" "EXO SMTP Relay - SMTP 25" 25 "Any" "Any" "True"\n'
                                  'Regel "w1" "EXO SMTP Relay - Web 8443" 8443 "10.1.0.0/16" "Domain" "True"\n'
@@ -320,12 +320,12 @@ def test_firewall_upgrade_behaelt_einschraenkungen(tmp_path):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
 def test_firewall_gegenprobe_alte_logik_faellt_durch(tmp_path):
-    """Die Prüfung ist trennscharf: die Logik bis 0.2.43 verletzt genau die Upgrade-Fälle."""
+    """Die Prüfung ist trennscharf: die frühere Logik verletzt genau die Upgrade-Fälle."""
     assert _pruefen(tmp_path, _ALT) == ["upgrade_gleicher_port", "upgrade_portwechsel", "genau_eine_web_regel",
                                         "eingeschraenkte_schlaegt_offene", "profil_zaehlt_als_einschraenkung"]
 
 
-# Die Logik 0.2.44: behielt bevorzugt die zum neuen Port passende Regel, auch wenn sie offen war.
+# Eine frühere Logik: behielt bevorzugt die zum neuen Port passende Regel, auch wenn sie offen war.
 _ALT_0244 = r'''
 function Sync-RelayFirewall([int]$WebPort) {
     $smtpName = "EXO SMTP Relay - SMTP 25"
@@ -351,7 +351,7 @@ function Sync-RelayFirewall([int]$WebPort) {
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
 def test_firewall_gegenprobe_0244_waehlt_offene_regel(tmp_path):
-    """Labtest 0.2.44: die zum Port passende OFFENE Regel gewann gegen die eingeschraenkte."""
+    """Trennscharf: In der früheren Logik gewann die zum Port passende OFFENE Regel gegen die eingeschraenkte."""
     assert _pruefen(tmp_path, _ALT_0244) == ["eingeschraenkte_schlaegt_offene", "profil_zaehlt_als_einschraenkung"]
 
 
@@ -369,6 +369,6 @@ def test_firewall_statisch_kein_loeschen_und_neu_anlegen():
     assert "| Remove-NetFirewallRule" not in funktion
     assert "if ($r.Name -ne $behalten.Name)" in funktion
     assert "Set-NetFirewallPortFilter -InputObject $filter -LocalPort $WebPort" in funktion
-    # Auswahl nach Einschraenkung, nicht nach Port (Labtest 0.2.44).
+    # Auswahl nach Einschraenkung, nicht nach Port.
     assert "Get-NetFirewallAddressFilter -AssociatedNetFirewallRule $r" in funktion
     assert "if ($stufe -gt $besteStufe)" in funktion

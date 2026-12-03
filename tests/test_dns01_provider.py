@@ -443,9 +443,9 @@ def test_verweis_von_der_wurzel_zum_autoritativen(monkeypatch):
         s_ziel.stop()
 
 
-# ── Staging ist eine Probe und installiert nichts (0.2.65, Gateway b37e4e8) ──
-# Gegenprobe: _installieren ohne die staging-Sperre → die drei Probe-Tests rot; Zeitplaner wieder
-# auf staging=bool(st["staging"]) → test_erneuerung_ersetzt_staging_durch_produktion rot.
+# ── Staging ist eine Probe und installiert nichts ──
+# Ein Staging-Zertifikat ist nicht vertrauenswürdig: Es darf nie in Betrieb gehen, egal ob die Probe
+# automatisch, von Hand oder über die Oberfläche läuft; die Erneuerung holt stets Produktion.
 
 def _betriebszertifikat():
     """Ein Produktionszertifikat in Betrieb; Rückgabe (cert.pem, key.pem) als Bytes."""
@@ -837,8 +837,7 @@ def test_katalog_im_paket():
 
 
 def test_azure_anleitung_verlinkt_gespiegelt_und_passt_zu_den_feldern():
-    """Lauf 4 geht den Azure-DNS-Weg (Alex 03.12.2026): Die Anleitung liegt im Katalog-Ordner (Gateway
-    übernimmt ihn unverändert), steht in der Spiegelliste, die README verlinkt sie, und sie nennt jedes
+    """Die Anleitung für Azure DNS liegt im Katalog-Ordner (das Gateway übernimmt ihn unverändert), steht in der Spiegelliste, die README verlinkt sie, und sie nennt jedes
     Feld des Providers mit seinem Titel aus FELDER — in derselben Reihenfolge."""
     import re as _re
     from dns_provider.azure import AzureProvider
@@ -864,8 +863,8 @@ def test_oberflaeche_verlinkt_die_azure_anleitung(client):  # noqa: F811
 
 
 def test_azure_ist_erprobt_und_nirgends_mehr_vorbereitet(client):  # noqa: F811
-    """Relay-Klicktest Lauf 4 (03.12.2026): Azure DNS hat beim ersten Versuch ein Zertifikat ausgestellt.
-    Kennzeichen „vorbereitet“ weg — im Provider, in der Auswahl der Oberfläche und in der README. Die
+    """Azure DNS ist erprobt (Zertifikat ausgestellt), also trägt es das Kennzeichen „vorbereitet“
+    nirgends mehr — im Provider, in der Auswahl der Oberfläche und in der README. Die
     Anmeldung managed bleibt ausdrücklich ungeprüft."""
     import settings_store
     from dns_provider.azure import AzureProvider

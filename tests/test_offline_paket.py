@@ -171,7 +171,7 @@ def test_offline_verweigert_download(tmp_path):
                                                    (False, "idna==3.18\n")])
 def test_pip_argumente_wie_im_updater(tmp_path, offline, lock_inhalt):
     """install.ps1 (Get-RelayPipArgumente) und update_tausch.pip_argumente: EIN Weg. Eine Lock
-    OHNE Prüfsummen (Fassungen vor 0.2.47, Rücknahme dorthin — Labtest 0.2.48 e6a) wird ohne
+    OHNE Prüfsummen (Fassungen vor 0.2.47, Rücknahme dorthin) wird ohne
     --require-hashes installiert, sonst bliebe die neue Paketfassung."""
     if offline:
         (tmp_path / "offline" / "wheels").mkdir(parents=True)

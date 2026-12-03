@@ -1,8 +1,8 @@
-"""Ziel nach der Anmeldung: nur Pfade auf diesem Server (wie Gateway v1.9.138).
+"""Ziel nach der Anmeldung: nur Pfade auf diesem Server (wie im Gateway).
 
-Bis v0.2.23 setzte login.html `next` aus der Adresszeile ungeprüft in
-`location.href` (ein `javascript:`-Ziel liefe mit der frischen Sitzung), und
-eine schon angemeldete Sitzung wurde ungeprüft auf `next` weitergeleitet
+login.html darf `next` aus der Adresszeile nicht ungeprüft in `location.href`
+setzen (ein `javascript:`-Ziel liefe mit der frischen Sitzung), und eine schon
+angemeldete Sitzung darf nicht ungeprüft auf `next` weitergeleitet werden
 (`//fremd.example` liest der Browser als fremden Host).
 """
 import re

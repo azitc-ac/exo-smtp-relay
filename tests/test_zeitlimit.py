@@ -1,5 +1,5 @@
 """Das Zeitlimit je Test (conftest._zeitlimit_je_test) bricht einen hängenden Test wirklich ab —
-auch einen, der in einem blockierenden Aufruf steckt wie der Browsertest am Live-Stream (03.12.2026)."""
+auch einen, der in einem blockierenden Aufruf steckt wie ein Browsertest am endlosen Live-Stream."""
 import signal
 import socket
 import time

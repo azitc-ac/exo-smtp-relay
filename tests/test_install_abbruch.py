@@ -1,8 +1,8 @@
-"""Labtest 0.2.45: Ein Abbruch von install.ps1 NACH dem Dienststopp liess ein gestopptes Relay
-mit schon neuer VERSION zurück (halbes Upgrade). Und venv, pip und service.py meldeten nach
-einem Fehler trotzdem „OK“, weil niemand den Exit-Code ansah.
+"""Ein Abbruch von install.ps1 NACH dem Dienststopp darf kein gestopptes Relay mit schon neuer
+VERSION zurücklassen (halbes Upgrade). Und venv, pip und service.py dürfen nach einem Fehler
+nicht „OK“ melden, nur weil niemand den Exit-Code ansieht.
 
-Jetzt: Invoke-RelayNativ prüft den Exit-Code (stderr unter PS 5.1 ohne Abbruch), die vorige
+Deshalb: Invoke-RelayNativ prüft den Exit-Code (stderr unter PS 5.1 ohne Abbruch), die vorige
 Fassung wandert vor dem Kopieren nach .install-alt\\ und kommt bei jedem Fehler zurück, der
 Dienst startet wieder, wenn er vorher lief. Der echte Durchlauf auf Windows steht im CI-Job
 „Installer echt“ (tests/installer_echt.ps1).
@@ -23,7 +23,7 @@ INSTALL = WURZEL / "windows" / "install.ps1"
 
 def _ps() -> str | None:
     # Windows PowerShell 5.1 zuerst: Dort (nicht in pwsh 7) wird stderr bei 2>&1 unter
-    # ErrorActionPreference=Stop zum beendenden Fehler — genau der Labtest-Fall.
+    # ErrorActionPreference=Stop zum beendenden Fehler — genau der kritische Fall.
     return shutil.which("powershell") or shutil.which("pwsh")
 
 
@@ -160,7 +160,7 @@ def _verstoesse(code: str) -> list[str]:
         aus.append("kopieren_im_try")
     start = h.find("Start-RelayDienst -DataDir $dataDir")
     if start < 0:
-        start = h.find('Start-Service -Name "ExoSmtpRelay"')                 # Stände bis 0.2.52
+        start = h.find('Start-Service -Name "ExoSmtpRelay"')                 # ältere Installer-Stände
     if not (versuch < start < fang) or versuch < 0:
         aus.append("start_im_try")
     if fang < 0 or "Restore-RelayNachAbbruch" not in h[fang:]:
@@ -180,7 +180,7 @@ def test_ablauf_nach_dem_stopp_ist_abgesichert():
 
 
 def test_gegenprobe_ablauf_0245_faellt_durch():
-    """Trennscharf: derselbe Prüfer auf den Hauptteil von 0.2.45 meldet alle vier Verstösse."""
+    """Trennscharf: derselbe Prüfer auf den Hauptteil einer früheren Fassung meldet alle vier Verstösse."""
     alt = subprocess.run(["git", "-C", str(WURZEL), "show", "4d78c34:windows/install.ps1"],
                          capture_output=True, text=True, encoding="utf-8")
     if alt.returncode != 0:
@@ -292,7 +292,7 @@ def _installiert(ziel):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_gesperrter_teil_nichts_verschoben_meldung_stimmt(tmp_path):
-    """Labtest 0.2.46 e3: windows\\ gesperrt. Der Sperrtest findet es VOR dem ersten Verschieben,
+    """windows\\ gesperrt. Der Sperrtest findet es VOR dem ersten Verschieben,
     app\\ bleibt am Platz, „unveraendert“ stimmt. (Sperre unter Linux nachgebaut; echt in
     „Installer echt“.)"""
     ziel = tmp_path / "inst"
@@ -311,8 +311,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ Fehler = $f; App = (Test-Path
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_ruecknahme_liest_inhalt_der_sicherung(tmp_path):
-    """Labtest 0.2.46 e3: app\\ lag schon in .install-alt, die Rückgabe von Backup ging verloren
-    ($gesichert leer). Die Rücknahme richtet sich nach dem INHALT der Sicherung."""
+    """app\\ liegt schon in .install-alt, die Rückgabe von Backup ist verloren ($gesichert leer). Die Rücknahme richtet sich nach dem INHALT der Sicherung."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
     (ziel / ".install-alt").mkdir()
@@ -332,8 +331,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ App = (Get-Content "$InstallD
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_rest_eines_frueheren_laufs_wird_nicht_geloescht(tmp_path):
-    """Labtest 0.2.46 e3, zweiter Lauf: „Rest … entfernt“ löschte die EINZIGE Sicherung von app\\.
-    Jetzt kommt erst zurück, was am Platz fehlt; danach wird normal gesichert."""
+    """Zweiter Lauf nach einem Abbruch: „Rest … entfernt“ darf nicht die EINZIGE Sicherung von app\\
+    löschen. Erst kommt zurück, was am Platz fehlt; danach wird normal gesichert."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
     (ziel / ".install-alt").mkdir()
@@ -349,8 +348,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Gesichert = $g;
 
 
 def test_lebenszeichen_vor_erfolg():
-    """Labtest 0.2.46 e4: Dienst „Running“, /health leer, trotzdem „Aktualisiert“. Jetzt wartet
-    der Installer im try auf /health mit der Soll-Version; sonst Rücknahme samt Port."""
+    """Dienst „Running“, /health leer — das ist kein „Aktualisiert“. Der Installer wartet im try auf /health mit der Soll-Version; sonst Rücknahme samt Port."""
     h = _hauptteil(_code())
     fang = h.index("\n} catch {\n")
     assert h.index("Start-RelayDienst -DataDir $dataDir") < h.index("Wait-RelayGesund -Python $venvPython -Port $WebPort") < fang
@@ -389,8 +387,8 @@ def _e5_zustand(ziel):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_rest_mit_merker_holt_alte_teile_auch_ueber_belegtes_ziel(tmp_path):
-    """Labtest 0.2.48 e5b: „alle Teile am Platz“ hielt die verworfene NEUE windows\\ für richtig
-    und löschte die Sicherung der alten. Mit Merker kommt die alte zurück."""
+    """„Alle Teile am Platz“ darf die verworfene NEUE windows\\ nicht für richtig halten und die
+    Sicherung der alten löschen. Mit Merker kommt die alte zurück."""
     ziel = tmp_path / "inst"
     _e5_zustand(ziel)
     e = _lauf(tmp_path, f'''
@@ -421,7 +419,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fehler = $f; Alt = (Test-Pat
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 @pytest.mark.parametrize("gesperrt, port_zurueck", [("windows", True), ("app", False)])
 def test_port_folgt_app(tmp_path, gesperrt, port_zurueck):
-    """Labtest 0.2.48 e5a: Firewall alt, WEBUI_PORT neu. Jetzt eine Regel für beides: zurück,
+    """Firewall und WEBUI_PORT dürfen nicht auseinanderlaufen (Firewall alt, Port neu). Eine Regel für beides: zurück,
     wenn app\\ zurückkam, sonst keins."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -445,9 +443,9 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fw = @($global:Fw); Merker =
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_rest_ohne_merker_wird_nie_zurueckgeholt(tmp_path):
-    """Labtest 0.2.49 Z2: Nach einem ERFOLGREICHEN Upgrade blieb .install-alt\\windows als leerer
-    Rest (Sperre darin). Ein Folgelauf hielt ihn für eine Sicherung und verwarf das gute
-    windows\\. Jetzt: ohne Merker und ohne eigenes Verschieben nichts zurückholen; ein leerer
+    """Bleibt nach einem ERFOLGREICHEN Upgrade .install-alt\\windows als leerer Rest (Sperre darin),
+    darf ein Folgelauf ihn nicht für eine Sicherung halten und das gute windows\\ verwerfen. Also:
+    ohne Merker und ohne eigenes Verschieben nichts zurückholen; ein leerer
     Ordner ist nie eine Sicherung."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -468,8 +466,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ Teile = $leer; Gut = (Test-Pa
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_holen_scheitert_neues_kommt_zurueck(tmp_path):
-    """Labtest 0.2.49 Z1: Sperre IN .install-alt\\windows. Das Neue war schon beiseite, das Alte
-    kam nicht — kein windows\\ am Platz. Jetzt kommt das Neue zurück, der Teil bleibt offen."""
+    """Sperre IN .install-alt\\windows: Das Neue ist schon beiseite, das Alte kommt nicht. Damit
+    nicht gar kein windows\\ am Platz ist, kommt das Neue zurück, der Teil bleibt offen."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
     e = _lauf(tmp_path, _MOVE_SPERRE + f'''
@@ -495,7 +493,7 @@ def test_rest_nach_erfolg_als_warnung():
 
 
 def test_kein_move_item_im_installer():
-    """Labtest 0.2.50: Move-Item auf Ordner ist unter PS 5.1 nicht atomar. Verschoben wird NUR über
+    """Move-Item auf Ordner ist unter PS 5.1 nicht atomar. Verschoben wird NUR über
     Move-RelayPfad ([IO.Directory]::Move / [IO.File]::Move)."""
     code = "\n".join(z for z in _code().splitlines() if not z.lstrip().startswith("#"))
     assert "Move-Item" not in code and "Rename-Item" not in code
@@ -518,8 +516,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fehler = $f; Drin = (Test-Pa
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_reste_des_teilverschiebens_werden_zurueckgefuehrt(tmp_path):
-    """Labtest 0.2.50 Z3: Der Sperrtest von aa45770 (Move-Item) verschob 14 von 102 Dateien nach
-    app.relay-sperrtest; ein Folgelauf legte app.relay-sperrtest\\app an. Repair-RelayReste führt
+    """Ein früherer Sperrtest (Move-Item) konnte einen Teil der Dateien nach app.relay-sperrtest
+    verschieben; ein Folgelauf legte dann app.relay-sperrtest\\app an. Repair-RelayReste führt
     beides dateiweise zurück, ohne Handarbeit."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -547,7 +545,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Dateien = @(Get-ChildItem "{
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_teilweise_alte_fassung_wird_ergaenzt(tmp_path):
-    """Labtest 0.2.50 Z1b: windows\\ am Platz unvollständig (alte Fassung, Teilverschiebung), Rest in
+    """windows\\ am Platz unvollständig (alte Fassung, Teilverschiebung), Rest in
     .install-alt\\windows. Die Rücknahme ergänzt die fehlenden Dateien statt „zurueckgeholt“ zu
     behaupten oder die Teile zu verwerfen."""
     ziel = tmp_path / "inst"
@@ -568,9 +566,9 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Offen = $offen; Datei = (Tes
 
 @pytest.mark.skipif(not sys.platform.startswith("win"), reason="Sperrsemantik offener Dateien nur unter Windows")
 def test_verschieben_mit_offener_datei_bewegt_nichts(tmp_path):
-    """Labtest 0.2.50, isoliert unter Windows PowerShell 5.1: Ordner mit 60 Dateien, eine offen
-    (FileShare Read, kein Delete). Move-RelayPfad scheitert und bewegt 0 Dateien. Gegenprobe:
-    Move-Item bewegt TEILWEISE (der Fehler, den 0.2.51 behebt)."""
+    """Unter Windows PowerShell 5.1: Ordner mit 60 Dateien, eine offen (FileShare Read, kein Delete).
+    Move-RelayPfad scheitert und bewegt 0 Dateien — ein Abbruch hinterlässt keine halb verschobene
+    Installation. Vergleich: Move-Item bewegt TEILWEISE (genau das soll Move-RelayPfad verhindern)."""
     q = tmp_path / "q"
     skript = tmp_path / "offen.ps1"
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n"
@@ -598,14 +596,14 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Relay = $a; MoveItem = $b }}
     assert r.returncode == 0, r.stderr + r.stdout
     e = json.loads(r.stdout.strip().splitlines()[-1])
     assert e["Relay"] == {"Fehler": "Fehler", "Quelle": 60, "Ziel": 0}, e
-    # Gegenprobe: Move-Item hat teilweise verschoben (Labtest 0.2.50 auf 26100).
+    # Vergleich: Move-Item hat teilweise verschoben — sonst bewiese der Test oben nichts.
     assert e["MoveItem"]["Fehler"] == "Fehler" and 0 < e["MoveItem"]["Ziel"] < 60, e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_backup_heilt_reste_vor_dem_sperrtest(tmp_path):
     """Der Weg im Installer: Backup-RelayFassung führt Reste zurück, BEVOR es prüft und sichert —
-    sonst sicherte es ein zerlegtes app\\ (Labtest 0.2.50 Z3)."""
+    sonst sicherte es ein zerlegtes app\\."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
     (ziel / "app.relay-sperrtest").mkdir()
@@ -642,8 +640,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Offen = $offen;
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_gleiche_fassung_eigener_lauf_wird_getauscht_nicht_ergaenzt(tmp_path):
-    """Labtest 0.2.51 Z4: dieselbe Fassung neu installiert, die neue wirft. „41 fehlende Dateien
-    ergänzt“, app\\ hatte danach einen anderen Inhalt. Jetzt erkennt die Rücknahme an der Lauf-ID
+    """Dieselbe Fassung neu installiert, die neue wirft: „Ergänzen“ fehlender Dateien hinterließe ein
+    app\\ mit anderem Inhalt. Deshalb erkennt die Rücknahme an der Lauf-ID
     den NEUEN Stand des eigenen Laufs und tauscht vollständig."""
     e = _z4_lauf(tmp_path, "bbbb")
     e["Dateien"] = [d.replace("\r\n", "\n") for d in e["Dateien"]]          # Windows schreibt CRLF
@@ -654,7 +652,7 @@ def test_gleiche_fassung_eigener_lauf_wird_getauscht_nicht_ergaenzt(tmp_path):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_gleiche_fassung_gegenprobe_ohne_lauf_id(tmp_path):
-    """Trennscharf: ohne Lauf-ID (Stand 3095166) entscheidet nur die Fassung — gleiche Fassung gilt als
+    """Trennscharf: ohne Lauf-ID entscheidet nur die Fassung — gleiche Fassung gilt als
     „alt“, es wird nur ergänzt, das kaputte main.py und a.py=neu bleiben."""
     e = _z4_lauf(tmp_path, "")
     assert "main.py=kaputt" in e["Dateien"] and "a.py=neu" in e["Dateien"], e
@@ -715,7 +713,7 @@ def test_dienststart_scheitert_ehrlich_nach_allen_versuchen(tmp_path):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_dienststart_gegenprobe_ohne_wiederholung(tmp_path):
-    """Trennscharf: wie bis 0.2.52 nur ein Versuch — ein einzelner Fehlschlag bricht ab."""
+    """Trennscharf: mit nur einem Versuch bricht ein einzelner Fehlschlag ab."""
     ein = _funktion("Get-RelayLogLaenge") + "\n" + _funktion("Get-RelayStartGrund") + "\n" + _funktion("Start-RelayDienst").replace(
         "[int]$Versuche = 3", "[int]$Versuche = 1")
     e = _start_lauf(tmp_path, 1, ein)
@@ -737,9 +735,9 @@ def test_install_verwirft_offene_updater_ruecknahme_vor_dem_start():
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_offene_ruecknahme_wird_ohne_bom_zurueckgeschrieben_und_ist_lesbar(tmp_path):
-    """Labtest 0.2.54 (ROT 3): install.ps1 schrieb die offene Rücknahme mit Set-Content -Encoding UTF8
-    zurück — unter PS 5.1 mit BOM; Python las {} und hielt das für „nichts offen“. Jetzt ohne BOM,
-    Umlaute bleiben (UTF-8 gelesen, nicht in der ANSI-Codepage)."""
+    """install.ps1 schreibt die offene Rücknahme ohne BOM zurück — Set-Content -Encoding UTF8 schriebe
+    unter PS 5.1 eine BOM, Python läse {} und hielte das für „nichts offen“. Umlaute
+    bleiben dabei erhalten (UTF-8 gelesen, nicht in der ANSI-Codepage)."""
     import update_tausch as ut
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -763,8 +761,8 @@ def test_install_schreibt_nichts_mit_bom():
 
 
 def test_install_setzt_updater_status_nach_verworfener_ruecknahme():
-    """Labtest 0.2.54 (gelb): Nach erfolgreichem install.ps1 stand der Updater-Status weiter auf
-    „UNVOLLSTÄNDIG“. Jetzt schreibt der Installer ihn neu — nach dem Erfolg, ohne BOM."""
+    """Nach erfolgreichem install.ps1 darf der Updater-Status nicht weiter auf „UNVOLLSTÄNDIG“
+    stehen. Der Installer schreibt ihn neu — nach dem Erfolg, ohne BOM."""
     code = _code()
     ende = code[code.index("\n} catch {\n", code.index("# -- Dienst anhalten")):]
     assert 'Write-RelayTextOhneBom (Join-Path $dataDir "update\\status.json")' in ende

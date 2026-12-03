@@ -1,7 +1,6 @@
-"""Das Relay meldet sich bei Exchange mit dem Hostnamen aus Schritt 2 (Klicktest Lauf 3 M13,
-03.12.2026): Vorher stand der interne Windows-Name („relay-manuell.home.local“) als
-„Received: from …“ in jeder zugestellten Mail, obwohl das Zertifikat und die eigene
-Received-Zeile den eingestellten Namen tragen.
+"""Das Relay meldet sich bei Exchange mit dem Hostnamen aus Schritt 2. Sonst stünde der interne
+Windows-Name (etwa „relay.home.local“) als „Received: from …“ in jeder zugestellten Mail, obwohl
+das Zertifikat und die eigene Received-Zeile den eingestellten Namen tragen.
 
 Geprüft an einem echten SMTP-Server, der das EHLO mitschreibt, über JEDEN Weg nach außen
 (Zustellung und Verbindungstest, smarthost und submit). Zusätzlich die Struktur: Nur

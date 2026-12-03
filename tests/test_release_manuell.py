@@ -1,8 +1,7 @@
 """Release von Hand für einen vorhandenen Tag (workflow_dispatch).
 
-Anlass 02.12.2026: GitHub Actions hatte eine Störung, der Tag v0.2.69-beta war gepusht, aber kein
-Release-Lauf startete. Den Tag zu löschen und neu zu pushen wäre destruktiv (Kunden könnten ihn
-schon geholt haben). Stattdessen: gh workflow run release.yml -f tag=<Tag>. Rot, wenn
+Startet nach dem Push eines Tags kein Release-Lauf (etwa bei einer Störung von GitHub Actions),
+wäre es destruktiv, den Tag zu löschen und neu zu pushen (Kunden könnten ihn schon geholt haben). Stattdessen: gh workflow run release.yml -f tag=<Tag>. Rot, wenn
   * der Handstart oder seine Eingabe `tag` fehlt,
   * ein Checkout nicht GENAU den Tag holt (beim Handstart wäre github.ref sonst main),
   * irgendwo noch GITHUB_REF_NAME steht (beim Handstart „main“, nicht der Tag).

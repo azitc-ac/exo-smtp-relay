@@ -1,6 +1,6 @@
 """requirements.txt (Absicht) und requirements.lock (Ergebnis) nennen dieselben Fassungen.
 
-Seit 0.2.47 trägt die Lock-Datei zu jeder Anforderung die SHA-256 ihrer Wheels, und JEDE
+Die Lock-Datei trägt zu jeder Anforderung die SHA-256 ihrer Wheels, und JEDE
 Stelle, die aus ihr installiert, tut das mit `--require-hashes` (Lieferkette: beim Kunden
 wird nichts installiert, dessen Prüfsumme nicht hier steht).
 """
@@ -55,7 +55,7 @@ def test_jede_anforderung_traegt_pruefsummen():
 
 def test_extras_der_abhaengigkeiten_stehen_in_der_lock():
     """msal fordert PyJWT[crypto]. Ohne das Extra in der Lock-Datei bricht pip im
-    Hash-Modus ab (auf dem Raspberry Pi gemessen am 24.11.2026)."""
+    Hash-Modus ab (gemessen auf ARM)."""
     text = (APP / "requirements.lock").read_text(encoding="utf-8")
     assert re.search(r"^PyJWT\[crypto\]==", text, re.M)
 

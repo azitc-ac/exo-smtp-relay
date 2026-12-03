@@ -1,4 +1,4 @@
-"""Kunden-Klicktest M21 (03.12.2026): „220 relay … Python SMTP 1.4.6“ verriet Software und Fassung."""
+"""Die SMTP-Begrüßung verrät weder Software noch Fassung (nicht „220 relay … Python SMTP 1.4.6“)."""
 import smtplib
 import socket
 

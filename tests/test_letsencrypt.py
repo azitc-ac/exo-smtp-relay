@@ -303,7 +303,7 @@ def test_hoechstens_ein_versuch_je_tag(umgebung, monkeypatch):
     pem, key = _blatt(_ca(), "relay.firma.de", 5)
     tls_cert._schreiben(pem, key)
     rufe = []
-    # certbot verwaltet das Zertifikat — sonst erneuert ohnehin niemand (erneuerung.zustand, Lauf 3 M5)
+    # certbot verwaltet das Zertifikat — sonst erneuert ohnehin niemand (erneuerung.zustand)
     monkeypatch.setattr(le_certbot, "verwaltet", lambda: True)
     monkeypatch.setattr(le_certbot, "erneuern", lambda: rufe.append(1) or ("error", "x"))
     monkeypatch.setattr(scheduler, "_le_versuch_tag", "")
@@ -439,12 +439,12 @@ def test_jede_le_einstellung_hat_einen_oberflaechenpunkt():
     import settings_store
     vorlagen = WURZEL / "app" / "webui" / "templates"
     html = (vorlagen / "einstellungen.html").read_text("utf-8")
-    # Seit 0.2.60-beta steht der Block in _letsencrypt.html (auch im Einrichtungsassistenten).
+    # Der Block steht in _letsencrypt.html (auch im Einrichtungsassistenten).
     assert '{% include "_letsencrypt.html" %}' in html
     html += (vorlagen / "_letsencrypt.html").read_text("utf-8")
     schluessel = [k for k in settings_store.DEFAULTS
                   if k.startswith(("LE_", "ACME_")) and k != "LE_LAUF"]
-    assert len(schluessel) == 6                  # seit 0.2.57-beta mit LE_METHODE
+    assert len(schluessel) == 6                  # samt LE_METHODE
     for k in schluessel:
         assert f'id="{k}"' in html, k
         assert f"'{k}'" in html, f"{k} wird nicht gespeichert"

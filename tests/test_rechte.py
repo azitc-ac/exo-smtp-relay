@@ -1,15 +1,15 @@
 """Rechte und Schlüssel der App: herabstufen, nur die eigene App, Selbsterneuerung.
 
-ANLASS (07.10.2026): Die App hatte dauerhaft Exchange-Administrator und einen
-Zehn-Jahres-Schlüssel. Jetzt: Admin nur für den Connector, danach Lesen; der
+Die App soll nicht dauerhaft Exchange-Administrator sein und keinen
+Zehn-Jahres-Schlüssel tragen: Admin nur für den Connector, danach Lesen; der
 Schlüssel gilt ein Jahr und erneuert sich selbst.
 
 Was hier geprüft wird, sind die Stellen, an denen ein Fehler STILL bliebe:
 die Reihenfolge (nie die Admin-Rolle entfernen, bevor das Lesen gesichert ist;
 nie lokal tauschen, bevor Entra den neuen Schlüssel kennt), die Grenze „nur
 die eigene App" (die mitbenutzte App des Gateways nie herabstufen) und der
-Nachweis-Token, dessen Form Microsoft vorgibt. Gegen Exchange und Graph selbst
-wurde am 07.10.2026 live geprüft — hier stehen Attrappen dafür.
+Nachweis-Token, dessen Form Microsoft vorgibt. Exchange und Graph selbst
+werden hier durch Attrappen ersetzt.
 """
 from __future__ import annotations
 
@@ -151,7 +151,7 @@ def _graph(monkeypatch, add_fehler=False):
     def post(token, pfad, body):
         aufrufe.append((pfad.rsplit("/", 1)[-1], body))
         if pfad.endswith("addKey"):
-            # Wie Graph live (07.10.2026): eine mitgeschickte keyId ist ein Fehler,
+            # Wie Graph live antwortet: eine mitgeschickte keyId ist ein Fehler,
             # die Kennung vergibt der Server. Die frühere Attrappe gab die gesendete
             # einfach zurück — und verdeckte genau diesen Fehler.
             if add_fehler:
@@ -178,7 +178,7 @@ def test_erneuern_reihenfolge_und_nachweise(werte, monkeypatch):
     r = auth_cert.erneuern()
     assert r["aktion"] == "erneuert" and r["ok"], r
     # removeKey NICHT im selben Lauf: Entra kennt den neuen Schlüssel Sekunden
-    # nach addKey noch nicht (live 07.10.2026: 401, 20 Minuten später 204).
+    # nach addKey noch nicht (live gemessen: 401, 20 Minuten später 204).
     assert [a[0] for a in aufrufe] == ["addKey"]
     jwt.decode(aufrufe[0][1]["proof"], alt_cert.public_key(), algorithms=["RS256"],
                audience="00000002-0000-0000-c000-000000000000")
@@ -262,7 +262,7 @@ def test_abgelaufen_meldet_statt_zu_versuchen(werte, monkeypatch):
 
 
 # ── Nachmessen: Exchange übernimmt das Herabstufen verzögert ─────────────────
-# Live 07.10.2026: 3 h 20 min nach dem Herabstufen schrieb die App noch. Ohne
+# Live gemessen: 3 h 20 min nach dem Herabstufen schrieb die App noch. Ohne
 # Nachmessung stünde in der Oberfläche „herabgestuft", während ein kopierter
 # Schlüssel weiter Administrator ist.
 

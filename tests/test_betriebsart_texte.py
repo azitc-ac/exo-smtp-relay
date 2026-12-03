@@ -1,7 +1,7 @@
-"""Texte, die je Betriebsart anders sein müssen (HV1-Test 0.2.65-beta, GELB 1 und 2).
+"""Texte, die je Betriebsart anders sein müssen.
 
-Unter systemd stand „Wechsel: windows\\install.ps1 aus dem jeweils anderen Paket“ (für Linux gibt es
-kein Offline-Paket), und die Neustart-Hinweise der Backup-Seite nannten nur Windows und Docker.
+Sonst stünde unter systemd „Wechsel: windows\\install.ps1 aus dem jeweils anderen Paket“ (für Linux gibt es
+kein Offline-Paket), und die Neustart-Hinweise der Backup-Seite würden nur Windows und Docker nennen.
 Geprüft wird an den ECHTEN Seiten je Betriebsart; die Neustart-Befehle kommen aus EINER Quelle
 (aktualisierung.NEUSTART_BEFEHL) — kein Template schreibt sie selbst hin.
 """

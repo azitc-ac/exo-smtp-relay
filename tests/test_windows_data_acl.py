@@ -1,16 +1,15 @@
-"""Labtest 0.2.44 (Windows Server 2025): Rechte auf data\\ ERZWINGEN.
+"""Rechte auf data\\ ERZWINGEN, nicht nur ergänzen.
 
-install.ps1 schaltete auf data\\ nur die Vererbung ab und FÜGTE SYSTEM und Administratoren
-hinzu. Ein expliziter fremder Eintrag („BUILTIN\\Backup Operators: Read“) blieb stehen, die
-Meldung „nur fuer SYSTEM und Administratoren lesbar“ stimmte nicht. Jetzt (Set-RelayDataAcl):
+Schaltete install.ps1 auf data\\ nur die Vererbung ab und FÜGTE SYSTEM und Administratoren
+hinzu, bliebe ein expliziter fremder Eintrag („BUILTIN\\Backup Operators: Read“) stehen, und die
+Meldung „nur fuer SYSTEM und Administratoren lesbar“ stimmte nicht. Deshalb (Set-RelayDataAcl):
 genau SYSTEM und Administratoren, jeder andere explizite Eintrag wird entfernt und gemeldet,
 Unterobjekte erben wieder (eigene Einträge weg, Vererbung an) — ebenfalls gemeldet.
 
-Labtest 0.2.45: `& icacls.exe … /reset /C /Q 2>&1` unter ErrorActionPreference=Stop — in PS 5.1
-wird die stderr-Zeile („Access is denied“) zum beendenden Fehler, install.ps1 brach nach dem
-Dienststopp ab. Und `/C` liefert Exit 0 trotz „Failed processing“, die WARNUNG kam nie. Der
-frühere Nachbau ersetzte Reset-RelayAclErbe ganz und sah das nicht. Jetzt läuft die ECHTE
-Funktion gegen ein nachgebautes icacls.exe (Exit-Codes wie gemessen), und der echte NTFS-Lauf
+`& icacls.exe … /reset /C /Q 2>&1` unter ErrorActionPreference=Stop: In PS 5.1 wird die
+stderr-Zeile („Access is denied“) zum beendenden Fehler, install.ps1 bräche nach dem Dienststopp
+ab. Und `/C` liefert Exit 0 trotz „Failed processing“, die WARNUNG käme nie. Ein Nachbau, der
+Reset-RelayAclErbe ganz ersetzt, sähe das nicht. Deshalb läuft die ECHTE Funktion gegen ein nachgebautes icacls.exe (Exit-Codes wie gemessen), und der echte NTFS-Lauf
 nimmt eine wirklich unzugängliche Datei (Eigentümer SYSTEM, nur SYSTEM:F).
 
 Drei Ebenen: Nachbau von Get-Acl/Set-Acl/icacls (läuft mit pwsh auch unter Linux), ein echter
@@ -83,7 +82,7 @@ function Get-ChildItem { [CmdletBinding()] param([string]$LiteralPath, [switch]$
 '''
 
 # Nachbau der Hilfen, die SIDs brauchen (gibt es unter Linux nicht). Reset-RelayAclErbe bleibt
-# ECHT; nachgebaut ist nur icacls.exe — mit den im Labtest gemessenen Exit-Codes: gesperrtes
+# ECHT; nachgebaut ist nur icacls.exe — mit den unter Windows gemessenen Exit-Codes: gesperrtes
 # Objekt → stderr „Access is denied“, Exit 5; mit /C trotzdem Exit 0.
 _MOCK_HILFEN = r'''
 $global:Namen = @{ "S-1-5-18" = "NT AUTHORITY\SYSTEM"; "S-1-5-32-544" = "BUILTIN\Administratoren";
@@ -114,7 +113,7 @@ _GEERBT = 'Ace "S-1-5-32-545" "ReadAndExecute" "Allow" "ContainerInherit, Object
 _SOLL = '(Ace "S-1-5-18" "FullControl"), (Ace "S-1-5-32-544" "FullControl")'
 
 _BESTAND = {
-    # Labtest: Backup Operators Read explizit auf data\, Vererbung noch an; dazu Unterobjekte mit
+    # Typischer Bestand: Backup Operators Read explizit auf data\, Vererbung noch an; dazu Unterobjekte mit
     # eigenem Eintrag bzw. abgeschalteter Vererbung und eins, das schon korrekt nur erbt.
     "fremd": (f'Objekt "C:\\d" $false @((Ace "S-1-5-18" "FullControl"), (Ace "S-1-5-32-544" "FullControl"), '
               f'(Ace "S-1-5-32-551" "Read"), ({_GEERBT}))\n'
@@ -141,7 +140,7 @@ foreach ($k in @($global:Acls.Keys | Sort-Object)) {
 ConvertTo-Json -Compress -Depth 5 -InputObject ([ordered]@{ Acls = $zustand; Meldungen = @($global:Meldungen); Zurueck = @($global:Zurueckgesetzt); Icacls = @($global:IcaclsAufrufe) })
 '''
 
-# Die Logik bis 0.2.44 — nur für die eingebaute Gegenprobe (Konten als SID wie im Nachbau).
+# Die frühere Logik — nur für die eingebaute Gegenprobe (Konten als SID wie im Nachbau).
 _ALT = r'''
 function Set-RelayDataAcl([string]$Pfad) {
     $acl = Get-Acl $Pfad
@@ -200,7 +199,7 @@ def _pruefen(tmp_path, funktionen: str) -> list[str]:
         fehler.append("gesperrt_exitcode")
     if any(" /C" in a for a in e.get("Icacls") or []):
         fehler.append("icacls_ohne_C")
-    # Labtest 0.2.46: „entfernt auf …“ / „Vererbung wieder an …“ standen VOR dem gescheiterten Reset.
+    # „entfernt auf …“ / „Vererbung wieder an …“ dürfen nicht VOR einem gescheiterten Reset stehen.
     if any(m.startswith(("OK: entfernt auf alt", "OK: Vererbung wieder an: alt")) for m in e["Meldungen"]):
         fehler.append("meldung_vor_erfolg")
     return fehler
@@ -213,13 +212,13 @@ def test_data_acl_wird_erzwungen_und_gemeldet(tmp_path):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
 def test_data_acl_gegenprobe_alte_logik_faellt_durch(tmp_path):
-    """Trennscharf: die Logik bis 0.2.44 lässt den fremden Eintrag stehen und meldet trotzdem Erfolg."""
+    """Trennscharf: die frühere Logik lässt den fremden Eintrag stehen und meldet trotzdem Erfolg."""
     assert _pruefen(tmp_path, _ALT) == ["fremd_wurzel", "fremd_unterobjekte", "fremd_meldungen",
                                         "nur_abweichende_anfassen", "sauber", "gesperrt_warnt",
                                         "gesperrt_exitcode"]
 
 
-# Reset-RelayAclErbe wie in 0.2.45 (Labtest: Abbruch an „Access is denied“, /C verschluckt den Fehler).
+# Frühere Fassung von Reset-RelayAclErbe (Abbruch an „Access is denied“, /C verschluckt den Fehler).
 _RESET_0245 = r'''
 function Reset-RelayAclErbe([string]$Pfad) {
     $null = & icacls.exe $Pfad /reset /C /Q 2>&1
@@ -267,7 +266,7 @@ def test_data_acl_echt_auf_ntfs(tmp_path):
         r = subprocess.run(["icacls", *map(str, args)], capture_output=True, text=True)
         assert r.returncode == 0, r.stdout + r.stderr
 
-    icacls(data, "/grant", "*S-1-5-32-551:(OI)(CI)(R)")            # Labtest: Backup Operators Read
+    icacls(data, "/grant", "*S-1-5-32-551:(OI)(CI)(R)")            # fremder Eintrag: Backup Operators Read
     icacls(data / "logs", "/inheritance:d")
     icacls(data / "logs", "/grant", "*S-1-5-32-545:(OI)(CI)(M)")
     icacls(data / "settings.json", "/grant", "*S-1-1-0:(R)")
@@ -355,9 +354,9 @@ _C2_KOPF = ("param([string]$Aus)\nSet-StrictMode -Version Latest\n$ErrorActionPr
 
 @pytest.mark.skipif(sys.platform != "win32", reason="echte NTFS-Rechte nur unter Windows")
 def test_reset_echt_icacls_fehler_unter_ps51(tmp_path):
-    """Kern des Labtest-Fehlers ohne Sonderrechte: ECHTES icacls scheitert mit stderr und
-    Exit ≠ 0 (hier: Pfad gibt es nicht). Unter PS 5.1 mit EAP=Stop brach 0.2.45 daran ab;
-    jetzt False, und die Warnung trägt den ECHTEN Exit-Code (nicht -1)."""
+    """Der Fehlerfall ohne Sonderrechte: ECHTES icacls scheitert mit stderr und Exit ≠ 0 (hier:
+    Pfad gibt es nicht). Unter PS 5.1 mit EAP=Stop darf das nicht abbrechen; Ergebnis False,
+    und die Warnung trägt den ECHTEN Exit-Code (nicht -1)."""
     skript = tmp_path / "fehlt.ps1"
     skript.write_text(_C2_KOPF + _alle_funktionen()
                       + f"$d = Reset-RelayAclErbe '{tmp_path / 'gibt-es-nicht' / 'x.json'}'\n"
@@ -384,9 +383,8 @@ def test_reset_echt_gegenprobe_ohne_eap(tmp_path):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="echte NTFS-Rechte nur unter Windows")
 def test_data_acl_echt_unzugaengliche_datei(tmp_path):
-    """Labtest 0.2.45, Fall c2: Datei mit Eigentümer SYSTEM und nur SYSTEM:F. Im Temp-Verzeichnis
-    des CI-Runners darf der Administrator sie trotzdem zurücksetzen (gemessen 25.11.2026; dort
-    gehört ihm der Ordner) — dieser Test prüft dann nur: kein Abbruch, Exit 0; scheitert icacls,
+    """Datei mit Eigentümer SYSTEM und nur SYSTEM:F. Im Temp-Verzeichnis des CI-Runners darf der
+    Administrator sie trotzdem zurücksetzen (dort gehört ihm der Ordner) — dieser Test prüft dann nur: kein Abbruch, Exit 0; scheitert icacls,
     mit echtem Exit-Code und WARNUNG. Den echten Fall in data\\ (Exit 5, „Access is denied“)
     prüft der CI-Job „Installer echt“ (tests/installer_echt.ps1), den Fehlerweg ohne
     Sonderrechte test_reset_echt_icacls_fehler_unter_ps51 samt Gegenprobe ohne EAP."""
@@ -422,15 +420,15 @@ def test_data_acl_echt_unzugaengliche_datei(tmp_path):
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
 def test_data_acl_nie_beendend(tmp_path):
-    """Labtest 0.2.45: Ein Fehler im Rechte-Schritt brach install.ps1 nach dem Dienststopp ab.
-    Jetzt WARNUNG, das Skript läuft weiter (Exit 0 prüft _lauf)."""
+    """Ein Fehler im Rechte-Schritt darf install.ps1 nach dem Dienststopp nicht abbrechen:
+    WARNUNG, das Skript läuft weiter (Exit 0 prüft _lauf)."""
     e = _lauf(tmp_path, _alle_funktionen(), "wurzel_kaputt")
     assert e["Meldungen"] and e["Meldungen"][-1].startswith("WARN: Rechte auf data\\ nicht vollstaendig gesetzt: "), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
 def test_gegenprobe_meldung_vor_dem_reset(tmp_path):
-    """Trennscharf: die Reihenfolge bis 0.2.46 (erst melden, dann zurücksetzen) fällt durch."""
+    """Trennscharf: die umgekehrte Reihenfolge (erst melden, dann zurücksetzen) fällt durch."""
     echt = _alle_funktionen()
     neu = """        if (Reset-RelayAclErbe $o.FullName) {
             foreach ($r in $eigene) { Write-Ok "entfernt auf ${name}: $(Get-RelayKontoName $r.IdentityReference) $($r.AccessControlType) $($r.FileSystemRights)" }

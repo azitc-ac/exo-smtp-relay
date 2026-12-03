@@ -1,4 +1,4 @@
-"""Eintrag unter „Einstellungen → Apps“ (Wunsch Alex, Abnahme 0.2.66-beta).
+"""Eintrag unter „Einstellungen → Apps“, damit Betreiber das Relay dort finden und entfernen können.
 
 install.ps1 legt ihn an, uninstall.ps1 entfernt ihn — derselbe Schlüssel; der Dienst führt die
 Version nach einem Update nach (das läuft nicht über install.ps1). Echt geprüft in
@@ -91,16 +91,16 @@ def test_dienst_fuehrt_beim_start_nach():
 
 
 def test_installer_nennt_deinstaller_mit_vollem_pfad_und_fremdadresse():
-    """Kunden-Klicktest M7 (03.12.2026): „Entfernen: .\\uninstall.ps1“ — im Paketordner gibt es das nicht;
-    nur http://localhost half anderen Rechnern nicht. Ausgabe am Ende des Installers prüfen."""
+    """Die Ausgabe am Ende des Installers muss stimmen: „Entfernen: .\\uninstall.ps1“ führte ins Leere
+    (im Paketordner gibt es das nicht), und nur http://localhost hilft anderen Rechnern nicht."""
     install = _ps("install.ps1")
     ende = "\n".join(z for z in install[install.rindex('Write-Host ""'):].splitlines() if not z.lstrip().startswith("#"))
     assert ".\\uninstall.ps1" not in ende
     assert "Join-Path $InstallDir 'windows\\uninstall.ps1'" in ende
-    # Lauf 2 M6: voller DNS-Name statt NetBIOS (Domäne, sonst PTR der eigenen Adresse, sonst Suffix).
+    # Voller DNS-Name statt NetBIOS (Domäne, sonst PTR der eigenen Adresse, sonst Suffix).
     assert '"//$(Get-RechnerName)"' in ende and '"//$env:COMPUTERNAME"' not in ende
     funktion = install[install.index("function Get-RechnerName"):install.index('"//$(Get-RechnerName)"')]
     for teil in ("IPGlobalProperties", "DomainName", "GetHostEntry($adr)", "GetHostAddresses($ptr)",
                  "ConnectionSpecificSuffix", "return $kurz"):
         assert teil in funktion, teil
-    assert "Get-NetIPConfiguration" not in funktion.split("#")[-1], "8 s auf relay-ps51"
+    assert "Get-NetIPConfiguration" not in funktion.split("#")[-1], "Get-NetIPConfiguration braucht unter PS 5.1 rund 8 s"

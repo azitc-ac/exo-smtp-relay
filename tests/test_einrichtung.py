@@ -156,7 +156,7 @@ def test_rueckadresse_erst_nach_bekanntgabe(einstellungen):
 
 @pytest.mark.parametrize("login_app", ["", "boot-1", "geloescht-im-tenant"])
 def test_einrichtungs_login_immer_ueber_graph_cli_und_loopback(einstellungen, login_app):
-    """Alex 01.12.2026: keine fremde Login-App mehr eintragen — „Jetzt anmelden“ geht immer den
+    """Keine fremde Login-App eintragen — „Jetzt anmelden“ geht immer den
     Localhost-Weg über Microsofts Graph-CLI-App (deren Registrierung kennt nur `http://localhost`,
     ein Pfad gäbe AADSTS50011). Auch mit gesetzter BOOTSTRAP_CLIENT_ID: Wäre die im Tenant
     gelöscht, endete der Login sonst bei Microsoft (AADSTS700016), ohne Feld zum Ändern."""

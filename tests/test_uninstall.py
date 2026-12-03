@@ -1,11 +1,10 @@
-"""Abnahme 0.2.65-beta (Alex): `.\\uninstall.ps1 -RemoveData` aus dem Installationsordner heraus
-(…\\exo-smtp-relay\\windows) scheiterte an „Cannot remove the item … because it is in use“ —
-PowerShell löscht keinen Ordner, in dem die eigene Sitzung steht. Jetzt verlässt das Skript den
-Ordner vorher (Exit-RelayOrdner) und meldet einen Rest verständlich statt mit roter Ausnahme.
+"""`.\\uninstall.ps1 -RemoveData` aus dem Installationsordner heraus (…\\exo-smtp-relay\\windows)
+darf nicht an „Cannot remove the item … because it is in use“ scheitern — PowerShell löscht keinen
+Ordner, in dem die eigene Sitzung steht. Deshalb verlässt das Skript den Ordner vorher (Exit-RelayOrdner) und meldet einen Rest verständlich statt mit roter Ausnahme.
 
 Hier mit den ECHTEN Funktionen aus uninstall.ps1. Unter Windows (CI-Job „Tests unter Windows“)
-scheitert das Löschen ohne den Wechsel genau wie bei Alex; der komplette Lauf mit Dienst steht
-in tests/installer_echt.ps1 (Schritt 16, samt Gegenprobe mit dem alten Skript).
+scheitert das Löschen ohne den Wechsel tatsächlich; der komplette Lauf mit Dienst steht
+in tests/installer_echt.ps1 (Schritt 16, samt Vergleich mit dem alten Skript).
 """
 import json
 import os
@@ -95,7 +94,7 @@ def test_loeschen_nur_nach_dem_wechsel_und_ohne_rote_ausnahme():
     Fehler, und ein Rest endet in einer Meldung mit eigenem Exit-Code statt in einer Ausnahme."""
     code = _code()
     loeschen = [m.start() for m in re.finditer(r"^\s*Remove-Item[^\n]*\$InstallDir", code, re.M)]
-    # Zwei seit 0.2.67: der Versuch und der zweite nach dem Wegschieben geladener Programmdateien.
+    # Zwei: der Versuch und der zweite nach dem Wegschieben geladener Programmdateien.
     assert len(loeschen) == 2, "Remove-Item auf $InstallDir: Versuch und Wiederholung erwartet"
     for pos in loeschen:
         zeile = code[pos:code.index("\n", pos)]
@@ -120,7 +119,7 @@ def test_install_ps1_weist_lauf_aus_der_installation_ab():
 
 
 def test_prozesse_werden_auch_ohne_registrierten_dienst_beendet():
-    """Abnahme 0.2.66-beta: Dienst schon entfernt, ein Python-Prozess hielt servicemanager.pyd →
+    """Ist der Dienst schon entfernt, kann ein Python-Prozess servicemanager.pyd noch halten →
     „Access denied“. Der Prozess-Schritt steht deshalb AUSSERHALB von `if ($dienst)` und VOR dem
     Löschen; Kriterium sind die geladenen Module (venv-python startet den Basis-Interpreter)."""
     from pathlib import Path
@@ -134,8 +133,7 @@ def test_prozesse_werden_auch_ohne_registrierten_dienst_beendet():
 
 
 def test_geladene_programmdatei_wird_weggeschoben_nicht_der_halter_beendet():
-    """Abnahme 0.2.66-beta: servicemanager.pyd blieb geladen (vermutlich Ereignisprotokoll). Ein
-    Systemprozess darf nie beendet werden — nur Python; die Datei wird umbenannt (geht bei einer
+    """servicemanager.pyd kann geladen bleiben (vermutlich vom Ereignisprotokoll). Ein Systemprozess darf nie beendet werden — nur Python; die Datei wird umbenannt (geht bei einer
     geladenen DLL) und beim Neustart gelöscht."""
     from pathlib import Path
     ps = (Path(__file__).resolve().parent.parent / "windows" / "uninstall.ps1").read_text(encoding="utf-8-sig")

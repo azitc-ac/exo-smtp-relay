@@ -1,8 +1,8 @@
-"""Postfachliste: „abgelaufen“ ist -inf, nicht 0.0 (v0.2.32, wie Gateway v1.12.68).
+"""Postfachliste: „abgelaufen“ ist -inf, nicht 0.0 (wie im Gateway).
 
 time.monotonic() zählt ab Systemstart. In der ersten Stunde nach einem
-Neustart (Pi, CI-Runner) galt 0.0 als frisch: invalidate() wirkte nicht, und
-ein von der Platte geladener Stand wurde nicht sofort nachgeladen.
+Neustart (kleine Rechner, CI-Runner) gälte 0.0 als frisch: invalidate() wirkte
+nicht, und ein von der Platte geladener Stand würde nicht sofort nachgeladen.
 """
 import json
 import sys

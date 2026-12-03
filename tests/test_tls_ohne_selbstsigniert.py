@@ -1,8 +1,8 @@
-"""Kein selbstsigniertes Zertifikat mehr (Entscheidung Alex 01.12.2026, Muster des Gateways).
+"""Kein selbstsigniertes Zertifikat (Muster des Gateways).
 
-Abnahme 0.2.66-beta: Die Oberfläche lief mit dem selbstsignierten Zertifikat (SAN: Rechnername), das
-Let's-Encrypt-Zertifikat lag seit Stunden bereit und wurde erst beim Update-Neustart still aktiv.
-Die offene Aktualisierungsseite bekam danach drei Minuten „Failed to fetch“. Jetzt:
+Mit einem selbstsignierten Zertifikat (SAN: Rechnername) liefe die Oberfläche weiter, während das
+Let's-Encrypt-Zertifikat schon bereitliegt und erst beim nächsten Neustart still aktiv wird; eine
+offene Aktualisierungsseite bekäme dann nur „Failed to fetch“. Deshalb gilt:
   * ohne Zertifikat HTTP und kein STARTTLS, mit Zertifikat einer CA HTTPS;
   * ein neues Zertifikat → Band „Neustart nötig“, Neustart per Knopf, der Browser wechselt geprüft;
   * eine Erneuerung mit denselben Namen lädt die Oberfläche ohne Neustart nach;
@@ -135,9 +135,8 @@ def test_neustart_endpunkt(client, monkeypatch):
 
 
 def test_wechsel_wie_gateway_ohne_abfrage_des_ziels_und_ohne_zaehler():
-    """Abnahme Alex 02.12.2026: Die Abfrage https://<Name>/health aus der HTTP-Seite scheiterte im
-    Browser („Failed to fetch“), obwohl der Dienst lief; dazu zählte die Seite „seit N s“. Wie im
-    Gateway: auf den eigenen alten Dienst warten, dann die neue Adresse öffnen."""
+    """Eine Abfrage https://<Name>/health aus der HTTP-Seite scheitert im Browser („Failed to fetch“),
+    obwohl der Dienst läuft; ein Zähler „seit N s“ hilft dem Betreiber nicht. Wie im Gateway: auf den eigenen alten Dienst warten, dann die neue Adresse öffnen."""
     base = (WURZEL / "app" / "webui" / "templates" / "base.html").read_text(encoding="utf-8")
     teil = base.split("function tlsWechseln", 1)[1].split("</script>", 1)[0]
     assert "fetch(ziel" not in teil and "no-cors" not in teil, "das Ziel wird nicht abgefragt"
@@ -226,11 +225,11 @@ def test_schritt2_erst_mit_dns_erledigt(client, dns):
 
 
 def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
-    """Abnahme Alex 02.12.2026 (0.2.68-beta): Name eingetragen, gespeichert — DNS fehlte noch.
-    Danach den DNS-Eintrag angelegt: Es gab KEINEN Knopf „DNS erneut prüfen“ (er entstand nur,
-    wenn beim Laden schon ein Name gespeichert war), und „Speichern“ war bei gleichem Namen
-    gesperrt. Nur der Umweg über einen anderen Namen half. Jetzt: Der Knopf erscheint nach dem
-    Speichern, und sein Klick findet den neuen Eintrag."""
+    """Name eingetragen und gespeichert, als der DNS-Eintrag noch fehlte; danach den Eintrag angelegt:
+    Der Knopf „DNS erneut prüfen“ muss auch dann da sein (nicht nur, wenn beim Laden schon ein Name
+    gespeichert war) — „Speichern“ ist bei gleichem Namen gesperrt, ohne Knopf bliebe nur der Umweg
+    über einen anderen Namen. Der Knopf erscheint nach dem Speichern, und sein Klick findet den
+    neuen Eintrag."""
     import time
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
@@ -330,7 +329,7 @@ _RUECK = "http://localhost/?code=1.AXoA-abc&state=xyz&session_state=s"
 
 
 def test_browser_einfuegen_geht_von_selbst_weiter():
-    """Abnahme Alex 02.12.2026: Nach der Anmeldung Anleitung direkt am Feld, Feld im Fokus, und beim
+    """Nach der Anmeldung Anleitung direkt am Feld, Feld im Fokus, und beim
     Einfügen der Rückadresse geht es ohne Klick auf „Einrichtung fortsetzen“ weiter."""
     def ablauf(seite):
         # Ein „Anmeldefenster“ wie nach „Jetzt anmelden“ — nach dem Einfügen muss die Seite es schließen.
@@ -350,8 +349,8 @@ def test_browser_einfuegen_geht_von_selbst_weiter():
 
 
 def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
-    """Prüfer-Fund 4 (02.12.2026): Beim Einfügen nach „Anmelden und herabstufen“ stand „Richte ein …“
-    und immer grün „Eingerichtet“ — auch wenn das Herabstufen scheiterte."""
+    """Beim Einfügen nach „Anmelden und herabstufen“ zeigt die Seite das Ergebnis des Herabstufens —
+    nicht „Richte ein …“ und immer grün „Eingerichtet“, auch wenn das Herabstufen scheiterte."""
     def ablauf(seite):
         seite.evaluate("pasteZeigen('paste-rechte', true)")
         seite.fill("#paste-rechte-url", _RUECK)
@@ -371,7 +370,7 @@ def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
 
 
 def test_dns_vorschlag_nur_die_ausgangsadresse(dns, monkeypatch):
-    """HV1 02.12.2026: „Lege … relay.firma.de → 172.17.0.1, 192.168.1.212 an“ — docker0 gehört nicht in den
+    """Nicht „Lege … relay.firma.de → 172.17.0.1, 192.168.1.10 an“ — docker0 gehört nicht in den
     Vorschlag. Geprüft wird weiter gegen alle eigenen Adressen."""
     import dns_pruefung
     monkeypatch.setattr(dns_pruefung, "eigene_adressen", lambda: {"172.17.0.1", "192.168.1.212"})

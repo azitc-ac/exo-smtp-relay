@@ -1,9 +1,9 @@
 """Dashboard und Geräteseite passen bei 1280 px, ohne umzubrechen oder abzuschneiden.
 
-ANLASS (2026-10-13): Bei 1280 px brach die Kachel „davon mit TLS" den Wert
-„25 (78 %)" dreizeilig um (36px-Schrift in einer Sechstel-Kachel von 960px),
-und die Gerätetabellen (min-width 820–980px) liefen in `main` mit 960px
-Höchstbreite über — die letzte Spalte stand abgeschnitten im Rollbereich.
+Warum: Bei 1280 px darf die Kachel „davon mit TLS" den Wert „25 (78 %)" nicht
+dreizeilig umbrechen (36px-Schrift in einer Sechstel-Kachel von 960px), und die
+Gerätetabellen (min-width 820–980px) dürfen in `main` mit 960px Höchstbreite
+nicht überlaufen — sonst steht die letzte Spalte abgeschnitten im Rollbereich.
 
 Zwei Prüfungen:
 - statisch (läuft immer): breite Seiten setzen `main_klasse` = weit, der
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 VORLAGEN = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
-BREITE_SEITEN = ("dashboard.html", "relay.html", "log.html")   # log: Alex 03.12.2026, wie im Gateway
+BREITE_SEITEN = ("dashboard.html", "relay.html", "log.html")   # log wie im Gateway
 
 
 @pytest.mark.parametrize("name", BREITE_SEITEN)
@@ -105,8 +105,8 @@ def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, them
 
     def weiter(route):
         if "/log/stream" in route.request.url:
-            # Live-Protokoll (EventSource) endet nie — über den TestClient hinge der Test ewig
-            # (03.12.2026: VM-Lauf stand 45 min). Die Seite sieht einen Verbindungsfehler wie offline.
+            # Live-Protokoll (EventSource) endet nie — über den TestClient hinge der Test ewig.
+            # Die Seite sieht einen Verbindungsfehler wie offline.
             route.abort()
             return
         r = c.get(route.request.url.replace("https://testserver", ""))
@@ -158,7 +158,7 @@ def test_schmal_kein_seitenueberlauf_und_kein_umbruch_in_der_zahl(anlage, pfad):
     assert m["seite"][0] <= m["seite"][1], f"Seite läuft waagerecht über: {m['seite']}"
 
 
-# 0.2.59-beta: Warnkasten „komplette Adresse aus der Adressleiste“ — 393 px, hell und dunkel.
+# Warnkasten „komplette Adresse aus der Adressleiste“ — 393 px, hell und dunkel.
 _HINWEIS_MESSUNG = """() => {
   const k = document.querySelector('#login-block .adressleiste-hinweis');
   if (!k) return null;
@@ -204,11 +204,10 @@ _KNOPFZEILEN = """() => [...document.querySelectorAll('.actions')].filter(z => z
 
 @pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
 def test_ergebnistext_steht_mittig_neben_den_knoepfen(pfad):
-    """Abnahme Alex 02.12.2026 (0.2.69-beta): Neben „Verbindung testen“ (Einstellungen → TLS, DNS-01)
-    stand „Verbunden — 4 Zone(n) …“ oben statt mittig, ebenso „Fenster zeigt eine Fehlerseite?
-    Adresse hier einfügen“ neben „Jetzt anmelden →“ (Einrichtung, Schritt 3). Alex: „vertikal
-    zentriert, in all diesen Fällen“. Jede sichtbare Knopfzeile: Mitte von Text bzw. Link = Mitte
-    des Knopfs (±2 px)."""
+    """Ergebnistexte neben Knöpfen stehen vertikal mittig, nicht oben — etwa „Verbunden — 4 Zone(n) …“
+    neben „Verbindung testen“ (Einstellungen → TLS, DNS-01) und „Fenster zeigt eine Fehlerseite?
+    Adresse hier einfügen“ neben „Jetzt anmelden →“ (Einrichtung, Schritt 3). Jede sichtbare
+    Knopfzeile: Mitte von Text bzw. Link = Mitte des Knopfs (±2 px)."""
     import settings_store
     settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     abweichungen = _messen(pfad, 1280, "document.readyState === 'complete'", _KNOPFZEILEN)
@@ -239,10 +238,10 @@ _NACH_SPEICHERN = """async () => {
 
 @pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
 def test_nach_dem_speichern_springt_nichts_in_der_knopfzeile(pfad):
-    """Abnahme Alex 02.12.2026 (0.2.69-beta): Beim Klick auf „Zertifikat über DNS-01 ausstellen“ war das
-    Ergebnis von „Verbindung testen“ kurz weg und kam wieder — „als ob neu getestet würde“. Ausstellen
-    speichert zuerst; der Hinweis „✓ gespeichert“ der Speicher-Wache stand direkt hinter „Speichern“
-    und schob alles Folgende um 77 px. Jede Knopfzeile mit Wache: nach dem Speichern bewegt sich nichts."""
+    """Beim Klick auf „Zertifikat über DNS-01 ausstellen“ darf das Ergebnis von „Verbindung testen“
+    nicht kurz verschwinden und wiederkommen — das sähe aus, als würde neu getestet. Ausstellen
+    speichert zuerst; stünde der Hinweis „✓ gespeichert“ der Speicher-Wache direkt hinter „Speichern“,
+    schöbe er alles Folgende zur Seite. Jede Knopfzeile mit Wache: nach dem Speichern bewegt sich nichts."""
     import settings_store
     settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "PUBLIC_HOSTNAME": "relay.firma.de"})
     gesprungen = _messen(pfad, 1280, "document.readyState === 'complete'", _NACH_SPEICHERN)
@@ -280,10 +279,10 @@ _ANKER_LAGE = """z => new Promise(fertig => setTimeout(() => {
 
 @pytest.mark.parametrize("breite", [1280, 393])
 def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
-    """Kunden-Klicktest M8 (03.12.2026): Nach der Anmeldung (/einrichtung#step-1) und bei
-    /einstellungen#tls lag die Überschrift unter der festen Kopfleiste. Lösung und Prüfung wie im
-    Gateway (test_ui_browser.py test_ankersprung_zeigt_die_karte_ab_ihrem_kopf). Geschwister-Suchlauf als
-    Test: JEDES verlinkte Ankerziel der Oberfläche wird angesprungen."""
+    """Nach einem Ankersprung (etwa /einrichtung#step-1 nach der Anmeldung oder /einstellungen#tls)
+    darf die Überschrift nicht unter der festen Kopfleiste liegen. Lösung und Prüfung wie im
+    Gateway (test_ui_browser.py test_ankersprung_zeigt_die_karte_ab_ihrem_kopf). Über die ganze
+    Oberfläche: JEDES verlinkte Ankerziel der Oberfläche wird angesprungen."""
     import settings_store
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     ziele = _ankerziele()
@@ -297,7 +296,7 @@ def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
         gemessen.append((seite, anker))
         passt = lage["ziel"] - lage["karte"] + 80 <= lage["hoehe"] - lage["nav"]
         oben = lage["karte"] if passt else lage["ziel"]
-        if lage["ziel"] < lage["nav"]:                      # verdeckt — der Befund M8
+        if lage["ziel"] < lage["nav"]:                      # verdeckt von der Kopfleiste
             falsch.append((seite, anker, lage))
         elif lage["ende"] and lage["y"] > 0:                # Seite zu Ende: tiefer liegen ist erlaubt
             continue
@@ -308,7 +307,7 @@ def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
 
 
 def test_schritt5_beschriftungen_buendig(anlage):
-    """Kunden-Klicktest M14: „Minuten“ stand höher als „Bereich“ (<br> + margin). Je Feldzeile liegen
+    """„Minuten“ darf nicht höher stehen als „Bereich“ (<br> + margin). Je Feldzeile liegen
     alle Beschriftungen auf einer Höhe."""
     m = _messen("/einrichtung", 1280, "document.readyState === 'complete'", """() =>
       [...document.querySelectorAll('#step-5 .feldzeile')].map(z =>
@@ -340,26 +339,25 @@ _PFX_ABLAUF = """async () => {
 
 
 def test_pfx_import_erst_auf_knopf_statuszeile_und_ca_hinweis(anlage):
-    """Kunden-Klicktest M22/M18/M19 (03.12.2026): Import startete bei der Dateiauswahl, die Statuszeile
-    blieb auf „Kein Zertifikat“, und niemand sagte, dass die interne CA verteilt werden muss."""
+    """Der Import startet erst auf Knopfdruck (nicht bei der Dateiauswahl), die Statuszeile folgt dem
+    Import (nicht „Kein Zertifikat“), und das Ergebnis sagt, dass die interne CA verteilt werden muss."""
     m = _messen("/einstellungen", 1280, "document.readyState === 'complete'", _PFX_ABLAUF)
     assert m["vorher"] is True, m                                   # Knopf gesperrt ohne Datei
     assert m["nachWahl"] == {"gesendet": 0, "disabled": False}, m   # Wahl lädt NICHT hoch
     assert m["gesendet"] == 1, m                                    # erst der Knopf
     assert "relay.firma.de" in m["status"] and "Kein Zertifikat" not in m["status"], m
     assert "Firmen-CA" in m["ergebnis"] and "Verteile diese CA" in m["ergebnis"], m
-    # Lauf 2 M18: Darf man die Browserwarnung übergehen? Ja, nach Vergleich — mit Fingerabdruck.
+    # Darf man die Browserwarnung übergehen? Ja, nach Vergleich — mit Fingerabdruck.
     assert "Bis die CA verteilt ist" in m["ergebnis"] and "AB:CD:EF" in m["ergebnis"], m
     assert "für die Einrichtung fortfahren" in m["ergebnis"], m
 
 
-# Kunden-Klicktest Lauf 2 M14/M12 (03.12.2026): Nach „Testmail senden“, „Gerät eintragen“, dem
-# Entra-Login (Rückadresse eingefügt) usw. lud /einrichtung#step-1 neu und zeigte Schritt 1. Ursache
-# (belegt mit diesem Test): Jede Aktion endet in location.reload(); die Adresse trägt noch den Anker
-# vom Einstieg (#step-1 aus „Jetzt ändern“/Anmeldung), und ankersprungEinrichten (common.js) springt
-# beim Laden zum Anker — die Rücksprung-Position des Browsers wird überschrieben. Lösung im
-# gemeinsamen common.js (Gateway 25db344): beim Neuladen/Zurück kein Ankersprung, der Browser stellt
-# die Stelle wieder her. Die Relay-Zwischenlösung neuLaden() ist zurückgebaut (EIN Mechanismus).
+# Nach „Testmail senden“, „Gerät eintragen“, dem Entra-Login (Rückadresse eingefügt) usw. darf
+# /einrichtung nicht wieder bei Schritt 1 stehen. Jede Aktion endet in location.reload(); die Adresse
+# trägt noch den Anker vom Einstieg (#step-1 aus „Jetzt ändern“/Anmeldung), und ankersprungEinrichten
+# (common.js) springt beim Laden zum Anker — das überschriebe die Rücksprung-Position des Browsers.
+# Deshalb im gemeinsamen common.js: beim Neuladen/Zurück kein Ankersprung, der Browser stellt die
+# Stelle wieder her (EIN Mechanismus, keine eigene Zwischenlösung im Relay).
 _AKTIONEN = {
     "testmail": ("step-6", """() => { document.getElementById('testmail-btn').click(); }""",
                  {"ok": True, "zeit": "2026-12-03T10:00:00+00:00"}),
@@ -414,13 +412,13 @@ def test_nach_einer_aktion_bleibt_die_ansicht_beim_schritt(anlage, aktion):
     finally:
         app.dependency_overrides.clear()
     # Die Karte, in der gearbeitet wurde, steht im Bild: Kopf in der oberen Hälfte, oder — am Seitenende,
-    # wenn der Browser die Stelle wiederherstellt (common.js ab Gateway 25db344) — ganz sichtbar.
+    # wenn der Browser die Stelle wiederherstellt (common.js) — ganz sichtbar.
     assert m["unten"] > m["nav"] and (m["oben"] < m["hoehe"] / 2 or m["unten"] <= m["hoehe"]), (aktion, m)
 
 
 def test_dashboard_kennzeichnet_testmails_als_nicht_gezaehlt(anlage):
-    """Klicktest Lauf 2 M17 (03.12.2026): Kachel „Zugestellt 0“, darunter in der Tabelle die zugestellte
-    Testmail. Testmails zählen bewusst nicht — das steht jetzt an der Kachelreihe und an der Zeile."""
+    """Kachel „Zugestellt 0“ und darunter in der Tabelle eine zugestellte Testmail verwirren ohne
+    Erklärung. Testmails zählen bewusst nicht — das steht an der Kachelreihe und an der Zeile."""
     import mail_audit
     mail_audit.log_event(sender="scanner@firma.de", recipients=["chefin@firma.de"],
                          subject="Testmail vom EXO SMTP Relay", message_id="<t@x>", action="relay",
@@ -445,8 +443,8 @@ _KONSOLE = """() => { const p = document.getElementById('conn-output'); if (!p) 
 
 @pytest.mark.parametrize("thema", ["light", "dark"])
 def test_connector_protokoll_ist_lesbar(anlage, thema):
-    """Klicktest Lauf 2 M13 (03.12.2026): „[RELAY-SETUP] … [OK] Fertig.“ stand in sehr hellem Grau auf Weiß —
-    .log-pre ist für die dunkle Konsolenfläche (.log-wrap) gebaut, die hier fehlte. Gemessen auf
+    """„[RELAY-SETUP] … [OK] Fertig.“ darf nicht in sehr hellem Grau auf Weiß stehen — .log-pre ist für
+    die dunkle Konsolenfläche (.log-wrap) gebaut, die deshalb dazugehört. Gemessen auf
     /einstellungen; dass JEDES Protokollfeld (auch Einrichtung Schritt 4) dieselbe Klasse trägt, prüft
     test_jedes_connector_protokoll_auf_der_konsolenflaeche (kein Skip: die CI-Wache wertet Skips als Fehler)."""
     pfad = "/einstellungen"
@@ -466,7 +464,8 @@ def test_jedes_connector_protokoll_auf_der_konsolenflaeche():
 
 @pytest.mark.parametrize("breite, hoehe", [(1366, 768), (393, 851)])
 def test_anmeldefelder_so_breit_wie_der_knopf(breite, hoehe):
-    """Alex 03.12.2026: „Benutzername“ und „Passwort“ waren fest 200px, der Knopf „Anmelden“ 100 % breit."""
+    """„Benutzername“ und „Passwort“ sind so breit wie der Knopf „Anmelden“ (nicht fest 200px neben
+    einem 100 % breiten Knopf)."""
     m = _messen("/auth/login", breite, "document.readyState === 'complete'", """() => {
       const w = id => document.getElementById(id).getBoundingClientRect();
       const k = document.querySelector('button[onclick="localLogin()"]').getBoundingClientRect();
@@ -488,9 +487,9 @@ def seiten_lesen_dieselben_werte(anlage, einstellungen, monkeypatch):
 
 @pytest.mark.parametrize("pfad", ["/einrichtung", "/einstellungen", "/aktualisierung"])
 def test_speicherhinweis_nennt_jeden_abschnitt_eindeutig(seiten_lesen_dieselben_werte, pfad):
-    """Klicktest Lauf 3 M4 (03.12.2026): Nach Änderungen an Let's Encrypt (Einrichtung Schritt 2)
-    meldete der schwebende Hinweis „Noch nicht gespeichert: Hostname“ — common.js nimmt ohne
-    data-wache-label die Überschrift des Schritts, und die ist für beide Knöpfe „Hostname“.
+    """Nach Änderungen an Let's Encrypt (Einrichtung Schritt 2) darf der schwebende Hinweis nicht
+    „Noch nicht gespeichert: Hostname“ melden — common.js nimmt ohne data-wache-label die Überschrift
+    des Schritts, und die ist für beide Knöpfe „Hostname“.
     Gemessen wird mit DERSELBEN Funktion wie die Leiste (_wacheLabel aus common.js)."""
     m = _messen(pfad, 1280, "document.readyState === 'complete' && typeof _wacheLabel === 'function'",
                 "() => [...document.querySelectorAll('[data-wache]')].map(b => [b.id, _wacheLabel(b)])")
@@ -501,8 +500,8 @@ def test_speicherhinweis_nennt_jeden_abschnitt_eindeutig(seiten_lesen_dieselben_
 
 
 def test_haken_automatisch_erneuern_kommt_mit_dem_dns_provider(seiten_lesen_dieselben_werte):
-    """Klicktest Lauf 3 M5: DNS-01 ohne Provider sperrt und leert den Haken. Mit IONOS wurde er
-    bedienbar, blieb aber leer — „Speichern“ schrieb dann „aus“. Jetzt zeigt er wieder den
+    """DNS-01 ohne Provider sperrt und leert den Haken. Mit einem Provider (z. B. IONOS) wird er
+    bedienbar und darf nicht leer bleiben — „Speichern“ schriebe sonst „aus“. Er zeigt wieder den
     gespeicherten Wert (ab Werk an), und gesperrt wird er nicht mitgespeichert."""
     seiten_lesen_dieselben_werte.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "", "LE_AUTO_RENEW": True})
     m = _messen("/einstellungen", 1280, "document.readyState === 'complete'", """() => {
@@ -521,8 +520,7 @@ def test_haken_automatisch_erneuern_kommt_mit_dem_dns_provider(seiten_lesen_dies
 
 @pytest.mark.parametrize("breite", [1280, 393])
 def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_werte, breite):
-    """Klicktest Lauf 3 M8: Die Liste der Rechte endete in der Kurzansicht mit „mehr“ — genau sie will
-    ein Admin vor der Zustimmung prüfen. Gemessen nachdem der Kürzer (common.js, beim Sichtbarwerden)
+    """Die Liste der Rechte darf in der Kurzansicht nicht mit „mehr“ enden — genau sie will ein Admin vor der Zustimmung prüfen. Gemessen nachdem der Kürzer (common.js, beim Sichtbarwerden)
     gelaufen ist: jede Zeile sichtbar, nichts abgeschnitten, kein „mehr“."""
     m = _messen("/einrichtung", breite, "document.readyState === 'complete'", """() => new Promise(fertig => {
       const box = document.getElementById('login-rechte');
@@ -536,15 +534,15 @@ def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_w
                 mehr: !!(box.nextElementSibling && box.nextElementSibling.classList.contains('hint-toggle')),
                 zustand: box.dataset.clamp || ''});
       }, 900); })""")
-    # ≤ 8 px: Rundung der Schriftmetrik (CI-Runner: 2 px); gekürzt fehlen ganze Zeilen (Gegenprobe: 106 px)
+    # ≤ 8 px: Rundung der Schriftmetrik (CI-Runner: 2 px); gekürzt fehlen ganze Zeilen (rund 100 px)
     assert len(m["zeilen"]) == 4 and all(m["zeilen"]) and m["abgeschnitten"] <= 8 and not m["mehr"], m
 
 
 def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
-    """Klicktest Lauf 3 M10 (Alex 03.12.2026: sichtbare Leiste statt Umbruch, Seite weit wie im Gateway).
+    """Protokollseite: sichtbare Leiste statt Umbruch, Seite weit wie im Gateway.
     1. Die horizontale Bildlaufleiste ist eine feste (12px, style.css), keine Überlagerungs-Leiste.
     2. Wächst die Suche darüber, folgt die Höhe des Kastens: Er passt weiter ins Fenster bzw. hat die
-       Mindesthöhe — vorher galt die Höhe nur beim Laden, Kasten und Leiste rutschten unter den Rand.
+       Mindesthöhe — gälte die Höhe nur beim Laden, rutschten Kasten und Leiste unter den Rand.
     3. Die Seite ist weit (main.weit), lange Zeilen haben mehr Platz."""
     m = _messen("/log", 1600, "document.readyState === 'complete'", """() => new Promise(fertig => {
       const w = document.getElementById('logWrap'), pre = document.getElementById('logPre');
@@ -555,7 +553,7 @@ def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
       setTimeout(() => {
         const r = w.getBoundingClientRect(), oben = r.top + scrollY;
         // Playwright startet Chromium mit --hide-scrollbars: die Leiste selbst ist nicht messbar,
-        // ihr Stil schon (feste statt Überlagerungs-Leiste, style.css aus Gateway 630299f).
+        // ihr Stil schon (feste statt Überlagerungs-Leiste, style.css wie im Gateway).
         fertig({leiste: getComputedStyle(w, '::-webkit-scrollbar').height, ueberlauf: w.scrollWidth > w.clientWidth,
                 vorher, hoehe: r.height,
                 // _resizeLog: Fensterhöhe minus Oberkante minus 20, mind. 200 — und nie unter min-height aus style.css
@@ -569,9 +567,8 @@ def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
 
 
 def test_protokoll_kopieren_nimmt_den_eigenen_kasten(anlage):
-    """Abgleich der Protokollseite mit dem Gateway (03.12.2026): Die Suchergebnisse haben einen eigenen
-    Kopieren-Knopf, und er kopiert die Treffer — nicht das Live-Protokoll (bis 0.2.78 gab es nur den
-    Knopf am Live-Kasten)."""
+    """Abgleich der Protokollseite mit dem Gateway: Die Suchergebnisse haben einen eigenen
+    Kopieren-Knopf, und er kopiert die Treffer — nicht das Live-Protokoll."""
     m = _messen("/log", 1280, "document.readyState === 'complete'", """() => new Promise(fertig => {
       let kopiert = null;
       Object.defineProperty(navigator, 'clipboard', {value: {writeText: async t => { kopiert = t; }}});

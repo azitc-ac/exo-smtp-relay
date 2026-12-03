@@ -1,12 +1,11 @@
 """Das Relay hat drei Grenzen — und keine davon darf still ausfallen.
 
-ANLASS (2026-08-25)
--------------------
-Wiederkehrende Kundenanforderung: Drucker und Anwendungen liefern anonym per
-SMTP ab, wie bei einem Exchange vor Ort.
+HINTERGRUND
+-----------
+Drucker und Anwendungen liefern anonym per SMTP ab, wie bei einem Exchange vor
+Ort.
 
-⚠️ Der Ausgangspunkt war nicht „das kann das Gateway noch nicht", sondern das
-Gegenteil: `handler.py` reicht jede Nachricht weiter, deren Absender nicht in
+⚠️ Ohne Grenzen reicht `handler.py` jede Nachricht weiter, deren Absender nicht in
 `MAILBOX_CONFIG` steht. Wer ein Netz in die Quell-IP-Liste einträgt, hat damit
 ein Relay — ohne Absenderprüfung, ohne Zielbeschränkung, ohne dass es irgendwo
 stünde. Dieses Modul macht daraus eine Entscheidung mit Grenzen.
@@ -388,7 +387,7 @@ def test_standarddauer_liegt_unter_der_hoechstdauer(anlage):
     assert 0 < smtp_relay.STANDARD_LERNDAUER_MIN < smtp_relay.MAX_LERNDAUER_MIN
 
 
-# ── Domäneneinträge von Hand (`@domain`, seit 0.2.7) ─────────────────────────
+# ── Domäneneinträge von Hand (`@domain`) ─────────────────────────────────────
 # Für den Betrieb ohne App-Registrierung: eine Zeile je Domäne statt jeder
 # Adresse. Die gröbere Grenze ist gewählt — sie gilt nur, wo sie eingetragen ist.
 
