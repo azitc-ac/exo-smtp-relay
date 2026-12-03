@@ -1,5 +1,17 @@
 {% extends "base.html" %}
 {% block content %}
+{#- Alex 03.12.2026: Felder so breit wie der Knopf „Anmelden“ (bis dahin fest 200px). Beschriftung über dem
+    Feld statt links daneben (.settings-row) — sonst bliebe neben dem Feld kein Platz. Eigene Klassen hier,
+    weil style.css mit dem Gateway gespiegelt ist. tests/test_layout_breite.py misst Feld = Knopf. -#}
+<style>
+  .anmelde-zeile { display: block; }
+  .anmelde-zeile > label { display: block; margin-bottom: 4px; }
+  /* input.… statt nur .anmelde-feld: style.css setzt input[type="text"] auf 320px und
+     input[type="password"] auf 260px — die Klasse allein ist weniger spezifisch und verlor
+     (gemessen 03.12.2026 bei 1366px: 320/260 gegen Knopf 370). Unter 600px setzt style.css
+     ohnehin jedes Feld auf 100 %, dort war die Anmeldeseite nie betroffen. */
+  .anmelde-feld, input.anmelde-feld { width: 100%; box-sizing: border-box; }
+</style>
 <div style="max-width:420px;margin:60px auto">
   <div style="margin-bottom:24px;text-align:center">
     <img src="/static/login-logo.svg?v={{ version }}" alt="{{ gateway_name }}"
@@ -8,16 +20,16 @@
   <div class="settings-card">
     <h2 style="margin-top:0;margin-bottom:20px;text-align:center">Anmelden</h2>
     {% if error %}<div class="alert error" style="margin-bottom:16px">{{ error }}</div>{% endif %}
-    <div class="settings-row" style="margin-bottom:8px">
+    <div class="anmelde-zeile" style="margin-bottom:12px">
       <label for="local-user">Benutzername</label>
-      <input type="text" id="local-user" style="width:200px" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input type="text" id="local-user" class="anmelde-feld" autocomplete="username" autocapitalize="off" spellcheck="false">
     </div>
-    <div class="settings-row" style="margin-bottom:12px">
+    <div class="anmelde-zeile" style="margin-bottom:16px">
       <label for="local-pw">Passwort</label>
-      <input type="password" id="local-pw" style="width:200px" autocomplete="current-password" onkeydown="if(event.key==='Enter')localLogin()">
+      <input type="password" id="local-pw" class="anmelde-feld" autocomplete="current-password" onkeydown="if(event.key==='Enter')localLogin()">
     </div>
     <div id="local-error" class="alert error" style="display:none;margin-bottom:8px"></div>
-    <button type="button" class="btn primary" style="width:100%" onclick="localLogin()">Anmelden</button>
+    <button type="button" class="btn primary anmelde-feld" onclick="localLogin()">Anmelden</button>
     {% if startpasswort %}<p class="hint" style="text-align:center;margin-top:12px">Beim ersten Start: <code>admin</code> / <code>admin</code> — ändere das gleich danach.</p>{% endif %}
   </div>
 </div>

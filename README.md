@@ -264,7 +264,7 @@ Danach öffnest du die Weboberfläche — auf dem Server über den Startmenü-Ei
 `http://relay01.firma.local:8443`; der Installer zeigt die Adresse am Ende an und öffnet den Port in
 der Windows-Firewall) — und meldest dich mit `admin` / `admin` an; weiter geht es mit der
 [Einrichtung](#einrichtung--wenige-klicks). Fürs Zertifikat empfiehlt der Assistent Let's Encrypt
-mit einem öffentlichen DNS-Namen; das Zertifikat einer internen CA ist die 2. Wahl (Begründung in
+mit einem Namen in deiner öffentlichen Domain; das Zertifikat einer internen CA ist die 2. Wahl (Begründung in
 Schritt 2 der Einrichtung).
 
 **Parameter von `install.ps1`** (alle optional):
@@ -425,7 +425,9 @@ sichtbarem Zustand:
    dann gilt wieder `admin` / `admin`, und die Oberfläche verlangt ein neues Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
    eintragen, der Assistent prüft das. Danach das TLS-Zertifikat:
-   - **Empfohlen: Let's Encrypt.** Braucht einen öffentlichen DNS-Namen (z. B. `relay.firma.de`).
+   - **Empfohlen: Let's Encrypt.** Der Name muss in deiner öffentlichen Domain liegen (z. B. `relay.firma.de`).
+     Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht
+     nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.
      Exchange Online erkennt das Relay dann am Zertifikat — ohne feste öffentliche IP — und Browser
      zeigen keine Warnung.
    - **2. Wahl: Zertifikat der internen CA (PFX hochladen).** Nur wenn kein öffentlicher DNS-Name
@@ -438,8 +440,9 @@ sichtbarem Zustand:
      einer öffentlichen CA lädst du ebenso hoch; es wirkt wie Let's Encrypt.
 
    Mit dem ersten Zertifikat startet das Relay von selbst neu (etwa eine Minute; die Seite zeigt
-   solange einen Hinweis mit Zähler), und der Browser wechselt auf `https://<Hostname>:<Port>`; die alte
-   `http://`-Adresse am selben Port leitet danach dorthin weiter.
+   solange einen Hinweis), und der Browser wechselt auf `https://<Hostname>:<Port>`. Dort meldest du dich
+   einmal neu an — die Anmeldung gilt nur für die bisherige Adresse. Die alte `http://`-Adresse am selben
+   Port leitet danach dorthin weiter.
 3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Microsoft fragt beim ersten
    Mal für dich nach `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
    `Directory.Read.All` und `RoleManagement.ReadWrite.Directory`; der Assistent zeigt vor dem

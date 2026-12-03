@@ -603,6 +603,7 @@ def test_erneuerung_http01_bleibt_bei_certbot(dns01, monkeypatch):
     tls_cert._schreiben(pem, key)
     settings_store.update({"LE_METHODE": "http01"})
     rufe = []
+    monkeypatch.setattr(le_certbot, "verwaltet", lambda: True)    # sonst erneuert niemand (erneuerung.zustand)
     monkeypatch.setattr(le_certbot, "erneuern", lambda *a, **k: rufe.append(1) or ("error", "x"))
     monkeypatch.setattr(scheduler, "_le_versuch_tag", "")
     scheduler._tls_pruefen()

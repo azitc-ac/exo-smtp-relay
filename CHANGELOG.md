@@ -1,5 +1,28 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.79-beta — 2026-12-03 — Befunde aus dem Kunden-Klicktest (Lauf 3)
+
+- **Behoben: „Automatisch erneuern“ blieb nach der Wahl eines DNS-Providers leer**, und „Speichern“
+  schaltete die automatische Erneuerung damit aus. Der Haken zeigt jetzt den gespeicherten Wert (ab Werk an).
+  **Zu tun:** Hast du mit 0.2.78 DNS-01 mit Provider eingerichtet, prüfe unter Einstellungen → TLS, ob
+  „Automatisch erneuern“ angehakt ist.
+- **Geändert: Die Oberfläche sagt ehrlich, ob das Zertifikat automatisch erneuert wird** — grün mit dem
+  Erneuerungstermin, sonst gelb mit Grund und Frist (z. B. „DNS-01 von Hand: DNS-Provider eintragen oder bis
+  … von Hand erneuern“). Anzeige und Zeitplaner entscheiden mit derselben Prüfung. Schlug die letzte
+  Erneuerung fehl, steht der Fehler dort.
+- **Geändert: Das Relay meldet sich bei Exchange Online mit dem Hostnamen aus Schritt 2** statt mit dem
+  internen Rechnernamen. Der interne Name steht damit nicht mehr in den Kopfzeilen jeder Mail.
+- **Geändert: Der Hinweis zur Zustimmung nennt Microsofts Beschriftungen deutsch und englisch.**
+- **Geändert: Die Rechte der Anmeldung in Schritt 3 stehen vollständig da**, nicht hinter „mehr“.
+- **Geändert: Die Protokollseite ist breiter, und ihre Bildlaufleiste ist immer sichtbar.** Lange Zeilen
+  (z. B. „Rechte im Token“) waren abgeschnitten.
+- **Geändert: Nach dem Wechsel auf HTTPS** kündigt die Seite an, dass du dich einmal neu anmeldest; die
+  Statuszeile nennt den Aussteller ausgeschrieben („Aussteller: Let's Encrypt YR1“).
+- **Geändert: Kleinere Texte** — ein Satz zum DNS-Bedarf von Let's Encrypt in Oberfläche und Anleitung,
+  der schwebende Hinweis nennt „Let's Encrypt“ statt „Hostname“, der Hinweis zum Herabstufen der Rechte
+  ohne Widerspruch, Beschriftungen für alle Eingabefelder, Felder der Anmeldeseite so breit wie der Knopf,
+  aktive und gesperrte Knöpfe deutlicher unterscheidbar.
+
 ## 0.2.78-beta — 2026-12-03 — Befunde aus dem Kunden-Klicktest (Lauf 2)
 
 - **Geändert: Zertifikat in Schritt 2 — Let's Encrypt steht oben und ist „Empfohlen“, das Zertifikat
@@ -12,7 +35,7 @@
 - **Geändert: Nach einer Aktion (Testmail, Gerät eintragen, Anmeldung …) bleibt die Seite bei dem
   Schritt, in dem du gearbeitet hast.** Bisher sprang sie nach dem Neuladen zu Schritt 1.
 - **Geändert: Hinweis während des Neustarts nach dem ersten Zertifikat** — fest unter der Kopfleiste,
-  mit Sekundenzähler und der Adresse, auf die die Seite dann selbst wechselt.
+  mit Laufanzeige und der Adresse, auf die die Seite dann selbst wechselt.
 - **Geändert: Nach dem Import eines Zertifikats einer internen CA** zeigt die Oberfläche den
   SHA-256-Fingerabdruck und sagt, wann du die Warnung des Browsers für die Einrichtung übergehen kannst.
 - **Geändert: Die Testmail trägt Datum und Uhrzeit im Betreff.**

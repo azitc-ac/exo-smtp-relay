@@ -303,6 +303,8 @@ def test_hoechstens_ein_versuch_je_tag(umgebung, monkeypatch):
     pem, key = _blatt(_ca(), "relay.firma.de", 5)
     tls_cert._schreiben(pem, key)
     rufe = []
+    # certbot verwaltet das Zertifikat — sonst erneuert ohnehin niemand (erneuerung.zustand, Lauf 3 M5)
+    monkeypatch.setattr(le_certbot, "verwaltet", lambda: True)
     monkeypatch.setattr(le_certbot, "erneuern", lambda: rufe.append(1) or ("error", "x"))
     monkeypatch.setattr(scheduler, "_le_versuch_tag", "")
     scheduler._tls_pruefen()

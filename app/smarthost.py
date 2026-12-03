@@ -38,6 +38,20 @@ import tls_vertrauen
 
 log = logging.getLogger(__name__)
 
+
+def eigener_name() -> str | None:
+    """Name, mit dem sich das Relay bei Exchange meldet (EHLO): der Hostname aus Schritt 2,
+    derselbe wie im Zertifikat und in der eigenen Received-Zeile (handler.py). Leer → None,
+    dann nimmt smtplib den Rechnernamen (Klicktest Lauf 3 M13, 03.12.2026: ohne diese
+    Vorgabe stand der interne Windows-Name „relay-manuell.home.local“ in jedem Mailkopf)."""
+    return (settings_store.get("PUBLIC_HOSTNAME") or "").strip() or None
+
+
+def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
+    """EINZIGER Weg zu einer SMTP-Verbindung (Exchange und Testmail an den eigenen Listener) (erzwungen von
+    tests/test_smarthost_helo.py): meldet sich immer mit `eigener_name()`."""
+    return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name())
+
 _SMTP_SCOPE = ["https://outlook.office365.com/.default"]
 
 
@@ -107,7 +121,7 @@ def _send_smarthost(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
     port = int(settings_store.get("EXO_PORT") or 25)
     if not host:
         raise RuntimeError("EXO_SMARTHOST ist nicht konfiguriert")
-    with smtplib.SMTP(host, port, timeout=30) as smtp:
+    with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
         smtp.starttls(context=_client_tls_context())
         smtp.ehlo()
@@ -123,7 +137,7 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
     token = _acquire_oauth_token()
     if token:
         try:
-            with smtplib.SMTP(host, port, timeout=30) as smtp:
+            with verbinden(host, port, 30) as smtp:
                 smtp.ehlo()
                 smtp.starttls(context=tls_vertrauen.client_kontext())
                 smtp.ehlo()
@@ -142,7 +156,7 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
     if not (user and pw):
         raise RuntimeError("SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert und OAuth2 nicht verfügbar")
 
-    with smtplib.SMTP(host, port, timeout=30) as smtp:
+    with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
         smtp.starttls(context=tls_vertrauen.client_kontext())
         smtp.ehlo()
@@ -179,7 +193,7 @@ def verbindungstest() -> dict:
             token = _acquire_oauth_token()
             if token:
                 try:
-                    with smtplib.SMTP(host, port, timeout=20) as smtp:
+                    with verbinden(host, port, 20) as smtp:
                         smtp.ehlo()
                         smtp.starttls(context=tls_vertrauen.client_kontext())
                         smtp.ehlo()
@@ -194,7 +208,7 @@ def verbindungstest() -> dict:
             # Fallback Basic Auth
             user = (settings_store.get("SUBMIT_USER") or "").strip()
             pw = settings_store.get("SUBMIT_PASSWORD") or ""
-            with smtplib.SMTP(host, port, timeout=20) as smtp:
+            with verbinden(host, port, 20) as smtp:
                 smtp.ehlo()
                 smtp.starttls(context=tls_vertrauen.client_kontext())
                 smtp.ehlo()
@@ -207,7 +221,7 @@ def verbindungstest() -> dict:
         port = int(settings_store.get("EXO_PORT") or 25)
         if not host:
             return {"ok": False, "text": "Smarthost ist nicht eingetragen"}
-        with smtplib.SMTP(host, port, timeout=20) as smtp:
+        with verbinden(host, port, 20) as smtp:
             smtp.ehlo()
             smtp.starttls(context=_client_tls_context())
             code, antwort = smtp.ehlo()

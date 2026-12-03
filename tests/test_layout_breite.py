@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 VORLAGEN = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
-BREITE_SEITEN = ("dashboard.html", "relay.html")
+BREITE_SEITEN = ("dashboard.html", "relay.html", "log.html")   # log: Alex 03.12.2026, wie im Gateway
 
 
 @pytest.mark.parametrize("name", BREITE_SEITEN)
@@ -94,7 +94,8 @@ _MESSUNG = """() => ({
 })"""
 
 
-def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, thema: str | None = None):
+def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, thema: str | None = None,
+            hoehe: int = 900):
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
     from webui.app import app
@@ -103,6 +104,11 @@ def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, them
     c = TestClient(app, base_url="https://testserver")
 
     def weiter(route):
+        if "/log/stream" in route.request.url:
+            # Live-Protokoll (EventSource) endet nie — über den TestClient hinge der Test ewig
+            # (03.12.2026: VM-Lauf stand 45 min). Die Seite sieht einen Verbindungsfehler wie offline.
+            route.abort()
+            return
         r = c.get(route.request.url.replace("https://testserver", ""))
         route.fulfill(status=r.status_code, body=r.content,
                       headers={"content-type": r.headers.get("content-type", "text/html")})
@@ -112,7 +118,7 @@ def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, them
                 b = p.chromium.launch()
             except Exception as exc:                  # Chromium nicht installiert
                 pytest.skip(f"Chromium fehlt: {exc}")
-            seite = b.new_page(viewport={"width": breite, "height": 900}, device_scale_factor=1.5)
+            seite = b.new_page(viewport={"width": breite, "height": hoehe}, device_scale_factor=1.5)
             seite.route("https://testserver/**", weiter)
             seite.goto("https://testserver" + pfad)
             seite.wait_for_function(warte_js)
@@ -351,8 +357,9 @@ def test_pfx_import_erst_auf_knopf_statuszeile_und_ca_hinweis(anlage):
 # Entra-Login (Rückadresse eingefügt) usw. lud /einrichtung#step-1 neu und zeigte Schritt 1. Ursache
 # (belegt mit diesem Test): Jede Aktion endet in location.reload(); die Adresse trägt noch den Anker
 # vom Einstieg (#step-1 aus „Jetzt ändern“/Anmeldung), und ankersprungEinrichten (common.js) springt
-# beim Laden zum Anker — die Rücksprung-Position des Browsers wird überschrieben. Lösung:
-# neuLaden() (base.html) setzt vor dem Neuladen den Anker auf die Karte, in der gearbeitet wurde.
+# beim Laden zum Anker — die Rücksprung-Position des Browsers wird überschrieben. Lösung im
+# gemeinsamen common.js (Gateway 25db344): beim Neuladen/Zurück kein Ankersprung, der Browser stellt
+# die Stelle wieder her. Die Relay-Zwischenlösung neuLaden() ist zurückgebaut (EIN Mechanismus).
 _AKTIONEN = {
     "testmail": ("step-6", """() => { document.getElementById('testmail-btn').click(); }""",
                  {"ok": True, "zeit": "2026-12-03T10:00:00+00:00"}),
@@ -406,8 +413,9 @@ def test_nach_einer_aktion_bleibt_die_ansicht_beim_schritt(anlage, aktion):
             b.close()
     finally:
         app.dependency_overrides.clear()
-    # Die Karte, in der gearbeitet wurde, steht im Bild (Kopf unter der Leiste, nicht unterhalb).
-    assert m["unten"] > m["nav"] and m["oben"] < m["hoehe"] / 2, (aktion, m)
+    # Die Karte, in der gearbeitet wurde, steht im Bild: Kopf in der oberen Hälfte, oder — am Seitenende,
+    # wenn der Browser die Stelle wiederherstellt (common.js ab Gateway 25db344) — ganz sichtbar.
+    assert m["unten"] > m["nav"] and (m["oben"] < m["hoehe"] / 2 or m["unten"] <= m["hoehe"]), (aktion, m)
 
 
 def test_dashboard_kennzeichnet_testmails_als_nicht_gezaehlt(anlage):
@@ -454,3 +462,121 @@ def test_jedes_connector_protokoll_auf_der_konsolenflaeche():
              for f in vorlagen.glob("*.html") if 'id="conn-output"' in f.read_text(encoding="utf-8")}
     assert set(funde) == {"einrichtung.html", "einstellungen.html"}, funde
     assert all(k == ["log-wrap log-pre"] for k in funde.values()), funde
+
+
+@pytest.mark.parametrize("breite, hoehe", [(1366, 768), (393, 851)])
+def test_anmeldefelder_so_breit_wie_der_knopf(breite, hoehe):
+    """Alex 03.12.2026: „Benutzername“ und „Passwort“ waren fest 200px, der Knopf „Anmelden“ 100 % breit."""
+    m = _messen("/auth/login", breite, "document.readyState === 'complete'", """() => {
+      const w = id => document.getElementById(id).getBoundingClientRect();
+      const k = document.querySelector('button[onclick="localLogin()"]').getBoundingClientRect();
+      return {user: [w('local-user').left, w('local-user').width], pw: [w('local-pw').left, w('local-pw').width],
+              knopf: [k.left, k.width], seite: [document.documentElement.scrollWidth, innerWidth]}; }""", hoehe=hoehe)
+    for feld in ("user", "pw"):
+        assert abs(m[feld][1] - m["knopf"][1]) <= 1 and abs(m[feld][0] - m["knopf"][0]) <= 1, (breite, feld, m)
+    assert m["seite"][0] <= m["seite"][1], m
+
+
+@pytest.fixture
+def seiten_lesen_dieselben_werte(anlage, einstellungen, monkeypatch):
+    """Die Seiten lesen über settings_store.get_all, die Fixture `einstellungen` ersetzt nur get —
+    ohne das sähe /einrichtung keinen Hostnamen (Schritt 2 „Nicht konfiguriert“, kein Let's Encrypt)."""
+    import settings_store
+    monkeypatch.setattr(settings_store, "get_all", lambda: {**settings_store.DEFAULTS, **einstellungen})
+    return einstellungen
+
+
+@pytest.mark.parametrize("pfad", ["/einrichtung", "/einstellungen", "/aktualisierung"])
+def test_speicherhinweis_nennt_jeden_abschnitt_eindeutig(seiten_lesen_dieselben_werte, pfad):
+    """Klicktest Lauf 3 M4 (03.12.2026): Nach Änderungen an Let's Encrypt (Einrichtung Schritt 2)
+    meldete der schwebende Hinweis „Noch nicht gespeichert: Hostname“ — common.js nimmt ohne
+    data-wache-label die Überschrift des Schritts, und die ist für beide Knöpfe „Hostname“.
+    Gemessen wird mit DERSELBEN Funktion wie die Leiste (_wacheLabel aus common.js)."""
+    m = _messen(pfad, 1280, "document.readyState === 'complete' && typeof _wacheLabel === 'function'",
+                "() => [...document.querySelectorAll('[data-wache]')].map(b => [b.id, _wacheLabel(b)])")
+    namen = [n for _, n in m]
+    assert m and all(namen) and len(set(namen)) == len(namen), m
+    if pfad != "/aktualisierung":
+        assert ["le-btn", "Let's Encrypt"] in m, m
+
+
+def test_haken_automatisch_erneuern_kommt_mit_dem_dns_provider(seiten_lesen_dieselben_werte):
+    """Klicktest Lauf 3 M5: DNS-01 ohne Provider sperrt und leert den Haken. Mit IONOS wurde er
+    bedienbar, blieb aber leer — „Speichern“ schrieb dann „aus“. Jetzt zeigt er wieder den
+    gespeicherten Wert (ab Werk an), und gesperrt wird er nicht mitgespeichert."""
+    seiten_lesen_dieselben_werte.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "", "LE_AUTO_RENEW": True})
+    m = _messen("/einstellungen", 1280, "document.readyState === 'complete'", """() => {
+      const h = document.getElementById('LE_AUTO_RENEW'), s = document.getElementById('DNS01_PROVIDER');
+      const vor = [h.checked, h.disabled];
+      s.value = [...s.options].map(o => o.value).find(v => v);
+      s.dispatchEvent(new Event('change', {bubbles: true}));
+      const nach = [h.checked, h.disabled];
+      s.value = ''; s.dispatchEvent(new Event('change', {bubbles: true}));
+      let gesendet = null;
+      window.postJSON = async (url, daten) => { gesendet = daten; return {ok: true}; };
+      speichern('le-btn', LE_FELDER);
+      return {vor, nach, gesperrt_gesendet: gesendet && ('LE_AUTO_RENEW' in gesendet)}; }""")
+    assert m == {"vor": [False, True], "nach": [True, False], "gesperrt_gesendet": False}, m
+
+
+@pytest.mark.parametrize("breite", [1280, 393])
+def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_werte, breite):
+    """Klicktest Lauf 3 M8: Die Liste der Rechte endete in der Kurzansicht mit „mehr“ — genau sie will
+    ein Admin vor der Zustimmung prüfen. Gemessen nachdem der Kürzer (common.js, beim Sichtbarwerden)
+    gelaufen ist: jede Zeile sichtbar, nichts abgeschnitten, kein „mehr“."""
+    m = _messen("/einrichtung", breite, "document.readyState === 'complete'", """() => new Promise(fertig => {
+      const box = document.getElementById('login-rechte');
+      box.scrollIntoView();
+      setTimeout(() => {
+        const b = box.getBoundingClientRect();
+        fertig({zeilen: [...box.querySelectorAll('li')].map(l => l.getClientRects().length > 0
+                         && l.getBoundingClientRect().bottom <= b.bottom + 1),
+                abgeschnitten: box.scrollHeight - box.clientHeight,
+                // Der Kürzer (common.js) hängt seinen Schalter direkt dahinter an
+                mehr: !!(box.nextElementSibling && box.nextElementSibling.classList.contains('hint-toggle')),
+                zustand: box.dataset.clamp || ''});
+      }, 900); })""")
+    assert len(m["zeilen"]) == 4 and all(m["zeilen"]) and m["abgeschnitten"] <= 1 and not m["mehr"], m
+
+
+def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
+    """Klicktest Lauf 3 M10 (Alex 03.12.2026: sichtbare Leiste statt Umbruch, Seite weit wie im Gateway).
+    1. Die horizontale Bildlaufleiste ist eine feste (12px, style.css), keine Überlagerungs-Leiste.
+    2. Wächst die Suche darüber, folgt die Höhe des Kastens: Er passt weiter ins Fenster bzw. hat die
+       Mindesthöhe — vorher galt die Höhe nur beim Laden, Kasten und Leiste rutschten unter den Rand.
+    3. Die Seite ist weit (main.weit), lange Zeilen haben mehr Platz."""
+    m = _messen("/log", 1600, "document.readyState === 'complete'", """() => new Promise(fertig => {
+      const w = document.getElementById('logWrap'), pre = document.getElementById('logPre');
+      pre.textContent = '09:48:02 INFO pkce: PKCE-Token-Austausch erfolgreich, Rechte im Token: ' + 'x'.repeat(400);
+      const vorher = w.getBoundingClientRect().height;
+      document.getElementById('searchResults').style.display = '';
+      document.getElementById('searchPre').textContent = 'Treffer\\n'.repeat(40);
+      setTimeout(() => {
+        const r = w.getBoundingClientRect(), oben = r.top + scrollY;
+        // Playwright startet Chromium mit --hide-scrollbars: die Leiste selbst ist nicht messbar,
+        // ihr Stil schon (feste statt Überlagerungs-Leiste, style.css aus Gateway 630299f).
+        fertig({leiste: getComputedStyle(w, '::-webkit-scrollbar').height, ueberlauf: w.scrollWidth > w.clientWidth,
+                vorher, hoehe: r.height,
+                // _resizeLog: Fensterhöhe minus Oberkante minus 20, mind. 200 — und nie unter min-height aus style.css
+                soll: Math.max(parseFloat(getComputedStyle(w).minHeight) || 0, 200, innerHeight - oben - 20),
+                main: document.querySelector('main').getBoundingClientRect().width,
+                weit: document.querySelector('main').classList.contains('weit')});
+      }, 400); })""", hoehe=768)
+    assert m["ueberlauf"] and m["leiste"] == "12px", m
+    assert m["hoehe"] < m["vorher"] and abs(m["hoehe"] - m["soll"]) <= 2, m
+    assert m["weit"] and m["main"] > 1200, m
+
+
+def test_protokoll_kopieren_nimmt_den_eigenen_kasten(anlage):
+    """Abgleich der Protokollseite mit dem Gateway (03.12.2026): Die Suchergebnisse haben einen eigenen
+    Kopieren-Knopf, und er kopiert die Treffer — nicht das Live-Protokoll (bis 0.2.78 gab es nur den
+    Knopf am Live-Kasten)."""
+    m = _messen("/log", 1280, "document.readyState === 'complete'", """() => new Promise(fertig => {
+      let kopiert = null;
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: async t => { kopiert = t; }}});
+      document.getElementById('logPre').textContent = 'LIVE-ZEILE';
+      document.getElementById('searchResults').style.display = '';
+      document.getElementById('searchPre').textContent = 'TREFFER-ZEILE';
+      document.getElementById('btnKopierenSuche').click();
+      setTimeout(() => fertig({kopiert, knopf: document.getElementById('btnKopierenSuche').textContent}), 200); })""")
+    assert m == {"kopiert": "TREFFER-ZEILE", "knopf": "kopiert ✓"}, m

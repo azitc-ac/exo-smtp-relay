@@ -91,30 +91,33 @@ def _tls_pruefen() -> str:
     tage = int(st.get("tage_rest", 9999))
     if tage > int(settings_store.get("LE_RENEW_DAYS") or 14):
         return "nicht-faellig"
-    if settings_store.get("LE_AUTO_RENEW") is False:
-        log.warning("TLS-Zertifikat läuft in %d Tagen ab — automatische Erneuerung ist aus", tage)
-        return "aus"
+    # EINE Entscheidung für Zeitplaner und Anzeige (Klicktest Lauf 3 M5): erneuerung.zustand.
+    import erneuerung
+    z = erneuerung.zustand(st)
+    if not z["automatisch"]:
+        if z["grund"] == erneuerung.AUS:
+            log.warning("TLS-Zertifikat läuft in %d Tagen ab — automatische Erneuerung ist aus", tage)
+            return "aus"
+        log.warning("TLS-Zertifikat läuft in %d Tagen ab und wird nicht automatisch erneuert "
+                    "(%s) — bitte selbst erneuern: %s", tage, z["grund"], z["tun"])
+        return "manuell"
     heute = _dt.date.today().isoformat()
     if _le_versuch_tag == heute:
         return "heute-schon"
     _le_versuch_tag = heute
 
-    if (settings_store.get("LE_METHODE") or "http01") == "dns01":
-        return _dns01_erneuern(st, tage)
+    if z["weg"] == "dns01":
+        return _dns01_erneuern(tage)
 
-    log.info("TLS-Zertifikat läuft in %d Tagen ab — Erneuerung über certbot", tage)
-    status, info = le_certbot.erneuern()
-    if status == "not_managed":
-        lauf = settings_store.get("LE_LAUF") or {}
+    if z["weg"] == "neu-ausstellen":
+        # certbots Konfiguration fehlt (Wiederherstellung aus dem Backup ohne le-config/)
         domain = (settings_store.get("LE_DOMAIN") or settings_store.get("PUBLIC_HOSTNAME") or "").strip()
-        if lauf.get("weg") == "http01" and domain and st.get("lets_encrypt") \
-                and domain in (st.get("hostnames") or []):
-            ok, info = le_certbot.ausstellen(domain, (settings_store.get("LE_EMAIL") or "").strip())
-            status = "renewed" if ok else "error"
-        else:
-            log.warning("TLS-Zertifikat läuft in %d Tagen ab und wird nicht automatisch "
-                        "erneuert (kein HTTP-01 über certbot) — bitte selbst erneuern", tage)
-            return "manuell"
+        log.info("TLS-Zertifikat läuft in %d Tagen ab — certbot-Konfiguration fehlt, neu ausstellen", tage)
+        ok, info = le_certbot.ausstellen(domain, (settings_store.get("LE_EMAIL") or "").strip())
+        status = "renewed" if ok else "error"
+    else:
+        log.info("TLS-Zertifikat läuft in %d Tagen ab — Erneuerung über certbot", tage)
+        status, info = le_certbot.erneuern()
     if status == "renewed":
         log.info("TLS-Zertifikat erneuert, gültig bis %s — wird ab der nächsten Verbindung genutzt", info)
         le_certbot.lauf_vermerken(True, f"Erneuert, gültig bis {info}", "http01")
@@ -126,26 +129,16 @@ def _tls_pruefen() -> str:
     return status
 
 
-def _dns01_erneuern(st: dict, tage: int) -> str:
-    """DNS-01 über die DNS-API erneuern. Nur, wenn das ausgelieferte Zertifikat
-    von Let's Encrypt ist und alle Namen aus LE_DOMAIN trägt — ein bewusst
-    importiertes Zertifikat wird nicht überschrieben (wie le_certbot.verwaltet)."""
+def _dns01_erneuern(tage: int) -> str:
+    """DNS-01 über die DNS-API erneuern. Ob das darf (Provider eingetragen, Zertifikat von
+    Let's Encrypt mit allen Namen — ein bewusst importiertes wird nicht überschrieben),
+    hat erneuerung.zustand schon entschieden."""
     import asyncio
     import le_certbot
     import settings_store
     import tls_acme_dns
     provider = (settings_store.get("DNS01_PROVIDER") or "").strip()
-    try:
-        namen = tls_acme_dns.namen_aus(settings_store.get("LE_DOMAIN") or settings_store.get("PUBLIC_HOSTNAME") or "")
-    except ValueError as exc:
-        log.error("TLS-Zertifikat: %s", exc)
-        return "manuell"
-    vorhanden = {h.lower() for h in (st.get("hostnames") or [])}
-    if not provider or not namen or not st.get("lets_encrypt") or not set(namen) <= vorhanden:
-        log.warning("TLS-Zertifikat läuft in %d Tagen ab und wird nicht automatisch erneuert "
-                    "(DNS-01 ohne DNS-Provider bzw. kein passendes Let's-Encrypt-Zertifikat) — "
-                    "bitte selbst erneuern", tage)
-        return "manuell"
+    namen = tls_acme_dns.namen_aus(settings_store.get("LE_DOMAIN") or settings_store.get("PUBLIC_HOSTNAME") or "")
     log.info("TLS-Zertifikat läuft in %d Tagen ab — Erneuerung über DNS-01 (%s)", tage, provider)
     try:
         info = asyncio.run(tls_acme_dns.automatisch(

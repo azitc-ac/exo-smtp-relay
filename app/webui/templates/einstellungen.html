@@ -59,7 +59,7 @@
     <div class="settings-row">
       <label for="SUBMIT_HOST">Server</label>
       <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
-      <input type="number" id="SUBMIT_PORT" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
+      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
     </div>
     <div class="settings-row">
       <label for="SUBMIT_USER">SMTP-Konto</label>
@@ -202,7 +202,9 @@
     Let's Encrypt oder PFX-Import, auch von einer internen CA; selbstsignierte nimmt das Relay nicht an.</p>
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
-      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller_name or tls.aussteller }}</span>
+      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
+      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner (Lauf 3 M5). -#}
+      <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
       {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
     {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
@@ -299,7 +301,7 @@ async function abfragen(btn) {
   const r = await postJSON('/api/exo/abfragen', {});
   btn.disabled = false; btn.textContent = alt;
   showMsg('adressen-result', r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || r.error || 'Abfrage fehlgeschlagen'), !!r.ok);
-  if (r.ok) setTimeout(function () { neuLaden(); }, 1200);
+  if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
 async function authErzeugen(btn) {
   if (!confirm('Neues Auth-Zertifikat erzeugen? Das Relay meldet sich danach nur noch mit dem neuen an — bis du dessen öffentlichen Teil in Entra hochgeladen hast, schlägt die Anmeldung bei Exchange fehl. Für die vom Assistenten angelegte App geht es ohne Hochladen: Einrichtung, Schritt 4, „Jetzt erneuern“.')) return;
@@ -309,7 +311,7 @@ async function authErzeugen(btn) {
   const box = document.getElementById('auth-result');
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
   showAlert(box, 'success', 'Erzeugt — Thumbprint <code>' + esc(r.thumbprint) + '</code>. Jetzt den öffentlichen Teil herunterladen und in Entra hochladen.');
-  setTimeout(function () { neuLaden(); }, 2500);
+  setTimeout(function () { location.reload(); }, 2500);
 }
 async function connectorEinrichten(btn) {
   const alt = btn.textContent;
@@ -341,7 +343,7 @@ async function passwortAendern(btn) {
                                              repeat: document.getElementById('pw-neu2').value });
   btn.disabled = false;
   showMsg('pw-result', r.ok ? 'geändert' : (r.error || 'Fehler'), !!r.ok);
-  if (r.ok) { ['pw-alt', 'pw-neu', 'pw-neu2'].forEach(function (i) { document.getElementById(i).value = ''; }); setTimeout(function () { neuLaden(); }, 1000); }
+  if (r.ok) { ['pw-alt', 'pw-neu', 'pw-neu2'].forEach(function (i) { document.getElementById(i).value = ''; }); setTimeout(function () { location.reload(); }, 1000); }
 }
 modusZeigen();
 </script>

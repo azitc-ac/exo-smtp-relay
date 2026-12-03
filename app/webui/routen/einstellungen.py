@@ -234,8 +234,12 @@ def _katalog() -> list[dict]:
 
 def _le_zustand() -> dict:
     import dns_provider
+    import erneuerung
     p = tls_acme_dns.pending() or {}
-    return {"certbot": le_certbot.verfuegbar(), "verwaltet": le_certbot.verwaltet(),
+    z = erneuerung.zustand()
+    art, text = erneuerung.anzeige(z)
+    return {"erneuerung": {**z, "art": art, "text": text},
+            "certbot": le_certbot.verfuegbar(), "verwaltet": le_certbot.verwaltet(),
             "windows": sys.platform == "win32",
             "methode": settings_store.get("LE_METHODE") or "http01",
             "provider": settings_store.get("DNS01_PROVIDER") or "",

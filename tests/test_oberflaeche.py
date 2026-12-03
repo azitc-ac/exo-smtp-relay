@@ -308,6 +308,13 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
                            "APP_SP_ID": "s", "RECHTE_HERABGESTUFT": "2026-10-07T00:10:12Z",
                            "RECHTE_MESSUNG": {"zeit": "2026-10-07T03:21:37Z", "stufe": "admin",
                                               "text": "Schreibrechte vorhanden (Set-Mailbox)."}})
+    settings_store.update({"RECHTE_MESSUNG": {}})
+    seite = client.get("/einrichtung").text
+    # Klicktest Lauf 3 M12: ohne Messung keine Aussage, ob Exchange übernommen hat
+    assert "Ob Exchange das Herabstufen übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach." \
+        in seite and "noch nicht übernommen" not in seite
+    settings_store.update({"RECHTE_MESSUNG": {"zeit": "2026-10-07T03:21:37Z", "stufe": "admin",
+                                              "text": "Schreibrechte vorhanden (Set-Mailbox)."}})
     seite = client.get("/einrichtung").text
     assert "noch nicht übernommen" in seite and "Schreibrechte vorhanden (Set-Mailbox)." in seite
     settings_store.update({"RECHTE_WIRKSAM": {"zeit": "2026-10-07T05:00:00Z", "minuten": 290}})
@@ -399,14 +406,17 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
     import settings_store
     import tls_cert
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "LE_AUTO_RENEW": True})
+    # Wirklich automatisch: DNS-01 mit Provider (Schalter allein reicht nicht mehr — Klicktest Lauf 3 M5,
+    # erneuerung.zustand; die Fälle ohne Automatik prüft tests/test_erneuerung.py)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "LE_AUTO_RENEW": True,
+                           "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "LE_DOMAIN": "relay.firma.de"})
     monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"],
                                                    "not_after": "2027-02-01T00:00:00+00:00", "selbstsigniert": False,
                                                    "staging": False, "lets_encrypt": True,
                                                    "aussteller": "CN=R11,O=Let's Encrypt,C=US"})
     seite = client.get("/einrichtung").text
     status = re.search(r'<div class="alert success" id="le-status"[^>]*>(.*?)</div>', seite, re.S)
-    assert status and "Ausgestellt von Let" in status.group(1) and "2027-02-01" in status.group(1)
+    assert status and "Ausgestellt von Let" in status.group(1) and "01.02.2027" in status.group(1)
     assert "automatisch erneuert" in status.group(1)
     assert re.search(r'<div class="alert success" id="conn-variante"', seite), "Schritt 4 nennt die Zertifikatsvariante nicht"
 

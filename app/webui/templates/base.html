@@ -52,22 +52,6 @@
     <script>
       function showAlert(el, type, html){ if(!el) return; el.className='alert '+type; el.innerHTML=html; el.style.display='block'; }
       function hideAlert(el){ if(el) el.style.display='none'; }
-      // Neu laden und dabei bei der Karte bleiben, in der gearbeitet wurde (Klicktest Lauf 2 M14/M12,
-      // 03.12.2026): Nach jeder Aktion lud /einrichtung#step-1 neu, und der Ankersprung (common.js)
-      // zeigte wieder Schritt 1. Jetzt trägt die Adresse vor dem Neuladen die Karte der letzten
-      // Eingabe oder des letzten Klicks. Aktionen rufen neuLaden() statt location.reload() —
-      // erzwungen von tests/test_layout_breite.py (Browser) und tests/test_pfx_baustein.py (Quelltext).
-      var _arbeitsKarte = null;
-      ['click', 'focusin'].forEach(function (art) {
-        document.addEventListener(art, function (ev) {
-          var k = ev.target && ev.target.closest && ev.target.closest('.wizard-step[id], .settings-card[id], .card[id]');
-          _arbeitsKarte = k ? k.id : null;     // Klick außerhalb jeder Karte: einfach neu laden
-        }, true);
-      });
-      function neuLaden() {
-        if (_arbeitsKarte) history.replaceState(history.state, '', location.pathname + location.search + '#' + _arbeitsKarte);
-        location.reload();
-      }
       (function(){
         var btn=document.getElementById('theme-toggle');
         if(btn) btn.textContent=document.documentElement.getAttribute('data-theme')==='dark'?'☀':'☾';
@@ -207,7 +191,8 @@
       function anzeigen(schritt) {
         const h = '<strong>' + (schritt === 1 ? 'Schritt 1 von 2: Der Dienst beendet sich' : 'Schritt 2 von 2: Der Dienst startet mit HTTPS')
           + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach wechselt die Seite von selbst auf <code>'
-          + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal.';
+          + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal. Dort meldest du dich einmal neu an — '
+          + 'die Anmeldung gilt nur für die bisherige Adresse.';   // Klicktest Lauf 3 M7: kam unangekündigt
         hinweis.innerHTML = h;
         laeuftZeigen(hinweis.querySelector('strong'));
         zeigen(h);

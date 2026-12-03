@@ -5,6 +5,7 @@ startete bei der Dateiauswahl (wer zuerst wählte, importierte ohne Kennwort). M
 empfohlen“ auch für .home.local, „Automatisch erneuern“ angehakt, obwohl es nicht wirkt."""
 import collections
 import re
+from pathlib import Path
 from html.parser import HTMLParser
 
 import pytest
@@ -178,18 +179,6 @@ def test_test_ca_gilt_als_nicht_oeffentlich_und_wird_benannt(client):  # noqa: F
     assert "Keine öffentliche CA" in seite and "„Test-CA R1“" in seite
 
 
-def test_aktionen_laden_ueber_neuladen_neu_nicht_direkt():
-    """Klicktest Lauf 2 M14/M12: location.reload() behielt den Einstiegsanker (#step-1), der Ankersprung
-    zeigte danach Schritt 1. Seiten mit Aktionen laden über neuLaden() (base.html) neu. Ausgenommen:
-    Aktualisierung und Protokolle (Neustart des Dienstes, kein Kartenbezug)."""
-    from pathlib import Path
-    vorlagen = Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
-    frei = {"base.html", "aktualisierung.html", "log.html"}
-    treffer = [f.name for f in vorlagen.glob("*.html") if f.name not in frei
-               and "location.reload()" in f.read_text(encoding="utf-8")]
-    assert not treffer, treffer
-
-
 def test_readme_nennt_lets_encrypt_zuerst_und_die_interne_ca_als_zweite_wahl():
     """Alex 03.12.2026 (Klicktest Lauf 2 M10): README in derselben Reihenfolge und mit derselben
     Begründung wie der Assistent."""
@@ -211,6 +200,22 @@ def test_zustimmung_ist_bedingt_angekuendigt(client):  # noqa: F811
     assert "Microsoft fragt dabei nach einer Zustimmung" not in seite
 
 
+def test_zustimmung_nennt_microsofts_beschriftungen_in_beiden_sprachen(client):  # noqa: F811
+    """Klicktest Lauf 3 M9: Der Hinweis nannte nur „Permissions requested“, „Accept“ und „Consent on behalf
+    of your organization“ — Microsoft zeigte „Angeforderte Berechtigungen“, „Akzeptieren“ und „Zustimmung
+    im Namen Ihrer Organisation“. Jede Beschriftung in beiden Sprachen, an JEDER Stelle des Hinweises."""
+    import re
+    _anmelden(client)
+    seite = client.get("/einrichtung").text
+    hinweise = [" ".join(re.sub(r"<[^>]+>", "", h).split())
+                for h in re.findall(r'<p class="hint zustimmung-hinweis".*?</p>', seite, re.S)]
+    assert hinweise
+    for h in hinweise:
+        for de, en in (("Angeforderte Berechtigungen", "Permissions requested"), ("Akzeptieren", "Accept"),
+                       ("Zustimmung im Namen Ihrer Organisation", "Consent on behalf of your organization")):
+            assert de in h and en in h, (de, en, h)
+
+
 def test_fingerabdruck_ist_sha256_wie_im_browser(einstellungen, monkeypatch, tmp_path):
     """Klicktest Lauf 2 M18: Fingerabdruck zum Vergleich mit der Zertifikatsanzeige des Browsers."""
     import hashlib
@@ -225,3 +230,89 @@ def test_fingerabdruck_ist_sha256_wie_im_browser(einstellungen, monkeypatch, tmp
     der = x509.load_pem_x509_certificate((tmp_path / "cert.pem").read_bytes()).public_bytes(Encoding.DER)
     erwartet = ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
     assert info["fingerabdruck"] == erwartet, info["fingerabdruck"]
+
+
+class _Felder(HTMLParser):
+    """Eingabefelder und ihre Beschriftung: <label for>, umschließendes <label>, aria-label oder
+    aria-labelledby. Ein Platzhalter zählt nicht — er verschwindet beim Tippen und wird von
+    Hilfsmitteln nicht als Name gelesen (Klicktest Lauf 3 M11)."""
+    OHNE_NAMEN = {"hidden", "submit", "button", "reset", "image"}
+
+    def __init__(self):
+        super().__init__()
+        self.felder, self.fuer, self._in_label = [], set(), 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "label":
+            self._in_label += 1
+            if a.get("for"):
+                self.fuer.add(a["for"])
+        elif tag in ("input", "select", "textarea") and (a.get("type") or "text") not in self.OHNE_NAMEN:
+            self.felder.append((a.get("id") or "", a.get("name") or "", bool(self._in_label),
+                                bool(a.get("aria-label") or a.get("aria-labelledby"))))
+
+    def handle_endtag(self, tag):
+        if tag == "label" and self._in_label:
+            self._in_label -= 1
+
+    def ohne_beschriftung(self):
+        return [f[0] or f[1] or "?" for f in self.felder if not (f[2] or f[3] or (f[0] and f[0] in self.fuer))]
+
+
+@pytest.mark.parametrize("pfad", ["/", "/relay", "/einstellungen", "/einrichtung", "/backup", "/aktualisierung", "/log"])
+def test_jedes_feld_hat_eine_beschriftung(client, pfad):  # noqa: F811
+    """Klicktest Lauf 3 M11: Das Suchfeld der Protokoll-Suche hatte nur einen Platzhalter. Geschwister-
+    Suchlauf als Test über alle Seiten."""
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    p = _Felder()
+    p.feed(client.get(pfad).text)
+    assert p.felder
+    assert not p.ohne_beschriftung(), p.ohne_beschriftung()
+
+
+DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domain liegen (z. B. relay.firma.de). Über DNS-01 genügt die "
+              "öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht "
+              "einen öffentlichen A-Record und Port 80 von außen.")
+
+
+def test_dns_bedarf_in_oberflaeche_und_readme_gleich(client):  # noqa: F811
+    """Klicktest Lauf 3 M3: Schritt 2 sagte „Einen öffentlichen DNS-Eintrag braucht nur Let's Encrypt über HTTP-01“,
+    die README „Braucht einen öffentlichen DNS-Namen“. Jetzt EIN Satz, wörtlich an beiden Stellen."""
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.local"})
+    seite = " ".join(re.sub(r"<[^>]+>", "", client.get("/einrichtung").text).split())
+    readme = " ".join((Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+                      .replace("`", "").split())
+    assert DNS_BEDARF in seite and DNS_BEDARF in readme
+    for alt in ("braucht nur Let's Encrypt über HTTP-01", "Braucht einen öffentlichen DNS-Namen",
+                "Let's Encrypt braucht einen öffentlichen DNS-Namen"):
+        assert alt not in seite and alt not in readme, alt
+
+
+def test_aussteller_mit_organisation_nicht_nur_yr1(client, monkeypatch):  # noqa: F811
+    """Klicktest Lauf 3 M7: „TLS-Zertifikat: relay-klick.azitc.org · YR1 · bis 2027-03-03“ — „YR1“ ohne Erklärung.
+    Jetzt „Aussteller: Let's Encrypt YR1“ (Organisation + CN), auf beiden Seiten."""
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+    import settings_store
+    import tls_cert
+    name = x509.Name([x509.NameAttribute(NameOID.COUNTRY_NAME, "US"),
+                      x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Let's Encrypt"),
+                      x509.NameAttribute(NameOID.COMMON_NAME, "YR1")])
+    assert tls_cert.aussteller_anzeige(name) == "Let's Encrypt YR1"
+    assert tls_cert.aussteller_anzeige(x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Firma"),
+                                                   x509.NameAttribute(NameOID.COMMON_NAME, "Firma Root CA")])) == "Firma Root CA"
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"], "lets_encrypt": True,
+                                                   "not_after": "2027-03-03T00:00:00", "aussteller": "CN=YR1,O=Let's Encrypt,C=US",
+                                                   "aussteller_name": "YR1", "aussteller_anzeige": "Let's Encrypt YR1",
+                                                   "oeffentlich": True, "tage_rest": 90})
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    for pfad in ("/einrichtung", "/einstellungen"):
+        import html
+        seite = " ".join(html.unescape(re.sub(r"<[^>]+>", "", client.get(pfad).text)).split())
+        assert "Aussteller: Let's Encrypt YR1" in seite and "· YR1 ·" not in seite, pfad

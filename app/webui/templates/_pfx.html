@@ -77,7 +77,7 @@ async function pfxHochladen(id) {
     btn.disabled = false;
     if (!d) return;
     showAlert(box, 'success', 'Importiert — Thumbprint <code>' + esc(d.thumbprint) + '</code>.');
-    setTimeout(function () { neuLaden(); }, 1500);
+    setTimeout(function () { location.reload(); }, 1500);
     return;
   }
   const ueb = document.getElementById(id + '-uebergehen');
@@ -90,7 +90,7 @@ async function pfxHochladen(id) {
   const namen = esc((d.hostnames || []).join(', ')), bis = esc((d.not_after || '').slice(0, 10));
   document.querySelectorAll('[data-tls-status]').forEach(function (el) {
     el.innerHTML = 'Zertifikat <code>' + namen + '</code> · gültig bis ' + bis + ' · Aussteller: '
-      + esc(d.aussteller_name || d.aussteller || '');
+      + esc(d.aussteller_anzeige || d.aussteller_name || d.aussteller || '');
     el.removeAttribute('data-state');
   });
   const art = d.warnung || d.oeffentlich === false ? 'warn' : 'success';
@@ -102,7 +102,7 @@ async function pfxHochladen(id) {
     return;
   }
   showAlert(box, art, kopf + '<br>SMTP nutzt es sofort, die Weboberfläche nach einem Neustart des Dienstes (siehe Banner oben).');
-  setTimeout(function () { neuLaden(); }, 4000);
+  setTimeout(function () { location.reload(); }, 4000);
 }
 </script>
 {%- endmacro %}

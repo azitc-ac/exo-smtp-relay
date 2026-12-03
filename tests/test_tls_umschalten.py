@@ -315,3 +315,4 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
         for teil in ("bitte warten", "etwa eine Minute", "relay.firma.de:8443", "offline"):
             assert teil in m["text"], (teil, m["text"])
     assert "Schritt 1 von 2" in frueh["text"] and "Schritt 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])
+    assert "Dort meldest du dich einmal neu an" in spaet["text"], spaet["text"]   # Klicktest Lauf 3 M7

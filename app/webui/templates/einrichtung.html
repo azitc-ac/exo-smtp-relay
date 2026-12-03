@@ -14,9 +14,12 @@
     Zustimmung. Die eigene reicht — der Haken für die Organisation gäbe die Rechte der Login-App
     allen Benutzern des Tenants. Erzwungen von tests/test_einrichtung_aufbau.py. -#}
 {% macro zustimmung_hinweis() -%}
+{#- Beide Sprachen (Klicktest Lauf 3 M9): Microsoft zeigt die Sprache des Browsers bzw. Kontos.
+    Deutsche Beschriftungen wörtlich aus dem Dialog (Lauf 3, Bild 23). -#}
 <p class="hint zustimmung-hinweis" style="margin:0 0 8px">Fragt Microsoft nach einer Zustimmung
-  („Permissions requested“), klicke <strong>Accept</strong> und setze den Haken
-  <strong>„Consent on behalf of your organization“ nicht</strong>: Deine eigene Zustimmung reicht —
+  („Angeforderte Berechtigungen“ / „Permissions requested“), klicke <strong>Akzeptieren</strong> (Accept)
+  und setze den Haken <strong>„Zustimmung im Namen Ihrer Organisation“</strong>
+  („Consent on behalf of your organization“) <strong>nicht</strong>: Deine eigene Zustimmung reicht —
   mit dem Haken erteilst du sie für alle Benutzer des Tenants. Hast du schon einmal zugestimmt,
   fragt Microsoft nicht noch einmal.</p>
 {%- endmacro %}
@@ -35,7 +38,7 @@
 {% if e.setup_complete %}
 <div class="alert success" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
   <span>Die Einrichtung ist abgeschlossen. Zum <a href="/">Dashboard</a>.</span>
-  <button class="btn secondary btn-sm" style="margin-left:auto" onclick="postJSON('/api/setup/reopen',{}).then(function(){neuLaden();})">Erneut durchgehen</button>
+  <button class="btn secondary btn-sm" style="margin-left:auto" onclick="postJSON('/api/setup/reopen',{}).then(function(){location.reload();})">Erneut durchgehen</button>
 </div>
 {% endif %}
 
@@ -73,9 +76,8 @@
       Browser das Relay; er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat
       erkennt, auch im Inbound-Connector.
       <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers —
-      der Name wird beim Speichern geprüft. Einen öffentlichen DNS-Eintrag braucht nur Let's Encrypt
-      über HTTP-01: Nur dabei wird das Relay von außen angesprochen, alle anderen Verbindungen baut es
-      selbst nach außen auf.
+      der Name wird beim Speichern geprüft. Von außen angesprochen wird das Relay nur bei Let's Encrypt
+      über HTTP-01; alle anderen Verbindungen baut es selbst nach außen auf.
     </p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
@@ -91,7 +93,7 @@
     </div>
     <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
     {% if e.tls.vorhanden %}
-    <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · {{ e.tls.aussteller_name or e.tls.aussteller }} · bis {{ e.tls.not_after[:10] }}</span>
+    <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · gültig bis {{ e.tls.not_after[:10] }} · Aussteller: {{ e.tls.aussteller_anzeige or e.tls.aussteller_name or e.tls.aussteller }}</span>
       {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Browser und prüfende Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“ (z. B. per Gruppenrichtlinie verteilen).
       Bis dahin warnt der Browser; vergleiche im Zertifikat den SHA-256-Fingerabdruck <code class="fingerabdruck">{{ e.tls.fingerabdruck }}</code> — stimmt er, kannst du für die Einrichtung fortfahren.{% endif %}</p>
     {% else %}
@@ -109,14 +111,17 @@
           (bis 0.2.77 erst in Schritt 4). Erzwungen von tests/test_pfx_baustein.py. -#}
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">TLS-Zertifikat von Let's Encrypt
         <span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span></p>
+      {#- EIN Satz zum DNS-Bedarf, wörtlich auch in der README (Klicktest Lauf 3 M3: Oberfläche sagte „nur
+          HTTP-01“, README „braucht einen öffentlichen DNS-Namen“). Erzwungen von tests/test_pfx_baustein.py. -#}
+      <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domain liegen (z. B. <code>relay.firma.de</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
       {% if not e.name_oeffentlich %}
-      <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px">Let's Encrypt braucht einen öffentlichen
-        DNS-Namen — <code>{{ e.hostname }}</code> ist ein interner Name. Lege den Namen des Relays in deiner
-        öffentlichen Domain an (z. B. <code>relay.firma.de</code>, oben unter Hostname), dann geht dieser Weg.</p>
+      <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px"><code>{{ e.hostname }}</code> ist ein interner
+        Name. Lege den Namen des Relays in deiner öffentlichen Domain an (oben unter Hostname), dann geht dieser Weg.</p>
       {% endif %}
       {% if le_ok %}
-      <div class="alert success" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
-        <code>{{ e.tls.hostnames|join(', ') }}</code>, gültig bis {{ e.tls.not_after[:10] }}{% if s.LE_AUTO_RENEW %} — wird automatisch erneuert{% endif %}.
+      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner (Lauf 3 M5). -#}
+      <div class="alert {{ le.erneuerung.art }}" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
+        <code>{{ e.tls.hostnames|join(', ') }}</code>. <span data-erneuerung>{{ le.erneuerung.text }}</span>
         Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</div>
       {% else %}
       <p class="hint" id="le-status" style="margin:0 0 8px">Noch {% if e.tls.staging %}ein Testzertifikat (Staging){% else %}kein Zertifikat{% endif %} von Let's Encrypt.
@@ -185,7 +190,8 @@
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="login-block">
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">Als Entra-Administrator anmelden</p>
       <p class="hint" style="margin-bottom:8px">Dieser Login läuft über Microsofts Graph-CLI-App; die späteren Logins für die Rechte der App laufen über die Login-App des Relays.</p>
-      <div class="hint" id="login-rechte" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten (beim ersten Mal, danach nur, wenn sich die Rechte ändern).
+      {#- data-clamp="nie": Die Rechte will ein Admin VOR der Zustimmung lesen, nicht hinter „mehr“ (Klicktest Lauf 3 M8). -#}
+      <div class="hint" id="login-rechte" data-clamp="nie" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten (beim ersten Mal, danach nur, wenn sich die Rechte ändern).
         Das Relay nutzt sie nur für die Einrichtung; das Token hält es befristet im Arbeitsspeicher, nie auf der Platte:
         <ul style="margin:4px 0 0 18px">
           {% for recht, zweck in e.login_rechte %}<li><code>{{ recht }}</code> — {{ zweck }}</li>{% endfor %}
@@ -299,10 +305,11 @@
       {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Herabstufen){% endif %}
       <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '') | ortszeit }})</span></div>
     {% else %}
-    <div class="alert warn" style="margin-bottom:8px">Exchange hat das Herabstufen noch nicht übernommen
-      {% if r.messung.zeit %}— letzte Messung: {{ r.messung.text }}
-      <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span>{% else %}— noch nicht gemessen{% endif %}.
-      Der Dienst misst stündlich nach.</div>
+    {#- Ohne Messung nichts behaupten (Klicktest Lauf 3 M12: „hat noch nicht übernommen — noch nicht gemessen“). -#}
+    <div class="alert warn" style="margin-bottom:8px" id="herabstufen-messung">{% if r.messung.zeit %}Exchange hat das Herabstufen noch nicht übernommen
+      — letzte Messung: {{ r.messung.text }}
+      <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span>. Der Dienst misst stündlich nach.
+      {%- else %}Ob Exchange das Herabstufen übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach.{% endif %}</div>
     {% endif %}
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
@@ -504,7 +511,7 @@ async function passwortSetzen(btn) {
                                              repeat: document.getElementById('pw-neu2').value });
   btn.disabled = false;
   showMsg('pw-result', r.ok ? 'gesetzt' : (r.error || 'Fehler'), !!r.ok);
-  if (r.ok) setTimeout(function () { neuLaden(); }, 800);
+  if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 function dnsZeigen(dns) {
   const box = document.getElementById('dns-status');
@@ -527,7 +534,7 @@ async function hostnameSpeichern() {
   document.getElementById('hostname-btn').className = 'btn ' + (r.dns.ok ? 'primary' : 'secondary');
   // Erst mit aufgelöstem Namen geht es weiter: dann neu laden (Schritt erledigt, Let's Encrypt
   // darunter). Sonst bleibt der Hinweis stehen — bis zum DNS-Eintrag und „DNS erneut prüfen“.
-  if (r.dns.ok) setTimeout(function () { neuLaden(); }, 1500);
+  if (r.dns.ok) setTimeout(function () { location.reload(); }, 1500);
 }
 async function dnsPruefen(btn) {
   btn.disabled = true;
@@ -535,11 +542,11 @@ async function dnsPruefen(btn) {
   btn.disabled = false;
   if (!r.ok) { showAlert(document.getElementById('dns-status'), 'error', esc(r.error || 'Fehler')); return; }
   dnsZeigen(r.dns);
-  if (r.dns.ok && !document.getElementById('step-2').classList.contains('done')) setTimeout(function () { neuLaden(); }, 1500);
+  if (r.dns.ok && !document.getElementById('step-2').classList.contains('done')) setTimeout(function () { location.reload(); }, 1500);
 }
 window.addEventListener('message', function (ev) {
   if (ev.origin !== window.location.origin || !ev.data) return;
-  if (ev.data.type === 'setup-auth-done') neuLaden();
+  if (ev.data.type === 'setup-auth-done') location.reload();
   if (ev.data.type === 'setup-auth-fail') alert('Anmeldung fehlgeschlagen: ' + (ev.data.msg || ''));
 });
 // Das zuletzt geöffnete Anmeldefenster: Nach angenommener Rückadresse schließt die Seite es selbst
@@ -615,7 +622,7 @@ async function einfuegen(pasteId) {
   } else {
     showAlert(box, 'success', 'Eingerichtet: App <code>' + esc(r.app_id) + '</code>' + (r.auth_cert_error ? ' — Zertifikat: ' + esc(r.auth_cert_error) : ''));
   }
-  setTimeout(function () { neuLaden(); }, 1500);
+  setTimeout(function () { location.reload(); }, 1500);
 }
 async function exoPruefen(btn) {
   const alt = btn.textContent; btn.disabled = true; btn.textContent = 'prüft (bis zu einer Minute) …';
@@ -630,7 +637,7 @@ async function connectorEinrichten(btn) {
   showMsg('conn-result', r.ok ? 'Connector eingerichtet' + (r.rechte ? ' · ' + r.rechte.text : '') : 'fehlgeschlagen', !!r.ok);
   const pre = document.getElementById('conn-output');
   pre.textContent = r.output || r.error || ''; pre.style.display = pre.textContent ? '' : 'none';
-  if (r.ok) setTimeout(function () { neuLaden(); }, 2500);
+  if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function rechteMessen(btn) {
   const alt = btn.textContent; btn.disabled = true; btn.textContent = 'misst (bis zu einer Minute) …';
@@ -638,27 +645,27 @@ async function rechteMessen(btn) {
   btn.disabled = false; btn.textContent = alt;
   const stufe = {admin: 'Exchange-Administrator', lesen: 'nur Lesen', keine: 'kein Lesezugriff'}[r.stufe] || 'nicht messbar';
   showMsg('messen-result', stufe + ' — ' + (r.text || errText(r)), r.stufe === 'lesen');
-  if (r.stufe === 'lesen') setTimeout(function () { neuLaden(); }, 2500);
+  if (r.stufe === 'lesen') setTimeout(function () { location.reload(); }, 2500);
 }
 async function herabstufen(btn) {
   const alt = btn.textContent; btn.disabled = true; btn.textContent = 'stuft herab …';
   const r = await postJSON('/api/setup/rechte/herabstufen', {});
   btn.disabled = false; btn.textContent = alt;
   showMsg(btn.parentNode.querySelector('span[id$="-result"]'), r.text || errText(r), !!r.ok);
-  if (r.ok) setTimeout(function () { neuLaden(); }, 2500);
+  if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function schluesselErneuern(btn) {
   const alt = btn.textContent; btn.disabled = true; btn.textContent = 'erneuert …';
   const r = await postJSON('/api/auth-cert/erneuern', {});
   btn.disabled = false; btn.textContent = alt;
   showMsg('schluessel-result', r.text || errText(r), r.ok !== false);
-  if (r.ok) setTimeout(function () { neuLaden(); }, 2500);
+  if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function abfragen(a) {
   a.textContent = 'ruft ab …';
   const r = await postJSON('/api/exo/abfragen', {});
   a.textContent = r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || 'fehlgeschlagen');
-  if (r.ok) setTimeout(function () { neuLaden(); }, 1200);
+  if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
 function meldungWeg(id) {          // Fehlermeldung verschwindet, sobald man korrigiert (M14)
   const el = document.getElementById(id);
@@ -681,7 +688,7 @@ async function geraetHinzufuegen(btn) {
   const r = await postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() });
   btn.disabled = false;
   showMsg('neu-result', r.ok ? 'eingetragen' : (r.error || 'Fehler'), !!r.ok);
-  if (r.ok) setTimeout(function () { neuLaden(); }, 800);
+  if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 async function abschliessen(btn) {
   btn.disabled = true;

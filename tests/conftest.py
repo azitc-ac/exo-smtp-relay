@@ -65,6 +65,34 @@ def einstellungen(monkeypatch):
     return werte
 
 
+ZEITLIMIT_S = 300   # längster Einzeltest der Suite: deutlich unter einer Minute
+
+
+@pytest.fixture(autouse=True)
+def _zeitlimit_je_test(request):
+    """Ein hängender Test wird ROT statt still (03.12.2026: ein Browsertest auf /log hing am endlosen
+    Live-Stream, der VM-Lauf stand ~45 min, ohne dass es jemand merkte; die GitHub-CI hätte bis zu
+    ihrem 6-h-Limit gewartet). SIGALRM unterbricht auch blockierende Aufrufe (PEP 475: der Handler
+    läuft, seine Ausnahme bricht den Aufruf ab). Unter Windows gibt es kein SIGALRM — dort greift
+    nur das Zeitlimit des Laufs. Eigene Grenze je Test: @pytest.mark.zeitlimit(s)."""
+    import signal
+    if not hasattr(signal, "SIGALRM"):
+        yield
+        return
+    marke = request.node.get_closest_marker("zeitlimit")
+    grenze = int(marke.args[0]) if marke else ZEITLIMIT_S
+
+    def abbruch(signum, frame):
+        raise TimeoutError(f"{request.node.nodeid}: länger als {grenze} s — der Test hängt")
+    alt = signal.signal(signal.SIGALRM, abbruch)
+    signal.alarm(grenze)
+    try:
+        yield
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, alt)
+
+
 @pytest.fixture(autouse=True)
 def _windows_wege_aus(monkeypatch):
     """update_tausch.WINDOWS steht unter Windows auf True: data\\-Rechte per install.ps1 und

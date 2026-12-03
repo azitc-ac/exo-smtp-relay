@@ -42,6 +42,17 @@ import secure_io
 log = logging.getLogger(__name__)
 
 
+def aussteller_anzeige(name) -> str:
+    """Aussteller für die Statuszeilen: Organisation + Common Name („Let's Encrypt YR1“ statt nur
+    „YR1“, Klicktest Lauf 3 M7). Steckt die Organisation schon im CN, nur der CN."""
+    from cryptography.x509.oid import NameOID
+    org = name.get_attributes_for_oid(NameOID.ORGANIZATION_NAME)
+    o, cn = (str(org[0].value) if org else ""), _cn(name)
+    if o and cn and o.lower() not in cn.lower():
+        return f"{o} {cn}"
+    return cn or o or name.rfc4514_string()
+
+
 def _cn(name) -> str:
     """Common Name eines x509.Name (Aussteller lesbar: „Firmen-CA“ statt „CN=Firmen-CA,O=…“)."""
     from cryptography.x509.oid import NameOID
@@ -204,6 +215,7 @@ def info() -> dict:
                 "oeffentlich": not staging and oeffentlich_vertraut(kette),
                 "aussteller": aussteller,
                 "aussteller_name": _cn(cert.issuer) or aussteller,
+                "aussteller_anzeige": aussteller_anzeige(cert.issuer),
                 # Zum Vergleich mit der Zertifikatsanzeige des Browsers (Klicktest Lauf 2 M18).
                 "fingerabdruck": fingerabdruck(cert)}
     except Exception as exc:                                  # noqa: BLE001

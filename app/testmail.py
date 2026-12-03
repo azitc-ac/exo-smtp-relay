@@ -147,7 +147,8 @@ def senden(von: str, an: str, geraet: str) -> dict:
     ctx.check_hostname = False
     ctx.verify_mode = ssl.CERT_NONE
     try:
-        with smtplib.SMTP(ziel_host(), config.SMTP_PORT, timeout=120) as smtp:
+        import smarthost
+        with smarthost.verbinden(ziel_host(), config.SMTP_PORT, 120) as smtp:
             smtp.ehlo()
             if smtp.has_extn("starttls"):
                 smtp.starttls(context=ctx)

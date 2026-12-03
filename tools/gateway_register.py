@@ -33,6 +33,7 @@ REGISTER = {
     "app/config.py":         {"status": "portiert", "ziel": "app/config.py", "grund": "eigene config; SMTP_TLS_*/EXO_SMARTHOST gleichnamig halten"},
     "app/tls_cert.py":       {"status": "portiert", "ziel": "app/tls_cert.py", "grund": "eigene Fassung des Listener-Zertifikats im Relay"},
     "app/tls_acme_dns.py":   {"status": "portiert", "ziel": "app/tls_acme_dns.py", "grund": "eigene Fassung im Relay; Staging-Fix b37e4e8 in 0.2.65 nachgezogen"},
+    "app/tls_erneuerung.py": {"status": "portiert", "ziel": "app/erneuerung.py", "grund": "Erneuerungsentscheidung für Anzeige und Zeitplaner (Klicktest-Befunde 03.12.2026: Relay M5, Gateway M6), Texte gleich; Relay merkt den letzten Lauf in LE_LAUF statt tls_erneuerung.json"},
     "app/tls_ausgehend.py":  {"status": "portiert", "ziel": "app/tls_vertrauen.py", "grund": "Gegenstück: ein TLS-Weg ausgehend (create_default_context, Prüfung ab Werk); Prüfregeln abgleichen"},
     "app/setup_wizard.py":   {"status": "portiert", "ziel": "app/setup_wizard.py", "grund": "EXO_SMARTHOST-Ermittlung; Rest Gateway-eigen"},
     "app/web_listener.py":   {"status": "portiert", "ziel": "app/https_weiche.py", "grund": "HTTP und HTTPS am selben Web-Port, 301 auf https:// (Klicktest M20); eigene Weiche: SSLProtocol direkt, gelesene Bytes übergeben statt start_tls"},

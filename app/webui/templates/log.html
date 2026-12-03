@@ -1,19 +1,28 @@
 {% extends "base.html" %}
+{#- Weit wie Postfächer und Protokoll im Gateway (Alex 03.12.2026, zu Klicktest Lauf 3 M10). -#}
+{% block main_klasse %}weit{% endblock %}
 {% block content %}
+<style>
+/* Markierung im dunklen Kasten sichtbar machen. Der Kasten ist in beiden
+ * Farbschemata dunkel; die Standardfarbe der Markierung (iOS: blasses Blau)
+ * hebt sich davon kaum ab. Am 06.10.2026 bestand auf dem iPhone der Verdacht,
+ * man sehe die Markierung „nur nicht". */
+.log-pre::selection, .log-pre *::selection { background: #1e40af; color: #fff; }
+</style>
 
 <!-- ── Protokoll-Suche ───────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px">
   <h2 style="margin-top:0">Protokoll-Suche</h2>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
-    <input readonly type="text" id="searchInput" placeholder="Suchbegriff (z. B. IP-Adresse, ERROR, [mail:…])"
+    <input readonly type="text" id="searchInput" aria-label="Suchbegriff" placeholder="Suchbegriff (z. B. IP-Adresse, ERROR, [mail:…])"
       style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') doSearch()" onfocus="this.removeAttribute('readonly')">
-    <button class="btn primary" onclick="doSearch()">Suchen</button>
+    <button class="btn secondary" onclick="doSearch()">Suchen</button>
     <button class="btn secondary" onclick="clearSearch()">Suche leeren</button>
   </div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
-    <label style="font-size:12px;color:#888">Von</label>
+    <label for="searchFrom" style="font-size:12px;color:#888">Von</label>
     <input type="datetime-local" id="searchFrom" style="font-size:13px">
-    <label style="font-size:12px;color:#888">Bis</label>
+    <label for="searchTo" style="font-size:12px;color:#888">Bis</label>
     <input type="datetime-local" id="searchTo" style="font-size:13px">
     <span class="hint" style="font-size:12px">Zeitraum optional — mit Zeitraum darf der Suchbegriff auch leer sein.
       Tipp: Jede Mail trägt eine <code>[mail:…]</code>-Trace-ID; danach suchen zeigt alle Einträge dieser Nachricht.</span>
@@ -32,6 +41,9 @@
   <script>if (window.innerWidth > 600) document.getElementById('qs-details').open = true;</script>
   <div id="searchStats" style="font-size:12px;color:#666;margin-top:6px;display:none"></div>
   <div id="searchResults" style="margin-top:10px;display:none">
+    {#- Eigene Namen statt zweimal „Kopieren“ (tests/test_pfx_baustein.py: kein Knopftext doppelt je Seite). -#}
+    <button id="btnKopierenSuche" class="btn secondary btn-sm" style="margin-bottom:6px" data-titel="Treffer kopieren"
+            onclick="kopiereProtokoll(this, document.getElementById('searchPre'))">Treffer kopieren</button>
     <div class="log-wrap" style="max-height:300px">
       <pre id="searchPre" class="log-pre"></pre>
     </div>
@@ -41,11 +53,11 @@
 <!-- ── Live-Protokoll ─────────────────────────────────────────────────────── -->
 <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
     <h1 style="margin:0;flex-shrink:0">Live-Protokoll</h1>
-    <input type="text" id="liveFilter" placeholder="Live-Filter…"
+    <input type="text" id="liveFilter" aria-label="Live-Filter" placeholder="Live-Filter…"
         style="flex:1;min-width:140px;padding:5px 10px;font-size:13px;border:1px solid #ccc;border-radius:6px"
         oninput="applyFilter()">
     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
-        <button class="btn secondary btn-sm" onclick="kopiereProtokoll(this)">Kopieren</button>
+        <button id="btnKopieren" class="btn secondary btn-sm" data-titel="Protokoll kopieren" onclick="kopiereProtokoll(this, pre)">Protokoll kopieren</button>
         <button class="btn secondary btn-sm" onclick="clearLog()">Anzeige leeren</button>
         <button id="btnScroll"   class="btn-toggle active" onclick="toggleScroll()">Mitlaufen ✓</button>
         <button id="btnVerbose"  class="btn-toggle"        onclick="toggleVerbose()">DEBUG zeigen ✗</button>
@@ -66,7 +78,7 @@ function quickSearch(term) {
 }
 
 async function doSearch() {
-  const q    = (document.getElementById('searchInput').value || '').trim();
+  const q    = feldWert('searchInput');
   const from = document.getElementById('searchFrom').value;
   const to   = document.getElementById('searchTo').value;
   if (!q && !from && !to) return;
@@ -77,10 +89,9 @@ async function doSearch() {
   stats.style.display = 'block';
   results.style.display = 'none';
 
-  const resp = await fetch('/api/logs/search?q=' + encodeURIComponent(q)
+  const data = await getJSON('/api/logs/search?q=' + encodeURIComponent(q)
     + '&time_from=' + encodeURIComponent(from) + '&time_to=' + encodeURIComponent(to));
-  if (!resp.ok) { stats.textContent = 'Fehler bei der Suche.'; return; }
-  const data  = await resp.json();
+  if (!data.ok) { stats.textContent = 'Fehler bei der Suche: ' + errText(data); return; }
   const lines = data.results || [];
   stats.textContent = lines.length + ' Treffer' + (lines.length === 500 ? ' (Limit erreicht)' : '');
   pre.innerHTML = '';
@@ -183,25 +194,72 @@ function appendLine(text) {
 
 // Alles im Sichtbereich in die Zwischenablage — auf dem Telefon der
 // verlässlichste Weg, weil kein genaues Markieren nötig ist.
-async function kopiereProtokoll(btn) {
-    var text = pre.textContent || '';
-    var alt = btn.textContent;
-    if (!text.trim()) { showMsg(btn, '', false); btn.textContent = 'nichts da'; }
+// Fassung wie im Gateway (Abgleich der Protokollseite 03.12.2026, Gateway 630299f).
+// ⚠️ iOS zeigt Markierungen in den Protokollkästen NICHT an.
+//
+// Gemessen am 06.10.2026 mit /log?diag=1 auf einem iPhone (iOS 18.7): Beim
+// langen Drücken entsteht eine echte Auswahl (`selectionchange`, Typ Range,
+// 2 bis 673 Zeichen beim Ziehen), nichts entfernt sie — aber Safari zeichnet
+// weder Hervorhebung noch Griffe noch das Menü „Kopieren". Ausserhalb der
+// Kästen geht es. Am Rechner nicht nachstellbar; Umbruch statt seitlichem
+// Rollen (v1.9.123) und eine eigene Markierungsfarbe änderten nichts.
+//
+// Die Auswahl besteht also, nur sieht man sie nicht. Die Seite merkt sie sich
+// deshalb selbst: Der Kopieren-Knopf des Kastens nennt die Zeichenzahl und
+// kopiert genau die Markierung. Gemerkt wird 20 s lang, weil das Tippen auf
+// den Knopf die Auswahl auf iOS schon aufheben kann, bevor `click` ankommt.
+var _merk = {text: '', quelle: null, zeit: 0};
+var _merkUhr = null;
+function _knopfFuer(quelle) {
+    return document.getElementById(quelle && quelle.id === 'searchPre' ? 'btnKopierenSuche' : 'btnKopieren');
+}
+function _merkFrisch(quelle) {
+    return _merk.text && _merk.quelle === quelle && Date.now() - _merk.zeit < 20000;
+}
+function _knoepfeBeschriften() {
+    [pre, document.getElementById('searchPre')].forEach(function (q) {
+        var b = _knopfFuer(q);
+        if (!b || b.dataset.meldet) return;
+        b.textContent = _merkFrisch(q) ? 'Markierung kopieren (' + _merk.text.length + ' Zeichen)' : (b.dataset.titel || 'Kopieren');
+    });
+}
+document.addEventListener('selectionchange', function () {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+    var k = sel.getRangeAt(0).commonAncestorContainer;
+    if (k.nodeType === 3) k = k.parentNode;
+    var quelle = k && k.closest ? k.closest('.log-pre') : null;
+    if (!quelle) return;
+    var text = sel.toString();
+    if (!text.trim()) return;
+    _merk = {text: text, quelle: quelle, zeit: Date.now()};
+    _knoepfeBeschriften();
+    clearTimeout(_merkUhr);
+    _merkUhr = setTimeout(_knoepfeBeschriften, 20500);
+});
+
+async function kopiereProtokoll(btn, quelle) {
+    quelle = quelle || pre;
+    var nurMarkierung = _merkFrisch(quelle);
+    var text = nurMarkierung ? _merk.text : (quelle.textContent || '');
+    btn.dataset.meldet = '1';
+    if (!text.trim()) { btn.textContent = 'nichts da'; }
     else {
         try {
             await navigator.clipboard.writeText(text);
-            btn.textContent = 'kopiert ✓';
+            btn.textContent = nurMarkierung ? 'Markierung kopiert ✓' : 'kopiert ✓';
+            if (nurMarkierung) _merk = {text: '', quelle: null, zeit: 0};
         } catch (e) {
             // Ohne HTTPS oder ohne Berechtigung gibt es keine Zwischenablage.
             // Dann wenigstens alles markieren, damit ein Tippen genügt.
             var r = document.createRange();
-            r.selectNodeContents(pre);
+            r.selectNodeContents(quelle);
             var s = window.getSelection();
             s.removeAllRanges(); s.addRange(r);
             btn.textContent = 'markiert — jetzt kopieren';
         }
     }
-    setTimeout(function () { btn.textContent = alt; }, 2500);
+    setTimeout(function () { delete btn.dataset.meldet; _knoepfeBeschriften(); }, 2500);
 }
 
 function setStatus(label, cls) {
@@ -290,6 +348,9 @@ function _resizeLog() {
     w.style.height = Math.max(200, window.innerHeight - top - 20) + 'px';
 }
 window.addEventListener('resize', _resizeLog);
+// Ändert sich die Höhe darüber (Suchergebnisse, Schnellsuche), rutschte der Kasten samt seiner
+// Bildlaufleiste unter den Fensterrand — die Höhe galt nur beim Laden (Klicktest Lauf 3 M10).
+if (window.ResizeObserver) new ResizeObserver(_resizeLog).observe(document.querySelector('.settings-card'));
 _resizeLog();
 </script>
 {% endblock %}

@@ -26,7 +26,10 @@
     {#- Nur bedienbar, wenn die Erneuerung WIRKT: HTTP-01 mit certbot oder DNS-01 mit DNS-Provider
         (Kunden-Klicktest M10, 03.12.2026: angehakt, obwohl mit Provider „keiner“ von Hand erneuert wird). -#}
     {% set le_erneuerbar = (le.methode == 'http01' and le.certbot) or (le.methode == 'dns01' and le.provider) %}
-    <input type="checkbox" id="LE_AUTO_RENEW" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
+    {#- data-gespeichert: der gespeicherte Wert (ab Werk an). Wird der Haken erst durch die Wahl eines
+        DNS-Providers bedienbar, zeigt er ihn wieder (Klicktest Lauf 3 M5, 03.12.2026: blieb leer, und
+        „Speichern“ schrieb dann „aus“). Gesperrt wird er nicht mitgespeichert (speichern()). -#}
+    <input type="checkbox" id="LE_AUTO_RENEW" data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
     <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
   <div class="settings-row">
@@ -74,7 +77,9 @@
   </div>
 
   <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}"
+    {#- data-wache-label: Ohne ihn nannte der schwebende Hinweis die Überschrift des Schritts
+        („Noch nicht gespeichert: Hostname“, Klicktest Lauf 3 M4). -#}
+    <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}" data-wache-label="Let's Encrypt"
             onclick="speichern('le-btn', LE_FELDER)">Speichern</button>
     <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
     <span id="dns01-test-result" style="font-size:12px"></span>
@@ -134,7 +139,11 @@ function wert(id) {
 }
 async function speichern(knopfId, ids) {
   const daten = {};
-  ids.forEach(function (id) { daten[id] = wert(id); });
+  ids.forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el && el.type === 'checkbox' && el.disabled) return;   // gesperrt = nicht wählbar, nicht „aus“ (M5)
+    daten[id] = wert(id);
+  });
   const r = await postJSON('/api/einstellungen', daten);
   wacheFertig(knopfId, r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
 }
@@ -154,7 +163,7 @@ function leFertig(box, r) {
     return;
   }
   showAlert(box, 'success', kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (siehe Banner oben).');
-  setTimeout(function () { neuLaden(); }, 2500);
+  setTimeout(function () { location.reload(); }, 2500);
 }
 function leMethodeZeigen() {
   const dns = wert('LE_METHODE') === 'dns01';
@@ -176,8 +185,10 @@ function dns01ProviderZeigen() {
   // Automatisch erneuern nur, wenn es wirkt (M10): HTTP-01 mit certbot oder DNS-01 mit Provider.
   const haken = document.getElementById('LE_AUTO_RENEW');
   const erneuerbar = dns ? !!p : LE_CERTBOT;
-  haken.disabled = !erneuerbar;
+  if (erneuerbar && haken.disabled) haken.checked = haken.dataset.gespeichert === '1';
+  if (!erneuerbar && !haken.disabled) haken.dataset.gespeichert = haken.checked ? '1' : '';
   if (!erneuerbar) haken.checked = false;
+  haken.disabled = !erneuerbar;
 }
 const LE_CERTBOT = {{ (le.certbot or false) | tojson }};
 async function dns01Testen(btn) {
@@ -236,6 +247,6 @@ async function dns01Fertig(btn) {
 async function dns01Verwerfen(btn) {
   btn.disabled = true;
   await postJSON('/api/tls/dns01/verwerfen', {});
-  neuLaden();
+  location.reload();
 }
 </script>
