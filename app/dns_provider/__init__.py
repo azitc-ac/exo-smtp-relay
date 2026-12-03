@@ -3,7 +3,7 @@
 # Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 """DNS-Provider-Katalog für ACME DNS-01 — gemeinsam für Relay und Gateway.
 
-Quelle ist das Relay; das Gateway übernimmt den Katalog UNVERÄNDERT.
+Der Katalog ist in allen Anwendungen inhaltsgleich (Änderungen: LIESMICH.md).
 Deshalb:
 
 * keine Abhängigkeit auf die Anwendung (kein config, settings_store, log der
