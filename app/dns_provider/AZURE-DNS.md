@@ -87,10 +87,10 @@ benutzerzugewiesenen Identität gehört deren Client-ID in „Client-ID der App�
 
 ## Geprüft
 
-- 03.12.2026, Azure-Tenant des Herstellers: Zone, Delegierung, App und Rolle nur auf die Zone.
+- 03.12.2026, echter Azure-Tenant: Zone, Delegierung, App und Rolle nur auf die Zone.
   Ergebnisse: TXT schreiben/löschen 201/200, Elternzone 403 (kein Recht dort, wie gewollt),
   Zonenliste über die Subscription 200.
-- 03.12.2026, Kunden-Klicktest Lauf 4 (Relay 0.2.79-beta, Anmeldung `app`): Zertifikat beim ersten
+- 03.12.2026, Relay 0.2.79-beta mit Anmeldung `app`: Zertifikat beim ersten
   Versuch ausgestellt, automatische Erneuerung an.
 - Deutsche Beschriftungen nach Microsoft Learn (de-de, 03.12.2026). „DNS-Zonenmitwirkender“ steht dort
   in maschineller Übersetzung; weicht das Portal ab, gilt der englische Name.
