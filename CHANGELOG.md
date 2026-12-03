@@ -47,9 +47,6 @@
   der Adresse sicher ist. Der Hinweis zur Zustimmung gilt nur, wenn Microsoft danach fragt.
 - **Geändert: Der Windows-Installer nennt die Adresse für andere Rechner mit vollem DNS-Namen**
   (z. B. `http://relay01.firma.local:8443/`) statt des NetBIOS-Namens.
-- **Geändert: Die Anleitung (README)** nennt die Download-Befehle für Windows-Server ohne Browser, die
-  Adresse vom Arbeitsplatz aus, was `-Unattended` ohne Nachfrage installiert, und den vollen Namen der
-  Rollengruppe „EXO SMTP Relay - nur lesen“.
 - **Behoben: Das Protokoll beim Anlegen des Connectors war kaum lesbar** (hellgrau auf weiß).
 
 Es ist nichts zu tun.
@@ -77,8 +74,6 @@ Es ist nichts zu tun.
   certbot (HTTP-01) oder einem DNS-Provider (DNS-01).
 - **Geändert: Eindeutige Knöpfe** — „Smarthost testen“ und „DNS-Provider testen“ statt zweimal
   „Verbindung testen“, „Suche leeren“ und „Anzeige leeren“ im Protokoll.
-- **Geändert: Die Anleitung (README) richtet sich an Betreiber** — mit Download, Prüfsumme (auch unter
-  Windows), `Unblock-File` und dem Unterordner des Pakets. Entwicklerinhalte stehen in `docs/entwicklung.md`.
 - **Behoben: Ein Sprung auf einen Abschnitt (z. B. nach der Anmeldung zu Schritt 1) verdeckte die
   Überschrift unter der Kopfleiste.**
 - **Behoben: Schritt 5 — Beschriftungen ungleich hoch, Feld „Name/Bemerkung“ ohne Beschriftung,
@@ -295,9 +290,6 @@ Es ist nichts zu tun.
   älteren Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Zu tun: nichts. Wer ein
   Staging-Zertifikat in Betrieb hat, stellt unter Einstellungen → Let's Encrypt neu aus oder
   wartet die Erneuerung ab.
-
-## 0.2.64-beta — 2026-11-29 — (nicht veröffentlicht, enthalten in 0.2.65-beta) Dateirechte: korrigierte Dateien werden namentlich protokolliert
-
 - **Geändert: Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der
   Geheimnisdateien auf 600 (Ordner 700) nach. Im Protokoll stand bisher nur die Anzahl. Jetzt
   steht jede korrigierte Datei und jeder korrigierte Ordner mit ihrem Pfad relativ zum
@@ -767,8 +759,6 @@ alte); ältere Zeilen in service.log bleiben in der alten Codierung.
   (vorher ohne Hostnamen nur `exo-smtp-relay.local`). Im Container bleibt es
   bei `exo-smtp-relay.local`. Bestehende Zertifikate bleiben, bis du sie unter
   *Einstellungen → TLS-Zertifikat des Listeners* neu erzeugst.
-- README: Abschnitt Docker (Daten und Rechte) und systemd (Port 8080, Wechsel
-  per Drop-in) ergänzt. Kein Portwechsel für bestehende Installationen.
 
 **Zu tun:** nichts. Windows: Wer den Link ohne Zertifikatswarnung will, erzeugt
 das selbstsignierte Zertifikat einmal neu (*Einstellungen → TLS-Zertifikat des Listeners*).

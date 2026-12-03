@@ -176,11 +176,8 @@ def test_nur_im_smtp_modus(anlage):
 # und deshalb der Teil, der am genauesten begrenzt sein muss.
 
 def test_lernnetz_ohne_zeitfenster_laesst_nichts_durch(anlage):
-    """⚠️ Der Kern des Umbaus.
-
-    Ein Netz einzutragen darf für sich genommen NICHTS bewirken. Täte es das,
-    wäre der Unterschied zur alten Netzliste nur ein anderer Name — und die
-    Geräteliste keine verlässliche Aussage mehr darüber, wer einliefern darf.
+    """Ein Netz einzutragen darf für sich genommen NICHTS bewirken. Täte es das,
+    wäre die Geräteliste keine verlässliche Aussage mehr darüber, wer einliefern darf.
     """
     anlage["SMTP_RELAY_LERN_NETZE"] = ["10.1.5.0/24"]
     anlage["SMTP_RELAY_LERN_BIS"] = ""

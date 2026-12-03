@@ -252,7 +252,7 @@ def _dll_lauf(tmp_path, venv, basis, pfad: str) -> dict:
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_dienst_dlls_nur_ohne_path_und_wieder_weg(tmp_path):
-    """CI 0.2.46: Python nicht im Maschinen-PATH → pythonservice.exe findet python313.dll nicht,
+    """Python nicht im Maschinen-PATH → pythonservice.exe findet python3XX.dll nicht,
     der Dienst hängt bis zum Zeitlimit. Dann DLLs neben pythonservice.exe — und wieder weg,
     sobald die Basis im PATH steht (anlegen und entfernen über denselben Merker)."""
     basis, venv = tmp_path / "Python313", tmp_path / "venv"

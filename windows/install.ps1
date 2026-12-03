@@ -700,7 +700,7 @@ function Test-RelayPythonPasst([string]$Fassung) {
 
 # pythonservice.exe liegt im venv-Stamm (pywin32 kopiert es dorthin) und laedt python3XX.dll.
 # Die findet es nur ueber den Maschinen-PATH (Python-Installer "Add python.exe to PATH") - sonst
-# haengt der Dienst beim Start bis zum Zeitlimit (CI 0.2.46: SCM 7009, Python ohne PATH-Eintrag).
+# haengt der Dienst beim Start bis zum Zeitlimit (SCM-Ereignis 7009).
 # Dann legt der Installer die DLLs neben pythonservice.exe und merkt sich, welche; liegt die
 # Basis (wieder) im PATH, entfernt er genau diese Kopien. Getestet in tests\test_install_abbruch.py.
 function Sync-RelayDienstDlls([string]$Venv, [string]$Basis, [string]$MaschinenPfad) {
@@ -886,7 +886,7 @@ if ($PythonExe -ne "") {
     }
 } else {
     # Ausdrueckliche Unterfassungen zuerst: "py -3" nimmt die HOECHSTE installierte Fassung
-    # (CI 0.2.46: 3.15 - pywin32 311 hat dafuer kein Wheel, pip scheitert).
+    # (fuer eine sehr neue Fassung hat pywin32 eventuell noch kein Wheel, dann scheitert pip).
     $kandidaten = @()
     $py = Get-Command py -ErrorAction SilentlyContinue
     if ($py) {

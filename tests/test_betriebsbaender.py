@@ -63,7 +63,7 @@ def test_anmeldeseite_zeigt_keinen_betriebszustand(monkeypatch):
 
 
 def test_uebersicht_und_geraeteseite_haben_keinen_eigenen_weg_mehr():
-    """Ein zweiter Weg neben base.html — genau das wurde abgelöst."""
+    """Die Bänder kommen nur aus base.html, kein zweiter Weg in einzelnen Seiten."""
     dash = (VORLAGEN / "dashboard.html").read_text("utf-8")
     assert "r.relay_an" not in dash and "r.adressen === 0" not in dash
     relay = (VORLAGEN / "relay.html").read_text("utf-8")

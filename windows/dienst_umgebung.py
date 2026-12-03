@@ -1,10 +1,8 @@
 """Umgebung des Windows-Dienstes (Registry) ZUSAMMENFÜHREN statt überschreiben.
 
-Bis 0.2.43 schrieb `install.ps1` den Wert `Environment` des Dienstes jedesmal neu:
-nur PYTHONPATH und WEBUI_PORT. Ein Upgrade verlor dadurch eigene Einträge (etwa
-WEBUI_PASSWORD) und setzte ohne `-WebPort` einen eigenen Port auf 8443 zurück.
-Bestehende Installationen ohne nachgeladene Wurzelzertifikate MÜSSEN für 0.2.43+
-einmal install.ps1 ausführen — genau dieser Weg darf nichts verlieren.
+Würde `install.ps1` den Wert `Environment` des Dienstes jedesmal neu schreiben,
+verlöre ein Upgrade eigene Einträge (etwa WEBUI_PASSWORD) und setzte ohne `-WebPort`
+einen eigenen Port auf 8443 zurück.
 
 Jetzt: Der Installer setzt nur die Schlüssel, die er verantwortet (PYTHONPATH,
 WEBUI_PORT); alles andere bleibt in Reihenfolge erhalten. Der Port kommt aus

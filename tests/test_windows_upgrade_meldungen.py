@@ -125,8 +125,7 @@ def test_service_log_ist_utf8_auch_bei_ansi_codepage(tmp_path, monkeypatch):
 
 
 # ── 3. Dienst-Umgebung beim Upgrade zusammenführen, Port behalten ──────────────
-# Bestehende Installationen ohne nachgeladene Wurzeln MÜSSEN für 0.2.43+ einmal
-# install.ps1 ausführen — dieser Weg darf weder Port noch eigene Einträge verlieren.
+# Ein Upgrade über install.ps1 darf weder Port noch eigene Einträge der Dienst-Umgebung verlieren.
 
 def _umgebung():
     spec = importlib.util.spec_from_file_location("_dienst_umgebung",
