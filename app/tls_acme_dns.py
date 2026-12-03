@@ -13,7 +13,7 @@ Zweistufig (der Nutzer muss dazwischen den DNS-Record setzen):
 Band „TLS-Zertifikat läuft ab“ (webui/deps.py) erinnert rechtzeitig.
 
 AUTOMATISCH (seit 0.2.57-beta): `automatisch()` legt den TXT-Record über einen
-Provider aus dem Katalog `dns_provider` an (IONOS; Azure DNS vorbereitet),
+Provider aus dem Katalog `dns_provider` an (IONOS, Azure DNS),
 wartet, bis er auf JEDEM autoritativen Nameserver steht, löst die Challenge aus
 und räumt den eigenen Wert IMMER wieder ab (finally) — fremde TXT-Werte unter
 demselben Namen bleiben. Ausstellen (Oberfläche) und Erneuern (scheduler)

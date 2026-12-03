@@ -4,8 +4,9 @@
 # Teil des gemeinsamen DNS-Provider-Katalogs — siehe __init__.py und KATALOG_VERSION.
 """Azure DNS über Azure Resource Manager (REST, api-version 2018-05-01).
 
-⚠️ VORBEREITET, nicht gegen ein echtes Azure erprobt (Stand 27.11.2026). Die
-Aufrufe folgen dem Posh-ACME-Plugin Azure.ps1 (in AcmeExchange), das dort im
+Gegen ein echtes Azure erprobt 03.12.2026, Relay-Klicktest Lauf 4 (claude-memory e4f4caf): Ausstellung über App-Registrierung mit Rolle nur
+auf die Zone, Zertifikat ausgestellt, automatische Erneuerung an. Anmeldung ``managed`` (verwaltete Identität)
+ist weiterhin UNGEPRÜFT. Die Aufrufe folgen dem Posh-ACME-Plugin Azure.ps1 (in AcmeExchange), das dort im
 Einsatz ist:
 
 * Token: App-Registrierung mit Geheimnis (client_credentials gegen
@@ -36,7 +37,7 @@ TTL = 60
 class AzureProvider(DnsProvider):
     NAME = "azure"
     TITEL = "Azure DNS"
-    VORBEREITET = True
+    VORBEREITET = False   # erprobt 03.12.2026, Relay-Klicktest Lauf 4 (claude-memory e4f4caf)
     FELDER = (
         Feld("subscription", "Subscription-ID"),
         Feld("resource_group", "Ressourcengruppe", pflicht=False,

@@ -14,7 +14,7 @@ Gateway. Deshalb:
   das Manifest neu (``python -m dns_provider schreiben`` aus app/) und hebt
   die Fassung an. Im Gateway kommt beim Port ein Gleichlauf-Test hinzu.
 
-Provider: IONOS (erprobt), Azure DNS (vorbereitet). Ein neuer Provider ist
+Provider: IONOS (erprobt), Azure DNS (erprobt 03.12.2026; Anmeldung managed ungeprüft). Ein neuer Provider ist
 eine Unterklasse von `basis.DnsProvider` plus ein Eintrag in `PROVIDER`.
 """
 from __future__ import annotations

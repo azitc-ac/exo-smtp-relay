@@ -4,3 +4,4 @@
 # Eine Zeile wird NIE geändert: neuer Inhalt = neue Fassung = neue Zeile.
 # Geprüft in beiden Repos (Relay: tests/test_dns01_provider.py). Ablauf: LIESMICH.md.
 1.0.0  5d9b759bced825b9e13b0a3ead27a9a7410b448c235bb7a9a34deab151ad8285
+1.0.1  81d83f88fad62a22a14f6123d3df6ab9bc585c312fa4e7745dcfe3c1b3c8ccbf

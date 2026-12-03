@@ -861,3 +861,23 @@ def test_oberflaeche_verlinkt_die_azure_anleitung(client):  # noqa: F811
     assert 'id="dns01-azure-vorbereitung"' in block
     assert 'href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md"' in block
     assert 'id="dns01-azure-vorbereitung"' not in seite.split('id="dns01-felder-ionos"', 1)[1].split('class="dns01-felder"', 1)[0]
+
+
+def test_azure_ist_erprobt_und_nirgends_mehr_vorbereitet(client):  # noqa: F811
+    """Relay-Klicktest Lauf 4 (03.12.2026): Azure DNS hat beim ersten Versuch ein Zertifikat ausgestellt.
+    Kennzeichen „vorbereitet“ weg — im Provider, in der Auswahl der Oberfläche und in der README. Die
+    Anmeldung managed bleibt ausdrücklich ungeprüft."""
+    import settings_store
+    from dns_provider.azure import AzureProvider
+    wurzel = Path(__file__).resolve().parent.parent
+    assert AzureProvider.VORBEREITET is False
+    _anmelden(client)
+    settings_store.update({"LE_METHODE": "dns01"})
+    auswahl = client.get("/einstellungen").text.split('id="DNS01_PROVIDER"', 1)[1].split("</select>", 1)[0]
+    azure = [z for z in auswahl.split("<option") if 'value="azure"' in z]
+    assert azure and "vorbereitet" not in azure[0], azure
+    readme = (wurzel / "README.md").read_text(encoding="utf-8")
+    abschnitt = readme.split("**Azure DNS** (`azure`", 1)[1][:200]
+    assert "vorbereitet" not in abschnitt and "erprobt am 03.12.2026" in abschnitt
+    assert "managed" in abschnitt and "ungeprüft" in abschnitt
+    assert "ungeprüft" in (wurzel / "app/dns_provider/AZURE-DNS.md").read_text(encoding="utf-8")

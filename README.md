@@ -496,7 +496,7 @@ Ausstellen UND automatische Erneuerung (`LE_AUTO_RENEW`, `LE_RENEW_DAYS` Tage vo
 Der Schlüssel gilt für alle Zonen des IONOS-Kontos. IONOS erlaubt 1200 API-Anfragen je
 Stunde und Schlüssel.
 
-**Azure DNS** (`azure`, *vorbereitet, noch nicht gegen ein echtes Azure erprobt*):
+**Azure DNS** (`azure`, erprobt am 03.12.2026; die Anmeldung `managed` ist noch ungeprüft):
 `DNS01_AZURE_SUBSCRIPTION`, optional `DNS01_AZURE_RESOURCE_GROUP` und `DNS01_AZURE_ZONE`,
 Anmeldung `DNS01_AZURE_AUTH` = `app` (`DNS01_AZURE_TENANT`, `DNS01_AZURE_CLIENT_ID`,
 `DNS01_AZURE_CLIENT_SECRET`) oder `managed` (verwaltete Identität einer Azure-VM). Die
