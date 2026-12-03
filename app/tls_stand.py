@@ -5,11 +5,10 @@ PFX-Import) schreibt nur die Datei `config.SMTP_TLS_CERT`. Web-UI und
 SMTP-Listener lesen sie beim START — das neue Zertifikat wirkt erst nach einem
 Neustart.
 
-Bis v1.13.16 erfuhr der Betreiber das allein aus der Antwort des Aufrufs, der
-das Zertifikat ausgestellt hatte. Riss genau diese Antwort ab (Safari setzte die
-Seite während der Ausstellung aus: „Netzwerkfehler: Load failed“, obwohl der
-Server 200 geschrieben hatte), sah er einen Fehler, und das alte Zertifikat
-blieb unbemerkt in Betrieb. Deshalb hier EINE Quelle für den Stand, die nicht an
+Die Antwort des Aufrufs, der das Zertifikat ausstellt, kann abreißen (z. B. wenn
+der Browser die Seite währenddessen aussetzt), obwohl der Server erfolgreich
+geantwortet hat. Ohne diesen Stand bliebe das alte Zertifikat unbemerkt in Betrieb.
+Deshalb hier EINE Quelle für den Stand, die nicht an
 einer einzelnen Antwort hängt: die Seite fragt sie nach einem abgerissenen
 Abruf und beim Laden ab, und die Aufgabe „Neustart für das neue TLS-Zertifikat“
 (aufgaben.py über abnahme._tls_neustart) liest dieselbe Funktion.
