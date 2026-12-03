@@ -23,8 +23,7 @@ def _acme_proxy() -> str | None:
     Optional residential-proxy URL for ACME/CA traffic only (settings ACME_HTTP_PROXY).
     Some CAs (confirmed: CASTLE) reject finalize() when the request originates from a
     datacenter IP (Azure and other cloud ASNs) — reproduced with a 500 FileNotFoundError,
-    identical across Azure and an unrelated third-party datacenter proxy. A residential
-    IP is the only egress type that has worked reliably in testing (2026-07-02).
+    identical across different datacenter networks. A residential IP avoids it.
     """
     return (settings_store.get("ACME_HTTP_PROXY") or "").strip() or None
 

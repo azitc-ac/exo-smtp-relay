@@ -1,11 +1,10 @@
 """SMTP-Relay für Geräte im eigenen Netz — Ersatz für einen Exchange vor Ort.
 
-ANLASS (2026-08-25)
--------------------
-Wiederkehrende Anforderung auf Kundenseite: Drucker, Scanner und Anwendungen
-liefern seit Jahren anonym per SMTP bei einem lokalen Exchange ab. Wird der
-abgelöst, müssten alle Geräte umgestellt werden — was niemand will. Ein Gateway
-vor Ort steht ohnehin und ist mit Exchange Online verbunden.
+ZWECK
+-----
+Drucker, Scanner und Anwendungen liefern oft anonym per SMTP bei einem lokalen
+Exchange ab. Wird der abgelöst, müssten alle Geräte umgestellt werden. Ein
+Gateway vor Ort ist ohnehin mit Exchange Online verbunden und übernimmt das.
 
 ⚠️ DAS GATEWAY RELAYT HEUTE SCHON — unbeabsichtigt
 --------------------------------------------------
@@ -20,10 +19,8 @@ deshalb KEIN Zugewinn an Fähigkeit, sondern einer an Kontrolle.
 DIE DREI GRENZEN
 ----------------
 1. **Gerät** — nur Adressen aus der Geräteliste (`relay_hosts`).
-   ⚠️ Daneben gab es bis v1.8.14 eine zweite Liste (`SMTP_ACL_EXTRA_CIDRS`,
-   „zusätzlich erlaubte Netze" unter Erweitert). Sie ist entfallen: Zwei Wege,
-   ein Netz freizugeben, von denen nur einer Absender und Ziel prüft und nur
-   einer protokolliert, sind einer zu viel.
+   Es gibt bewusst nur diesen einen Weg, ein Netz freizugeben: Er prüft
+   Absender und Ziel und protokolliert.
 2. **Absender** — nur Domänen, die dem Tenant gehören. Ein übernommener
    Drucker soll nicht als fremde Firma versenden können.
 3. **Ziel** — Vorgabe: nur Empfänger im eigenen Tenant, je Gerät umstellbar.

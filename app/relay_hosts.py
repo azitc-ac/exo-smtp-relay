@@ -1,8 +1,8 @@
 """Welches Gerät darf einliefern — und was hat es zuletzt getan?
 
-ANLASS (2026-08-25)
--------------------
-Das Relay aus v1.8.3 kannte nur Quellnetze. Für den Betrieb ist das zu grob:
+ZWECK
+-----
+Quellnetze allein sind für den Betrieb zu grob:
 Wer ein `/24` freigibt, weiss nicht, welche Geräte darin tatsächlich senden,
 kann keinem einzelnen etwas erlauben oder verbieten, und merkt nicht, wenn ein
 Kopierer seit drei Monaten schweigt, weil ihn jemand ausgetauscht hat.
@@ -125,9 +125,8 @@ def _conn():
 
     ⚠️ `with sqlite3.connect(...) as c:` schließt die Verbindung NICHT — der
     Kontextmanager von sqlite3 macht nur commit/rollback. Jede Abfrage ließ so
-    eine offene Datei zurück, bis die Speicherbereinigung sie fand; die
-    Testreihe scheiterte bei `ulimit -n 1024` (Debian-Vorgabe) mit
-    „Too many open files“ (gemessen 27.11.2026, ~1000 ResourceWarnings)."""
+    eine offene Datei zurück, bis die Speicherbereinigung sie fand — bei
+    `ulimit -n 1024` (Debian-Vorgabe) endet das mit „Too many open files“."""
     c = _oeffnen()
     try:
         with c:

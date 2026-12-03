@@ -1,19 +1,11 @@
 """Abgebrochene Fremdverbindungen auf Port 25 sind kein Betriebsfehler.
 
-ANLASS (24.08.2026)
--------------------
-Im Protokoll der Produktions-VM waren **143 von 144 Zeilen der Stufe ERROR**
-abgebrochene Verbindungen fremder Rechner — durchweg mit vollständigem
-Traceback, durchweg beim TLS-Handshake:
-
-    ERROR mail.log: ('69.164.214.31', 61000) SMTP session exception
-    Traceback (most recent call last):
-      File ".../aiosmtpd/smtp.py", line 936, in smtp_STARTTLS
-    …
-
-Wer im Protokoll nach einem echten Fehler sucht, findet 143 Port-Scanner und
-einen Befund. Damit ist die Stufe ERROR als Suchmerkmal wertlos — dieselbe
-Wirkung wie bei einer Prüfung, die immer anschlägt.
+ZWECK
+-----
+Port-Scanner und fremde Rechner brechen Verbindungen auf Port 25 oft beim
+TLS-Handshake ab. aiosmtpd protokolliert jeden Abbruch als ERROR mit
+vollständigem Traceback — echte Fehler gingen darin unter, und die Stufe ERROR
+taugte nicht mehr als Suchmerkmal.
 
 Gefährlich sind diese Verbindungen nicht: Die Quell-IP-Prüfung sitzt in
 `handler.handle_DATA`, und die Scanner kommen nie so weit — sie brechen vorher
@@ -59,11 +51,8 @@ def _harmlose_ursache(fehler: BaseException | None) -> BaseException | None:
     ⚠️ aiosmtpd hüllt JEDEN Fehler beim STARTTLS-Handshake ein:
     `raise TLSSetupException() from error` (smtp.py, smtp_STARTTLS, seit 1.4).
     Im Protokoll kommt also nie `SSLError` an, sondern die Hülle — die
-    eigentliche Ursache steht in `__cause__`. Bis 06.10.2026 prüfte der Filter
-    nur die äusserste Ausnahme und griff deshalb bei genau dem Fall, für den er
-    gebaut war, NIE (Produktions-VM: 0 umgeformte Zeilen in 96 h, alle
-    Scanner-Abbrüche weiter als ERROR mit Traceback). Sein Test baute die
-    Ausnahme selbst und sah die Hülle nie.
+    eigentliche Ursache steht in `__cause__`. Der Filter prüft deshalb die
+    ganze Kette, nicht nur die äusserste Ausnahme.
 
     Gefolgt wird nur `__cause__` (ausdrückliches `from`), höchstens fünf Glieder.
     Eine Hülle um einen ECHTEN Fehler bleibt damit ein Fehler."""
@@ -104,12 +93,10 @@ class AbbruchLeiser(logging.Filter):
 def _grund(fehler: BaseException) -> str:
     """Name der Ausnahme, bei Zertifikatsfehlern samt Prüfmeldung.
 
-    Am 11.11.2026 stand hier nur „SSLCertVerificationError“, als Exchange
-    Online beim Einliefern ein Client-Zertifikat vorlegte, das nicht geprüft
-    werden konnte. Ob die Wurzel fehlte („unable to get local issuer
-    certificate“) oder der Verwendungszweck nicht passte („unsuitable
-    certificate purpose“), war daraus nicht abzulesen. Das sind zwei Fehler
-    mit zwei verschiedenen Gegenmaßnahmen.
+    Der Name allein („SSLCertVerificationError“) sagt nicht, ob die Wurzel
+    fehlt („unable to get local issuer certificate“) oder der
+    Verwendungszweck nicht passt („unsuitable certificate purpose“) — zwei
+    Fehler mit verschiedenen Gegenmaßnahmen.
     """
     name = type(fehler).__name__
     meldung = getattr(fehler, "verify_message", None)
