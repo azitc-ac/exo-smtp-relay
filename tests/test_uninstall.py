@@ -107,7 +107,7 @@ def test_loeschen_nur_nach_dem_wechsel_und_ohne_rote_ausnahme():
 
 
 def test_install_ps1_weist_lauf_aus_der_installation_ab():
-    """Geschwister: install.ps1 aus der Installation selbst (Quelle = Ziel) verschöbe die eigene
+    """Wie uninstall.ps1: install.ps1 aus der Installation selbst (Quelle = Ziel) verschöbe die eigene
     Quelle nach .install-alt\\. Die Abweisung steht NACH -NurDatenRechte (das ruft der Updater aus
     der Installation heraus auf) und VOR der Sicherung; echt geprüft in installer_echt.ps1 (16)."""
     code = (WURZEL / "windows" / "install.ps1").read_text(encoding="utf-8-sig")

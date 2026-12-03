@@ -158,7 +158,7 @@ def test_api_behaelt_die_felder_die_auch_aeltere_seiten_lesen():
 
 
 def test_sitzung_ueberlebt_einen_neustart(einstellungen):
-    """Klärt eine Vermutung zum Hänger: Die Sitzung hängt NICHT am Prozess. Das Geheimnis steht in
+    """Die Sitzung hängt NICHT am Prozess. Das Geheimnis steht in
     den Einstellungen (data/), das Merkmal ist signiert und zustandslos — ein Keks von vor dem
     Neustart gilt danach weiter (bis SESSION_TTL oder Kennwortwechsel)."""
     import importlib
@@ -170,9 +170,9 @@ def test_sitzung_ueberlebt_einen_neustart(einstellungen):
 
 
 def test_logseite_laedt_neu_wenn_das_stream_token_nach_neustart_ungueltig_ist():
-    """Geschwister (Suchlauf 0.2.60-beta): Die Log-Seite stand nach einem Neustart ewig auf
-    „Verbinde…“, weil das Stream-Token nur im Speicher des alten Prozesses lebte. /log/stream
-    lehnt ab, /health antwortet → die Seite muss neu laden (neues Token)."""
+    """Das Stream-Token lebt nur im Speicher des Prozesses. Nach einem Neustart lehnt /log/stream
+    es ab, /health antwortet → die Log-Seite lädt neu (neues Token), statt auf „Verbinde…“ zu
+    stehen."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
     from webui.app import app

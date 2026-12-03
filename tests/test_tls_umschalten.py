@@ -141,7 +141,7 @@ def test_wache_ohne_tls_laeuft_auch_ohne_zertifikat_beim_start(monkeypatch, tmp_
 
 def test_kein_ausstellungsweg_ruft_den_neustart_selbst():
     """Ein Weg: Routen melden nur `umschalten` (kommt), beenden tun sie nicht — sonst zwei Pfade,
-    die auseinanderlaufen (Arbeitsprinzip 5/8)."""
+    die auseinanderlaufen."""
     for datei in ("le_certbot.py", "tls_acme_dns.py", "tls_cert.py", "webui/routen/einrichtung.py"):
         text = (WURZEL / "app" / datei).read_text(encoding="utf-8")
         assert "tls_umschalten.pruefen" not in text and "os._exit" not in text, datei

@@ -38,14 +38,6 @@ Gateway-Repo; `spiegel_holen.py` weist dich darauf hin.
 Den Provider-Katalog (`app/dns_provider/`, Apache 2.0) teilt sich das Relay mit dem Gateway.
 `KATALOG_VERSION` trägt Fassung und SHA-256 jeder Datei; ein Test gleicht beides ab.
 
-## Herkunft
-
-Der Dienst entstand als Auskopplung aus dem Gateway
-([Pull Request #1](https://github.com/azitc-ac/EXO-Signature-Gateway/pull/1)),
-in dem du die Entstehung Schritt für Schritt nachlesen kannst. Seit v0.2.0 lebt
-er in diesem eigenen Repository.
-
-
 ## Lokal entwickeln und testen
 
 ```bash

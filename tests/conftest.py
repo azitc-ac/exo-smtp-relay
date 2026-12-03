@@ -20,8 +20,8 @@ WURZEL = Path(__file__).resolve().parent.parent
 APP = WURZEL / "app"
 sys.path.insert(0, str(APP))
 
-# Das grosse Gateway, wenn es daneben liegt (Monorepo-Phase: ../app; eigenes
-# Repo: ../EXO-Signature-Gateway/app). Für die Spiegelprüfung.
+# Mögliche Orte des Vergleichsbaums für die Abgleichstests.
+# Für die Spiegelprüfung.
 GATEWAY_KANDIDATEN = (WURZEL.parent / "app", WURZEL.parent / "EXO-Signature-Gateway" / "app")
 
 

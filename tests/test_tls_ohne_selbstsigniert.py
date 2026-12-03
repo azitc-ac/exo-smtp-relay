@@ -237,7 +237,7 @@ def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
     from webui.app import app
     from webui.deps import _check_auth, _require_admin
     settings_store.update({"PUBLIC_HOSTNAME": ""})
-    # Betriebsart fest: Im Docker-Container (Testlauf auf der VM) meldet die DNS-Prüfung absichtlich
+    # Betriebsart fest: Im Docker-Container meldet die DNS-Prüfung absichtlich
     # anders („Ob das der Docker-Host ist …“) — hier geht es um den Knopf, nicht um diese Meldung.
     monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
     app.dependency_overrides[_check_auth] = lambda: "test"

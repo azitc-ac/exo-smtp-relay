@@ -1,6 +1,5 @@
 # Fortlaufende Prüfung bei jedem Push und Pull Request — Tests, Spiegelprüfung,
-# Container-Build. Läuft auch, wenn dieser Baum später in ein eigenes
-# Repository gehoben wird: nichts hier setzt das Gateway voraus.
+# Container-Build. Nichts hier setzt das Gateway voraus.
 name: CI
 
 on:

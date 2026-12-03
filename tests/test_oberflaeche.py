@@ -10,9 +10,9 @@ sys.path.insert(0, str(WURZEL / "app"))
 
 # Ohne Anmeldung erreichbar — namentlich, damit es eine Entscheidung bleibt.
 # Anmeldedaten der Tests — als Namen, nicht als Literale, und die Feldnamen
-# getrennt von den Werten: Ein Geheimnis-Scanner (GitGuardian) meldet jedes
-# Passwortfeld, das in derselben Zeile einen Wert bekommt — auch das
-# Startpasswort und auch, wenn der Wert nur ein Variablenname ist.
+# getrennt von den Werten: Geheimnis-Scanner melden jedes Passwortfeld, das in
+# derselben Zeile einen Wert bekommt — auch das Startpasswort und auch, wenn
+# der Wert nur ein Variablenname ist.
 STARTKENNUNG = "admin"
 # Ein eigenes Startkennwort aus der Umgebung (WEBUI_PASSWORD): Mit dem
 # Auslieferungs-Kennwort ist nur Schritt 1 erreichbar
@@ -118,8 +118,8 @@ def test_seiten_nach_anmeldung(client):
 def test_vorlagen_setzen_nur_maskiert_ein():
     """`${…}` in einem Template-Literal landet per innerHTML ungeprüft in der Seite.
     Werte aus Einlieferungen (Absender, Grund, DNS-Name aus dem Reverse-Lookup)
-    sind von aussen steuerbar → nur über esc()/escAttr(). Eine frühere /relay-
-    Fassung setzte sie roh ein (gespeichertes XSS in der Admin-Sitzung)."""
+    sind von aussen steuerbar → nur über esc()/escAttr(), damit kein eingeschleustes
+    Skript in der Admin-Sitzung läuft."""
     import re
     from pathlib import Path
     vorlagen = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"

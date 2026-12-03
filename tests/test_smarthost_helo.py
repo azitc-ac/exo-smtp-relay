@@ -74,7 +74,7 @@ def test_ohne_hostnamen_bleibt_es_beim_rechnernamen(server):
     m, einstellungen = server
     einstellungen.update({"PUBLIC_HOSTNAME": "  "})
     _alle_wege(smarthost, einstellungen)
-    # smtplibs eigener Rückfall (getfqdn nur mit Punkt, sonst „[127.0.0.1]“ — so im Container auf der VM)
+    # smtplibs eigener Rückfall (getfqdn nur mit Punkt, sonst „[127.0.0.1]“ — etwa im Container)
     import smtplib
     assert len(m.helo) == 4 and set(m.helo) == {smtplib.SMTP().local_hostname}, m.helo
 

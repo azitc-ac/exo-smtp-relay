@@ -49,8 +49,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/dns_provider/AZURE-DNS.md", "DNS-01-Katalog: Anleitung Azure DNS vorbereiten"),
 ]
 
-# Das Gateway daneben (eigenes Repo: ../EXO-Signature-Gateway) oder darüber
-# (Monorepo-Phase, als der Baum unter relay/ lag).
+# Mögliche Orte des Vergleichsbaums.
 KANDIDATEN = (RELAY.parent / "EXO-Signature-Gateway", RELAY.parent, RELAY.parent.parent / "EXO-Signature-Gateway")
 
 

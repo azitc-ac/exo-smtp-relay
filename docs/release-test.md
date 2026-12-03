@@ -2,8 +2,8 @@
 
 Checkliste für ein neues Release — vor allem vor dem Wechsel von `beta` nach
 `stable`. Geprüft wird auf drei Installationen: Windows-Dienst, systemd und
-Docker. Nimm **frische** Systeme: Mehrere Fehler zeigten sich nur auf einer
-Maschine, auf der noch nichts installiert war.
+Docker. Nimm **frische** Systeme, auf denen noch nichts installiert ist:
+Manche Fehler zeigen sich nur dort.
 
 Platzhalter: `<v>` = neue Version (z. B. `0.2.43-beta`), `<alt>` = vorige
 Version, `<host>` = Testmaschine. Exchange Online ist für diese Prüfung nicht
@@ -325,8 +325,8 @@ Domain — die eingeschränkte bleibt, die offene ist weg. Ohne die offene Regel
 ## 6 Festhalten
 
 Je Plattform: Version, Kanal, Anzahl der Prüfungen, Abweichungen mit Log-Zeile.
-Fehler auf frischen Systemen immer nachstellen, bevor ein Fix als bestätigt gilt:
-**ohne** den Fix rot, **mit** dem Fix grün.
+Ein Fix gilt als bestätigt, wenn die Prüfung auf einem frischen System **ohne** den
+Fix rot und **mit** dem Fix grün ist.
 
 ## 7 Ohne Zertifikat, dann mit Zertifikat (seit 0.2.67)
 

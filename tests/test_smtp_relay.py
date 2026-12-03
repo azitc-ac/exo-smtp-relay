@@ -11,8 +11,8 @@ ein Relay — ohne Absenderprüfung, ohne Zielbeschränkung, ohne dass es irgend
 stünde. Dieses Modul macht daraus eine Entscheidung mit Grenzen.
 
 Die Tests prüfen deshalb vor allem, dass die Grenzen HALTEN — nicht, dass das
-Relay funktioniert. Ein Relay, das zu viel durchlässt, macht dem Kunden Ärger,
-den er nicht uns zuschreibt, sondern seinem Ruf.
+Relay funktioniert. Ein Relay, das zu viel durchlässt, schadet dem Ruf der
+Absenderdomain.
 """
 import sys
 from pathlib import Path

@@ -214,8 +214,8 @@ _PYTHON_SOLL = {"v3.10": False, "v3.11": True, "v3.12": True, "v3.13": True, "v3
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_python_nur_fassungen_mit_wheels(tmp_path):
-    """CI 0.2.46: `py -3` lieferte auf dem Runner Python 3.15; pywin32 311 hat dafür kein Wheel,
-    pip scheiterte. Nur 3.11–3.13 zählen; ein fehlendes Programm ist kein Abbruch."""
+    """`py -3` kann eine Python-Fassung liefern, für die pywin32 311 kein Wheel hat (etwa 3.15);
+    pip scheitert dann. Nur 3.11–3.13 zählen; ein fehlendes Programm ist kein Abbruch."""
     assert _python_lauf(tmp_path, "\n".join(_funktion(n) for n in _PYTHON_PRUEFUNG)) == _PYTHON_SOLL
 
 
@@ -372,8 +372,8 @@ function Sync-RelayFirewall([int]$WebPort) { [void]$global:Fw.Add($WebPort) }
 '''
 
 
-def _e5_zustand(ziel):
-    """Nach e5: app\\ und VERSION zurück, windows\\ (neu, 9.9.8) gesperrt geblieben — die alte
+def _lebenszeichen_sperre_zustand(ziel):
+    """Nach einer Sperre während der Lebenszeichen-Wartezeit: app\\ und VERSION zurück, windows\\ (neu, 9.9.8) gesperrt geblieben — die alte
     windows\\ liegt mit Merker in .install-alt."""
     _installiert(ziel)
     (ziel / "windows" / "alt.txt").write_text("alt")
@@ -390,7 +390,7 @@ def test_rest_mit_merker_holt_alte_teile_auch_ueber_belegtes_ziel(tmp_path):
     """„Alle Teile am Platz“ darf die verworfene NEUE windows\\ nicht für richtig halten und die
     Sicherung der alten löschen. Mit Merker kommt die alte zurück."""
     ziel = tmp_path / "inst"
-    _e5_zustand(ziel)
+    _lebenszeichen_sperre_zustand(ziel)
     e = _lauf(tmp_path, f'''
 $g = @(Backup-RelayFassung -Ziel "{ziel}" -Sicherung "{ziel}/.install-alt" -Teile $RelayTeile -Fassung "0.2.44" -Port "8443")
 ConvertTo-Json -Compress -InputObject ([ordered]@{{ Gesichert = $g;
@@ -404,7 +404,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Gesichert = $g;
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_rest_mit_merker_weiter_gesperrt_bleibt_unangetastet(tmp_path):
     ziel = tmp_path / "inst"
-    _e5_zustand(ziel)
+    _lebenszeichen_sperre_zustand(ziel)
     e = _lauf(tmp_path, _MOVE_SPERRE + f'''
 $global:Gesperrt = @("{ziel}/windows")
 try {{ Backup-RelayFassung -Ziel "{ziel}" -Sicherung "{ziel}/.install-alt" -Teile $RelayTeile | Out-Null; $f = "" }} catch {{ $f = "$($_.Exception.Message)" }}
@@ -516,8 +516,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fehler = $f; Drin = (Test-Pa
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_reste_des_teilverschiebens_werden_zurueckgefuehrt(tmp_path):
-    """Ein früherer Sperrtest (Move-Item) konnte einen Teil der Dateien nach app.relay-sperrtest
-    verschieben; ein Folgelauf legte dann app.relay-sperrtest\\app an. Repair-RelayReste führt
+    """Der Sperrtest (Move-Item) eines früheren Laufs kann einen Teil der Dateien nach
+    app.relay-sperrtest verschoben haben; ein Folgelauf legt dann app.relay-sperrtest\\app an. Repair-RelayReste führt
     beides dateiweise zurück, ohne Handarbeit."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -617,7 +617,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Config = (Test-Path "{ziel}/
 
 
 
-def _z4_lauf(tmp_path, lauf: str) -> dict:
+def _gleiche_fassung_lauf(tmp_path, lauf: str) -> dict:
     """Gleiche Fassung (0.2.51) noch einmal, neues app\\ kaputt; Rücknahme des eigenen Laufs."""
     ziel = tmp_path / "inst"
     _installiert(ziel)
@@ -643,7 +643,7 @@ def test_gleiche_fassung_eigener_lauf_wird_getauscht_nicht_ergaenzt(tmp_path):
     """Dieselbe Fassung neu installiert, die neue wirft: „Ergänzen“ fehlender Dateien hinterließe ein
     app\\ mit anderem Inhalt. Deshalb erkennt die Rücknahme an der Lauf-ID
     den NEUEN Stand des eigenen Laufs und tauscht vollständig."""
-    e = _z4_lauf(tmp_path, "bbbb")
+    e = _gleiche_fassung_lauf(tmp_path, "bbbb")
     e["Dateien"] = [d.replace("\r\n", "\n") for d in e["Dateien"]]          # Windows schreibt CRLF
     assert e["Dateien"] == [".relay-fassung=0.2.51\nlauf=aaaa", "a.py=alt-a.py", "b.py=alt-b.py",
                             "c.py=alt-c.py", "main.py=alt"], e
@@ -654,7 +654,7 @@ def test_gleiche_fassung_eigener_lauf_wird_getauscht_nicht_ergaenzt(tmp_path):
 def test_gleiche_fassung_gegenprobe_ohne_lauf_id(tmp_path):
     """Trennscharf: ohne Lauf-ID entscheidet nur die Fassung — gleiche Fassung gilt als
     „alt“, es wird nur ergänzt, das kaputte main.py und a.py=neu bleiben."""
-    e = _z4_lauf(tmp_path, "")
+    e = _gleiche_fassung_lauf(tmp_path, "")
     assert "main.py=kaputt" in e["Dateien"] and "a.py=neu" in e["Dateien"], e
 
 
@@ -694,9 +694,8 @@ def _start_lauf(tmp_path, scheitert_bis: int, funktionen: str | None = None) -> 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
 def test_dienststart_wiederholt_und_meldet_den_grund(tmp_path):
-    """Release v0.2.52-beta: einmal „Failed to start service“ auf dem Runner, in vier Wiederholungen
-    nicht wieder. Ein einzelner Fehlschlag kippt die Installation nicht mehr; er steht mit Grund
-    (SCM-Ereignis, service.log) in der Ausgabe."""
+    """Ein einzelnes „Failed to start service“ kippt die Installation nicht: Der Dienststart wird
+    wiederholt, der Fehlschlag steht mit Grund (SCM-Ereignis, service.log) in der Ausgabe."""
     e = _start_lauf(tmp_path, 1)
     assert e["Fehler"] == "" and e["Starts"] == 2, e
     assert any("Versuch 1 von 3: Failed to start service" in m and "service.log: Start 1: ModuleNotFoundError" in m
@@ -722,9 +721,9 @@ def test_dienststart_gegenprobe_ohne_wiederholung(tmp_path):
 
 
 def test_install_verwirft_offene_updater_ruecknahme_vor_dem_start():
-    """Geschwister-Suchlauf 0.2.54: service.py holt eine offene Updater-Rücknahme beim Start nach.
-    Nach install.ps1 würde das eine ältere Fassung über die neue spielen — der Installer legt den
-    Merker VOR dem Dienststart weg und stellt ihn bei einem eigenen Abbruch wieder her."""
+    """service.py holt eine offene Updater-Rücknahme beim Start nach. Nach install.ps1 würde das
+    eine ältere Fassung über die neue spielen — der Installer legt den Merker VOR dem Dienststart
+    weg und stellt ihn bei einem eigenen Abbruch wieder her."""
     h = _hauptteil(_code())
     weg = h.index('Remove-Item -LiteralPath $offenDatei -Force')
     assert h.index("$script:RelayOffenInhalt = [System.IO.File]::ReadAllText") < weg < h.index("Start-RelayDienst -DataDir $dataDir")

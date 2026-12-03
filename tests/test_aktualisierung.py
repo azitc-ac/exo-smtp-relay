@@ -784,9 +784,9 @@ def test_erfolg_raeumt_verworfene_reste_auf(anlage, schluessel, tmp_path):
 
 
 def test_pip_scheitert_in_der_ruecknahme_merker_bleibt(anlage, monkeypatch):
-    """Geschwister-Suchlauf 0.2.54: scheiterte pip in der Rücknahme, war .update-alt samt Merker
-    schon gelöscht — ein Nachholen meldete „nachgeholt“ ohne die Abhängigkeiten. Jetzt bleibt der
-    Merker bis nach pip, der zweite Versuch installiert sie."""
+    """Scheitert pip in der Rücknahme, bleiben .update-alt und der Merker bis nach pip erhalten.
+    Ein Nachholen meldet nicht „nachgeholt“ ohne die Abhängigkeiten; der zweite Versuch
+    installiert sie."""
     w, daten = anlage["wurzel"], anlage["daten"]
     alt = w / ut.ALT
     (alt / "app").mkdir(parents=True)

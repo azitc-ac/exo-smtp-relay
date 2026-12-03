@@ -152,8 +152,8 @@ def _graph(monkeypatch, add_fehler=False):
         aufrufe.append((pfad.rsplit("/", 1)[-1], body))
         if pfad.endswith("addKey"):
             # Wie Graph live antwortet: eine mitgeschickte keyId ist ein Fehler,
-            # die Kennung vergibt der Server. Die frühere Attrappe gab die gesendete
-            # einfach zurück — und verdeckte genau diesen Fehler.
+            # die Kennung vergibt der Server. Die Attrappe weist sie deshalb ab,
+            # statt die gesendete zurückzugeben.
             if add_fehler:
                 raise RuntimeError("400 proof invalid")
             if body["keyCredential"].get("keyId") is not None:

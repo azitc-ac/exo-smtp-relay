@@ -204,7 +204,7 @@ def test_lebenszyklus_ausstellen_erneuern_benutzen(listener, monkeypatch):
     assert zweites.serial_number != erstes.serial_number
     assert zweites.not_valid_after_utc > erstes.not_valid_after_utc + dt.timedelta(days=60)
     assert (settings_store.get("LE_LAUF") or {}).get("ok") is True
-    # renew mit DENSELBEN Verzeichnissen wie certonly (der Gateway-Fehler)
+    # renew mit DENSELBEN Verzeichnissen wie certonly, sonst findet es die Ausstellung nicht
     flags = [c[c.index("--config-dir"):c.index("--config-dir") + 6] for c in certbot.aufrufe]
     assert flags[0] == flags[1]
     assert "--no-random-sleep-on-renew" in certbot.aufrufe[1]

@@ -183,8 +183,8 @@ _WERTARTIG = re.compile(r"\d+\.\d+\.\d+|@|\b[\w-]+\.(?:de|com|net|at|ch|org)\b|^
 
 
 def test_beispiel_platzhalter_beginnen_mit_z_b():
-    """„203.0.113.10“ als Platzhalter las sich im Bildschirmfoto wie ein eingetragener Wert —
-    neben dem Hinweis „leer lassen“. Beispiele tragen deshalb „z. B.“; Muster (xxxx, …) und
+    """Ein Platzhalter wie „203.0.113.10“ liest sich wie ein eingetragener Wert — neben dem
+    Hinweis „leer lassen“. Beispiele tragen deshalb „z. B.“; Muster (xxxx, …) und
     Vorgaben aus Jinja (`{{ … }}`, der echte Ersatzwert) sind ausgenommen."""
     from pathlib import Path
     vorlagen = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
