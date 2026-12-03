@@ -1,26 +1,12 @@
-"""Schreiben von Geheimnissen — EINE Umsetzung für Gateway UND Hub.
-
-DIESE DATEI MUSS IN BEIDEN ANWENDUNGEN INHALTSGLEICH SEIN.
-tools/driftcheck.py vergleicht die SHA-256.
+"""Schreiben von Geheimnissen — EINE Umsetzung für alle Schreibstellen.
 
 WARUM DAS EXISTIERT
 -------------------
-Das Audit vom 2026-07-26 fand denselben Rechte-Fehler an vier Stellen und
-dreierlei Ursachen für dieselbe Wirkung:
-
-  * `data/smime/*/certs/*/key.pem` — S/MIME-PRIVATSCHLÜSSEL — lagen mit 644,
-    die Verzeichnisse mit 755.
-  * `data/acme/account_key_*.pem` — ACME-Account-Schlüssel — ebenso 644.
-  * Der Wiederherstellungspfad in `backup_manager.py` schrieb `auth.pfx`,
-    `settings.json` und Privatschlüssel ohne `chmod` zurück — er verschlechterte
-    die Rechte also genau dann, wenn ein Betreiber ein Problem behebt.
-  * `legal_consent.db` (Zustimmungsbelege) und `mail_audit.db`
-    (Mail-Metadaten) — personenbezogene Daten — 644.
-
-Dabei machten `portal_store.py` und `hub_orders.py` es längst richtig (700/600).
-Das Muster war vorhanden, es wurde nur nicht angewandt — genau die Art Befund,
-die laut CLAUDE.md („Gemeinsame Bausteine") eine Strukturänderung erfordert und
-keinen Changelog-Eintrag.
+Privatschlüssel (S/MIME, ACME-Konto, auth.pfx), die Konfiguration mit
+Kennwörtern und Datenbanken mit personenbezogenen Daten (Zustimmungsbelege,
+Mail-Metadaten) brauchen 600, ihre Verzeichnisse 700 — beim ersten Schreiben,
+bei jedem späteren Speichern und beim Wiederherstellen aus einer Sicherung.
+Ein gemeinsamer Baustein stellt das an jeder Stelle gleich sicher.
 
 ZWEI FALLEN, DIE HIER EIN FÜR ALLE MAL GELÖST SIND
 --------------------------------------------------
@@ -133,18 +119,15 @@ def harden_file(path: Path | str) -> bool:
     """Group/Other-Rechte einer bestehenden Datei entfernen. True, wenn geändert.
 
     Für `harden_tree()` UND für Dateien, die eine fremde Bibliothek selbst
-    anlegt. ANLASS (2026-08-25): SQLite legt seine Datenbankdatei mit der umask
+    anlegt. SQLite legt seine Datenbankdatei mit der umask
     des Prozesses an — im Container 022, also 644. `harden_tree()` räumt das
     auf, läuft aber nur beim Start; eine Datenbank, die zur LAUFZEIT entsteht,
     bliebe bis zum nächsten Neustart für jeden Systembenutzer lesbar. Deshalb
     steht der Aufruf direkt nach jedem `sqlite3.connect`. Die Rechte gehören
     dorthin gesetzt, wo die Datei ENTSTEHT, nicht dorthin, wo man später hinsieht.
 
-    Nur einschränkend (`_tightened`): Bis 2026-11 stand hier zusätzlich eine
-    zweite Funktion gleichen Namens, die einen festen Modus 600 setzte. Python
-    nahm stillschweigend die spätere Definition — diese. Die frühere hätte
-    certbots 400er-Datei auf 600 ERWEITERT. Geprüft von
-    tests/test_keine_doppelten_definitionen.py.
+    Nur einschränkend (`_tightened`): Ein fester Modus 600 würde certbots
+    400er-Datei ERWEITERN.
 
     Idempotent und leise: Eine fehlende Datei ist kein Fehler (der erste
     `_conn()` ruft vor dem Anlegen), ein fehlgeschlagenes `chmod` (fremder

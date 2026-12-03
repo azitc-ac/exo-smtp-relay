@@ -33,9 +33,8 @@ function escAttr(s) {
 /* Kurzmeldung an einem Element: Text + Zustand + einblenden.
  * Ersetzt die diversen _autoMsg/_showMsg-Varianten.
  *
- * Der Zustand geht als data-state hinaus und NIE als style.color/background
- * (CLAUDE.md Regel 2): Der Browser normalisiert JS-gesetzte Inline-Styles zu
- * rgb(), und die Dark-Mode-Attribut-Selektoren [style*="…#hex"] greifen dann
+ * Der Zustand geht als data-state hinaus und NIE als style.color/background:
+ * Der Browser normalisiert JS-gesetzte Inline-Styles zu rgb(), und die Dark-Mode-Attribut-Selektoren [style*="…#hex"] greifen dann
  * nicht mehr. Die Farbe gehört ins CSS, das beide Modi abdeckt. */
 function showMsg(el, text, ok) {
   if (typeof el === 'string') el = document.getElementById(el);
@@ -44,7 +43,7 @@ function showMsg(el, text, ok) {
   el.dataset.state = ok ? 'ok' : 'err';
   // `hidden` mit räumen: style.css setzt [hidden] auf display:none !important,
   // dagegen kommt style.display nicht an. Eine Fortschrittsanzeige trägt es
-  // nach knopfAktion() immer — bis v1.10.36 blieb das Ergebnis dort unsichtbar.
+  // nach knopfAktion() immer — ohne das bliebe das Ergebnis dort unsichtbar.
   el.hidden = false;
   el.style.display = 'block';
 }
@@ -152,7 +151,7 @@ async function dateiHerunterladen(url, vorgabeName) {
 }
 
 /* Knopf für die Dauer einer Arbeit sperren und zeigen, dass sie läuft — EIN Weg
- * für jeden Knopf mit Aktion (Bestand 2026-10-21: 87 Funktionen, 16 Vorlagen).
+ * für jeden Knopf mit Aktion.
  *
  * Während der Arbeit dreht ein Pfeil (`data-laeuft`, Regel in style.css): am
  * Knopf, oder — wenn die Seite eine Fortschrittsanzeige neben dem Knopf hat
@@ -222,7 +221,7 @@ function laeuftZeigen(el, text) {
  * ein leeres Fenster, Inhalt danach. `popup`: kleines Fenster statt Tab; 'links'
  * setzt es zusätzlich an den linken Bildschirmrand, damit rechts daneben die
  * Seite mit Anleitung und Einfügefeld sichtbar bleibt (Relay-Erstanmeldung,
- * Rückadresse kopieren; Alex 03.12.2026). Holt das
+ * Rückadresse kopieren). Holt das
  * Fenster nach vorn — ein noch offenes gleichen Namens würde sonst im Hintergrund
  * wiederverwendet. Liefert das Fenster oder null (blockiert).
  * Geprüft von tests/test_popup_nutzergeste.py: window.open nur hier. */
@@ -282,7 +281,8 @@ function eur(cents) {
  * kursiv, Code, Verweise. Kein vollständiges Markdown — was hier ankommt,
  * schreiben wir selbst.
  *
- * Farben stammen aus der freigegebenen Palette (CLAUDE.md); ohne Angabe griffe
+ * Die Farben haben eine Regel in dark-mode.css;
+ * ohne Angabe griffe
  * beim Verweis das Browser-Standardblau, das im Dark Mode schlecht lesbar ist.
  */
 function _mdInline(s) {
@@ -291,7 +291,7 @@ function _mdInline(s) {
     // Kursiv NACH fett — danach sind keine ** mehr übrig
     .replace(/\*([^*\n]+)\*/g,'<em>$1</em>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
-    // color:#0369a1 stammt aus der freigegebenen Palette (CLAUDE.md) und wird im
+    // color:#0369a1 hat eine Regel in dark-mode.css und wird im
     // Dark Mode zu #7dd3fc umgeschaltet. Ohne Angabe griffe das Browser-Standardblau,
     // das auf dunklem Grund schlecht lesbar ist — eine globale a-Regel gibt es nicht.
     .replace(/(https?:\/\/[^\s<)]+)/g,
@@ -354,12 +354,10 @@ function _mdToHtml(md) {
 
 /* Ursache eines gefangenen Fehlers sichtbar machen.
  *
- * Anlass (2026-07-27): `_reflowPlain()` rief `_mdEscape()` auf — eine Funktion,
- * die es nicht gab. Der ReferenceError landete in einem catch-Zweig, der ihn
- * verwarf und stattdessen „Nutzungsbedingungen konnten nicht geladen werden"
- * anzeigte. Die Meldung zeigte damit auf den Hub, der einwandfrei antwortete.
- * Hätte dort „… : _mdEscape is not defined" gestanden, wäre die Ursache sofort
- * sichtbar gewesen statt nach Wochen.
+ * Ein catch-Zweig, der den Fehler verwirft und eine allgemeine Meldung zeigt
+ * („Nutzungsbedingungen konnten nicht geladen werden"), verdeckt etwa einen
+ * ReferenceError im eigenen Code.
+ * Mit „… : _mdEscape is not defined" im Text ist die Ursache sofort sichtbar.
  *
  * Deshalb tut die Funktion beides: sie protokolliert den vollständigen Fehler
  * samt Aufrufkette in der Konsole UND liefert einen kurzen Anhang für die
@@ -385,9 +383,9 @@ function ursache(e, ort) {
 
 /* Fehler DIREKT am betroffenen Feld anzeigen — nicht am Ende des Abschnitts.
  *
- * Anlass (2026-07-29): „Mindestbetrag 25 €." erschien in der Sammelmeldung ganz
- * unten, während das Eingabefeld weiter oben stand. Bei einem langen Abschnitt
- * sieht man beides nie gleichzeitig; man liest eine Rüge und muss suchen,
+ * Steht eine Feldmeldung („Mindestbetrag 25 €.") in der Sammelmeldung ganz
+ * unten und das Eingabefeld weiter oben, sieht man bei einem langen Abschnitt
+ * beides nie gleichzeitig; man liest eine Rüge und muss suchen,
  * worauf sie sich bezieht.
  *
  * Die Meldung wird als Geschwister direkt hinter das Feld gehängt und beim
@@ -395,7 +393,8 @@ function ursache(e, ort) {
  * stapelt. `fieldClear()` räumt sie weg, sobald der Wert wieder stimmt.
  *
  * Farbe kommt aus dem CSS (.field-msg[data-state]) — hier wird nur der Zustand
- * gesetzt, nie eine Farbe (siehe CLAUDE.md, Dark-Mode-Regel 2).
+ * gesetzt, nie eine Farbe: per JS gesetzte Farben normalisiert der Browser zu
+ * rgb(), die Dunkelmodus-Regeln griffen dann nicht.
  */
 function fieldMsg(el, text, ok) {
   if (typeof el === 'string') el = document.getElementById(el);
@@ -443,8 +442,7 @@ function feldWert(el) {
 
 /* Lange Erklärtexte auf zwei Zeilen kürzen, mit „mehr"/„weniger".
  *
- * Anlass (2026-07-29): 38 Hinweistexte, mehrere davon 300–480 Zeichen. Sie
- * drängen das Bedienbare nach unten und werden gerade deshalb nicht gelesen.
+ * Lange Hinweistexte (300–480 Zeichen) drängen das Bedienbare nach unten und werden gerade deshalb nicht gelesen.
  *
  * Warum die Zeilenbegrenzung per CSS und kein Aufteilen am ersten Satz: Text zu
  * zerlegen geht an Abkürzungen („z.B.", „i.S.d.", „Ziffer 6.11") schief. Die
@@ -458,18 +456,16 @@ function feldWert(el) {
  * inline stehenden Hinweis hinter einem Feld macht das aus ihm einen Block und
  * verschiebt das Layout, ohne Platz zu sparen.
  *
- * ⚠️ Bis 2026-08-19 war das als „keine span" umgesetzt — eine Näherung, die
- * daneben lag: Auf den Einstellungsseiten stehen Hinweise regelmässig als
- * `span.hint` mit `display:block` unter dem Feld. Zwei davon liefen auf einem
- * Telefon über vier Zeilen, ohne je einen Schalter zu bekommen. Entscheidend
+ * ⚠️ Nicht am Tag festmachen („keine span"): Auf den Einstellungsseiten stehen
+ * Hinweise regelmässig als `span.hint` mit `display:block` unter dem Feld und
+ * laufen auf einem Telefon über vier Zeilen. Entscheidend
  * ist nicht das Tag, sondern wie das Element tatsächlich dargestellt wird —
  * und das steht nicht im Quelltext, sondern erst im Browser.
  *
- * ENTSCHEIDEND: gemessen, nicht geschätzt. Die erste Fassung hängte den
- * Schalter an jeden Text ab 150 Zeichen. Wie viel davon sichtbar ist, hängt
- * aber an der Breite des Kastens: In einer breiten Karte stehen 250 Zeichen
- * bequem in zwei Zeilen — der Schalter versprach dann „mehr", und beim Klick
- * kam nichts dazu. Ein Bedienelement, das nichts tut, ist schlimmer als keins.
+ * Ob gekürzt wird, entscheidet die Messung. Eine Zeichenschwelle (etwa 150)
+ * taugt nicht, denn wie viel sichtbar ist, hängt an der Breite des Kastens:
+ * In einer breiten Karte stehen 250 Zeichen bequem in zwei Zeilen — der
+ * Schalter verspräche dann „mehr", und beim Klick käme nichts dazu.
  *
  * Also wird nach dem Setzen der Begrenzung nachgesehen, ob der Text
  * tatsächlich überläuft (scrollHeight > clientHeight). Nur dann bekommt er
@@ -525,10 +521,8 @@ function _hintSchalterAnlegen(p) {
 
 /* Noch unsichtbare Texte: Bewertung aufschieben, bis sie eine Box haben.
  *
- * Vorher entschied hier die Textlänge. Auf der Anbindungsseite, die ihre
- * Abschnitte nachlädt, erzeugte das acht Schalter, hinter denen nichts steckte
- * — gemessen im Browser. Genau der Fall, den die Messung eigentlich
- * abschaffen sollte, nur an anderer Stelle. */
+ * Ein unsichtbarer Text hat keine Höhe; ob er überläuft, lässt sich erst
+ * messen, wenn er angezeigt wird (nachgeladene Abschnitte). */
 var _hintBeobachter = null;
 function _hintAufschieben(p) {
   if (typeof IntersectionObserver === 'undefined') {
@@ -571,26 +565,22 @@ function initHintClamps(root) {
  * IntersectionObserver hilft nicht, denn angemeldet wird nur, was der Lauf
  * gesehen hat.
  *
- * ⚠️ Ehrlichkeitshalber: Am 19.08.2026 vermutet, genau das sei der Grund für
- * vier ungekürzte Texte auf der Anbindungsseite. Nachgemessen war es das NICHT
- * — die vier warteten korrekt auf den IntersectionObserver (`data-clamp-wait`)
- * und bekamen ihren Schalter, sobald man hinscrollte. Ein messbarer Fall für
- * diesen Beobachter existiert derzeit nicht: Alle nachgerenderten Hinweise
- * sind kürzer als die Schwelle.
+ * Nicht zu verwechseln mit Hinweisen, die auf den IntersectionObserver warten
+ * (`data-clamp-wait`) — die bekommen ihren Schalter, sobald man hinscrollt.
  *
- * Er bleibt trotzdem, weil die Lücke echt ist und nur zufällig leer — der
+ * Der Beobachter bleibt trotzdem, weil die Lücke echt ist und nur zufällig leer — der
  * nächste lange nachgerenderte Text fiele sonst durch, und man suchte wieder
  * von vorn. Entprellt, weil beim Nachladen viele Änderungen kurz hintereinander
  * kommen.
  */
 /* Neubewertung eines schon bewerteten Hinweises (Breite oder Text geändert).
  *
- * ⚠️ Läuft er jetzt über und hat noch keinen Schalter, bekommt er einen. Bis
- * 2026-11-21 wurde hier nur gekürzt: Ein Hinweis, dessen Text ein Skript erst
- * NACH dem Seitenaufbau setzt (DMARC-Ziel, „Letzter Abruf …“), galt leer als
- * „passt“, bekam keinen Schalter — und beim nächsten resize (am Telefon reicht
- * das Ein-/Ausblenden der Adressleiste) wurde er auf zwei Zeilen gekürzt, ohne
- * Weg zurück. `data-clamp="nie"` aus der Vorlage bleibt unangetastet. */
+ * ⚠️ Läuft er jetzt über und hat noch keinen Schalter, bekommt er einen. Nur
+ * zu kürzen reicht nicht: Ein Hinweis, dessen Text ein Skript erst NACH dem
+ * Seitenaufbau setzt (DMARC-Ziel, „Letzter Abruf …“), gilt leer als „passt“,
+ * bekommt keinen Schalter — und würde beim nächsten resize (am Telefon reicht
+ * das Ein-/Ausblenden der Adressleiste) auf zwei Zeilen gekürzt, ohne Weg
+ * zurück. `data-clamp="nie"` aus der Vorlage bleibt unangetastet. */
 function _hintNeuBewerten(p) {
   var c = p.dataset.clamp;
   if (c === 'auf' || c === 'nie') return;
@@ -687,9 +677,8 @@ function vorschauPostfachWaehlen(sel, adressen) {
 /* ────────────────────────────────────────────────────────────────────────────
  * Ungespeicherte Änderungen sichtbar machen
  *
- * ANLASS (19.08.2026): Auf den Einstellungsseiten stehen 44 Speichern-Knöpfe.
- * Für sich genommen ist jeder erklärbar, zusammen ergeben sie keine Linie: Vor
- * einem Feld ist nicht zu erkennen, ob es einen Knopf braucht, welchen, und ob
+ * Auf den Einstellungsseiten stehen viele Speichern-Knöpfe. Ohne gemeinsame
+ * Linie ist vor einem Feld nicht zu erkennen, ob es einen Knopf braucht, welchen, und ob
  * das Drücken etwas bewirkt hat. Einzelne Schalter speichern sofort, andere
  * nicht — optisch identisch.
  *
@@ -704,8 +693,7 @@ function vorschauPostfachWaehlen(sel, adressen) {
  *
  * ⚠️ Farben ausschliesslich über `data-zustand` im CSS (siehe style.css und
  * dark-mode.css). In JS gesetzte Farben normalisiert der Browser zu rgb(), und
- * die Dark-Mode-Selektoren greifen dann nicht mehr — das ist in diesem Projekt
- * mehrfach passiert und steht als verbindliche Regel in CLAUDE.md.
+ * die Dark-Mode-Selektoren greifen dann nicht mehr.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /* Vergleichswert über alle Felder eines Abschnitts.
@@ -766,11 +754,10 @@ function speicherWache(knopf, felder, options) {
     : null;
   // ⚠️ Bereich UND Einzelfelder, nicht Bereich ODER Einzelfelder.
   //
-  // Bis 2026-08-25 verdrängte ein gesetzter Bereich die Feldliste. Das reichte,
-  // solange alles Überwachte beieinanderstand — beim Signatur-Baukasten steht
-  // es das nicht: Die Bausteine liegen in der linken Spalte, der Betreff einer
+  // Ein gesetzter Bereich darf die Feldliste nicht verdrängen: Nicht alles
+  // Überwachte steht beieinander — beim Signatur-Baukasten etwa nicht: Die Bausteine liegen in der linken Spalte, der Betreff einer
   // Nachricht an Postfachinhaber darüber im Kopf. Den Bereich weiter zu fassen
-  // wäre der falsche Ausweg gewesen; dann läge die Postfachauswahl der Vorschau
+  // wäre der falsche Ausweg; dann läge die Postfachauswahl der Vorschau
   // mit darin und jeder Wechsel dort meldete eine ungespeicherte Änderung.
   const els = (felder || [])
     .map(f => (typeof f === 'string' ? document.getElementById(f) : f))
@@ -788,7 +775,7 @@ function speicherWache(knopf, felder, options) {
     hinweis = document.createElement('span');
     // Am ENDE der Knopfzeile, nicht direkt hinter dem Knopf: Dort schob das
     // Ein- und Ausblenden von „✓ gespeichert“ nachfolgende Knöpfe und
-    // Ergebnisse seitlich hin und her (Relay-Abnahme 02.12.2026: 77 px).
+    // Ergebnisse seitlich hin und her.
     const zeile = btn.closest('.actions');
     if (zeile) zeile.appendChild(hinweis);
     else btn.insertAdjacentElement('afterend', hinweis);
@@ -799,9 +786,6 @@ function speicherWache(knopf, felder, options) {
   let timer = null;
 
   // ⚠️ DER BEOBACHTER DARF SICH NICHT SELBST AUSLÖSEN.
-  //
-  // ANLASS (2026-08-26), Nutzer: „Alle Seiten antworten nur Signaturen nicht.
-  // Ich sehe sie wenn sie fertig geladen ist, aber dann ist Essig."
   //
   // `zeichnen()` ändert selbst das DOM — `btn.disabled` und den Hinweistext.
   // Liegt der Knopf INNERHALB des beobachteten Bereichs, meldet der
@@ -893,9 +877,8 @@ function speicherWache(knopf, felder, options) {
 
 /* Mitlaufende Leiste: der Speichern-Knopf kommt zum Benutzer.
  *
- * ANLASS (2026-08-19): Gemessen auf einem Telefon (393×850) liegen zwischen
- * einem geänderten Feld und seinem Knopf bis zu **zwei Bildschirmhöhen** —
- * Benachrichtigungen 1740 px, S/MIME 1313 px. Wer oben etwas ändert, scrollt
+ * Auf einem Telefon liegen zwischen einem geänderten Feld und seinem Knopf
+ * leicht mehrere Bildschirmhöhen. Wer oben etwas ändert, scrollt
  * an ein bis zwei fremden Speichern-Knöpfen vorbei (die richtigerweise
  * gesperrt sind) und muss den eigenen erst finden.
  *
@@ -928,9 +911,9 @@ function _speicherLeiste() {
 
 /* Beschriftung des Abschnitts, zu dem ein Wächter-Knopf gehört.
  *
- * ANLASS: Ein Passwort-Autofill löste „ungespeicherte Änderung"
- * aus, aber die Leiste sagte nur „Eine Änderung …" — bei maskierten Feldern in
- * einem eingeklappten Abschnitt fand der Nutzer nicht, WAS sich geändert hatte.
+ * Die Leiste nennt den Abschnitt der offenen Änderung. „Eine Änderung …“
+ * allein ließe bei maskierten Feldern in einem eingeklappten Abschnitt
+ * nicht erkennen, WAS sich geändert hat (etwa durch Passwort-Autofill).
  * Der Name (bevorzugt `data-wache-label`, sonst die Überschrift des Abschnitts)
  * macht die Leiste zur Sprungmarke. Ohne auffindbaren Namen bleibt der bisherige
  * Text — kein Rückschritt. */
@@ -1049,10 +1032,8 @@ document.addEventListener('DOMContentLoaded', () => wacheEinrichten(document));
 
 /* Einstellungen schreiben — die EINE Fassung.
  *
- * Stand 19.08.2026 gab es diese Funktion viermal, in vier Vorlagen, bis auf
- * den Fehlerkontext wortgleich. Drei davon lieferten keinen Rückgabewert,
- * weshalb der Aufrufer nicht wissen konnte, ob es geklappt hat — eine
- * Erfolgsmeldung erschien auch nach HTTP 400.
+ * Liefert einen Rückgabewert, damit der Aufrufer weiss, ob es geklappt hat —
+ * ohne ihn erschiene eine Erfolgsmeldung auch nach HTTP 400.
  *
  * Farben kommen aus `.speicher-hinweis[data-zustand]` (style.css), nicht aus
  * `el.style.color`: JS-gesetzte Farben normalisiert der Browser zu rgb(), und
@@ -1090,10 +1071,8 @@ async function savePartial(payload, resultElId, ort) {
 
 /* Zustimmung zu den Bedingungen einer Zertifizierungsstelle einholen.
  *
- * Stand 20.08.2026 gab es diesen Dialog nur auf der S/MIME-Seite, für die
- * Bestellung eines einzelnen Zertifikats. Der Sammellauf und die automatische
- * Bestellung kannten ihn nicht und gaben deshalb gar keinen Beleg mit — im
- * Livelauf scheiterten vier von vier Bestellungen daran, jede einzeln.
+ * EIN Dialog für Einzelbestellung, Sammellauf und automatische Bestellung:
+ * Ohne Zustimmungsbeleg scheitert jede Bestellung.
  *
  * `betreff` ist das, wofür zugestimmt wird: eine Adresse oder „4 Postfächer".
  * Liefert true/false; der Zeitstempel entsteht beim Aufrufer, denn nur dort ist
@@ -1148,10 +1127,8 @@ function caBedingungenZeigen(betreff, caLabel, termsUrl, docs, knopfText) {
 
 /* ── Erweiterte Einstellungen ein-/ausblenden ─────────────────────────────────
  *
- * Bis 2026-08-26 stand dieses Paar WORTGLEICH in vier Vorlagen (settings,
- * settings_signature, settings_smime, settings_connect). Vier Kopien einer
- * Funktion sind vier Stellen, an denen eine Änderung vergessen werden kann —
- * dieselbe Klasse Befund wie bei den elf handgeschriebenen HTML-Maskierern.
+ * EINE Fassung für settings, settings_signature, settings_smime und
+ * settings_connect.
  *
  * `id` benennt den Bereich (`sig`, `smime`, …). Alles mit `data-adv="<id>"`
  * folgt dem Schalter; die Wahl überlebt einen Seitenwechsel im
@@ -1174,9 +1151,9 @@ function _toggleAdv(id, show) {
 }
 
 // Sprung zu einem Anker (/setup#exo-auto-ausnahme, Links der Aufgaben):
-// die KARTE ab ihrem Kopf zeigen, nicht nur die Zielzeile. Bis v1.12.45
-// landete das Ziel unter der festen Navigation, und Kopf samt Schritt-
-// Nummer lagen oberhalb — man sah zwei angeschnittene Knöpfe ohne Kontext.
+// die KARTE ab ihrem Kopf zeigen, nicht nur die Zielzeile. Sonst landet
+// das Ziel unter der festen Navigation, und Kopf samt Schritt-Nummer liegen
+// oberhalb — man sieht angeschnittene Knöpfe ohne Kontext.
 //
 // Zwei Teile: `scroll-padding-top` = Navhöhe (auch für scrollIntoView an
 // anderen Stellen; per JS, weil die Navigation auf schmalen Schirmen

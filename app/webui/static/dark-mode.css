@@ -79,7 +79,7 @@
 [data-theme="dark"] select,
 [data-theme="dark"] textarea {
   /* Eingabefelder bewusst DUNKLER als die Karte (eingesenkt) + kräftigerer
-     Rahmen — vorher war Feld == Kartenfläche (Kontrast 1.00:1, unsichtbar). */
+     Rahmen — bei Feld == Kartenfläche wäre der Kontrast 1.00:1, unsichtbar. */
   background: #0e1119;
   border-color: #5a6480;
   color: #e2e8f0;
@@ -408,10 +408,9 @@
    .alert.success weiter oben — eine Meldung soll nicht anders aussehen als
    ein Banner mit derselben Aussage.
 
-   Anlass (28.07.2026): `.msg` war nirgends gestylt, eine Ablehnung stand als
-   Fließtext da. Es gab nur eine ID-Regel für #auto-topup-msg — die
-   Geschwisterfelder (#acct-msg, #lic-abo-msg, #rc-msg) waren ungedeckt.
-   Deshalb jetzt eine Regel am data-Attribut statt je Element. */
+   Eine Regel am data-Attribut statt je Element: ID-Regeln einzelner Felder
+   lassen die Geschwisterfelder (#acct-msg, #lic-abo-msg, #rc-msg) ungedeckt,
+   und eine Meldung stünde dort als unformatierter Fließtext. */
 [data-theme="dark"] .msg[data-state="ok"]  { background: #0a1f10; border-color: #166534; color: #4ade80; }
 [data-theme="dark"] .msg[data-state="err"] { background: #1f0a0a; border-color: #991b1b; color: #fca5a5; }
 
@@ -508,10 +507,9 @@
  * Attributselektor findet die Hex-Schreibweise dann nicht mehr, und das Element
  * bleibt im Dunkelmodus hell.
  *
- * Aufgefallen am 27.07.2026 am Verlängerungskasten der Lizenz: heller Kasten
- * mit hellem Text. Ausgerechnet dort stand im Template der Kommentar „Farben
- * statisch im Attribut (Dark-Mode-Regel 2)" — die Farbe war statisch, aber
- * `licRenewLoad()` schaltet die Sichtbarkeit desselben Elements.
+ * Beispiel Verlängerungskasten der Lizenz: Die Farbe steht statisch im
+ * Attribut, aber `licRenewLoad()` schaltet die Sichtbarkeit desselben
+ * Elements — ohne ID-Regel heller Kasten mit hellem Text.
  *
  * Diese Regeln sprechen die IDs an und tragen deshalb unabhängig davon, wie das
  * Attribut gerade serialisiert ist. tools/darkcheck.py prüft die Liste.
@@ -618,12 +616,12 @@
 /* Mitlaufende Leiste für offene Änderungen (common.js) */
 [data-theme="dark"] .speicher-leiste { background:#241d10; border-color:#78350f; color:#fcd34d; }
 
-/* ── SMTP-Relay (v1.8.4) ──────────────────────────────────────────────────
+/* ── SMTP-Relay ──────────────────────────────────────────────────
    #lern-aktiv trägt seinen Hintergrund als Inline-Attribut, wird aber per JS
    ein- und ausgeblendet. Sobald JS `style.display` anfasst, serialisiert der
    Browser das gesamte style-Attribut neu — der Attributselektor
    [style*="#fffbeb"] greift danach nicht mehr, und der Kasten leuchtete im
-   Dunkelmodus hell auf. Deshalb eine ID-Regel (Dark-Mode-Regel 2).
+   Dunkelmodus hell auf. Deshalb eine ID-Regel.
 
    Die gesperrt-Kennzeichnung läuft über ein data-Attribut aus demselben Grund:
    Die Zeile entsteht in JS. */
@@ -641,7 +639,7 @@
 
 [data-theme="dark"] tr[data-relay-gesperrt="1"] code { color: #fca5a5 !important; }
 
-/* ── Bypass-Wächter (v1.8.81) ─────────────────────────────────────────────
+/* ── Bypass-Wächter ─────────────────────────────────────────────
    #watchdog-token-box ist derselbe Fall wie #lern-aktiv: gelber Hinweiskasten,
    per JS eingeblendet → der [style*="#fffbeb"]-Selektor greift nach der
    Neuserialisierung nicht mehr. Werte von dort übernommen. */
@@ -662,7 +660,7 @@
 [data-theme="dark"] #lernmodus-banner a { color: #fcd34d !important; }
 
 /* Die TLS-Spalte der Geräteliste entsteht in JavaScript, ihr Zustand steht
-   deshalb in `data-relay-tls` statt in einer Inline-Farbe (Dark-Mode-Regel 2).
+   deshalb in `data-relay-tls` statt in einer Inline-Farbe (per JS gesetzte Farben normalisiert der Browser zu rgb(), die Dunkelmodus-Regeln griffen dann nicht).
    „Klartext" ist keine Störung — es ist der erwartete Zustand eines alten
    Druckers — aber es soll auffallen, wenn man die Liste überfliegt. */
 tr td[data-relay-tls="nein"]  { color: #b45309; font-size: 12px; }
@@ -670,11 +668,10 @@ tr td[data-relay-tls="ja"]    { color: #15803d; }
 [data-theme="dark"] tr td[data-relay-tls="nein"] { color: #fcd34d !important; }
 [data-theme="dark"] tr td[data-relay-tls="ja"]   { color: #86efac !important; }
 
-/* Gegenstück zu `.muted` in style.css (2026-08-25 nachgetragen). */
+/* Gegenstück zu `.muted` in style.css. */
 [data-theme="dark"] .muted { color: #94a3b8; }
 
-/* Statusmeldung der Zertifizierungsstelle — dieselbe Gestalt wie .hub-order
-   (2026-08-25 vereinheitlicht). */
+/* Statusmeldung der Zertifizierungsstelle — dieselbe Gestalt wie .hub-order. */
 [data-theme="dark"] .acme-status                        { background:#111c2e; border-color:#1e3a5f; color:#93c5fd; }
 [data-theme="dark"] .acme-status[data-zustand="ok"]     { background:#0f2018; border-color:#14532d; color:#86efac; }
 [data-theme="dark"] .acme-status[data-zustand="fehler"] { background:#241416; border-color:#7f1d1d; color:#fca5a5; }
