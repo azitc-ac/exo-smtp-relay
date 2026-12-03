@@ -3,9 +3,9 @@
 <style>
 /* Wertzeilen der Karte „Stand“: Beschriftung | Text (keine Eingabe). Die Beschriftung sitzt 6px
    tiefer, damit sie neben Eingabefeldern fluchtet (style.css, .settings-row > label:first-child) —
-   ein reiner Text braucht denselben Versatz, sonst steht er höher (Abnahme 0.2.66-beta). Und
+   ein reiner Text braucht denselben Versatz, sonst steht er höher. Und
    `flex: 1 1 0; min-width: 0` wie .settings-control, sonst rutscht ein langer Wert unter die
-   Beschriftung. Nur im Relay: style.css ist mit dem Gateway gespiegelt (tools/driftcheck.py). */
+   Beschriftung. Gilt nur für diese Seite. */
 .settings-row > label:first-child + .wert { padding-top: 6px; flex: 1 1 0; min-width: 0; }
 @media (max-width: 600px) { .settings-row > label:first-child + .wert { padding-top: 0; } }
 </style>
@@ -70,7 +70,7 @@
     {% endif %}
   </div>
   {% endif %}
-  <!-- Lauf-Kasten wie Gateway (_updShowRunning): Zustand mit vergangener Zeit und fortlaufendem
+  <!-- Lauf-Kasten: Zustand mit vergangener Zeit und fortlaufendem
        Protokoll. Ein Abbrechen-Knopf fehlt bewusst: Der Tauscher lässt sich mitten im Tausch nicht
        anhalten — er nimmt selbst zurück, wenn die neue Fassung nicht hochkommt. -->
   <div id="akt-lauf" hidden style="margin-top:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px;font-size:12px">
@@ -107,7 +107,7 @@
   </div>
 </div>
 
-<!-- Abschluss-Dialog wie Gateway upd-modal: erst der Klick lädt neu, kein Timer. Fazit vorn, das
+<!-- Abschluss-Dialog: erst der Klick lädt neu, kein Timer. Fazit vorn, das
      vollständige Protokoll eingeklappt, Kopieren für die Fehlersuche. „Später“ und „Neu laden“
      bestätigen ihn (/api/aktualisierung/quittieren) — bis dahin erscheint er auch nach F5 wieder. -->
 <div id="akt-dialog" role="dialog" aria-modal="true" aria-labelledby="akt-dialog-titel"
@@ -159,11 +159,10 @@ async function einspielen(btn) {
                             : 'Auftrag übergeben — v' + r.version + ' wird eingespielt');
   statusVerfolgen();
 }
-/* Verfolgen eines Einspielens — Ablauf des Gateways (backup.html: _updPoll, _updShowRunning,
- * _updShowSuccess, _updVorher, _updCopy; Abnahme 0.2.66-beta: „gefällt mir dort besser“).
+/* Verfolgen eines Einspielens.
  *   - Lauf-Kasten „Update läuft…“ mit vergangener Zeit und fortlaufendem Protokoll (je Takt eine
  *     Zeile, wenn sich etwas ändert) — auch ein Netzwerkfehler steht SOFORT mit Text darin, nicht
- *     erst nach der Frist (Abnahme: drei Minuten „Dienst startet neu …“ ohne Hinweis).
+ *     erst nach der Frist (sonst stünde minutenlang „Dienst startet neu …“ ohne Hinweis).
  *   - Abschluss über den VERSIONSVERGLEICH (gemeldete Fassung ≠ Fassung beim Laden der Seite),
  *     nicht nur über den Zustand; dann der Dialog — erst der Klick lädt neu.
  *   - Kein Netz (http 0): weiter warten, nach AKT_FRIST_MS eine echte Fehlermeldung. Liegt ein
@@ -179,7 +178,7 @@ const AKT_PROTOKOLL = {{ (protokoll or "")|tojson }};   // tojson: Windows-Pfad 
 const AKT_ZIEL = {{ (ziel or "")|tojson }};
 const AKT_STATUS = {{ z.status|tojson }};
 const AKT_QUITTIERT = {{ (z.quittiert or "")|tojson }};
-// Zustände des Tauschers lesbar (Prüfer-Fund 19): nie die interne Kennung anzeigen.
+// Zustände des Tauschers lesbar: nie die interne Kennung anzeigen.
 const AKT_ZUSTAND = {ok: 'abgeschlossen', fehler: 'Fehler', zurueckgerollt: 'zurückgenommen, die vorige Fassung läuft',
                      laeuft: 'läuft', wartet: 'wartet'};
 function _aktZustand(z) { return AKT_ZUSTAND[z] || z || '–'; }
@@ -187,10 +186,10 @@ const AKT_TAKT_MS = (window.AKT_TEST && window.AKT_TEST.takt) || 3000;
 const AKT_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.frist) || 3 * 60 * 1000;
 const AKT_LAUF_FRIST_MS = (window.AKT_TEST && window.AKT_TEST.laufFrist) || 15 * 60 * 1000;
 let _aktTimer = null, _aktStart = 0, _aktLetzterKontakt = 0, _aktLetzteZeile = '', _aktStatusZeit = '';
-// Bestätigt wird die FASSUNG, nicht der Zeitstempel des Stands (Abnahme Alex 02.12.2026): Der Dialog kam,
-// als die neue Fassung sich meldete — der Tauscher stand noch auf „läuft“ und schrieb Sekunden später „ok“
-// mit neuer Zeit. Die bestätigte Zeit passte dann nicht mehr: nach „Neu laden“ lief die Anzeige erneut
-// und der Dialog kam ein zweites Mal, obwohl nur EIN Tausch stattfand (Ereignisprotokoll relay-win).
+// Bestätigt wird die FASSUNG, nicht der Zeitstempel des Stands: Der Dialog kommt, sobald die neue Fassung
+// sich meldet — der Tauscher kann dann noch auf „läuft“ stehen und Sekunden später „ok“ mit neuer Zeit
+// schreiben. Eine bestätigte Zeit passte dann nicht mehr: nach „Neu laden“ liefe die Anzeige erneut
+// und der Dialog käme ein zweites Mal, obwohl nur EIN Tausch stattfand.
 let _aktFassung = '';
 const _aktZeilen = [];
 
@@ -207,7 +206,7 @@ function _aktLaufZeigen(titel) {
   const box = document.getElementById('akt-lauf');
   box.hidden = false;
   document.getElementById('akt-lauf-titel').textContent =
-    (titel || 'Update läuft — das Relay startet dabei kurz neu.');   // kein Sekundenzähler (wie Gateway; Alex 02.12.2026)
+    (titel || 'Update läuft — das Relay startet dabei kurz neu.');   // kein Sekundenzähler
   const pre = document.getElementById('akt-lauf-log');
   pre.textContent = _aktZeilen.join('\n');
   pre.scrollTop = pre.scrollHeight;
@@ -311,7 +310,7 @@ function _aktFehler(text) {
     + '<div class="actions"><button class="btn secondary" onclick="location.reload()">Seite neu laden</button></div>';
 }
 
-// „Vorher“ im Dialog — Regel des Gateways (_updVorher): die Fassung, die DIESE Seite ausliefert;
+// „Vorher“ im Dialog: die Fassung, die DIESE Seite ausliefert;
 // wurde sie erst NACH dem Update geladen (F5, Adresswechsel), die aus dem Status (`von`).
 function _aktVorher(seite, st) {
   const nachher = (st && st.nach) || '';
@@ -364,7 +363,7 @@ function _aktKopieren(btn) {
     noch einige Sekunden „läuft“ (Nachkontrolle) — das ist kein laufendes Update mehr. -#}
 {% if z.status.zustand in ('wartet', 'laeuft') and z.status.nach != z.aktuell %}statusVerfolgen();
 {% elif z.status.zustand in ('ok', 'wartet', 'laeuft') and z.status.nach and z.status.nach == z.aktuell and z.status.nach != z.quittiert %}
-// Abgeschlossen, aber nicht bestätigt (Gateway: Status 'success' beim Laden) — z. B. nach F5 oder
+// Abgeschlossen, aber nicht bestätigt — z. B. nach F5 oder
 // nach dem Wechsel auf die neue Adresse: der Dialog kommt wieder.
 _aktStatusZeit = AKT_STATUS.zeit;
 _aktFassung = AKT_STATUS.nach;

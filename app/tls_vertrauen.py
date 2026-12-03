@@ -4,8 +4,8 @@ WARUM: Windows lädt Wurzelzertifikate erst bei Bedarf über CryptoAPI nach
 („Automatic Root Certificates Update“). Python liest nur, was im Speicher
 schon liegt. Auf einem frischen Windows Server fehlt dort z. B. die Wurzel,
 unter der api.github.com oder Exchange Online hängt — `ssl.create_default_
-context()` scheitert dann mit CERTIFICATE_VERIFY_FAILED (Labtest 0.2.42,
-Server 2025: „Aktualisierung prüfen“).
+context()` scheitert dann mit CERTIFICATE_VERIFY_FAILED (z. B. bei
+„Aktualisierung prüfen“ auf Windows Server 2025).
 
 DESHALB vertraut der Kontext BEIDEN Quellen:
   - dem Systemspeicher (bleibt — eine Firmen-CA eines internen Smarthosts
@@ -13,9 +13,7 @@ DESHALB vertraut der Kontext BEIDEN Quellen:
   - ZUSÄTZLICH dem Mozilla-Bündel aus certifi (im Lock festgenagelt).
 
 Alle ausgehenden Verbindungen (urllib, smtplib-STARTTLS, httpx) holen ihren
-Kontext hier. Ausnahme: `acme_client.py` ist eine Spiegeldatei des Gateways
-(tools/driftcheck.py) und bleibt unverändert — httpx nimmt dort ohnehin
-certifi.
+Kontext hier. Ausnahme: `acme_client.py` — httpx nutzt dort die CA-Liste von certifi.
 """
 from __future__ import annotations
 

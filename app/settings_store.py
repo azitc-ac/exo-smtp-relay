@@ -1,12 +1,11 @@
 """Einstellungen — eine JSON-Datei im Datenverzeichnis, mit Vorgaben.
 
-Dieselbe Schnittstelle wie im grossen Gateway (`init`, `get`, `update`,
-`public_view`, `nur_bekannte`), weil die gespiegelten Module (`smtp_relay.py`,
-`relay_hosts.py`) genau diese Aufrufe machen. Was hier NICHT ist: Migrationen,
+Schnittstelle `init`, `get`, `update`, `public_view`, `nur_bekannte` — die
+Module `smtp_relay.py` und `relay_hosts.py` machen genau diese Aufrufe. Was hier NICHT ist: Migrationen,
 Umgebungs-Vorrang für Geheimnisse, 250 Schlüssel. Ein Relay hat zwei Dutzend.
 
 ⚠️ `REINJECT_MODE` steht hier fest auf `smtp` und ist nicht änderbar:
-`smtp_relay.pruefe()` (gespiegelt) verweigert das Relay in jeder anderen
+`smtp_relay.pruefe()` verweigert das Relay in jeder anderen
 Betriebsart, weil nur der Smarthost-Weg fremde Absender unverändert
 weiterreicht. Der Schlüssel bleibt deklariert, damit die Prüfung dort auch
 hier gilt — und nicht still an einem fehlenden Schlüssel vorbeiläuft.
@@ -43,11 +42,11 @@ DEFAULTS: dict = {
     "BOOTSTRAP_REDIRECT_URIS": [],  # dort registrierte Rückadressen (nach erstem Login bekannt)
     "TENANT_ID": "",
     "AZURE_APP_CREATED": False,     # App-Registrierung samt Zertifikat steht
-    # ── Rechte und Schlüssel der App (rechte.py, auth_cert.erneuern; seit 0.2.8) ─
+    # ── Rechte und Schlüssel der App (rechte.py, auth_cert.erneuern) ────────────
     "APP_EIGEN": False,             # vom Assistenten angelegt — nur dann Rechte/Schlüssel anfassen
     "APP_OBJECT_ID": "",            # Objekt-ID der App (addKey/removeKey)
     "APP_SP_ID": "",                # Objekt-ID des Dienstprinzipals (Rollen, EXO)
-    "APP_NAME": "",                     # tatsächlicher Name der eigenen App (setup_wizard.app_name, seit 0.2.75)
+    "APP_NAME": "",                     # tatsächlicher Name der eigenen App (setup_wizard.app_name)
     "AUTH_KEY_ID": "",              # keyId des aktuellen Schlüssels in Entra (für removeKey)
     "AUTH_KEY_ALT": {},             # noch auszutragender alter Schlüssel {key_id, seit, bis}
     "AUTH_CERT_LAUF": {},           # letzter Erneuerungsversuch {zeit, ok, text}
@@ -73,9 +72,9 @@ DEFAULTS: dict = {
     "TENANT_DOMAIN": "",            # firma.onmicrosoft.com
     "CLIENT_ID": "",                # App-Registrierung (Exchange.ManageAsApp)
     # Postfachadressen von Hand — für Betreiber ohne App-Registrierung oder als
-    # Ergänzung. `smtp_relay.pruefe()` (gespiegelt) beurteilt Ziele an den
+    # Ergänzung. `smtp_relay.pruefe()` beurteilt Ziele an den
     # ADRESSEN, die Absenderdomänen leiten sich daraus ab. Ein Eintrag `@domain`
-    # gilt seit 0.2.7 als ganze Domäne (`smtp_relay.ist_intern`) — bewusst IN
+    # gilt als ganze Domäne (`smtp_relay.ist_intern`) — bewusst IN
     # dieser Liste statt einer eigenen Domänenliste daneben: ein Weg, und die
     # gröbere Grenze ist sichtbar, weil sie einzeln eingetragen werden muss.
     "ADRESSEN_ZUSAETZLICH": [],
@@ -84,12 +83,12 @@ DEFAULTS: dict = {
     "EXO_CONNECTOR_LAUF": {},
     "TESTMAIL_LAUF": {},            # letzte Testmail {zeit, ok, von, an, geraet, mid, antwort|fehler} (testmail.py)       # letztes erfolgreiches Anlegen {zeit, hostname, ips} — Anzeige in Schritt 4
 
-    # ── TLS-Zertifikat über Let's Encrypt (seit 0.2.38, wie Gateway) ─────────
+    # ── TLS-Zertifikat über Let's Encrypt ────────────────────────────────────
     # Oberfläche: Einstellungen → TLS-Zertifikat. Ablauf siehe le_certbot.py
     # (HTTP-01) und tls_acme_dns.py (DNS-01 von Hand oder über die DNS-API).
     "LE_DOMAIN": "",                # Name im Zertifikat (leer = PUBLIC_HOSTNAME)
     "LE_EMAIL": "",                 # Kontakt bei Let's Encrypt (Ablaufwarnungen)
-    # Methodenschalter (seit 0.2.57-beta): http01 = certbot/Port 80, dns01 = TXT-Record
+    # Methodenschalter: http01 = certbot/Port 80, dns01 = TXT-Record
     # (von Hand oder über DNS01_PROVIDER). Gilt für Ausstellen UND Erneuern
     # (scheduler._tls_pruefen). Windows hat kein certbot → dort dns01 vorgegeben.
     "LE_METHODE": "dns01" if sys.platform == "win32" else "http01",
@@ -102,7 +101,7 @@ DEFAULTS: dict = {
     "DNS01_PROVIDER": "",
     "DNS01_WARTEN_S": 300,          # so lange auf den TXT-Record bei allen autoritativen NS warten
 
-    # ── Aktualisierung aus fertigen Releases (seit 0.2.40) ───────────────────
+    # ── Aktualisierung aus fertigen Releases ─────────────────────────────────
     # Oberfläche: /aktualisierung. Ablauf siehe aktualisierung.py.
     "UPDATE_KANAL": "stable",       # stable | beta (beta nimmt auch -beta-Fassungen)
     "UPDATE_PRUEF_STUNDEN": 24,     # planmässig auf neue Fassung prüfen; 0 = nie

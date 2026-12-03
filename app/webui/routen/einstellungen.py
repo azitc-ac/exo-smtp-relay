@@ -167,7 +167,7 @@ async def api_auth_cert_public(user: str = Depends(_require_admin)):
 @router.get("/api/tls/stand")
 async def api_tls_stand(user: str = Depends(_require_admin)):
     """Liegt ein neueres Zertifikat bereit, als die Oberfläche bedient? Wohin geht es danach?
-    (tls_stand, gespiegelt vom Gateway; die Seite fragt es beim Laden und nach jeder Ausstellung.)"""
+    (tls_stand; die Seite fragt es beim Laden und nach jeder Ausstellung.)"""
     import startmenue
     import tls_stand
     return JSONResponse({"ok": True, **tls_stand.stand(), "ziel": startmenue.ziel_url()})
@@ -216,7 +216,7 @@ async def api_tls_import(user: str = Depends(_require_admin), datei: UploadFile 
     return JSONResponse({"ok": True, "neustart_webui": True, **info, "umschalten": _umschalten()})
 
 
-# ── Let's Encrypt (seit 0.2.38, wie Gateway) ─────────────────────────────────
+# ── Let's Encrypt ────────────────────────────────────────────────────────────
 # HTTP-01 über certbot (le_certbot) und DNS-01 von Hand (tls_acme_dns). Beide
 # schreiben über tls_cert._schreiben; der Listener lädt das Zertifikat bei der
 # nächsten Verbindung, der Rückweg zu Exchange beim nächsten Versand.
@@ -340,7 +340,7 @@ async def api_dns01_verwerfen(user: str = Depends(_require_admin)):
     return JSONResponse({"ok": True})
 
 
-# ── DNS-01 über eine DNS-API (seit 0.2.57-beta) ──────────────────────────────
+# ── DNS-01 über eine DNS-API ─────────────────────────────────────────────────
 # Ausstellen hier und Erneuern im Zeitplaner gehen durch tls_acme_dns.automatisch
 # — mit den GESPEICHERTEN Einstellungen (die Oberfläche speichert vorher).
 

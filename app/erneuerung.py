@@ -1,10 +1,9 @@
 """Wird das TLS-Zertifikat wirklich automatisch erneuert? EINE Antwort für Anzeige und Zeitplaner.
 
-Klicktest Lauf 3 M5 (03.12.2026, Geschwister Gateway-Klicktest M6): Die Oberfläche versprach
-„wird automatisch erneuert“, sobald der Schalter an war — auch bei DNS-01 von Hand, wo der
-Zeitplaner nur warnt. Jetzt entscheidet `zustand()` und sonst niemand: scheduler._tls_pruefen
+Die Oberfläche darf „wird automatisch erneuert“ nicht schon versprechen, sobald der Schalter an
+ist — bei DNS-01 von Hand warnt der Zeitplaner nur. Deshalb entscheidet `zustand()` und sonst niemand: scheduler._tls_pruefen
 erneuert genau dann, wenn hier `automatisch` herauskommt, und die Oberfläche zeigt denselben
-Grund (erzwungen von tests/test_erneuerung.py). Texte abgestimmt mit dem Gateway.
+Grund.
 
 automatisch = Zertifikat von Let's Encrypt UND Schalter an UND
               (DNS-01 mit DNS-Provider und alle Namen im Zertifikat
@@ -34,7 +33,7 @@ def zustand(st: dict | None = None) -> dict:
     die Anzeige wird dann gelb, auch wenn grundsätzlich automatisch erneuert wird."""
     st = tls_cert.info() if st is None else st
     n = int(settings_store.get("LE_RENEW_DAYS") or 14)
-    # Datum TT.MM.JJJJ wie im Gateway (tls_erneuerung.stand, b6e6c57)
+    # Datum TT.MM.JJJJ
     try:
         tag = _dt.date.fromisoformat((st.get("not_after") or "")[:10])
         ablauf, frist = tag.strftime("%d.%m.%Y"), (tag - _dt.timedelta(days=n)).strftime("%d.%m.%Y")
@@ -86,7 +85,7 @@ def zustand(st: dict | None = None) -> dict:
 
 
 def anzeige(z: dict) -> tuple[str, str]:
-    """→ (Art ``success``/``warn``, Text) für den Statuskasten — Wortlaut wie im Gateway (setup.html)."""
+    """→ (Art ``success``/``warn``, Text) für den Statuskasten."""
     kopf = f"Zertifikat aktiv, gültig bis {z['ablauf']}."
     if z["automatisch"] and not z["letzter_fehler"]:
         return "success", f"{kopf} Wird {z['tage_vorher']} Tage vor Ablauf automatisch erneuert; hier ist nichts zu tun."

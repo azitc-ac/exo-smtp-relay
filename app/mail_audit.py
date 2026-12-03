@@ -4,8 +4,7 @@ Eine Zeile je SMTP-Transaktion: angenommen, abgelehnt, Zustellfehler. Das ist
 die Stelle, an der ein Betreiber nachschlägt, warum ein Drucker seit Tagen
 nichts mehr zustellt — das Logbuch rotiert, diese Tabelle bleibt.
 
-Schmale Fassung des gleichnamigen Gateway-Moduls: dieselben Spalten und
-dieselbe `log_event()`-Signatur, ohne Graph-Zähler und Stundenstatistik.
+Eintrag über `log_event()`.
 """
 from __future__ import annotations
 
@@ -41,8 +40,8 @@ def _conn():
     ⚠️ `with sqlite3.connect(...) as c:` schließt die Verbindung NICHT — der
     Kontextmanager von sqlite3 macht nur commit/rollback. Jede Abfrage ließ so
     eine offene Datei zurück, bis die Speicherbereinigung sie fand; die
-    Testreihe scheiterte bei `ulimit -n 1024` (Debian-Vorgabe) mit
-    „Too many open files“ (gemessen 27.11.2026, ~1000 ResourceWarnings)."""
+    Dienst scheitert bei `ulimit -n 1024` (Debian-Vorgabe) sonst mit
+    „Too many open files“."""
     c = _oeffnen()
     try:
         with c:
@@ -138,7 +137,7 @@ def query_events(*, action: str | None = None, quelle: str | None = None,
 # Testmails aus der Oberfläche (testmail.py) laufen durch den echten Listener und stehen im
 # Protokoll — aber unter dieser Quelle, nicht unter der IP des Geräts. In Zählungen über Geräte
 # (Band „Zustellfehler“, Tageszähler, Auswertung) zählen sie nicht: Kein Gerät hat eingeliefert,
-# keines bekam 451 (HV1-Test 0.2.65-beta, GELB 3). Ein ERFOLG der Testmail räumt das Band
+# keines bekam 451. Ein ERFOLG der Testmail räumt das Band
 # dennoch ab: Er beweist, dass der Rückweg wieder offen ist.
 TESTMAIL_PRAEFIX = "Testmail ("
 _OHNE_TESTMAIL = "COALESCE(quelle, '') NOT LIKE 'Testmail (%'"   # NULL-Quelle zählt weiter
@@ -173,8 +172,7 @@ ZUSTELLFEHLER_STUNDEN = 24
 
 def zustellfehler_offen(stunden: int = ZUSTELLFEHLER_STUNDEN) -> int:
     """Zustellfehler (`relay_fehler`) seit der letzten erfolgreichen Zustellung,
-    höchstens `stunden` zurück. Das Gegenstück zur Warteschlange des Gateways:
-    Klappt die nächste Zustellung, ist der Rückweg wieder offen, und das Band
+    höchstens `stunden` zurück. Klappt die nächste Zustellung, ist der Rückweg wieder offen, und das Band
     verschwindet — ohne dass jemand etwas quittieren muss.
 
     Verglichen wird über die laufende Nummer, nicht die Zeit: Fehler und

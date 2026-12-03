@@ -1,6 +1,6 @@
 {#- Let's Encrypt — EIN Block für Einstellungen → TLS und den Einrichtungsassistenten (Schritt 2).
     Dieselben Felder (LE_*, DNS01_*), dieselben Endpunkte (/api/einstellungen, /api/letsencrypt,
-    /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik (0.2.60-beta). Braucht im Kontext
+    /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik. Braucht im Kontext
     `s` (settings_store.public_view) und `le` (routen/einstellungen._le_zustand). -#}
   {% set ns = namespace(felder=['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY','DNS01_PROVIDER','DNS01_WARTEN_S']) %}
   {% for p in le.katalog %}{% for f in p.felder %}{% set ns.felder = ns.felder + [f.id] %}{% endfor %}{% endfor %}
@@ -24,11 +24,11 @@
   <div class="settings-row">
     <label for="LE_AUTO_RENEW">Automatisch erneuern</label>
     {#- Nur bedienbar, wenn die Erneuerung WIRKT: HTTP-01 mit certbot oder DNS-01 mit DNS-Provider
-        (Kunden-Klicktest M10, 03.12.2026: angehakt, obwohl mit Provider „keiner“ von Hand erneuert wird). -#}
+        (sonst wäre er angehakt, obwohl mit Provider „keiner“ von Hand erneuert wird). -#}
     {% set le_erneuerbar = (le.methode == 'http01' and le.certbot) or (le.methode == 'dns01' and le.provider) %}
     {#- data-gespeichert: der gespeicherte Wert (ab Werk an). Wird der Haken erst durch die Wahl eines
-        DNS-Providers bedienbar, zeigt er ihn wieder (Klicktest Lauf 3 M5, 03.12.2026: blieb leer, und
-        „Speichern“ schrieb dann „aus“). Gesperrt wird er nicht mitgespeichert (speichern()). -#}
+        DNS-Providers bedienbar, zeigt er ihn wieder — sonst bliebe er leer, und
+        „Speichern“ schriebe „aus“. Gesperrt wird er nicht mitgespeichert (speichern()). -#}
     <input type="checkbox" id="LE_AUTO_RENEW" data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
     <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
@@ -55,7 +55,7 @@
     {% for p in le.katalog %}
     <div class="dns01-felder" id="dns01-felder-{{ p.name }}" {% if le.provider != p.name %}style="display:none"{% endif %}>
       {%- if p.name == 'azure' %}
-      {#- Lauf 4 geht diesen Weg (Alex 03.12.2026): ohne App-Registrierung in Azure kommt man hier nicht weiter. -#}
+      {#- Ohne App-Registrierung in Azure kommt man hier nicht weiter — deshalb der Hinweis vor den Feldern. -#}
       <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Vorbereitung in Azure nötig (App-Registrierung,
         Geheimnis, Rolle nur auf die Zone) — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md" target="_blank" rel="noopener">Anleitung</a>.</p>
       {%- endif %}
@@ -82,8 +82,8 @@
   </div>
 
   <div class="actions" style="flex-wrap:wrap;gap:8px">
-    {#- data-wache-label: Ohne ihn nannte der schwebende Hinweis die Überschrift des Schritts
-        („Noch nicht gespeichert: Hostname“, Klicktest Lauf 3 M4). -#}
+    {#- data-wache-label: Ohne ihn nennt der schwebende Hinweis die Überschrift des Schritts
+        („Noch nicht gespeichert: Hostname“). -#}
     <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}" data-wache-label="Let's Encrypt"
             onclick="speichern('le-btn', LE_FELDER)">Speichern</button>
     <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
@@ -146,7 +146,7 @@ async function speichern(knopfId, ids) {
   const daten = {};
   ids.forEach(function (id) {
     const el = document.getElementById(id);
-    if (el && el.type === 'checkbox' && el.disabled) return;   // gesperrt = nicht wählbar, nicht „aus“ (M5)
+    if (el && el.type === 'checkbox' && el.disabled) return;   // gesperrt = nicht wählbar, nicht „aus“
     daten[id] = wert(id);
   });
   const r = await postJSON('/api/einstellungen', daten);
@@ -187,7 +187,7 @@ function dns01ProviderZeigen() {
   document.getElementById('dns01-test-btn').style.display = (dns && p) ? '' : 'none';
   document.getElementById('dns01-auto').style.display = p ? '' : 'none';
   document.getElementById('dns01-manuell').style.display = p ? 'none' : '';
-  // Automatisch erneuern nur, wenn es wirkt (M10): HTTP-01 mit certbot oder DNS-01 mit Provider.
+  // Automatisch erneuern nur, wenn es wirkt: HTTP-01 mit certbot oder DNS-01 mit Provider.
   const haken = document.getElementById('LE_AUTO_RENEW');
   const erneuerbar = dns ? !!p : LE_CERTBOT;
   if (erneuerbar && haken.disabled) haken.checked = haken.dataset.gespeichert === '1';

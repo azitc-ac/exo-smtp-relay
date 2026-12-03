@@ -61,8 +61,7 @@ _le_versuch_tag = ""
 
 
 def _tls_pruefen() -> str:
-    """TLS-Zertifikat kurz vor Ablauf über Let's Encrypt erneuern (wie Gateway
-    `_check_tls_cert`/`_try_le_renewal`). Rückgabe: was geschah (für Tests).
+    """TLS-Zertifikat kurz vor Ablauf über Let's Encrypt erneuern. Rückgabe: was geschah.
 
     Stündlich statt täglich: Der Tagestakt beginnt erst 24 h nach dem Start —
     ein Relay, das öfter neu startet, käme nie dazu. Versucht wird trotzdem
@@ -73,7 +72,7 @@ def _tls_pruefen() -> str:
     Konfiguration, obwohl zuletzt über HTTP-01 ausgestellt wurde — so nach einer
     Wiederherstellung aus dem Backup, das `le-config/` nicht enthält
     (backup_manager) —, wird mit den gespeicherten Angaben neu ausgestellt.
-    Methodenschalter `LE_METHODE` (seit 0.2.57-beta): bei ``dns01`` erneuert
+    Methodenschalter `LE_METHODE`: bei ``dns01`` erneuert
     `_dns01_erneuern` über die DNS-API (DIESELBE Funktion wie die Ausstellung,
     `tls_acme_dns.automatisch`) — certbot wird dann gar nicht gefragt. DNS-01
     von Hand (kein Provider) und PFX erneuert niemand selbst; dafür steht das
@@ -91,7 +90,7 @@ def _tls_pruefen() -> str:
     tage = int(st.get("tage_rest", 9999))
     if tage > int(settings_store.get("LE_RENEW_DAYS") or 14):
         return "nicht-faellig"
-    # EINE Entscheidung für Zeitplaner und Anzeige (Klicktest Lauf 3 M5): erneuerung.zustand.
+    # EINE Entscheidung für Zeitplaner und Anzeige: erneuerung.zustand.
     import erneuerung
     z = erneuerung.zustand(st)
     if not z["automatisch"]:
@@ -143,9 +142,9 @@ def _dns01_erneuern(tage: int) -> str:
     try:
         info = asyncio.run(tls_acme_dns.automatisch(
             namen, (settings_store.get("LE_EMAIL") or "").strip(), staging=False))
-        # Immer Produktion: Staging ist seit 0.2.65 eine Probe und wird nie installiert. Mit dem alten
+        # Immer Produktion: Staging ist nur eine Probe und wird nie installiert. Mit
         # staging=bool(st["staging"]) bliebe ein Staging-Zertifikat aus älteren Fassungen bis zum Ablauf
-        # liegen (Gateway b37e4e8). Test: test_erneuerung_ersetzt_staging_durch_produktion.
+        # liegen.
     except Exception as exc:                                  # noqa: BLE001
         log.error("Erneuerung des TLS-Zertifikats über DNS-01 fehlgeschlagen: %s", exc)
         le_certbot.lauf_vermerken(False, f"DNS-01 ({provider}): Erneuerung fehlgeschlagen: {exc}", "dns01")

@@ -2,7 +2,6 @@
 
 Zwei Adressen sind ohne Wache erreichbar, weil vor der Anmeldung keine Sitzung
 besteht: `/auth/login` (die Seite) und `/auth/local` (das Formular).
-`tests/test_wachen.py` führt sie namentlich.
 """
 from __future__ import annotations
 
@@ -22,8 +21,8 @@ router = APIRouter()
 
 
 def _cookie_secure(request: Request) -> bool:
-    """Secure-Cookie genau dann, wenn die Seite über HTTPS kam. Bis 0.2.66 hing es an der
-    Zertifikatsdatei — die liegt nach einer Ausstellung schon da, während die Oberfläche bis zum
+    """Secure-Cookie genau dann, wenn die Seite über HTTPS kam — nicht nach der
+    Zertifikatsdatei: Die liegt nach einer Ausstellung schon da, während die Oberfläche bis zum
     Neustart noch über HTTP läuft (tls_stand): Der Browser hätte das Cookie verworfen, und die
     Anmeldung wäre ohne Meldung gescheitert."""
     return request.url.scheme == "https"
@@ -42,7 +41,7 @@ def _sicheres_ziel(ziel) -> str:
     als Host) oder, wo das Ziel im Browser per `location.href` gesetzt wird, in
     ein `javascript:`-Ziel mit der frischen Sitzung.
 
-    EINE Prüfung für alle Wege (wie im Gateway seit v1.9.138): die
+    EINE Prüfung für alle Wege: die
     Weiterleitung einer schon angemeldeten Sitzung und das Ziel, das die
     Anmeldeseite nach dem Formular ansteuert.
     """
@@ -59,7 +58,7 @@ async def login_page(request: Request, error: str = "", next: str = "/"):
         request=request, name="login.html",
         context={"active": "login", "gateway_name": _gateway_name(), "error": error,
                  "next": _sicheres_ziel(next),
-                 # Startpasswort nur nennen, solange es gilt (Prüfer-Fund 25, 02.12.2026).
+                 # Startpasswort nur nennen, solange es gilt.
                  "startpasswort": _password_change_required()})
 
 
@@ -104,7 +103,7 @@ async def api_password(request: Request, user: str = Depends(_check_auth)):
     daten = await request.json()
     alt = daten.get("current") or ""
     neu = daten.get("new") or ""
-    # Bestätigung (Kunden-Klicktest M9, 03.12.2026): Ein Tippfehler sperrte den Admin aus. Die Oberfläche
+    # Bestätigung: Ein Tippfehler im neuen Passwort sperrte den Admin sonst aus. Die Oberfläche
     # schickt „repeat“ immer mit; ältere Aufrufer ohne das Feld bleiben unberührt.
     if "repeat" in daten and (daten.get("repeat") or "") != neu:
         return JSONResponse({"ok": False, "error": "Die beiden neuen Passwörter stimmen nicht überein."},

@@ -1,9 +1,5 @@
 """
-Backup und Wiederherstellung aller persistenten Relay-Daten (v0.2.35).
-
-Übernommen aus dem Gateway (backup_manager.py, Stand f0c95af) — gleiche
-Funktionsnamen, gleiche Verschlüsselung, ohne Signaturvorlagen, S/MIME, ACME
-und Bookings-Abgleich, die es im Relay nicht gibt.
+Backup und Wiederherstellung aller persistenten Relay-Daten.
 
 Backup-Inhalt (ZIP), alles unter `data/`:
   settings.json     — Einstellungen samt Geheimnissen (Anmeldekennwort als
@@ -21,7 +17,7 @@ Backup-Inhalt (ZIP), alles unter `data/`:
 
 Nicht enthalten: logs/ (Laufzeit-Logs), settings.bak und Zwischendateien
 (*.tmp, SQLite-Journale) — und certbots Verzeichnisse le-config/, le-work/,
-le-logs/ sowie acme-webroot/ (wie im Gateway). le-config/ besteht aus
+le-logs/ sowie acme-webroot/. le-config/ besteht aus
 Symlinks (live/ → archive/); als Datei ins ZIP gelesen kämen sie als Kopien
 zurück, und `certbot renew` bricht an „expected … to be a symlink“ ab. Das
 Zertifikat selbst ist über certs/ enthalten. Nach einer Wiederherstellung
@@ -45,8 +41,8 @@ SQLITE: Datenbanken werden über die Backup-Schnittstelle von SQLite gelesen,
 nicht als Datei kopiert. Eine Kopie während eines Schreibvorgangs kann einen
 halben Stand enthalten.
 
-PASSWORT (optional, wie im Gateway seit v1.11.2)
-------------------------------------------------
+PASSWORT (optional)
+-------------------
 Das ZIP enthält alle Geheimnisse des Relays im Klartext. Mit Passwort wird es
 als Ganzes verschlüsselt (`verschluesseln`): AES-256-GCM, Schlüssel per scrypt
 aus dem Passwort, Datei `*.relaybak`. Ohne Passwort bleibt es ein ZIP — ein
@@ -113,7 +109,7 @@ def _zip_name(rel: PurePath) -> str:
     return "data/" + rel.as_posix()
 
 
-# ── Verschlüsselung (wie Gateway) ────────────────────────────────────────────
+# ── Verschlüsselung ──────────────────────────────────────────────────────────
 MAGIE = b"EXORELAY-BACKUP-1\n"
 _SALZ, _NONCE = 16, 12
 # scrypt: 2^15 × 8 × 128 B = 32 MB Speicher je Ableitung — tragbar auch auf
@@ -193,8 +189,8 @@ def _db_schreiben(target: Path, inhalt: bytes) -> None:
     """Datenbank zurückspielen — über SQLite IN die bestehende Datei, nicht per
     Dateitausch.
 
-    ANLASS (CI unter Windows, 24.11.2026): `os.replace()` auf relay_hosts.db
-    scheiterte mit WinError 5/32, solange der Dienst eine Verbindung offen hat.
+    `os.replace()` auf relay_hosts.db scheitert unter Windows mit WinError 5/32,
+    solange der Dienst eine Verbindung offen hat.
     Unter Windows lässt sich eine geöffnete Datei nicht ersetzen; unter Linux
     gelänge der Tausch zwar, offene Verbindungen schrieben aber in die alte,
     gelöschte Datei weiter. Die Backup-Schnittstelle von SQLite nimmt die

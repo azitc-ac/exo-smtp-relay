@@ -1,9 +1,9 @@
 """Gilt noch das Auslieferungs-Kennwort? — EINE Regel für Oberfläche und Installer.
 
 Die Weboberfläche (`webui.deps._password_change_required`) sperrt, solange kein
-eigenes Kennwort gesetzt ist. `windows/install.ps1` meldete bis 0.2.43 am Ende
-IMMER „admin / admin - bitte aendern“, auch nach einem Upgrade mit längst
-geändertem Kennwort (Labtest 0.2.43). Beide fragen jetzt diese Datei.
+eigenes Kennwort gesetzt ist. `windows/install.ps1` meldet am Ende
+„admin / admin - bitte aendern“ — nach einem Upgrade mit längst geändertem
+Kennwort wäre das falsch. Deshalb fragen beide diese Datei.
 
 Eigenes Kennwort = `ADMIN_PASSWORD_HASH` in settings.json gesetzt, oder ein
 eigenes `WEBUI_PASSWORD` in der Umgebung (kein Vorgabe-/Platzhalterwert).

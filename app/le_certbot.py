@@ -1,20 +1,18 @@
 """Let's Encrypt via certbot (HTTP-01, webroot) — Ausstellen UND Erneuern aus EINER Quelle.
 
-Übernommen aus dem Gateway (le_certbot.py). Dort der Grund für dieses Modul:
-Ausstellung und Erneuerung waren getrennte Code-Wege und drifteten auseinander —
-der Renew nahm certbots Default-Verzeichnisse (root-eigen), fand die
+Getrennte Code-Wege für Ausstellung und Erneuerung driften auseinander — ein
+Renew mit certbots Default-Verzeichnissen (root-eigen) fände die
 Renewal-Konfiguration nie und kopierte das Zertifikat auch nicht an den
-Listener-Pfad. Hier nutzen `ausstellen()` und `erneuern()` dieselben
+Listener-Pfad. Deshalb nutzen `ausstellen()` und `erneuern()` dieselben
 Verzeichnisse (`_dir_flags`) und dieselbe Übernahme (`uebernehmen`).
 
-ABWEICHUNGEN VOM GATEWAY (alle begründet):
+BESONDERHEITEN:
 
-* **Port 80 nur während des certbot-Laufs.** Das Gateway betreibt dauerhaft
-  einen Port-80-Dienst (Einrichtungsseite, Umleitung auf HTTPS). Das Relay hat
-  keinen; `_challenge_dienst()` öffnet Port 80 nur für die Dauer von
+* **Port 80 nur während des certbot-Laufs.** Das Relay betreibt keinen
+  dauerhaften Port-80-Dienst; `_challenge_dienst()` öffnet Port 80 nur für die Dauer von
   `ausstellen()`/`erneuern()` und liefert ausschließlich Dateien unter
-  `/.well-known/acme-challenge/` aus dem Webroot — mit derselben
-  Containment-Prüfung wie das Gateway (`_acme_challenge_datei`).
+  `/.well-known/acme-challenge/` aus dem Webroot — mit Containment-Prüfung
+  (`_acme_challenge_datei`).
 * **RSA-Schlüssel** (`--key-type rsa`). certbot nimmt seit 2.0 ECDSA. Alte
   Geräte, für die es das Relay gibt, können oft nur statischen RSA-
   Schlüsseltausch (siehe `main._build_tls_context`) — mit einem EC-Zertifikat
@@ -56,7 +54,7 @@ log = logging.getLogger(__name__)
 CERT_NAME = "relay"
 HTTP01_PORT = 80
 _TIMEOUT_ISSUE = 120
-# Großzügig: der eigentliche Fallstrick im Gateway war nicht die Dauer, sondern
+# Großzügig: der eigentliche Fallstrick ist nicht die Dauer, sondern
 # certbots Zufallsverzögerung — siehe --no-random-sleep-on-renew in erneuern().
 _TIMEOUT_RENEW = 300
 _SCHLUESSEL = ["--key-type", "rsa", "--rsa-key-size", "2048"]
@@ -93,7 +91,7 @@ def verwaltet() -> bool:
     """True, wenn eine certbot-Renewal-Konfiguration für uns existiert UND der
     Listener gerade certbots Zertifikat ausliefert.
 
-    ⚠️ Die zweite Bedingung fehlt im Gateway: Wer nach einer Ausstellung über
+    ⚠️ Zur zweiten Bedingung: Wer nach einer Ausstellung über
     certbot ein PFX importiert oder DNS-01 nimmt, behält die Renewal-
     Konfiguration. Ohne den Abgleich überschriebe die nächste Erneuerung das
     bewusst gesetzte Zertifikat mit dem von certbot."""
@@ -149,8 +147,8 @@ def uebernehmen() -> str:
 # ── Port 80 nur für die Dauer des certbot-Laufs ──────────────────────────────
 
 def _acme_challenge_datei(webroot: Path, urlpfad: str) -> Path | None:
-    """Sichere Auflösung einer `/.well-known/acme-challenge/`-Anfrage (aus dem
-    Gateway). `BaseHTTPRequestHandler` normalisiert `..` NICHT — ohne die
+    """Sichere Auflösung einer `/.well-known/acme-challenge/`-Anfrage.
+    `BaseHTTPRequestHandler` normalisiert `..` NICHT — ohne die
     Containment-Prüfung ließe sich über Port 80 settings.json auslesen."""
     try:
         pfad = urlpfad.split("?", 1)[0]
@@ -253,7 +251,7 @@ def erneuern(force: bool = False) -> tuple[str, str]:
     if not verfuegbar():
         return "error", "certbot nicht gefunden"
     served_before = _expiry(Path(config.SMTP_TLS_CERT))
-    # ⚠️ --no-random-sleep-on-renew ist ZWINGEND (Gateway, live gemessen):
+    # ⚠️ --no-random-sleep-on-renew ist ZWINGEND:
     # certbot legt sonst bis zu ~8 Minuten Zufallsverzögerung vor die
     # Erneuerung, die das Timeout auffrisst.
     cmd = (["certbot", "renew", "--cert-name", CERT_NAME,

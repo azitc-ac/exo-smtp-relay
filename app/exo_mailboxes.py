@@ -3,15 +3,15 @@
 Die Frage entscheidet über beide Relay-Grenzen: Absenderdomäne (aus den
 bekannten Adressen abgeleitet) und „nur interne Ziele" (gegen die Adressen
 geprüft). Quelle ist `Get-EXOMailbox` über das ExchangeOnlineManagement-Modul
-mit Zertifikatsanmeldung — dieselbe Abfrage wie im grossen Gateway, weil sie
-die einzige ist, die echte Postfächer samt Aliasen verlässlich liefert.
+mit Zertifikatsanmeldung — sie ist die einzige, die echte Postfächer samt
+Aliasen verlässlich liefert.
 
-DREI ABWEICHUNGEN VOM GATEWAY
------------------------------
-1. **Plattencache.** Das Gateway hält die Liste nur im Speicher; nach einem
-   Neustart weist es Relay-Post mit 451 ab, bis die erste Abfrage durch ist
-   (mehrere Sekunden bis Minuten). Ein Drucker versucht es wieder, ein
-   Etikettendrucker von 2011 vielleicht nicht. Hier wird der letzte Stand in
+DREI BESONDERHEITEN
+-------------------
+1. **Plattencache.** Hielte das Relay die Liste nur im Speicher, wiese es nach
+   einem Neustart Post mit 451 ab, bis die erste Abfrage durch ist (mehrere
+   Sekunden bis Minuten). Nicht jedes Gerät versucht eine abgewiesene Mail erneut.
+   Deshalb wird der letzte Stand in
    `mailboxes.json` abgelegt und beim Start sofort geladen.
 2. **Handeinträge.** `ADRESSEN_ZUSAETZLICH` aus den Einstellungen zählt mit —
    für Betreiber ohne App-Registrierung, oder für Adressen, die kein Postfach
@@ -45,8 +45,8 @@ _TTL = 3600
 _lock = threading.RLock()
 _cache: list[dict] = []
 # Zeitstempel „abgelaufen“: NICHT 0.0 — time.monotonic() zählt ab Systemstart; in der
-# ersten Stunde nach einem Neustart (CI-Runner, Pi) wäre 0 noch „frisch“ und
-# invalidate() wirkungslos (wie Gateway v1.12.68).
+# ersten Stunde nach einem Neustart des Servers wäre 0 noch „frisch“ und
+# invalidate() wirkungslos.
 _ABGELAUFEN = float("-inf")
 _cache_ts: float = _ABGELAUFEN
 _letzter_fehler: str = ""
@@ -54,8 +54,8 @@ _letzter_fehler: str = ""
 
 def fehlerkopf(text: str, grenze: int = 400) -> str:
     """Die ERSTE aussagekräftige Zeile einer Fehlerausgabe — dort steht bei .NET/pwsh die Ursache
-    („… IOException: Read-only file system : '/opt/…/.cache'“). Bis 0.2.72 zeigte die Oberfläche die
-    letzten 400 Zeichen, also mitten aus dem Stacktrace („rder) at System.Management…“, HV1 02.12.2026)."""
+    („… IOException: Read-only file system : '/opt/…/.cache'“). Die letzten 400 Zeichen träfen dagegen
+    mitten in den Stacktrace („rder) at System.Management…“)."""
     zeilen = [z.strip() for z in (text or "").splitlines() if z.strip()]
     if not zeilen:
         return ""

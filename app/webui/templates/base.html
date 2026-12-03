@@ -6,8 +6,7 @@
     <title>{{ gateway_name or 'EXO SMTP Relay' }}</title>
     <link rel="stylesheet" href="/static/style.css?v={{ version }}">
     <link rel="stylesheet" href="/static/dark-mode.css?v={{ version }}">
-    <!-- Gemeinsame Helfer (esc, showMsg, postJSON). Inhaltsgleich mit dem
-         Gateway, geprueft von tools/driftcheck.py. -->
+    <!-- Gemeinsame Helfer (esc, showMsg, postJSON). -->
     <script src="/static/common.js?v={{ version }}"></script>
     <script>
       (function(){
@@ -16,7 +15,7 @@
       })();
     </script>
     <script>
-      // Zweite Schicht wie im Gateway: Polster schon beim Parsen — der Browser springt zum Anker,
+      // Zweite Schicht: Polster schon beim Parsen — der Browser springt zum Anker,
       // bevor ankersprungEinrichten am Seitenende die echte Navhöhe misst.
       document.documentElement.style.scrollPaddingTop = '56px';
     </script>
@@ -76,7 +75,7 @@
         function setStatus(v) {
           if (v === isOnline) return;
           isOnline = v;
-          dot.dataset.online = v ? '1' : '0';   // Farbe in style.css (wie im Gateway)
+          dot.dataset.online = v ? '1' : '0';   // Farbe in style.css
           txt.textContent = v ? 'online' : 'offline';
         }
         function check() {
@@ -89,10 +88,8 @@
       })();
     </script>
 
-    {# Betriebsbänder — auf JEDER Seite, aus Jinja-Globals in deps.py (wie
-       Gateway 5bd5b1b). Nicht auf der Anmeldeseite: Wer nicht angemeldet ist,
-       erfährt nichts über den Betriebszustand. Bis v0.2.33 stand der Lernmodus
-       auch dort. #}
+    {# Betriebsbänder — auf JEDER Seite, aus Jinja-Globals in deps.py. Nicht auf der Anmeldeseite: Wer nicht angemeldet ist,
+       erfährt nichts über den Betriebszustand. #}
     {% if active != 'login' %}
     {% if relay_aus_gemeldet() %}
     <div id="relay-aus-banner"
@@ -159,24 +156,22 @@
     {% endif %}
 
     <script>
-    /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name) — wie im Gateway.
+    /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name).
      * Ein Weg für das Band („Jetzt neu starten“) und für den Neustart von selbst nach dem ersten
      * Zertifikat (tls_umschalten; Antworten der Zertifikats-Routen mit `umschalten`). */
     function tlsWechseln(ziel, zeigen) {
-      // Wie die Einrichtungsseite des Gateways (main._setup_ok_message): feste Wartezeit, dann die
-      // neue Adresse ÖFFNEN — nicht vorher per fetch abfragen. Bis 0.2.68 fragte die Seite
-      // https://<Name>/health aus der HTTP-Seite heraus ab; der Browser lehnte das ab („Failed to
-      // fetch“), obwohl der Dienst lief, und die Seite zählte „seit N s“ bis zur Fehlermeldung
-      // (Abnahme Alex 02.12.2026, relay-win, DNS-01). Ein Seitenaufruf scheitert daran nicht.
+      // Feste Wartezeit, dann die
+      // neue Adresse ÖFFNEN — nicht vorher per fetch abfragen: Eine Abfrage von https://<Name>/health
+      // aus der HTTP-Seite heraus lehnt der Browser ab („Failed to fetch“), obwohl der Dienst läuft.
+      // Ein Seitenaufruf scheitert daran nicht.
       // Damit nicht zu früh gesprungen wird, wartet die Seite zuerst, bis der ALTE Dienst unter
       // der EIGENEN Adresse nicht mehr antwortet (gleiche Herkunft, kein Hindernis im Browser).
       ziel = String(ziel || '').replace(/\/$/, '');
       const T = window.TLS_TEST || {};
       const start = Date.now();
-      // Klicktest Lauf 2 M9 (03.12.2026): Eine Minute lang stand nur „offline“ oben rechts. Jetzt ein
-      // fester Hinweis unter der Kopfleiste (sichtbar, egal wohin gerollt ist): was gerade passiert, in
-      // zwei Schritten, mit Laufanzeige — bewusst OHNE Sekundenzähler (Abnahme Alex 02.12.2026,
-      // tests/test_tls_ohne_selbstsigniert.py). tests/test_tls_umschalten.py.
+      // Nur „offline“ oben rechts sagt eine Minute lang zu wenig. Deshalb ein fester Hinweis unter der
+      // Kopfleiste (sichtbar, egal wohin gerollt ist): was gerade passiert, in zwei Schritten, mit
+      // Laufanzeige — bewusst OHNE Sekundenzähler.
       let hinweis = document.getElementById('tls-wechsel-hinweis');
       if (!hinweis) {
         hinweis = document.createElement('div');
@@ -192,7 +187,7 @@
         const h = '<strong>' + (schritt === 1 ? 'Schritt 1 von 2: Der Dienst beendet sich' : 'Schritt 2 von 2: Der Dienst startet mit HTTPS')
           + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach wechselt die Seite von selbst auf <code>'
           + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal. Dort meldest du dich einmal neu an — '
-          + 'die Anmeldung gilt nur für die bisherige Adresse.';   // Klicktest Lauf 3 M7: kam unangekündigt
+          + 'die Anmeldung gilt nur für die bisherige Adresse.';   // Neuanmeldung vorher ankündigen
         hinweis.innerHTML = h;
         laeuftZeigen(hinweis.querySelector('strong'));
         zeigen(h);
@@ -206,7 +201,7 @@
           await fetch('/health?t=' + Date.now(), {cache: 'no-store'});
         } catch (e) {
           anzeigen(2);
-          setTimeout(oeffnen, T.danach || 12000);       // Gateway: _REDIRECT_COUNTDOWN = 12
+          setTimeout(oeffnen, T.danach || 12000);       // feste Wartezeit: 12 s
           return;
         }
         if (Date.now() - start > (T.frist || 45000)) { oeffnen(); return; }
@@ -264,7 +259,7 @@
     </main>
     {% include "_fusszeile.html" %}
     <script>
-      // Ankersprung unter der festen Navigation: common.js (mit dem Gateway geteilt) — Kunden-Klicktest M8.
+      // Ankersprung unter der festen Navigation: common.js.
       ankersprungEinrichten('.wizard-step, .settings-card, .card');
     </script>
 </body>

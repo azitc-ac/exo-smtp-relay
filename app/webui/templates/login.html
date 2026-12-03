@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
-{#- Alex 03.12.2026: Felder so breit wie der Knopf „Anmelden“ (bis dahin fest 200px). Beschriftung über dem
-    Feld statt links daneben (.settings-row) — sonst bliebe neben dem Feld kein Platz. Eigene Klassen hier,
-    weil style.css mit dem Gateway gespiegelt ist. tests/test_layout_breite.py misst Feld = Knopf. -#}
+{#- Felder so breit wie der Knopf „Anmelden“. Beschriftung über dem
+    Feld statt links daneben (.settings-row) — sonst bliebe neben dem Feld kein Platz. Eigene Klassen nur
+    für diese Seite. -#}
 <style>
   .anmelde-zeile { display: block; }
   .anmelde-zeile > label { display: block; margin-bottom: 4px; }
   /* input.… statt nur .anmelde-feld: style.css setzt input[type="text"] auf 320px und
      input[type="password"] auf 260px — die Klasse allein ist weniger spezifisch und verlor
-     (gemessen 03.12.2026 bei 1366px: 320/260 gegen Knopf 370). Unter 600px setzt style.css
-     ohnehin jedes Feld auf 100 %, dort war die Anmeldeseite nie betroffen. */
+     (bei 1366px: 320/260 gegen Knopf 370). Unter 600px setzt style.css
+     ohnehin jedes Feld auf 100 %, dort ist die Anmeldeseite nicht betroffen. */
   .anmelde-feld, input.anmelde-feld { width: 100%; box-sizing: border-box; }
 </style>
 <div style="max-width:420px;margin:60px auto">

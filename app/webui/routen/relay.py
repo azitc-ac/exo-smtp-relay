@@ -1,7 +1,6 @@
 """Schnittstelle des Relays — Geräteliste, Lernmodus, Abweisungen (Seite: Dashboard).
 
-Inhaltlich das Routenmodul des Gateways; Abweichungen: kein `REINJECT_MODE`
-(hier fest `smtp`), und der Zustand der Adressquelle wird mitgeliefert, weil
+Kein `REINJECT_MODE` (fest `smtp`). Der Zustand der Adressquelle wird mitgeliefert, weil
 ein Relay ohne bekannte Adressen jede Einlieferung mit 451 abweist — das soll
 man auf der Geräteseite sehen, nicht erst im Protokoll.
 """

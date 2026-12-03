@@ -1,6 +1,6 @@
 """PKCE-Anmeldung an Entra für den Einrichtungsassistenten.
 
-Übernommen aus dem Gateway: Der Betreiber meldet sich einmal als Entra-
+Der Betreiber meldet sich einmal als Entra-
 Administrator an; mit dem so erhaltenen Token legt `setup_wizard` die
 App-Registrierung an, erteilt die Zustimmung und lädt das Zertifikat hoch.
 
@@ -8,8 +8,8 @@ Der Login der Einrichtung (Schritt 3) läuft immer über Microsofts Graph-CLI-Ap
 nur die Localhost-Rückadresse zulässt (Copy-Paste-Weg). Nach diesem Login erkennt
 `setup_wizard.ensure_login_app` die eigene Login-App des Relays („Bootstrap-App“, Public
 Client, PKCE ohne Geheimnis, `BOOTSTRAP_CLIENT_ID`) oder legt sie an; die Rechte-Logins
-(herab-/hochstufen) laufen über sie. Seit 0.3.1-beta gibt es kein Feld mehr, um eine fremde
-Login-App einzutragen (Entscheidung Alex 01.12.2026) — eine gesetzte, im Tenant nicht mehr
+(herab-/hochstufen) laufen über sie. Ein Feld, um eine fremde Login-App einzutragen, gibt es
+bewusst nicht — eine gesetzte, im Tenant nicht mehr
 vorhandene ID wäre sonst eine Sackgasse, die nur der Graph-CLI-Weg umgeht.
 """
 from __future__ import annotations
@@ -32,10 +32,10 @@ BOOTSTRAP_SCOPES = [
     "https://graph.microsoft.com/Directory.Read.All",
     "https://graph.microsoft.com/RoleManagement.ReadWrite.Directory",
 ]
-# Wozu jedes Recht dient — steht VOR dem Anmeldeknopf in Schritt 3 (Kunden-Klicktest M13, 03.12.2026:
-# die Oberfläche nannte nur Exchange.ManageAsApp, Microsoft fragte nach vier weitreichenden Rechten).
-# tests/test_einrichtung_aufbau.py verlangt für JEDEN Eintrag in BOOTSTRAP_SCOPES einen Zweck hier.
-# Directory.Read.All statt ReadWrite.All seit 0.2.78 (Alex 03.12.2026): Laut Graph-Referenz
+# Wozu jedes Recht dient — steht VOR dem Anmeldeknopf in Schritt 3, weil Microsoft nach vier
+# weitreichenden Rechten fragt, nicht nur nach Exchange.ManageAsApp.
+# JEDER Eintrag in BOOTSTRAP_SCOPES braucht hier einen Zweck.
+# Directory.Read.All statt ReadWrite.All: Laut Graph-Referenz
 # (Delegated, v1.0) braucht keiner der Aufrufe Schreibrecht aufs Verzeichnis — POST
 # /servicePrincipals und addKey: Application.ReadWrite.All; GET /organization: Directory.Read.All;
 # appRoleAssignments: AppRoleAssignment.ReadWrite.All + Application.Read.All/Directory.Read.All;
@@ -52,10 +52,10 @@ def bootstrap_rechte() -> list[tuple[str, str]]:
     """(Recht, Zweck) je angefragtem Scope, in der Reihenfolge der Anfrage."""
     namen = [s.rsplit("/", 1)[-1] for s in BOOTSTRAP_SCOPES]
     return [(n, BOOTSTRAP_ZWECK.get(n, "")) for n in namen]
-# Kein `offline_access` (bis 0.2.60 angefordert): Das Relay nutzt nur das Zugriffstoken
+# Kein `offline_access`: Das Relay nutzt nur das Zugriffstoken
 # (exchange_code → access_token, Admin-Token befristet im Speicher, rechte._admin) und
-# nie ein Refresh-Token. Der Scope erschien im Zustimmungsdialog als „Maintain access to
-# data you have given it access to“ — ein Recht ohne Nutzen. tests/test_einrichtung_aufbau.py.
+# nie ein Refresh-Token. Der Scope erscheint im Zustimmungsdialog als „Maintain access to
+# data you have given it access to“ — ein Recht ohne Nutzen.
 
 _sessions: dict[str, dict] = {}
 _SESSION_TTL = 600

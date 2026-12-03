@@ -89,9 +89,9 @@ def ruecknahme_offen_pfad(daten: Path) -> Path:
     return bereich(daten) / "ruecknahme_offen.json"
 
 
-# Wiederholen beim Schreiben (Labtest 0.2.54, Windows): Ein fremder Leser ohne FileShare.Delete
-# (Virenscanner, Sicherung) lässt os.replace mit WinError 5 scheitern — bisher brach das ablauf()
-# ab, die neue Fassung lief ohne Überwachung. Kurz wiederholen, mit wachsender Pause.
+# Wiederholen beim Schreiben (Windows): Ein fremder Leser ohne FileShare.Delete
+# (Virenscanner, Sicherung) lässt os.replace mit WinError 5 scheitern — ohne Wiederholung bräche
+# ablauf() ab, und die neue Fassung liefe ohne Überwachung. Kurz wiederholen, mit wachsender Pause.
 SCHREIB_PAUSEN_S: tuple[float, ...] = (0.1, 0.2, 0.4, 0.8, 1.5, 2.0, 2.5, 2.5)     # ≈ 10 s
 
 
@@ -120,8 +120,8 @@ class JsonUnlesbar(ValueError):
 
 def json_lesen_streng(pfad: Path) -> dict | None:
     """None, wenn es die Datei nicht gibt; sonst das Objekt (UTF-8, BOM erlaubt). Kaputt oder
-    unlesbar → JsonUnlesbar (Labtest 0.2.54: install.ps1 schrieb mit BOM, json_lesen lieferte {},
-    und „{}“ galt als „nichts offen“)."""
+    unlesbar → JsonUnlesbar (schreibt z. B. install.ps1 mit BOM, lieferte json_lesen {}, und „{}“
+    gälte als „nichts offen“)."""
     pfad = Path(pfad)
     if not pfad.exists():
         return None
@@ -150,7 +150,7 @@ def _jetzt() -> str:
 def status_setzen(daten: Path, zustand: str, text: str, **mehr) -> None:
     """zustand: wartet | laeuft | ok | fehler | zurueckgerollt. Bricht NIE ab: Der Status ist
     Anzeige — scheitert er endgültig, steht es auf stderr (Dienstprotokoll), der Ablauf geht
-    weiter (Labtest 0.2.54: eine gesperrte status.json beendete ablauf())."""
+    weiter (eine gesperrte status.json beendete sonst ablauf())."""
     inhalt = {"zustand": zustand, "text": text, "zeit": _jetzt(), **mehr}
     try:
         json_schreiben(status_pfad(daten), inhalt)
@@ -159,7 +159,7 @@ def status_setzen(daten: Path, zustand: str, text: str, **mehr) -> None:
         except OSError:
             pass
     except OSError as exc:
-        # Labtest 0.2.55 (gelb): blieb status.json gesperrt, log der Status dauerhaft („startet“).
+        # Bleibt status.json gesperrt, löge der Status dauerhaft („startet“).
         # Der End-Status wartet daneben und wird nachgetragen (status_nachtragen).
         print(f"update_tausch: Status nicht geschrieben ({zustand}: {text[:120]}): {exc}", file=sys.stderr)
         try:
@@ -289,8 +289,8 @@ def _powershell(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
 
 def daten_rechte_setzen(wurzel: Path) -> str:
     """Rechte auf data\\ wie bei der Installation erzwingen — über DIESELBE Funktion:
-    windows\\install.ps1 -NurDatenRechte (Set-RelayDataAcl). Wer nur per Knopf aktualisierte,
-    bekam die Rechte aus 0.2.45 sonst nie. Scheitern bricht nichts ab, steht aber im Status."""
+    windows\\install.ps1 -NurDatenRechte (Set-RelayDataAcl). Wer nur per Knopf aktualisiert,
+    bekäme geänderte Rechte sonst nie. Scheitern bricht nichts ab, steht aber im Status."""
     if not WINDOWS:
         return ""
     skript = Path(wurzel) / "windows" / "install.ps1"
@@ -344,8 +344,8 @@ def wrapper_abgleichen(wurzel: Path, daten: Path) -> str:
     """Windows: Weicht windows\\service.py auf der Platte von der LAUFENDEN Wrapper-Fassung ab
     (waechter.json, beim Start geschrieben) — nach einem Tausch oder einer Rücknahme —, wird der
     Wrapper neu gestartet: Er beendet sich nach dem Ablauf selbst (nach Anhalten der Anwendung),
-    der SCM startet ihn über die Wiederherstellung neu (Labtest 0.2.55, ROT 3: eine geplante
-    Aufgabe blieb dauerhaft „Queued“). Der neue Wrapper bestätigt beim Start (wrapper_gestartet);
+    der SCM startet ihn über die Wiederherstellung neu (eine geplante Aufgabe bliebe dafür
+    dauerhaft „Queued“). Der neue Wrapper bestätigt beim Start (wrapper_gestartet);
     bleibt das aus, meldet der Status nach 5 min eine WARNUNG (aktualisierung.status)."""
     global _NEUSTART_ANGEFORDERT
     if not WINDOWS:
@@ -400,7 +400,7 @@ def wrapper_gestartet(daten: Path, fassung: str) -> None:
 
 
 # ── systemd-Units mitziehen ──────────────────────────────────────────────────
-# Wer per Knopf aktualisiert, bekäme sonst nie eine neue Unit (0.2.55: ExecStartPre für das
+# Wer per Knopf aktualisiert, bekäme sonst nie eine neue Unit (z. B. ExecStartPre für das
 # Nachholen einer offenen Rücknahme). Der Tauscher läuft unter systemd als root.
 SYSTEMD_ZIEL = Path("/etc/systemd/system")
 EINHEITEN = ("exo-smtp-relay.service", "exo-smtp-relay-update.service", "exo-smtp-relay-update.path")
@@ -481,8 +481,7 @@ def einheiten_zurueck(alt: Path, marke: dict) -> None:
 
 def phase_tauschen(wurzel: Path, version: str = "", lauf: str = "") -> str:
     """Verschoben wird nur mit os.replace (MoveFileExW unter Windows: ein Rename, scheitert ganz
-    oder gar nicht — anders als PowerShells Move-Item, Labtest 0.2.50; belegt in
-    tests/test_aktualisierung.py::test_os_replace_ordner_mit_offener_datei_atomar)."""
+    oder gar nicht — anders als PowerShells Move-Item)."""
     up = _paket_modul()
     wurzel = Path(wurzel)
     neu, alt = wurzel / NEU, wurzel / ALT
@@ -519,16 +518,16 @@ def phase_tauschen(wurzel: Path, version: str = "", lauf: str = "") -> str:
 
 def marke_gehoert_zu(wurzel: Path, lauf: str) -> bool:
     """Gehört der Rückfallstand in .update-alt zu DIESEM Tausch? Nur bei gleicher Lauf-ID —
-    fehlt sie (Updater ≤ 0.2.53, auch 0.2.42) oder ist sie fremd, NIE (Labtest 0.2.53 l6: das
-    Beiseitelegen des alten .update-alt scheiterte, bevor der neue Merker geschrieben war; die
-    Rücknahme nahm den ALTEN Merker und holte app\\ aus der vorvorigen Fassung zurück)."""
+    fehlt sie (Updater ≤ 0.2.53, auch 0.2.42) oder ist sie fremd, NIE: Scheitert das
+    Beiseitelegen des alten .update-alt, bevor der neue Merker geschrieben ist, nähme die
+    Rücknahme sonst den ALTEN Merker und holte app\\ aus der vorvorigen Fassung zurück."""
     marke = json_lesen_streng(Path(wurzel) / ALT / MARKE) or {}
     return bool(lauf) and marke.get("lauf") == lauf
 
 
 def phase_zurueck(wurzel: Path, lauf: str = "", alt_entfernen: bool = True) -> str:
     """Neues beiseite (atomar), Altes zurück (atomar), dann Müll weg — nie „erst löschen, dann
-    ersetzen“: ein gesperrter neuer Teil würde sonst halb gelöscht (Labtest 0.2.50).
+    ersetzen“: ein gesperrter neuer Teil würde sonst halb gelöscht.
     Nur der Rückfallstand mit der Lauf-ID DIESES Tauschs zählt. Wiederholbar: Teile, die schon
     zurück sind (nicht mehr in .update-alt), werden übersprungen — scheitert ein Teil, bleibt
     .update-alt samt Marke für den nächsten Versuch liegen."""
@@ -561,7 +560,7 @@ def phase_zurueck(wurzel: Path, lauf: str = "", alt_entfernen: bool = True) -> s
             if not p.exists() and muell and muell[-1].name.startswith(p.name + ".relay-verworfen"):
                 os.replace(muell.pop(), p)          # lieber die neue Fassung als keine
             raise
-    # Die alten Units ERST, wenn alle Teile zurück sind (Labtest 0.2.55, ROT 2): Solange die
+    # Die alten Units ERST, wenn alle Teile zurück sind: Solange die
     # Rücknahme offen ist, bleibt die Unit mit ExecStartPre stehen — ein Neustart holt sie nach.
     einheiten_zurueck(alt, marke)
     for w in muell:
@@ -617,8 +616,8 @@ def pip_argumente(wurzel: Path, lock: Path) -> list[str]:
     Prüfsummen aus der Lock-Datei; offline zusätzlich ohne Index, nur aus offline/wheels."""
     args = ["-m", "pip", "install", "--quiet", "--disable-pip-version-check"]
     # Eine Lock-Datei OHNE Prüfsummen gibt es nur in Fassungen vor 0.2.47 — beim Rückfall auf
-    # eine solche installiert pip sie so, wie sie damals installiert wurde (Labtest 0.2.48, e6a:
-    # sonst „Hashes are required“, und die neuen Pakete blieben). Jede Lock ab 0.2.47 hat sie.
+    # eine solche installiert pip sie so, wie sie damals installiert wurde (sonst „Hashes are
+    # required“, und die neuen Pakete blieben). Jede Lock ab 0.2.47 hat sie.
     if lock_hat_pruefsummen(lock):
         args += ["--require-hashes", "--only-binary", ":all:"]
     wheels = offline_wheels(wurzel)
@@ -633,8 +632,8 @@ def phase_pip(wurzel: Path, lock: Path | None = None) -> str:
     if not python.is_file():
         return "keine venv — übersprungen"
     lock = lock or Path(wurzel) / "app" / "requirements.lock"
-    # cwd = Installationswurzel (Labtest 0.2.55, ROT 1): systemd startet ExecStartPre mit
-    # WorkingDirectory=app/ — die Rücknahme tauscht app/ weg, pip scheiterte an os.getcwd().
+    # cwd = Installationswurzel: systemd startet ExecStartPre mit WorkingDirectory=app/ — die
+    # Rücknahme tauscht app/ weg, pip scheiterte sonst an os.getcwd().
     r = subprocess.run([str(python), *pip_argumente(wurzel, lock)],
                        capture_output=True, text=True, timeout=900, cwd=str(wurzel))
     if r.returncode != 0:
@@ -659,7 +658,7 @@ def phase_ausfuehren(name: str, wurzel: Path, daten: Path, version: str = "",
             return phase_zurueck(wurzel, lauf)      # meldet „nichts zurückgenommen“, kein pip
         # Ob pip nötig ist, steht im Merker — ein zweiter Versuch (Sperre beim ersten) weiss es
         # sonst nicht mehr, weil app/ schon zurück ist. .update-alt verschwindet erst NACH pip:
-        # scheitert pip, bleibt der Merker für den nächsten Versuch (bisher war er weg und ein
+        # scheitert pip, bleibt der Merker für den nächsten Versuch (sonst wäre er weg, und ein
         # Nachholen meldete Erfolg ohne Abhängigkeiten).
         alt = Path(wurzel) / ALT
         marke = json_lesen_streng(alt / MARKE) or {}
@@ -754,7 +753,7 @@ def _ablauf(wurzel: Path, daten: Path, stoppen, starten, laeuft, phase=None,
     except OSError:
         pass
     if auftrag.get("nachbereiten"):
-        # Bootstrap (0.2.56): Getauscht hat ein ÄLTERER Updater (ohne Units/ACL/Wrapper). Die neue
+        # Bootstrap: Getauscht hat ein ÄLTERER Updater (ohne Units/ACL/Wrapper). Die neue
         # Fassung fordert beim ersten Start die Nachbereitung an; ausgeführt wird sie hier, mit
         # NEUEM Code — Wrapper und systemd-Update-Service laden update_tausch.py je Auftrag frisch.
         # Der Dienst läuft weiter.
@@ -841,7 +840,7 @@ def _ablauf(wurzel: Path, daten: Path, stoppen, starten, laeuft, phase=None,
 
 
 def _offen_hinweis(wurzel: Path) -> str:
-    """Plattformrichtig (Labtest 0.2.54: unter Linux stand dort windows\\install.ps1)."""
+    """Plattformrichtig: unter Linux kein windows\\install.ps1."""
     if os.name == "nt":
         befehl = ("Sperre lösen und den Dienst neu starten (Restart-Service ExoSmtpRelay) — die Rücknahme "
                   "wird beim Start nachgeholt — oder windows\\install.ps1 aus dem Paket der vorigen Fassung")
@@ -854,8 +853,8 @@ def _offen_hinweis(wurzel: Path) -> str:
 
 
 def _zuruecknehmen(wurzel: Path, daten: Path, phase, lauf: str, starten, kopf: dict, grund: str) -> str:
-    """Rücknahme mit AUSGEWERTETEM Ergebnis (Labtest 0.2.53 l4b: ein Fehlschlag wurde verworfen,
-    der Status meldete „läuft wieder“, obwohl die neue VERSION am Platz lag und nichts lauschte)."""
+    """Rücknahme mit AUSGEWERTETEM Ergebnis: Ein verworfener Fehlschlag ließe den Status „läuft
+    wieder“ melden, obwohl die neue VERSION am Platz liegt und nichts lauscht."""
     ok, zurueck = phase("zurueck", lauf)
     if ok:
         starten()
@@ -881,8 +880,8 @@ def _zuruecknehmen(wurzel: Path, daten: Path, phase, lauf: str, starten, kopf: d
 
 def ruecknahme_nachholen(wurzel: Path, daten: Path, phase=None) -> bool:
     """Offene Rücknahme (ruecknahme_offen.json) erneut versuchen. True NUR, wenn nichts offen ist
-    oder die Rücknahme jetzt gelang. Eine unlesbare Datei ist NICHT „nichts offen“ (Labtest
-    0.2.54: mit BOM geschrieben → {} → „nachgeholt“, SMTP blieb aus)."""
+    oder die Rücknahme jetzt gelang. Eine unlesbare Datei ist NICHT „nichts offen“ (mit BOM
+    geschrieben → {} → „nachgeholt“, und SMTP bliebe aus)."""
     wurzel, daten = Path(wurzel), Path(daten)
     try:
         offen = json_lesen_streng(ruecknahme_offen_pfad(daten))
@@ -994,7 +993,7 @@ def main(argv: list[str]) -> int:
     a = p.parse_args(argv)
     wurzel = Path(a.wurzel)
     try:
-        os.chdir(wurzel)           # nie im Verzeichnis bleiben, das gleich getauscht wird (ROT 1)
+        os.chdir(wurzel)           # nie im Verzeichnis bleiben, das gleich getauscht wird
     except OSError:
         pass
     daten = Path(a.daten) if a.daten else wurzel / "data"

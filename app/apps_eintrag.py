@@ -1,8 +1,8 @@
 """Eintrag unter „Einstellungen → Apps“ (nur Windows): Version nachführen.
 
 `install.ps1` legt HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExoSmtpRelay an,
-`uninstall.ps1` entfernt ihn (Wunsch Alex, Abnahme 0.2.66-beta: deinstallieren wie jedes Programm).
-Ein Update über die Oberfläche läuft NICHT über install.ps1 — ohne diesen Nachtrag zeigte „Apps“
+`uninstall.ps1` entfernt ihn — so lässt sich das Relay wie jedes Programm deinstallieren.
+Ein Update über die Oberfläche läuft NICHT über install.ps1 — ohne diesen Nachtrag zeigt „Apps“
 weiter die alte Fassung. Der Dienst läuft als SYSTEM und darf den Schlüssel schreiben. Fehlt er
 (kein Windows-Installer), passiert nichts: Angelegt wird er nur vom Installer.
 """

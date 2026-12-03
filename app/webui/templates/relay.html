@@ -289,7 +289,7 @@ async function lernStoppen(btn) {
 laden(false);
 // Regelmässig nachsehen — neu gelernte Geräte und Abweisungen sollen bald erscheinen.
 // ⚠️ Nicht, solange in der Tabelle etwas ungespeichert ist oder getippt wird: Das
-// Neuzeichnen verwürfe halb Getipptes (Speichern-Regel 4). Ein bedienbarer
+// Neuzeichnen verwürfe halb Getipptes. Ein bedienbarer
 // Speichern-Knopf heisst „ungespeichert" (speicherWache).
 setInterval(function () {
   const offen = !document.getElementById('geraete-btn').disabled;

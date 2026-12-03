@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{#- Weit wie Postfächer und Protokoll im Gateway (Alex 03.12.2026, zu Klicktest Lauf 3 M10). -#}
+{#- Weit: lange Protokollzeilen brauchen die Breite. -#}
 {% block main_klasse %}weit{% endblock %}
 {% block content %}
 <style>
 /* Markierung im dunklen Kasten sichtbar machen. Der Kasten ist in beiden
  * Farbschemata dunkel; die Standardfarbe der Markierung (iOS: blasses Blau)
- * hebt sich davon kaum ab. Am 06.10.2026 bestand auf dem iPhone der Verdacht,
- * man sehe die Markierung „nur nicht". */
+ * hebt sich davon kaum ab. */
 .log-pre::selection, .log-pre *::selection { background: #1e40af; color: #fff; }
 </style>
 
@@ -41,7 +40,7 @@
   <script>if (window.innerWidth > 600) document.getElementById('qs-details').open = true;</script>
   <div id="searchStats" style="font-size:12px;color:#666;margin-top:6px;display:none"></div>
   <div id="searchResults" style="margin-top:10px;display:none">
-    {#- Eigene Namen statt zweimal „Kopieren“ (tests/test_pfx_baustein.py: kein Knopftext doppelt je Seite). -#}
+    {#- Eigene Namen statt zweimal „Kopieren“: kein Knopftext doppelt je Seite. -#}
     <button id="btnKopierenSuche" class="btn secondary btn-sm" style="margin-bottom:6px" data-titel="Treffer kopieren"
             onclick="kopiereProtokoll(this, document.getElementById('searchPre'))">Treffer kopieren</button>
     <div class="log-wrap" style="max-height:300px">
@@ -194,15 +193,11 @@ function appendLine(text) {
 
 // Alles im Sichtbereich in die Zwischenablage — auf dem Telefon der
 // verlässlichste Weg, weil kein genaues Markieren nötig ist.
-// Fassung wie im Gateway (Abgleich der Protokollseite 03.12.2026, Gateway 630299f).
 // ⚠️ iOS zeigt Markierungen in den Protokollkästen NICHT an.
 //
-// Gemessen am 06.10.2026 mit /log?diag=1 auf einem iPhone (iOS 18.7): Beim
-// langen Drücken entsteht eine echte Auswahl (`selectionchange`, Typ Range,
-// 2 bis 673 Zeichen beim Ziehen), nichts entfernt sie — aber Safari zeichnet
-// weder Hervorhebung noch Griffe noch das Menü „Kopieren". Ausserhalb der
-// Kästen geht es. Am Rechner nicht nachstellbar; Umbruch statt seitlichem
-// Rollen (v1.9.123) und eine eigene Markierungsfarbe änderten nichts.
+// Auf dem iPhone entsteht beim langen Drücken eine echte Auswahl
+// (`selectionchange`), aber Safari zeichnet weder Hervorhebung noch Griffe
+// noch das Menü „Kopieren". Außerhalb der Kästen geht es.
 //
 // Die Auswahl besteht also, nur sieht man sie nicht. Die Seite merkt sie sich
 // deshalb selbst: Der Kopieren-Knopf des Kastens nennt die Zeichenzahl und
@@ -268,9 +263,8 @@ function setStatus(label, cls) {
 }
 
 // Das Stream-Token lebt nur im Speicher des Dienstes (deps._LOG_TOKENS, 1 h). Nach einem Neustart
-// oder nach einer Stunde lehnt /log/stream es ab — bis 0.2.59 stand dann ewig „Verbinde…“
-// (Geschwister des Hängers auf der Aktualisierungsseite, 0.2.60-beta). Jetzt: Scheitert das
-// Verbinden wiederholt, obwohl /health antwortet, ist der Dienst da und nur das Token alt → neu laden.
+// oder nach einer Stunde lehnt /log/stream es ab — ohne Gegenmaßnahme stünde dann ewig „Verbinde…“.
+// Deshalb: Scheitert das Verbinden wiederholt, obwohl /health antwortet, ist der Dienst da und nur das Token alt → neu laden.
 let _fehlVersuche = 0;
 const LOG_TAKT_MS = (window.LOG_TEST && window.LOG_TEST.takt) || 3000;
 async function wiederverbinden() {
@@ -349,7 +343,7 @@ function _resizeLog() {
 }
 window.addEventListener('resize', _resizeLog);
 // Ändert sich die Höhe darüber (Suchergebnisse, Schnellsuche), rutschte der Kasten samt seiner
-// Bildlaufleiste unter den Fensterrand — die Höhe galt nur beim Laden (Klicktest Lauf 3 M10).
+// Bildlaufleiste unter den Fensterrand, gälte die Höhe nur beim Laden.
 if (window.ResizeObserver) new ResizeObserver(_resizeLog).observe(document.querySelector('.settings-card'));
 _resizeLog();
 </script>

@@ -33,13 +33,13 @@ log = logging.getLogger(__name__)
 SCRIPTS = config.APP_DIR / "scripts"
 
 
-ALTER_CONNECTOR = "EXO SMTP Relay - Inbound"     # bis 0.2.72 für ALLE Relays im Tenant derselbe
+ALTER_CONNECTOR = "EXO SMTP Relay - Inbound"     # Name älterer Fassungen, für ALLE Relays im Tenant derselbe
 
 
 def connector_name() -> str:
-    """Inbound-Connector DIESER Installation (Entscheidung Alex 02.12.2026, wie die App:
-    setup_wizard.app_name). Bis 0.2.72 hieß er für alle Relays gleich; das „Nachziehen“ eines zweiten
-    Relays überschrieb IP bzw. Zertifikatsnamen des ersten, Exchange nahm dann von ihm nichts mehr an."""
+    """Inbound-Connector DIESER Installation (einer je Installation, wie die App:
+    setup_wizard.app_name). Hieße er für alle Relays gleich, überschriebe das „Nachziehen“ eines zweiten
+    Relays IP bzw. Zertifikatsnamen des ersten, und Exchange nähme von ihm nichts mehr an."""
     import setup_wizard
     return f"{setup_wizard.app_name()} - Inbound"
 
@@ -146,7 +146,7 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
     # von tls_cert.py: Microsoft verlangt ein CA-signiertes). Ohne entstünde ein
     # Connector, der das Relay nicht erkennt.
     # Hier und nicht in den Routen: Assistent und Einstellungen rufen beide hierher.
-    # Ein Zertifikat von Let's Encrypt ist CA-signiert und zählt (seit 0.2.38) —
+    # Ein Zertifikat von Let's Encrypt ist CA-signiert und zählt —
     # eines aus dessen Testumgebung nicht (`tls_cert.info`, Modulkopf).
     import tls_cert
     tls = tls_cert.info()
@@ -171,7 +171,7 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
         args += ["-SenderIPAddresses", ",".join(ips)]
     r = _run(args)
     if r["ok"]:
-        # Zeitpunkt und Variante bleiben stehen: Schritt 4 zeigt sie dauerhaft an (0.2.61-beta),
+        # Zeitpunkt und Variante bleiben stehen: Schritt 4 zeigt sie dauerhaft an,
         # statt nur einer kurzen Meldung am Knopf.
         settings_store.update({"EXO_CONNECTOR_CREATED": True, "EXO_CONNECTOR_LAUF": {
             "zeit": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

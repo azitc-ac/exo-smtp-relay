@@ -1,6 +1,6 @@
 """Gemeinsames Fundament der Weboberfläche — Anmeldung, Vorlagen, Protokoll.
 
-Dieselbe Richtung wie im Gateway:  app.py → routen/*.py → deps.py.
+Importrichtung:  app.py → routen/*.py → deps.py.
 Diese Datei importiert kein Routenmodul und nicht `webui.app`.
 """
 from __future__ import annotations
@@ -37,8 +37,8 @@ templates.env.globals["version"] = config.VERSION
 
 def ortszeit(wert) -> str:
     """ISO-Zeit (UTC) → „03.12.2026 00:53“ in der Zeitzone aus Einstellungen → Betrieb (LOG_TIMEZONE).
-    Kunden-Klicktest M15 (03.12.2026): „Testmail am 2026-12-02 23:53 UTC“ wirkte wie gestern. EIN Filter
-    für jede Zeitangabe der Oberfläche; der Wächter in test_einrichtung_aufbau verlangt ihn."""
+    In UTC wirkt eine Zeit kurz nach Mitternacht wie gestern. EIN Filter
+    für jede Zeitangabe der Oberfläche."""
     import datetime as _dt
     import zoneinfo
     text = str(wert or "").strip()
@@ -86,18 +86,17 @@ def _lernmodus_rest_min() -> int:
 templates.env.globals["lernmodus_rest_min"] = _lernmodus_rest_min
 
 
-# ── Betriebszustände als Band auf JEDER Seite (wie Gateway 5bd5b1b) ──────────
-# Bis v0.2.33 standen „Relay abgeschaltet“ und „keine Postfachadressen“ nur in
-# der Übersicht (dashboard.html, zeichneWarnungen), Zustellfehler nur als Zahl
-# in einer Kachel. Wer auf einer anderen Seite arbeitete, sah sie nicht — und
+# ── Betriebszustände als Band auf JEDER Seite ───────────────────────────────
+# Stünden „Relay abgeschaltet“ und „keine Postfachadressen“ nur in der Übersicht
+# (dashboard.html, zeichneWarnungen) und Zustellfehler nur als Zahl in einer
+# Kachel, sähe sie nicht, wer auf einer anderen Seite arbeitet — und
 # ein vergessenes Abschalten weist stillschweigend jede Einlieferung ab.
 # Jinja-Globals wie `lernmodus_rest_min`: keine Route kann sie vergessen.
 # Erst nach abgeschlossener Einrichtung: Davor ist beides der Normalzustand,
 # und der Assistent sagt selbst, was noch fehlt.
 
 def _relay_aus_gemeldet() -> bool:
-    """Relay abgeschaltet? Das Gegenstück zum Wartungsmodus des Gateways —
-    nur dass hier nichts zurückgehalten, sondern alles abgewiesen wird."""
+    """Relay abgeschaltet? Dann wird nichts zurückgehalten, sondern alles abgewiesen."""
     try:
         return bool(settings_store.get("SETUP_COMPLETE")) \
             and not settings_store.get("SMTP_RELAY_ENABLED")
@@ -174,8 +173,8 @@ templates.env.globals["update_verfuegbar"] = _update_verfuegbar
 def _tls_neustart() -> dict | None:
     """Liegt ein anderes Zertifikat auf der Platte, als die Oberfläche ausliefert? Dann das Band
     „Neustart nötig“ — mit dem Ziel danach (startmenue.ziel_url) und, von Hand gestartet, ohne Knopf.
-    Muster des Gateways (tls_stand, Aufgabe tls-neustart). Ohne Band blieb das neue Zertifikat bis
-    zum nächsten Update-Neustart liegen und wechselte dann unangekündigt (Abnahme 0.2.66-beta)."""
+    Zustand aus tls_stand. Ohne Band bliebe das neue Zertifikat bis
+    zum nächsten Update-Neustart liegen und wechselte dann unangekündigt."""
     try:
         import aktualisierung
         import startmenue
@@ -207,7 +206,7 @@ class _NotAuthenticated(Exception):
 
 
 class _KennwortZuerst(Exception):
-    """Angemeldet mit dem Auslieferungs-Kennwort — erst ändern (v0.2.25).
+    """Angemeldet mit dem Auslieferungs-Kennwort — erst ändern.
 
     Behandler in `app.py`: Seiten leiten zur Einrichtung (Schritt 1), API-
     Aufrufe bekommen 403 mit Hinweis."""
@@ -217,7 +216,7 @@ class _KennwortZuerst(Exception):
 
 
 # Was mit dem Auslieferungs-Kennwort erreichbar bleibt: die Einrichtungsseite
-# (dort steht Schritt 1) und das Ändern selbst. Anders als im Gateway prüft die
+# (dort steht Schritt 1) und das Ändern selbst. Die
 # Einrichtungsseite ihre Anmeldung über `_check_auth`, deshalb steht sie hier.
 NUR_MIT_VORGABE_KENNWORT = frozenset({"/einrichtung", "/api/password"})
 
@@ -225,13 +224,13 @@ NUR_MIT_VORGABE_KENNWORT = frozenset({"/einrichtung", "/api/password"})
 def _vorgabe_kennwort_sperre(request: Request, user: str) -> None:
     """Angemeldet mit Vorgabe-Kennwort → nur Kennwort ändern.
 
-    ⚠️ Bis v0.2.24 meldete das Auslieferungs-Kennwort (`admin`) voll an; der
-    Hinweis darauf im Kopfbanner sperrte nichts. Wer ein frisch aufgesetztes
-    Relay erreichte, bevor der Betreiber Schritt 1 abgeschlossen hatte, hatte
-    die Verwaltung — und damit die Geräteliste, also wer Post einliefern darf.
+    ⚠️ Ohne diese Sperre meldete das Auslieferungs-Kennwort (`admin`) voll an;
+    ein Hinweis im Kopfbanner sperrt nichts. Wer ein frisch aufgesetztes Relay
+    erreicht, bevor der Betreiber Schritt 1 abgeschlossen hat, hätte die
+    Verwaltung — und damit die Geräteliste, also wer Post einliefern darf.
 
-    Das Relay kennt nur die örtliche Anmeldung; anders als im Gateway gibt es
-    keine Entra-Kennung, die ausgenommen werden müsste.
+    Das Relay kennt nur die örtliche Anmeldung; es gibt keine Entra-Kennung,
+    die ausgenommen werden müsste.
     """
     if request.url.path in NUR_MIT_VORGABE_KENNWORT:
         return
@@ -268,8 +267,7 @@ def _check_password(password: str) -> bool:
 
 
 def _password_change_required() -> bool:
-    """True, solange noch ein Vorgabe-/Platzhalterkennwort gilt (wie Gateway
-    `hilfen._password_change_required`).
+    """True, solange noch ein Vorgabe-/Platzhalterkennwort gilt.
 
     Ein eigenes Kennwort über `WEBUI_PASSWORD` in der Umgebung zählt als
     geändert — sonst bliebe ein so eingerichtetes Relay dauerhaft gesperrt.
@@ -315,7 +313,7 @@ def _check_auth(request: Request,
     raise _NotAuthenticated(is_api=path.startswith("/api/") or path.startswith("/log/"))
 
 
-# Es gibt nur eine Rolle. Der Name bleibt, damit Routen wie im Gateway lesen.
+# Es gibt nur eine Rolle; der Name sagt in den Routen, was verlangt wird.
 _require_admin = _check_auth
 
 

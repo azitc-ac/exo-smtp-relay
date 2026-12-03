@@ -1,7 +1,6 @@
 """Testmail: eine echte Nachricht über DENSELBEN Weg wie Post von Geräten.
 
-Vorbild ist die Testmail des Signatur-Gateways: Einlieferung per SMTP an den
-eigenen Listener, nicht an der Annahme vorbei. Damit beweist ein „zugestellt“
+Einlieferung per SMTP an den eigenen Listener, nicht an der Annahme vorbei. Damit beweist ein „zugestellt“
 den ganzen Weg — Annahme, Grenzen (`smtp_relay.pruefe`), Rückweg
 (`smarthost.send`) und die Antwort von Exchange Online.
 
@@ -12,7 +11,7 @@ Zwei Besonderheiten gegenüber einem Gerät:
   schreiben, gäbe jedem Prozess auf dem Server das Relay frei. Stattdessen trägt
   die Testmail einen Kopf `X-Relay-Testmail` mit einer Kennung, die nur dieser
   Prozess kennt, einmal gilt und nach fünf Minuten verfällt.
-* **Geprüft im Namen eines Geräts.** `pruefe()` (gespiegelt mit dem Gateway)
+* **Geprüft im Namen eines Geräts.** `pruefe()`
   lernt eine unbekannte Quelle als Gerät — mit 127.0.0.1 stünde danach der
   Server selbst in der Liste. Die Testmail wird deshalb mit der Adresse eines
   freigegebenen Geräts geprüft und unterliegt genau dessen Regeln (z. B.
@@ -45,7 +44,7 @@ _offen: dict[str, dict] = {}
 
 
 def _betreff_zeit() -> str:
-    """Uhrzeit im Betreff (Klicktest Lauf 2 M16): mehrere Testmails im Postfach unterscheidbar.
+    """Uhrzeit im Betreff: mehrere Testmails im Postfach unterscheidbar.
     Zeitzone wie die Oberfläche (Einstellungen → Betrieb, LOG_TIMEZONE)."""
     import zoneinfo
     name = settings_store.get("LOG_TIMEZONE") or "UTC"
@@ -140,7 +139,7 @@ def senden(von: str, an: str, geraet: str) -> dict:
         f"Geräten: Annahme, Prüfung mit den Regeln des Geräts {geraet}, Rückweg zu Exchange "
         "Online.\n\nKommt sie an, funktioniert der Weg.\n")
 
-    # Ohne Zertifikatsprüfung, bewusst (wie im Gateway): Ziel ist der eigene Listener,
+    # Ohne Zertifikatsprüfung, bewusst: Ziel ist der eigene Listener,
     # dessen Zertifikat auf den öffentlichen Namen lautet, nicht auf die Adresse hier.
     import tls_vertrauen
     ctx = tls_vertrauen.client_kontext()

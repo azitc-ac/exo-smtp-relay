@@ -28,10 +28,10 @@ def _secret() -> str:
     return geheim
 
 
-# ── Widerruf (seit v0.2.26, wie Gateway v1.11.3) ────────────────────────────
-# Ein Sitzungsmerkmal galt bis v0.2.25 seine vollen 8 Stunden — auch nachdem
-# das Kennwort geändert war. Wer das Kennwort ändert, weil es bekannt geworden
-# ist, sperrte damit niemanden aus. Jetzt trägt jedes Merkmal die Kennung des
+# ── Widerruf ─────────────────────────────────────────────────────────────────
+# Gälte ein Sitzungsmerkmal seine vollen 8 Stunden — auch nachdem das Kennwort
+# geändert ist —, sperrte niemanden aus, wer das Kennwort ändert, weil es bekannt
+# geworden ist. Deshalb trägt jedes Merkmal die Kennung des
 # gerade gültigen Kennworts (`k`), und `verify_session_cookie` prüft sie bei
 # JEDER Anfrage: Ein Kennwortwechsel (über jeden Weg, auch die Umgebung) macht
 # alle älteren Sitzungen ungültig.

@@ -2,8 +2,8 @@
 
 Der Dienst läuft an drei Orten: im Container (Linux, amd64/arm64), als
 systemd-Dienst und als Windows-Dienst. Die Pfade dürfen deshalb nirgends als
-Literal stehen — das war im grossen Gateway die Lehre aus 30 Stellen mit
-dem festen Containerpfad (siehe dortiges `config.py`).
+Literal stehen — ein fester Containerpfad gälte sonst auch dort, wo es ihn
+nicht gibt.
 
 VORGABE FÜR DAS DATENVERZEICHNIS
 --------------------------------
@@ -67,8 +67,8 @@ def pwsh_aufruf() -> list[str]:
     """DER Anfang jedes PowerShell-Aufrufs des Relays (exo_setup, exo_mailboxes) — eine Stelle.
 
     Unter Linux protokolliert pwsh „verdächtige“ Skriptblöcke selbsttätig nach syslog. Beim Laden des
-    Exchange-Moduls landete so dessen kompletter Quelltext im Journal: 9,5 MB in 12 Minuten (HV1,
-    relay-lnx-test, 03.12.2026). Eine eigene Einstellungsdatei schaltet das Skriptblock-Logging
+    Exchange-Moduls landet so dessen kompletter Quelltext im Journal (mehrere MB je Abruf).
+    Eine eigene Einstellungsdatei schaltet das Skriptblock-Logging
     AUSDRÜCKLICH ab (laut Microsoft unterbleibt dann auch das automatische Protokollieren) und lässt
     nur Fehler ins Log. Windows PowerShell 5.1 kennt -SettingsFile nicht — dort unverändert."""
     basis = [PWSH, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]

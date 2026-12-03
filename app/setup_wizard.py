@@ -1,7 +1,6 @@
 """Einrichtung über Microsoft Graph — nach der Anmeldung als Entra-Administrator.
 
-Sieht nach einem Klick aus, tut im Hintergrund fünf Dinge (aus dem Gateway
-übernommen, auf das Relay zugeschnitten):
+Sieht nach einem Klick aus, tut im Hintergrund fünf Dinge:
 
   1. Tenant erkennen: Erstdomäne und daraus den Smarthost.
   2. App-Registrierung „<Name>" anlegen oder wiederverwenden — mit genau EINER
@@ -9,7 +8,7 @@ Sieht nach einem Klick aus, tut im Hintergrund fünf Dinge (aus dem Gateway
      Dienst spricht Exchange nur per PowerShell mit Zertifikat.
   3. Zustimmung erteilen und die Rolle Exchange-Administrator zuweisen —
      nur für die Einrichtung; nach dem Connector stuft `rechte.herabstufen()`
-     die App auf Lesen zurück (seit 0.2.8).
+     die App auf Lesen zurück.
   4. Auth-Zertifikat erzeugen (`auth_cert.py`) und den öffentlichen Teil an die
      App-Registrierung hängen.
   5. Die Login-App selbst anlegen (oder wiederverwenden), falls noch keine Client-ID
@@ -81,12 +80,11 @@ async def _sp_id_for(token: str, app_id: str) -> str:
 
 
 def app_name() -> str:
-    """Name der App-Registrierung — EINE App je Relay-Installation (Entscheidung Alex 02.12.2026).
+    """Name der App-Registrierung — EINE App je Relay-Installation.
 
-    Bis 0.2.72 hieß sie für alle Relays gleich („EXO SMTP Relay“) und wurde über den Namen
-    wiederverwendet; `_upload_key_credential` ersetzt die Schlüssel per PATCH komplett. Ein zweites
-    Relay im selben Tenant nahm dem ersten so die Exchange-Anmeldung (HV1-Test 02.12.2026, DEV-Tenant,
-    relay-win und relay-lnx-test). Der Hostname aus Schritt 2 unterscheidet die Installationen."""
+    Hieße sie für alle Relays gleich und würde über den Namen wiederverwendet, nähme ein zweites
+    Relay im selben Tenant dem ersten die Exchange-Anmeldung, denn `_upload_key_credential` ersetzt
+    die Schlüssel per PATCH komplett. Der Hostname aus Schritt 2 unterscheidet die Installationen."""
     import socket
     basis = (settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay").strip()
     host = (settings_store.get("PUBLIC_HOSTNAME") or "").strip() or socket.gethostname()
@@ -215,7 +213,7 @@ async def ensure_login_app(token: str) -> str:
     Reihenfolge: gesetzte Client-ID, wenn es die App im Tenant noch gibt — sonst die App
     namens „<GATEWAY_NAME> Login“ — sonst neu anlegen. Eine gesetzte, aber gelöschte ID
     (oder eine aus einem anderen Tenant, z. B. nach Wiederherstellung) wird ersetzt: Ein Feld
-    zum Ändern gibt es seit 0.3.1-beta nicht mehr. Grenze: Wurde GATEWAY_NAME geändert UND
+    zum Ändern gibt es nicht. Grenze: Wurde GATEWAY_NAME geändert UND
     ist die ID weg, findet die Namenssuche die alte App nicht, es entsteht eine zweite.
     Henne-Ei: Das Token für diesen Aufruf stammt aus dem Login über die Graph-CLI-App
     (pkce.client_fuer); die Rechte-Logins laufen danach über die eigene App."""
@@ -249,11 +247,11 @@ async def ensure_login_app(token: str) -> str:
 
 
 async def patch_bootstrap_redirect_uri(token: str, herkunft: str = "") -> None:
-    """Rückadressen an der Login-App nachtragen: localhost, der öffentliche Name und — seit
-    0.2.61 — die Adresse, über die der Admin die Oberfläche aufrief (`herkunft`). Nur die
+    """Rückadressen an der Login-App nachtragen: localhost, der öffentliche Name und die
+    Adresse, über die der Admin die Oberfläche aufrief (`herkunft`). Nur die
     letzte erreicht sein Browser sicher; der öffentliche Name löst oft nur von aussen auf.
-    `herkunft` geht in einem EIGENEN Schritt: Lehnt Entra sie ab (z. B. eine IP-Adresse —
-    Annahme, nicht gemessen), bleiben die anderen eingetragen."""
+    `herkunft` geht in einem EIGENEN Schritt: Lehnt Entra sie ab (etwa eine
+    IP-Adresse), bleiben die anderen eingetragen."""
     bootstrap = (settings_store.get("BOOTSTRAP_CLIENT_ID") or "").strip()
     uri = sso_redirect_uri()
     if not bootstrap:

@@ -1,6 +1,5 @@
-"""Routen der Sicherung — Herunterladen, Ansehen, Wiederherstellen (v0.2.35).
+"""Routen der Sicherung — Herunterladen, Ansehen, Wiederherstellen.
 
-Übernommen aus dem Gateway (routen/backup.py, Stand f0c95af), gleiche Pfade.
 Die Arbeit liegt in `backup_manager`; diese Routen nehmen die Datei entgegen,
 prüfen die Auswahl und reichen weiter.
 
@@ -8,7 +7,6 @@ prüfen die Auswahl und reichen weiter.
 `/api/backup/download` gibt den gesamten Datenbestand heraus — Einstellungen
 mit Zugangsdaten, private Schlüssel, die Geräteliste. `/api/backup/restore`
 schreibt ihn zurück und entscheidet damit, wer Post einliefern darf.
-Geprüft von `tests/test_oberflaeche.py::test_jede_route_verlangt_anmeldung`.
 
 Die Arbeitsteilung zwischen `inspect` und `restore` ist Absicht: Ein Aufruf,
 der nichts verändert, heisst nicht wie einer, der es tut.

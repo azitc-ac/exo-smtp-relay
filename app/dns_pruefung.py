@@ -1,9 +1,9 @@
 """Löst der Hostname im eigenen Netz auf — und zwar auf DIESEN Server?
 
-ANLASS (Abnahme 0.2.66-beta, Alex 01.12.2026): Der öffentliche Hostname stand im Zertifikat von
-Let's Encrypt, löste auf dem Server aber nur über einen hosts-Eintrag auf 127.0.0.1 auf. Andere PCs
-und Geräte erreichten das Relay unter diesem Namen nicht, und der Startmenü-Link wich auf den
-Rechnernamen aus — mit Zertifikatswarnung. Entscheidung: Der Name gehört ins INTERNE DNS
+Steht der öffentliche Hostname im Zertifikat von Let's Encrypt, löst auf dem Server aber nur über
+einen hosts-Eintrag auf 127.0.0.1 auf, erreichen andere PCs und Geräte das Relay unter diesem Namen
+nicht, und der Startmenü-Link weicht auf den Rechnernamen aus — mit Zertifikatswarnung. Deshalb
+gehört der Name ins INTERNE DNS
 (Split-DNS) und zeigt auf die Adresse dieses Servers; von aussen braucht ihn niemand (nur
 Let's Encrypt über HTTP-01). Geprüft wird beim Eintragen in Schritt 2 und bei jedem Laden der
 Seite (kurz zwischengespeichert).
@@ -74,7 +74,7 @@ def pruefen(name: str, *, container: bool | None = None, frisch: bool = False) -
         container = aktualisierung.betriebsart() == "docker"
     eigene = sorted(eigene_adressen())
     # Vorschlag nur die Adresse, über die der Server ins Netz geht — nicht jede lokale (unter
-    # systemd-resolved lieferte der eigene Name auch docker0 172.17.0.1, HV1 02.12.2026). Geprüft wird
+    # systemd-resolved liefert der eigene Name z. B. auch docker0 172.17.0.1). Geprüft wird
     # weiter gegen ALLE eigenen Adressen (`eigene`).
     netz = [a for a in sorted(ausgangsadressen()) if a in eigene]
     vorschlag = (", ".join(a for a in netz if ":" not in a) or ", ".join(netz)

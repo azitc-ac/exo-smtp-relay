@@ -1,10 +1,9 @@
 """Erstes Zertifikat → das Relay startet selbst neu und läuft danach über HTTPS.
 
-Die Weboberfläche startet ohne Zertifikat über HTTP (seit 0.2.67 gibt es kein selbstsigniertes
-mehr). uvicorn kann einen laufenden HTTP-Listener nicht auf TLS umstellen — dafür braucht es
-einen Neustart. Bis 0.2.67 wartete das Relay dafür auf den Knopf im Band „Neustart nötig“; jetzt
-startet es von selbst neu, wie die Einrichtungsseite des Gateways (main._schedule_self_restart
-nach Let's Encrypt, PFX und DNS-01).
+Die Weboberfläche startet ohne Zertifikat über HTTP (ein selbstsigniertes gibt es nicht).
+uvicorn kann einen laufenden HTTP-Listener nicht auf TLS umstellen — dafür braucht es
+einen Neustart. Das Relay wartet dafür nicht auf den Knopf im Band „Neustart nötig“, sondern
+startet von selbst neu (nach Let's Encrypt, PFX und DNS-01).
 
 EIN Weg für alle Quellen: Let's Encrypt HTTP-01 (le_certbot), DNS-01 von Hand und über die API
 (tls_acme_dns), PFX-Import (tls_cert.install_pfx) — alle schreiben nur die Datei. Die Wache in
@@ -33,7 +32,7 @@ import config
 log = logging.getLogger(__name__)
 
 # Sekunden zwischen Erkennen und Beenden: Die Antwort der Route, die das Zertifikat abgelegt hat,
-# soll vorher beim Browser sein (Gateway: _RESTART_DELAY = 2.0).
+# soll vorher beim Browser sein.
 VERZOEGERUNG = 2.0
 EXIT_CODE = 3
 

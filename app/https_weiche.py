@@ -1,7 +1,7 @@
 """HTTP und HTTPS am selben Port der Weboberfläche.
 
-Kunden-Klicktest M20 (03.12.2026): Nach dem Wechsel auf HTTPS lieferte die alte Adresse
-`http://relay:8443/` nur ERR_EMPTY_RESPONSE — Lesezeichen wirkten wie ein ausgefallener Dienst.
+Ohne Weiche liefert nach dem Wechsel auf HTTPS die alte Adresse `http://relay:8443/` nur
+ERR_EMPTY_RESPONSE — Lesezeichen wirken dann wie ein ausgefallener Dienst.
 
 Wie: uvicorn öffnet den Listener OHNE TLS; jede Verbindung beginnt bei `Weiche`. Das erste Byte
 entscheidet — 0x16 ist der Anfang eines TLS-Handshakes (ClientHello). Dann übernimmt asyncios eigenes

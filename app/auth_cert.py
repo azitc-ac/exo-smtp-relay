@@ -4,13 +4,13 @@ Das ExchangeOnlineManagement-Modul meldet sich als Anwendung mit einem
 Zertifikat an (`Connect-ExchangeOnline -Certificate`). Das Zertifikat wird HIER
 erzeugt; der öffentliche Teil (`.cer`) wird in Entra bei der App-Registrierung
 hochgeladen, der private bleibt als `auth.pfx` (ohne Passwort, Rechte 600) im
-Datenverzeichnis. Genau wie im Gateway — nur ohne `openssl`-Binary, das es
-unter Windows nicht gibt: `cryptography` kann PKCS#12 selbst.
+Datenverzeichnis. Ohne `openssl`-Binary, das es unter Windows nicht gibt:
+`cryptography` kann PKCS#12 selbst.
 
-LAUFZEIT: EIN JAHR, SELBST ERNEUERT (seit 0.2.8)
--------------------------------------------------
-Bis 0.2.7 galt das Zertifikat zehn Jahre — ein kopierter Schlüssel wäre so
-lange brauchbar gewesen. Jetzt ein Jahr; ab 30 Tagen vor Ablauf erneuert
+LAUFZEIT: EIN JAHR, SELBST ERNEUERT
+-----------------------------------
+Ein Jahr statt zehn: Ein kopierter Schlüssel bliebe sonst so lange brauchbar.
+Ab 30 Tagen vor Ablauf erneuert
 `erneuern()` es selbst per Graph `addKey`/`removeKey`. Dafür braucht die App
 KEIN Graph-Recht (Primärquelle: learn.microsoft.com/graph/api/application-addkey,
 „An application doesn't need any specific permission to roll its own keys"),

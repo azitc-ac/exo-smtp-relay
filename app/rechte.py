@@ -1,17 +1,17 @@
 """Rechte der App: einrichten mit Admin, betreiben mit Lesen.
 
-ANLASS (07.10.2026)
--------------------
-Die App des Relays bekam bei der Einrichtung die Entra-Rolle
-**Exchange-Administrator** — tenantweit, dauerhaft, mit einem Schlüssel ohne
-Kennwort auf der Platte. Gebraucht wird sie nur EINMAL: zum Anlegen des
-Inbound-Connectors. Im Betrieb liest das Relay nur die Postfachliste.
-Wer die `auth.pfx` kopiert, konnte sich bis dahin von überall als
-Exchange-Administrator anmelden.
+WARUM
+-----
+Die App des Relays braucht bei der Einrichtung die Entra-Rolle
+**Exchange-Administrator** — tenantweit. Behielte sie die Rolle dauerhaft, mit
+einem Schlüssel ohne Kennwort auf der Platte, könnte sich jeder, der die
+`auth.pfx` kopiert, von überall als Exchange-Administrator anmelden. Gebraucht
+wird die Rolle nur EINMAL: zum Anlegen des Inbound-Connectors. Im Betrieb liest
+das Relay nur die Postfachliste.
 
 DER WEG
 -------
-1. Einrichtung wie bisher mit Exchange-Administrator (Connector anlegen).
+1. Einrichtung mit Exchange-Administrator (Connector anlegen).
 2. Danach — solange die Admin-Anmeldung noch frisch ist — `herabstufen()`:
    a) EXO-Service-Principal + Rollengruppe „<Name> - nur lesen" mit
       `View-Only Recipients` (Postfachliste) und `View-Only Configuration`
@@ -37,9 +37,8 @@ später noch erfolgreich (`Set-Mailbox`, sofort zurückgesetzt), auch nach
 (der 30-Minuten-bis-2-Stunden-Cache in „RBAC for Applications" betrifft
 Graph/EWS-Rollen). Deshalb meldet `herabstufen()` keinen Vollzug, sondern
 `nachmessen()` prüft stündlich, bis die Schreibrechte wirklich weg sind, und
-hält fest, nach wie vielen Minuten (`RECHTE_WIRKSAM`). Im selben Versuch, stündlich
-gemessen: nach 202 Minuten noch Admin, nach 263 Minuten Leser, ein echter
-`Set-Mailbox`-Aufruf abgelehnt. Eine einzelne Messung — keine zugesagte Frist.
+hält fest, nach wie vielen Minuten (`RECHTE_WIRKSAM`). Rechne mit einigen Stunden;
+eine zugesagte Frist gibt es nicht.
 
 ⚠️ NUR FÜR EINE EIGENE APP. Über `auth_cert.importieren()` kann ein Betreiber
 die App des Signatur-Gateways mitbenutzen. Die braucht im Betrieb Schreibrechte
@@ -132,7 +131,7 @@ def _ps(body: str, timeout: int = 300) -> dict:
 
 def _q(s: str) -> str:
     """Für einfache Anführungszeichen in PowerShell — siehe `ps_text.lit`, der
-    einzige Weg (`tests/test_ps_text.py`)."""
+    einzige Weg."""
     return ps_text.lit(s)
 
 

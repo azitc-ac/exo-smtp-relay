@@ -10,7 +10,7 @@ Sechs Schritte, jeder mit sichtbarem Zustand:
   5. Geräte: Lernmodus oder von Hand
   6. Abschluss
 
-`/` leitet hierher, bis Schritt 6 geklickt ist — wie beim Gateway.
+`/` leitet hierher, bis Schritt 6 geklickt ist.
 """
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def zustand() -> dict:
         "hostname": s.get("PUBLIC_HOSTNAME") or "",
         "dns": dns_pruefung.pruefen(s.get("PUBLIC_HOSTNAME") or ""),
         "tls": tls,
-        # Kann Let's Encrypt für diesen Namen überhaupt ausstellen? (Kunden-Klicktest M10, 03.12.2026)
+        # Kann Let's Encrypt für diesen Namen überhaupt ausstellen?
         "name_oeffentlich": tls_cert.oeffentlicher_name(s.get("PUBLIC_HOSTNAME") or ""),
         "login_rechte": pkce_mod.bootstrap_rechte(),
         "bootstrap_client_id": s.get("BOOTSTRAP_CLIENT_ID") or "",
@@ -83,7 +83,7 @@ def zustand() -> dict:
         "lern_rest_min": _lern_rest_min(),
         "lern_netze": s.get("SMTP_RELAY_LERN_NETZE") or [],
         "geraete": len(geraete),
-        # Liste im Schritt selbst (Kunden-Klicktest M14, 03.12.2026: nur „1 Gerät“, keine Namen).
+        # Liste im Schritt selbst — nicht nur „1 Gerät“, sondern mit Namen.
         "geraete_liste": [{"ip": g["ip"], "name": g.get("kommentar") or g.get("dns") or "",
                            "extern": g.get("extern")} for g in geraete[:20]],
         "setup_complete": bool(s.get("SETUP_COMPLETE")),
@@ -121,8 +121,8 @@ async def api_setup_hostname(request: Request, user: str = Depends(_require_admi
         return JSONResponse({"ok": False, "error": "Bitte einen Hostnamen wie relay.firma.de angeben."},
                             status_code=400)
     settings_store.update({"PUBLIC_HOSTNAME": hostname})
-    # Sofort prüfen, ob der Name im eigenen Netz auf diesen Server auflöst (Alex, Abnahme
-    # 0.2.66-beta): erst der DNS-Eintrag, dann das Zertifikat.
+    # Sofort prüfen, ob der Name im eigenen Netz auf diesen Server auflöst: erst der
+    # DNS-Eintrag, dann das Zertifikat.
     dns = await asyncio.to_thread(dns_pruefung.pruefen, hostname, frisch=True)
     log.info("Hostname durch %s auf %s gesetzt — DNS: %s", user, hostname, dns["hinweis"])
     return JSONResponse({"ok": True, "dns": dns, "tls": tls_cert.info()})
@@ -140,7 +140,7 @@ async def api_setup_dns_pruefen(user: str = Depends(_require_admin)):
 
 def _herkunft_uri(request: Request) -> str:
     """Die Rückadresse unter der Adresse, über die der Browser die Oberfläche GERADE aufruft —
-    mit dem Schema dieser Laufzeit: ohne Zertifikat HTTP (main._run_webui, seit 0.2.67). Entra
+    mit dem Schema dieser Laufzeit: ohne Zertifikat HTTP (main._run_webui). Entra
     nimmt HTTP nur für localhost; eine HTTP-Herkunft trägt patch_bootstrap_redirect_uri nicht ein."""
     host = (request.headers.get("host") or request.url.netloc or "").strip()
     schema = "https" if request.url.scheme == "https" else "http"
@@ -150,9 +150,9 @@ def _herkunft_uri(request: Request) -> str:
 def _setup_redirect_uri(zweck: str, herkunft: str = "") -> str:
     """HTTPS-Rückadresse nur, wenn der Browser des Admins sie erreicht UND die Login-App sie
     kennt: die Adresse, über die er die Oberfläche gerade aufruft (`herkunft`). Sonst
-    localhost (Copy-Paste). Bis 0.2.60 war es ungeprüft der öffentliche Hostname aus dem
+    localhost (Copy-Paste). Nicht ungeprüft der öffentliche Hostname aus dem
     Zertifikat — der löst oft nur von aussen auf (oder gar nicht: DNS-01 braucht nur TXT),
-    und das Login-Fenster landete auf DNS_PROBE_FINISHED_NXDOMAIN.
+    und das Login-Fenster landete sonst auf DNS_PROBE_FINISHED_NXDOMAIN.
     Einrichtung (Schritt 3): immer Graph-CLI-App (pkce.client_fuer), also `http://localhost`."""
     if zweck == "einrichtung":
         return setup_wizard.fallback_redirect_uri()
@@ -174,7 +174,7 @@ async def auth_start(request: Request, user: str = Depends(_require_admin)):
                          "paste": redirect_uri.startswith("http://localhost")})
 
 
-_ERFOLG = {   # Text je Zweck des Logins (Prüfer-Fund 3, 02.12.2026: stand immer „eingerichtet“)
+_ERFOLG = {   # Text je Zweck des Logins, nicht immer „eingerichtet“
     "einrichtung": "App-Registrierung und Auth-Zertifikat eingerichtet.",
     "herabstufen": "Anmeldung erfolgreich — die Rechte der App werden herabgestuft.",
     "hochstufen": "Anmeldung erfolgreich — die App hat wieder Exchange-Administrator.",

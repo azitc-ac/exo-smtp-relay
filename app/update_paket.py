@@ -41,7 +41,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 # ── Öffentliche Prüfschlüssel (Ed25519, 32 Byte roh, Base64) ─────────────────
-# Angelegt am 24.11.2026 (docs/entwicklung.md → Releases). Mehrere
+# Verwaltung: docs/entwicklung.md → Releases. Mehrere
 # Einträge erlauben einen Schlüsselwechsel: neuen dazunehmen, ein Release mit
 # beiden ausliefern, dann den alten streichen.
 RELEASE_SCHLUESSEL: tuple[str, ...] = (

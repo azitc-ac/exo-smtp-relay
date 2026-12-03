@@ -26,9 +26,9 @@
   <div class="stat-card"><div class="stat-value" id="k-geraete">–</div><div class="stat-label">Geräte</div></div>
   <div class="stat-card" id="c-abgewiesen"><div class="stat-value" id="k-abgewiesen">–</div><div class="stat-label">Abgewiesene Geräte</div></div>
 </div>
-{#- Klicktest Lauf 2 M17: „Zugestellt 0“ neben einer zugestellten Testmail. Testmails zählen bewusst
-    nicht (mail_audit._OHNE_TESTMAIL — die Zahlen zeigen, was Geräte liefern); das steht jetzt hier
-    und an jeder Testmail-Zeile der Tabelle. -#}
+{#- Testmails zählen bewusst nicht (mail_audit._OHNE_TESTMAIL — die Zahlen zeigen, was Geräte liefern).
+    Das steht hier und an jeder Testmail-Zeile der Tabelle, sonst wirkt „Zugestellt 0“ neben einer
+    zugestellten Testmail wie ein Fehler. -#}
 <p class="hint" id="zaehler-ohne-testmail" style="margin:-12px 0 20px">Die Kacheln zählen nur Post von Geräten —
   Testmails stehen unten in der Tabelle, gehen aber nicht in die Zahlen ein.</p>
 
@@ -79,7 +79,7 @@
 </div>
 
 <script>
-// Wie der Filter „ortszeit“ (Kunden-Klicktest M15): Zeitzone aus Einstellungen → Betrieb.
+// Wie der Filter „ortszeit“: Zeitzone aus Einstellungen → Betrieb.
 const ZEITZONE = {{ zeitzone() | tojson }};
 function ortszeitJs(iso) {
   if (!iso) return '';

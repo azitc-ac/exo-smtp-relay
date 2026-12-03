@@ -35,7 +35,7 @@ async def health():
 
 @router.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, user: str = Depends(_require_admin)):
-    # Bis der Assistent abgeschlossen ist, führt der Weg dorthin — wie beim Gateway.
+    # Bis der Assistent abgeschlossen ist, führt der Weg dorthin.
     if not settings_store.get("SETUP_COMPLETE"):
         return RedirectResponse("/einrichtung", status_code=302)
     return templates.TemplateResponse(

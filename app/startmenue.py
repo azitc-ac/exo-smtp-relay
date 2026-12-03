@@ -9,10 +9,10 @@ zu dem, was die Oberfläche in dieser Laufzeit ausliefert (main: erst das Zertif
     das Zertifikat ihn abdeckt, sonst der erste Name darin. Ein anderer Name (Rechnername,
     localhost) gäbe eine Zertifikatswarnung; deshalb NIE ein Rückfall auf ihn.
 
-Bis 0.2.66 fiel der Link auf den Rechnernamen zurück, wenn der Hostname auf dem Server nicht
-auflöste. Das passte nur zum selbstsignierten Zertifikat, das den Rechnernamen trug — mit Let's
-Encrypt öffnete der Link eine Warnseite (Abnahme 0.2.66-beta). Ob der Name auflöst, prüft jetzt der
-Einrichtungsschritt 2 (`dns_pruefung`), nicht dieser Link.
+Ein Rückfall auf den Rechnernamen, wenn der Hostname auf dem Server nicht auflöst, passte nur zu
+einem selbstsignierten Zertifikat mit dem Rechnernamen — mit Let's Encrypt öffnete der Link eine
+Warnseite. Ob der Name auflöst, prüft deshalb der Einrichtungsschritt 2 (`dns_pruefung`), nicht
+dieser Link.
 Der Dienst läuft als SYSTEM und darf die Datei im gemeinsamen Startmenü ändern. Fehlt sie (kein
 Windows-Installer), passiert nichts.
 """

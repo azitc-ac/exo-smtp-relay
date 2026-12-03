@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% import "_pfx.html" as pfx %}
-{#- EINE Fassung der Anleitung für die localhost-Fehlerseite (0.2.59-beta), an jeder Stelle, an der
+{#- EINE Fassung der Anleitung für die localhost-Fehlerseite, an jeder Stelle, an der
     der Browser beim Login auf localhost landet: erster Login (#paste) und Rechte (#paste-rechte).
-    Als Warnkasten, weil der Satz im Fließtext übersehen wurde. Keine Farbe inline (Dark-Mode-Regel 2):
-    .alert.warn hat in dark-mode.css eine eigene Fassung. -#}
+    Als Warnkasten, weil ein Satz im Fließtext leicht übersehen wird. Keine Farbe inline, weil sie den
+    Dunkelmodus bräche: .alert.warn hat in dark-mode.css eine eigene Fassung. -#}
 {% macro adressleiste_hinweis() -%}
 <div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein.
   <br><span class="adressleiste-warum">Warum: Microsoft leitet nach der Anmeldung an <code>localhost</code> zurück — dort antwortet nichts, deshalb
@@ -12,10 +12,10 @@
 {%- endmacro %}
 {#- Vor JEDEM Anmeldeknopf (einrichtung, herabstufen, hochstufen): Microsoft fragt nach einer
     Zustimmung. Die eigene reicht — der Haken für die Organisation gäbe die Rechte der Login-App
-    allen Benutzern des Tenants. Erzwungen von tests/test_einrichtung_aufbau.py. -#}
+    allen Benutzern des Tenants. -#}
 {% macro zustimmung_hinweis() -%}
-{#- Beide Sprachen (Klicktest Lauf 3 M9): Microsoft zeigt die Sprache des Browsers bzw. Kontos.
-    Deutsche Beschriftungen wörtlich aus dem Dialog (Lauf 3, Bild 23). -#}
+{#- Beide Sprachen: Microsoft zeigt die Sprache des Browsers bzw. Kontos.
+    Deutsche Beschriftungen wörtlich aus dem Dialog. -#}
 <p class="hint zustimmung-hinweis" style="margin:0 0 8px">Fragt Microsoft nach einer Zustimmung
   („Angeforderte Berechtigungen“ / „Permissions requested“), klicke <strong>Akzeptieren</strong> (Accept)
   und setze den Haken <strong>„Zustimmung im Namen Ihrer Organisation“</strong>
@@ -85,10 +85,9 @@
     </div>
     <div class="actions">
       <button class="btn {{ 'secondary' if e.hostname else 'primary' }}" id="hostname-btn" data-wache="hostname" onclick="hostnameSpeichern()">Speichern</button>
-      {#- Immer in der Seite (ohne Namen nur ausgeblendet): Bis 0.2.68 entstand der Knopf nur,
-          wenn beim LADEN schon ein Name gespeichert war. Beim ersten Speichern ohne DNS-Eintrag
-          fehlte er, „Speichern“ war (Wache, Wert unverändert) gesperrt — Abnahme Alex 02.12.2026:
-          nur ein Umweg über einen anderen Namen half. -#}
+      {#- Immer in der Seite (ohne Namen nur ausgeblendet): Entstünde der Knopf nur, wenn beim
+          LADEN schon ein Name gespeichert ist, fehlte er beim ersten Speichern ohne DNS-Eintrag,
+          und „Speichern“ wäre (Wache, Wert unverändert) gesperrt. -#}
       <button class="btn {{ 'primary' if e.hostname and not e.dns.ok else 'secondary' }}" id="dns-btn" onclick="dnsPruefen(this)"{% if not e.hostname %} style="display:none"{% endif %}>DNS erneut prüfen</button>
     </div>
     <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
@@ -102,24 +101,24 @@
 
     {% if e.hostname and e.dns.ok %}
     {#- Let's Encrypt als empfohlener Weg, im Assistenten erledigt — dieselbe Vorlage wie
-        Einstellungen → TLS (0.2.60-beta). Die IP-Variante (Schritt 4) bleibt Alternative. -#}
+        Einstellungen → TLS. Die IP-Variante (Schritt 4) bleibt Alternative. -#}
     {% set le_ok = e.tls.lets_encrypt and not e.tls.staging %}
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="le-block">
-      {#- Reihenfolge fest (Alex 03.12.2026, Klicktest Lauf 2 M10): Let's Encrypt oben und „Empfohlen“ —
+      {#- Reihenfolge fest: Let's Encrypt oben und „Empfohlen“ —
           auch bei internen Namen, dann mit dem Hinweis, dass es einen öffentlichen Namen braucht. Das
-          Zertifikat der internen CA darunter als „2. Wahl“, mit der Folge für den Connector schon HIER
-          (bis 0.2.77 erst in Schritt 4). Erzwungen von tests/test_pfx_baustein.py. -#}
+          Zertifikat der internen CA darunter als „2. Wahl“, mit der Folge für den Connector schon HIER,
+          nicht erst in Schritt 4. -#}
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">TLS-Zertifikat von Let's Encrypt
         <span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span></p>
-      {#- EIN Satz zum DNS-Bedarf, wörtlich auch in der README (Klicktest Lauf 3 M3: Oberfläche sagte „nur
-          HTTP-01“, README „braucht einen öffentlichen DNS-Namen“). Erzwungen von tests/test_pfx_baustein.py. -#}
+      {#- EIN Satz zum DNS-Bedarf, wörtlich auch in der README, damit sich Oberfläche und README nicht
+          widersprechen. -#}
       <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domain liegen (z. B. <code>relay.firma.de</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
       {% if not e.name_oeffentlich %}
       <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px"><code>{{ e.hostname }}</code> ist ein interner
         Name. Lege den Namen des Relays in deiner öffentlichen Domain an (oben unter Hostname), dann geht dieser Weg.</p>
       {% endif %}
       {% if le_ok %}
-      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner (Lauf 3 M5). -#}
+      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
       <div class="alert {{ le.erneuerung.art }}" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
         <code>{{ e.tls.hostnames|join(', ') }}</code>. <span data-erneuerung>{{ le.erneuerung.text }}</span>
         Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</div>
@@ -190,7 +189,7 @@
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="login-block">
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">Als Entra-Administrator anmelden</p>
       <p class="hint" style="margin-bottom:8px">Dieser Login läuft über Microsofts Graph-CLI-App; die späteren Logins für die Rechte der App laufen über die Login-App des Relays.</p>
-      {#- data-clamp="nie": Die Rechte will ein Admin VOR der Zustimmung lesen, nicht hinter „mehr“ (Klicktest Lauf 3 M8). -#}
+      {#- data-clamp="nie": Die Rechte will ein Admin VOR der Zustimmung lesen, nicht hinter „mehr“. -#}
       <div class="hint" id="login-rechte" data-clamp="nie" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten (beim ersten Mal, danach nur, wenn sich die Rechte ändern).
         Das Relay nutzt sie nur für die Einrichtung; das Token hält es befristet im Arbeitsspeicher, nie auf der Platte:
         <ul style="margin:4px 0 0 18px">
@@ -234,11 +233,10 @@
     {% if not e.azure_app_created %}
     <div class="alert warn" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
     {% else %}
-    {#- Aufbau (0.2.61-beta): oben was vorliegt, in der Mitte Pflege und Details (eingeklappt),
+    {#- Aufbau: oben was vorliegt, in der Mitte Pflege und Details (eingeklappt),
         am Ende genau EIN Primärknopf — die nächste NÖTIGE Aktion. Ist der Connector angelegt
         und die App noch Exchange-Administrator, ist das das Herabstufen (sonst behielte die
-        App dauerhaft Schreibrechte); „Connector nachziehen“ ist dann Pflege.
-        Erzwungen von tests/test_einrichtung_aufbau.py. -#}
+        App dauerhaft Schreibrechte); „Connector nachziehen“ ist dann Pflege. -#}
     {% set r = e.rechte %}
     {% set herab_offen = e.connector_created and r.eigene_app and not r.herabgestuft %}
     {% set rechte_unten = herab_offen %}
@@ -285,7 +283,7 @@
       <span id="exo-result" style="font-size:12px"></span>
     </div>
     {% else %}
-    {#- Bleibende Ergebnisanzeige (0.2.61-beta): aus dem gespeicherten Zustand, nicht nur die
+    {#- Bleibende Ergebnisanzeige: aus dem gespeicherten Zustand, nicht nur die
         kurze Meldung am Knopf. Vor 0.2.61 angelegte Connectoren haben keinen Zeitpunkt. -#}
     {% set c = e.connector_lauf %}
     <div class="alert success" id="conn-ergebnis" style="margin-bottom:8px">✓ Connector angelegt{% if c.zeit %} am {{ c.zeit | ortszeit }}{% endif %}.
@@ -305,7 +303,7 @@
       {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Herabstufen){% endif %}
       <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '') | ortszeit }})</span></div>
     {% else %}
-    {#- Ohne Messung nichts behaupten (Klicktest Lauf 3 M12: „hat noch nicht übernommen — noch nicht gemessen“). -#}
+    {#- Ohne Messung nichts behaupten: „noch nicht übernommen“ steht nur nach einer Messung. -#}
     <div class="alert warn" style="margin-bottom:8px" id="herabstufen-messung">{% if r.messung.zeit %}Exchange hat das Herabstufen noch nicht übernommen
       — letzte Messung: {{ r.messung.text }}
       <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span>. Der Dienst misst stündlich nach.
@@ -445,9 +443,8 @@
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.
       Beenden und Geräteliste unter <a href="/relay">Relay</a>.</div>
     {% endif %}
-    {#- Kunden-Klicktest M14 (03.12.2026): Beschriftungen ungleich hoch, zweites Feld ohne Beschriftung,
-        Knopf klein und grau, Fehlermeldungen blieben nach dem Ausfüllen stehen, Geräte nicht aufgelistet.
-        Jetzt: zwei gleich gebaute Zeilen (.feldzeile), Meldungen verschwinden bei Eingabe, Liste unten. -#}
+    {#- Zwei gleich gebaute, beschriftete Zeilen (.feldzeile), Meldungen verschwinden bei Eingabe,
+        eingetragene Geräte als Liste unten. -#}
     {% if e.geraete_liste %}
     <div id="geraete-liste" style="margin:0 0 12px;font-size:13px">Eingetragen:
       <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · extern erlaubt{% endif %}</li>{% endfor %}</ul>
@@ -529,7 +526,7 @@ async function hostnameSpeichern() {
   const dnsBtn = document.getElementById('dns-btn');
   dnsBtn.style.display = '';
   dnsBtn.className = 'btn ' + (r.dns.ok ? 'secondary' : 'primary');
-  // Genau ein Hauptknopf je Schritt (test_einrichtung_aufbau): fehlt der Eintrag, ist DNS-Prüfen
+  // Genau ein Hauptknopf je Schritt: fehlt der Eintrag, ist DNS-Prüfen
   // der nächste Schritt, Speichern tritt zurück.
   document.getElementById('hostname-btn').className = 'btn ' + (r.dns.ok ? 'primary' : 'secondary');
   // Erst mit aufgelöstem Namen geht es weiter: dann neu laden (Schritt erledigt, Let's Encrypt
@@ -550,7 +547,7 @@ window.addEventListener('message', function (ev) {
   if (ev.data.type === 'setup-auth-fail') alert('Anmeldung fehlgeschlagen: ' + (ev.data.msg || ''));
 });
 // Das zuletzt geöffnete Anmeldefenster: Nach angenommener Rückadresse schließt die Seite es selbst
-// (Alex, 02.12.2026). Lesen kann sie es nicht (fremder Ursprung), schließen darf sie es.
+// Lesen kann sie es nicht (fremder Ursprung), schließen darf sie es.
 let ANMELDEFENSTER = null;
 async function anmelden(btn, pasteId, zweck) {
   btn.disabled = true;
@@ -563,7 +560,7 @@ async function anmelden(btn, pasteId, zweck) {
     if (!d.ok) throw new Error(errText(d));
     paste = !!d.paste;
     return d.auth_url;
-  }, 'exo-relay-login', 'links');   // links am Rand: Anleitung und Feld bleiben sichtbar (Alex 02.12.2026)
+  }, 'exo-relay-login', 'links');   // links am Rand: Anleitung und Feld bleiben sichtbar
   btn.disabled = false;
   if (!r.ok) { alert('Anmeldung konnte nicht gestartet werden: ' + r.fehler); return; }
   ANMELDEFENSTER = r.fenster || null;
@@ -571,9 +568,9 @@ async function anmelden(btn, pasteId, zweck) {
 }
 // Notweg: Das Einfügefeld nimmt jede Rückadresse mit passendem state an, egal unter welchem
 // Host das Fenster landete (/api/setup/auth-paste liest nur code und state).
-// Abnahme Alex 02.12.2026: Das Anmeldefenster verdeckte die Anleitung, auf der Fehlerseite
-// stand niemand bei. Jetzt: Feld offen und im Fokus, Kurzanleitung direkt darüber, und beim
-// Einfügen einer Rückadresse geht es von selbst weiter (kein Klick auf „fortsetzen“).
+// Das Anmeldefenster verdeckt sonst die Anleitung. Deshalb: Feld offen und im Fokus, Kurzanleitung
+// direkt darüber, und beim Einfügen einer Rückadresse geht es von selbst weiter (kein Klick auf
+// „fortsetzen“).
 function pasteZeigen(pasteId, nachAnmeldung) {
   const feld = document.getElementById(pasteId);
   if (!feld) return;
@@ -616,7 +613,7 @@ async function einfuegen(pasteId) {
   if (!r.ok) { showAlert(box, 'error', esc(errText(r))); return; }
   if (ANMELDEFENSTER) { try { ANMELDEFENSTER.close(); } catch (e) { /* schon zu */ } ANMELDEFENSTER = null; }
   if (rechte && r.rechte) {
-    // Herab-/Hochstufen: dessen Ergebnis zeigen — bis 0.2.69 stand hier immer grün „Eingerichtet“.
+    // Herab-/Hochstufen: dessen Ergebnis zeigen, nicht pauschal grün „Eingerichtet“.
     showAlert(box, r.rechte.ok ? 'success' : 'warn', esc(r.rechte.text || ''));
     if (!r.rechte.ok) return;
   } else {
@@ -667,7 +664,7 @@ async function abfragen(a) {
   a.textContent = r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || 'fehlgeschlagen');
   if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
-function meldungWeg(id) {          // Fehlermeldung verschwindet, sobald man korrigiert (M14)
+function meldungWeg(id) {          // Fehlermeldung verschwindet, sobald man korrigiert
   const el = document.getElementById(id);
   if (el) { el.style.display = el.id === 'neu-result' ? '' : 'none'; el.textContent = ''; }
 }

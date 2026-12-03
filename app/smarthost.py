@@ -42,14 +42,14 @@ log = logging.getLogger(__name__)
 def eigener_name() -> str | None:
     """Name, mit dem sich das Relay bei Exchange meldet (EHLO): der Hostname aus Schritt 2,
     derselbe wie im Zertifikat und in der eigenen Received-Zeile (handler.py). Leer → None,
-    dann nimmt smtplib den Rechnernamen (Klicktest Lauf 3 M13, 03.12.2026: ohne diese
-    Vorgabe stand der interne Windows-Name „relay-manuell.home.local“ in jedem Mailkopf)."""
+    dann nimmt smtplib den Rechnernamen (ohne diese Vorgabe stünde der interne Windows-Name,
+    z. B. „server.firma.local“, in jedem Mailkopf)."""
     return (settings_store.get("PUBLIC_HOSTNAME") or "").strip() or None
 
 
 def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
-    """EINZIGER Weg zu einer SMTP-Verbindung (Exchange und Testmail an den eigenen Listener) (erzwungen von
-    tests/test_smarthost_helo.py): meldet sich immer mit `eigener_name()`."""
+    """EINZIGER Weg zu einer SMTP-Verbindung (Exchange und Testmail an den eigenen Listener):
+    meldet sich immer mit `eigener_name()`."""
     return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name())
 
 _SMTP_SCOPE = ["https://outlook.office365.com/.default"]
@@ -59,7 +59,7 @@ def _acquire_oauth_token() -> str | None:
     """OAuth2 Token für SMTP XOAUTH2 mit SMTP.SendAsApp.
 
     Nutzt dedizierte Credentials (SUBMIT_CLIENT_ID/SECRET).
-    Beide sind erforderlich — der Relay hat keine Main-App wie das Gateway.
+    Beide sind erforderlich — das Relay hat keine weitere App, auf die es zurückfallen könnte.
     """
     client_id = (settings_store.get("SUBMIT_CLIENT_ID") or "").strip()
     client_secret = (settings_store.get("SUBMIT_CLIENT_SECRET") or "").strip()

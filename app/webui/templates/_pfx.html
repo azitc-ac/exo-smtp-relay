@@ -1,11 +1,10 @@
 {#- PFX hochladen — EIN Baustein für Einstellungen (TLS, Auth-Zertifikat) und Einrichtung Schritt 2.
-    Kunden-Klicktest 03.12.2026: zwei gleich beschriftete „PFX importieren“ (M11), Kennwortfeld ohne
-    Beschriftung HINTER dem Knopf, Import startete schon bei der Dateiauswahl — wer zuerst wählte, importierte
-    ohne Kennwort (M22, M18), Statuszeile blieb auf „Kein Zertifikat“ (M18), kein Hinweis auf die interne CA
-    (M19). Jetzt: Kennwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung. -#}
+    Reihenfolge Kennwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung:
+    Startete der Import schon bei der Dateiauswahl, importierte, wer zuerst wählt, ohne Kennwort. Die
+    Statuszeile folgt sofort dem neuen Stand, eine interne CA wird beim Namen genannt. -#}
 {% macro feld(id, art, knopf, hostname="") -%}
-{#- Klicktest Lauf 2 M8: „PFX-Datei“ steckte in „Kennwort der PFX-Datei“ und kam auf /einstellungen
-    zweimal vor — jetzt je Art eindeutig (TLS-PFX-Datei, Auth-PFX-Kennwort …). -#}
+{#- Beschriftung je Art eindeutig (TLS-PFX-Datei, Auth-PFX-Kennwort …): „PFX-Datei“ stäke sonst in
+    „Kennwort der PFX-Datei“ und käme auf /einstellungen zweimal vor. -#}
 {%- set marke = 'TLS-PFX' if art == 'tls' else 'Auth-PFX' %}
 <div class="pfx-import" id="{{ id }}" data-art="{{ art }}" data-hostname="{{ hostname }}">
   <div class="settings-row">
@@ -51,13 +50,13 @@ async function pfxSenden(url, datei, felder, box) {
     return null;
   }
 }
-// Interne CA: Browser und prüfende Geräte kennen sie nicht (M19). Der Text nennt sie beim Namen.
+// Interne CA: Browser und prüfende Geräte kennen sie nicht. Der Text nennt sie beim Namen.
 function pfxCaHinweis(d) {
   if (d.oeffentlich !== false) return '';
   return '<br><strong>Hinweis:</strong> Das Zertifikat stammt von „' + esc(d.aussteller_name || d.aussteller || 'einer internen CA')
     + '“, keiner öffentlichen CA. Verteile diese CA an die Arbeitsplätze (z. B. per Gruppenrichtlinie) — sonst zeigt der Browser'
     + ' eine Zertifikatswarnung; Geräte, die das Zertifikat prüfen, brauchen sie ebenso.'
-    // Klicktest Lauf 2 M18: Darf man die Warnung übergehen? Ja, für die Einrichtung — nach Prüfung.
+    // Darf man die Warnung übergehen? Ja, für die Einrichtung — nach Prüfung.
     + '<br><strong>Bis die CA verteilt ist</strong>, zeigt der Browser nach dem Wechsel auf HTTPS die Warnung'
     + ' „Dies ist keine sichere Verbindung“. Öffne dort das Zertifikat und vergleiche Name, Aussteller „'
     + esc(d.aussteller_name || d.aussteller || '') + '“' + (d.fingerabdruck ? ' und den SHA-256-Fingerabdruck <code class="fingerabdruck">'
@@ -86,7 +85,7 @@ async function pfxHochladen(id) {
   }, box);
   btn.disabled = false;
   if (!d) return;
-  // Statuszeile sofort auf den neuen Stand (M18) — nicht erst nach dem Neuladen.
+  // Statuszeile sofort auf den neuen Stand — nicht erst nach dem Neuladen.
   const namen = esc((d.hostnames || []).join(', ')), bis = esc((d.not_after || '').slice(0, 10));
   document.querySelectorAll('[data-tls-status]').forEach(function (el) {
     el.innerHTML = 'Zertifikat <code>' + namen + '</code> · gültig bis ' + bis + ' · Aussteller: '

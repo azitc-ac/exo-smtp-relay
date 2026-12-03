@@ -1,6 +1,6 @@
 """Protokolldateien: Tagesrotation, Aufräumen, Suche.
 
-Übernommen aus dem Gateway. ⚠️ `zoneinfo` braucht unter Windows das Paket
+⚠️ `zoneinfo` braucht unter Windows das Paket
 `tzdata` (Windows hat keine IANA-Zonendatenbank) — es steht in
 requirements.txt, sonst fiele jede Zeitzone still auf UTC zurück.
 """
@@ -59,12 +59,11 @@ def setup(retention_days: int = 30, tz_name: str = "UTC") -> None:
 
 def stufe_anwenden(wert: str | None = None) -> str:
     """Protokollstufe aus den Einstellungen auf den Wurzel-Logger anwenden —
-    beim Start und sofort beim Speichern (wie Gateway v1.11.55).
+    beim Start und sofort beim Speichern.
 
-    Bis v0.2.29 setzte basicConfig die Stufe nur aus der Umgebungsvariable;
-    die Einstellung in der Oberfläche erreichte nur uvicorn, und auch das erst
-    nach dem Neustart. Wer dort DEBUG wählte, bekam für das Relay weiterhin
-    nur INFO."""
+    Setzte basicConfig die Stufe nur aus der Umgebungsvariable, erreichte die
+    Einstellung in der Oberfläche nur uvicorn, und auch das erst nach dem
+    Neustart: Wer dort DEBUG wählt, bekäme für das Relay weiterhin nur INFO."""
     import settings_store
     name = str(wert or settings_store.get("LOG_LEVEL") or "INFO").upper()
     stufe = getattr(logging, name, None)

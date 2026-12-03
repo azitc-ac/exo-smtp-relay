@@ -48,22 +48,22 @@ def smtp_ascii(text: str) -> str:
 
 
 class _LenientSMTP(_BaseSMTP):
-    """aiosmtpd.SMTP mit zwei Anpassungen aus dem Gateway.
+    """aiosmtpd.SMTP mit drei Anpassungen.
 
     1. `connection_made`: STARTTLS bleibt angeboten, wird aber für ein
        freigegebenes Relay-Gerät nicht VERLANGT — ein Etikettendrucker von 2011
-       kann es nicht, und genau für solche Geräte gibt es diesen Dienst. Seit
-       0.2.62 auch nicht für fremde Adressen (sie scheitern bei RCPT mit klarem
+       kann es nicht, und genau für solche Geräte gibt es diesen Dienst. Auch
+       nicht für fremde Adressen (sie scheitern bei RCPT mit klarem
        Grund); Pflicht bleibt es nur für die eigenen Adressen des Servers
        (Testmail). Die Entscheidung fällt bei jeder Verbindung neu.
     2. `smtp_MAIL`: unbekannte MAIL-FROM-Parameter werden übergangen statt mit
        555 abgewiesen. Manche Geräte senden `AUTH=<>` oder Ähnliches mit.
-    3. `push`: Antwortzeilen nur in ASCII (wie Gateway v1.12.24).
+    3. `push`: Antwortzeilen nur in ASCII.
     """
 
     async def push(self, status):
         """Antwortzeilen nur in ASCII (RFC 5321 §4.2) — Texte im Code dürfen
-        Umlaute tragen. aiosmtpd schickt sonst UTF-8 (Outlook zeigte im Gateway
+        Umlaute tragen. aiosmtpd schickt sonst UTF-8 (Outlook zeigt dann
         „Kein Senderecht fÃ¼r …“) oder wirft bei abgeschaltetem SMTPUTF8; dann
         kommt statt der Ablehnung ein generisches „500 Error: (UnicodeEncodeError)“.
         Bytes (mehrzeilige Antworten als Einzelzeilen) laufen unverändert durch."""
@@ -87,9 +87,9 @@ class _LenientSMTP(_BaseSMTP):
                 log.info("SMTP: %s ist ein freigegebenes Relay-Gerät — "
                          "STARTTLS wird angeboten, aber nicht verlangt", ip)
             elif ip not in testmail.eigene_quellen():
-                # Seit 0.2.62: Auch ein NICHT freigegebenes Gerät muss kein STARTTLS — es wird
-                # bei RCPT mit klarem Grund abgewiesen (handler.handle_RCPT). Vorher bekam es
-                # zuerst „Must issue a STARTTLS command first“ und suchte den Fehler am
+                # Auch ein NICHT freigegebenes Gerät muss kein STARTTLS — es wird bei RCPT mit
+                # klarem Grund abgewiesen (handler.handle_RCPT). Sonst bekäme es zuerst „Must
+                # issue a STARTTLS command first“, und der Betreiber suchte den Fehler am
                 # Zertifikat. Vor DATA wird nichts angenommen; Anmeldedaten gibt es keine.
                 self.require_starttls = False
         except Exception as exc:         # noqa: BLE001
@@ -175,13 +175,13 @@ def _tls_stempel() -> tuple | None:
 class _LenientController(Controller):
     """Controller, der ein geändertes TLS-Zertifikat ohne Neustart übernimmt.
 
-    ⚠️ Bis v0.2.36 baute `_run_smtp` den TLS-Kontext EINMAL beim Start. Ein neues
+    ⚠️ Würde der TLS-Kontext nur EINMAL beim Start gebaut, läge ein neues
     Zertifikat (PFX-Import, Let's Encrypt samt automatischer
-    Erneuerung, Wiederherstellung aus dem Backup) lag danach auf der Platte, der
-    Listener bot aber bis zum nächsten Neustart das alte an — bei einer
+    Erneuerung, Wiederherstellung aus dem Backup) zwar auf der Platte, der
+    Listener böte aber bis zum nächsten Neustart das alte an — bei einer
     Erneuerung nachts im Zeitplaner also das ablaufende.
 
-    Jetzt vergleicht `factory()` vor jeder neuen Verbindung die Kennung der
+    Deshalb vergleicht `factory()` vor jeder neuen Verbindung die Kennung der
     beiden Dateien (`_tls_stempel`) und baut bei einer Änderung den Kontext neu.
     Das deckt JEDEN Schreibweg ab, auch künftige, ohne dass einer daran denken
     muss. Passen Zertifikat und Schlüssel (noch) nicht zusammen — zwischen den
@@ -216,7 +216,7 @@ class _LenientController(Controller):
     def factory(self):
         self.tls_auffrischen()
         # Neutrale Begrüßung „220 <name> ESMTP“ — aiosmtpd nennt sonst „Python SMTP 1.4.6“ und verrät so
-        # Software und Fassung (Kunden-Klicktest M21, 03.12.2026).
+        # Software und Fassung.
         return _LenientSMTP(self.handler, **{"ident": "ESMTP", **self.SMTP_kwargs})
 
     def _trigger_server(self):
@@ -246,8 +246,7 @@ def _build_tls_context() -> ssl.SSLContext | None:
     # Scanner von 2012 kann nichts Besseres, und Klartext wäre die Alternative —
     # nicht ein neueres TLS.
     #
-    # Die Mindestversion allein genügt unter OpenSSL 3 NICHT (gemessen
-    # 2026-10-11): Sicherheitsstufe 2 verbietet TLS 1.0/1.1 und deren
+    # Die Mindestversion allein genügt unter OpenSSL 3 NICHT: Sicherheitsstufe 2 verbietet TLS 1.0/1.1 und deren
     # SHA-1-Signaturen, und mit Pythons eigener Cipherliste blieb unter
     # OpenSSL 3.5 (im Abbild) keine kRSA-Suite übrig, unter 3.0 noch sechs — ein
     # HP-Gerät, das nur TLS_RSA_WITH_AES_128_CBC_SHA256 kann, scheiterte im
@@ -283,7 +282,7 @@ def _run_webui() -> None:
     else:
         log.info("Web-UI ohne TLS (http://%s:%d) — noch kein Zertifikat", config.WEBUI_BIND, config.WEBUI_PORT)
     # Welches Zertifikat diese Laufzeit bedient — Grundlage für „Neustart nötig“ nach jeder
-    # Ausstellung (tls_stand, gespiegelt vom Gateway).
+    # Ausstellung (tls_stand).
     import tls_stand
     tls_stand.merken_beim_start(bool(ssl_kwargs))
 
@@ -308,7 +307,7 @@ def _run_webui() -> None:
     threading.Thread(target=_webui_tls_wache, args=(bool(ssl_kwargs),), name="webui-tls",
                      daemon=True).start()
     # Mit Zertifikat nimmt derselbe Port auch http:// an und leitet auf https:// weiter
-    # (https_weiche, Kunden-Klicktest M20) — sonst sah ein altes Lesezeichen eine leere Antwort.
+    # (https_weiche) — sonst sähe ein altes Lesezeichen eine leere Antwort.
     import https_weiche
     uv_config = uvicorn.Config(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
                                log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
@@ -325,7 +324,7 @@ def _webui_tls_nachladen() -> bool:
     """Liegt ein anderes Zertifikat auf der Platte, als die Oberfläche bedient, wird es in den
     laufenden TLS-Kontext geladen — neue Verbindungen bekommen es, bestehende behalten ihres.
 
-    Bis 0.2.66 lieferte die Oberfläche nach einer automatischen Erneuerung (Zeitplaner) das ALTE
+    Ohne Nachladen lieferte die Oberfläche nach einer automatischen Erneuerung (Zeitplaner) das ALTE
     Zertifikat weiter aus, bis zum nächsten Neustart — schlimmstenfalls bis über dessen Ablauf.
     Passen Zertifikat und Schlüssel gerade nicht zusammen (zwischen den beiden Schreibvorgängen),
     bleibt das bisherige, und der nächste Durchlauf versucht es erneut. True = nachgeladen.

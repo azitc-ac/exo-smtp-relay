@@ -150,7 +150,7 @@
     {{ exo.postfaecher }} Postfächer aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
     {% if exo.letzter_erfolg %}· Stand {{ exo.letzter_erfolg | ortszeit }}{% endif %}
     {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
-    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (HV1 02.12.2026:
+    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (sonst
         „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
     {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
   </div>
@@ -203,7 +203,7 @@
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
       <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
-      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner (Lauf 3 M5). -#}
+      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
       <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
       {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>

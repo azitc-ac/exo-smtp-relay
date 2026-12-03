@@ -1,6 +1,6 @@
 """Let's Encrypt DNS-01 für das TLS-Zertifikat — von Hand ODER über eine DNS-API.
 
-Übernommen aus dem Gateway (tls_acme_dns.py). Für Betreiber ohne offenen
+Für Betreiber ohne offenen
 Port 80 — beim Relay der Normalfall, es steht im eigenen Netz — und unter
 Windows, wo es certbot nicht gibt: Das Relay bestellt bei Let's Encrypt, zeigt
 den zu setzenden TXT-Record und stellt nach dessen Eintrag das Zertifikat aus.
@@ -12,7 +12,7 @@ Zweistufig (der Nutzer muss dazwischen den DNS-Record setzen):
 ⚠️ MANUELL heißt: die ERNEUERUNG (~alle 90 Tage) muss wiederholt werden. Das
 Band „TLS-Zertifikat läuft ab“ (webui/deps.py) erinnert rechtzeitig.
 
-AUTOMATISCH (seit 0.2.57-beta): `automatisch()` legt den TXT-Record über einen
+AUTOMATISCH: `automatisch()` legt den TXT-Record über einen
 Provider aus dem Katalog `dns_provider` an (IONOS, Azure DNS),
 wartet, bis er auf JEDEM autoritativen Nameserver steht, löst die Challenge aus
 und räumt den eigenen Wert IMMER wieder ab (finally) — fremde TXT-Werte unter
@@ -174,10 +174,9 @@ def _installieren(cert_pem: bytes, domain_key, *, staging: bool) -> str:
     automatisch (Oberfläche, Zeitplaner).
 
     Staging ist eine PROBE: Das Zertifikat wird geholt und gelesen, aber NICHT abgelegt.
-    Bis 0.2.64-beta landete es am Listener-Pfad — SMTP hätte sofort ein Zertifikat
-    ausgeliefert, dem Exchange Online nicht traut, und der nächste Neustart die Oberfläche
-    unbedienbar gemacht (Gateway b37e4e8, dort belegt). `staging` ist ohne Vorgabe, damit
-    kein Aufrufer die Frage übergeht. Test: tests/test_dns01_provider.py "Staging".
+    Läge es am Listener-Pfad, lieferte SMTP sofort ein Zertifikat aus, dem Exchange Online
+    nicht traut, und der nächste Neustart machte die Oberfläche unbedienbar. `staging` ist
+    ohne Vorgabe, damit kein Aufrufer die Frage übergeht.
     Rückgabe: Ablauf (ISO) oder ""."""
     import tls_cert
     if staging:
@@ -201,7 +200,7 @@ def _build_csr(domain_key, domain: str | list[str]) -> bytes:
     from cryptography.hazmat.primitives import hashes, serialization
     namen = [domain] if isinstance(domain, str) else list(domain)
     # CN höchstens 64 Zeichen (RFC 5280); längere Namen nur im SAN — Let's Encrypt nimmt
-    # CSRs ohne CN an (CI 0.2.46: FQDN des Windows-Runners mit 65 Zeichen).
+    # CSRs ohne CN an (z. B. ein langer FQDN eines Windows-Servers in einer tiefen AD-Domäne).
     cn = next((n for n in namen if len(n) <= 64), None)
     subjekt = [x509.NameAttribute(NameOID.COMMON_NAME, cn)] if cn else []
     csr = (x509.CertificateSigningRequestBuilder()
@@ -277,8 +276,8 @@ def _zeitlimit() -> int:
 async def _bestellen(client, namen: list[str]) -> dict:
     if len(namen) == 1:
         return await client.new_order_dns(namen[0])
-    # Mehrere Namen in EINER Bestellung. acme_client ist eine Spiegeldatei des
-    # Gateways (driftcheck) und kennt nur einen Namen — deshalb hier direkt.
+    # Mehrere Namen in EINER Bestellung: acme_client.new_order_dns nimmt nur einen Namen,
+    # deshalb wird die Bestellung hier direkt gestellt.
     d = await client._fetch_directory()
     r = await client._post(d["newOrder"], {"identifiers": [{"type": "dns", "value": n} for n in namen]})
     if r.status_code != 201:

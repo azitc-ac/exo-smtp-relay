@@ -1,21 +1,16 @@
 # VOLLSTÄNDIG aufgelöster Abhängigkeitsbaum — HIERAUS wird installiert.
 #
-# Ausgeschnitten aus app/requirements.lock des grossen Gateways (Stand 09.08.2026, Lücken-Pakete
-# certifi, cryptography, PyJWT, urllib3 am 24.11.2026 auf Gateway-Stand v1.11.6):
-# dieselben Fassungen, nur die hier benötigten Pakete. tests/test_abhaengigkeiten.py
-# prüft, dass requirements.txt und diese Datei dieselben Fassungen nennen.
+# requirements.txt und diese Datei nennen dieselben Fassungen.
 #
-# AKTUALISIEREN: Fassung in requirements.txt ändern, Container bauen, testen,
-# `pip freeze` aus dem Container hierher übernehmen (Fassungen wie im Gateway —
-# tests/test_abhaengigkeiten.py vergleicht sie, wenn das Gateway daneben liegt),
-# DANACH `python3 tools/lock_hashes.py schreiben`.
+# AKTUALISIEREN: Fassung in requirements.txt ändern, installieren, testen,
+# `pip freeze` hierher übernehmen, DANACH `python3 tools/lock_hashes.py schreiben`.
 #
-# PRÜFSUMMEN (seit 0.2.46): Jede Anforderung trägt die SHA-256 ihrer Wheels für
+# PRÜFSUMMEN: Jede Anforderung trägt die SHA-256 ihrer Wheels für
 # Python 3.11–3.13 auf win_amd64 und manylinux x86_64/aarch64 (Quelle: PyPI-JSON,
 # tools/lock_hashes.py). Installiert wird NUR mit `pip install --require-hashes`;
 # pip lehnt dann jede Datei ab, deren Prüfsumme hier nicht steht. Keine
-# Quellpakete: Build-Code läuft beim Kunden nicht. Die CI prüft mit
-# `tools/lock_hashes.py pruefen`, dass die Prüfsummen dem PyPI-Stand entsprechen.
+# Quellpakete: Build-Code läuft beim Kunden nicht. `tools/lock_hashes.py pruefen`
+# prüft, dass die Prüfsummen dem PyPI-Stand entsprechen.
 
 aiosmtpd==1.4.6 \
     --hash=sha256:72c99179ba5aa9ae0abbda6994668239b64a5ce054471955fe75f581d2592475
@@ -106,7 +101,7 @@ typing-inspection==0.4.2 \
     --hash=sha256:4ed1cacbdc298c220f1bd249ed5287caa16f34d44ef4e9c3d0cbad5b521545e7
 uvicorn==0.51.0 \
     --hash=sha256:5d38af6cd620f2ae3849fb44fd4879e0890aa1febe8d47eb355fb45d93fe6a5b
-# OAuth2 (XOAUTH2) für den submit-Modus — msal samt Abhängigkeiten, Fassungen wie im Gateway.
+# OAuth2 (XOAUTH2) für den submit-Modus — msal samt Abhängigkeiten.
 msal==1.37.0 \
     --hash=sha256:dd17e95a7c71bce75e8108113438ba7c4a086b3bcad4f57a8c09b7af3d753c2d
 # [crypto]: msal verlangt PyJWT[crypto]; im Hash-Modus muss die Anforderung samt Extra
@@ -128,9 +123,7 @@ charset-normalizer==3.4.9 \
     --hash=sha256:fe2c7201c642b7c308f1675355ad7ff7b66acfe3541625efe5a3ad38f29d6115
 urllib3==2.8.0 \
     --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
-# colorama: click fordert es unter Windows (platform_system == "Windows"). Fehlte, weil die
-# Fassungen aus einem Linux-Container stammen — pip lud es bis 0.2.46 ungepinnt nach; der
-# Hash-Modus hat es aufgedeckt (CI 25.11.2026). Gateway: nur Linux, dort nicht nötig.
+# colorama: click braucht es unter Windows; im Hash-Modus muss es gepinnt sein.
 colorama==0.4.6; sys_platform == "win32" \
     --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6
 tzdata==2025.2; sys_platform == "win32" \

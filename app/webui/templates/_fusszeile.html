@@ -1,10 +1,8 @@
 {# „Über“-Fußzeile — EIN Pfad für jede Seite: base.html bindet sie ein, die
    Callback-Seite der Einrichtung (ohne base.html) rendert sie über
-   deps.fusszeile(). Vorlage: Fußzeile von exogateway.zarenko.net, ohne
-   Support-Mail. Das Logo kommt aus /static (das Relay läuft auch offline,
-   die CSP erlaubt img-src nur 'self'). Geprüft von tests/test_fusszeile.py.
-   Eigener <style>-Block statt style.css: style.css ist mit dem Gateway
-   gespiegelt (tools/driftcheck.py). #}
+   deps.fusszeile(). Ohne Support-Mail. Das Logo kommt aus /static (das Relay
+   läuft auch offline, die CSP erlaubt img-src nur 'self').
+   Eigener <style>-Block: Die Fußzeile bringt ihre Regeln selbst mit. #}
 <style>
   #fusszeile { max-width: 960px; margin: 40px auto 0; padding: 16px 24px 28px; border-top: 1px solid #e2e8f0;
                color: #64748b; font-size: 12px; line-height: 1.6;

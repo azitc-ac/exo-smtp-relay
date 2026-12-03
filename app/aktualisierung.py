@@ -1,7 +1,6 @@
 """Aktualisierung aus fertigen Releases — Prüfen, Herunterladen, Auftrag.
 
-Anders als im Gateway (git pull + Neubau über den update-watcher) kommen hier
-FERTIGE, signierte Release-Pakete von GitHub. Der Webprozess
+Es kommen FERTIGE, signierte Release-Pakete von GitHub. Der Webprozess
 
   1. fragt die GitHub-Releases-API nach der jüngsten Fassung des gewählten
      Kanals (`pruefen`, von Hand oder im Zeitplaner),
@@ -12,8 +11,7 @@ FERTIGE, signierte Release-Pakete von GitHub. Der Webprozess
      Rechten (Windows: Dienst-Wrapper; Linux: eigene systemd-Unit) und prüft
      dabei ein zweites Mal.
 
-KANÄLE (Gateway: release/nightly/main — nicht übertragbar, weil es hier nur
-Releases gibt): `stable` nimmt nur Releases ohne Suffix, `beta` zusätzlich
+KANÄLE (es gibt nur Releases): `stable` nimmt nur Releases ohne Suffix, `beta` zusätzlich
 Vorabfassungen mit `-beta[.N]` — jeweils die höchste Versionsnummer.
 
 Docker tauscht sich nicht selbst aus; dort zeigt die Seite den Befehl.
@@ -45,8 +43,8 @@ INTERVALLE_H = (0, 6, 24, 168)          # 0 = keine planmässige Prüfung
 MAX_DOWNLOAD = 200 * 1024 * 1024        # Offline-Paket: Python, Modul, Wheels
 BETRIEBSARTEN = ("docker", "windows", "systemd", "manuell")
 
-# Dienst neu starten, je Betriebsart — EINE Quelle für Oberfläche und Backup-README
-# (HV1-Test 0.2.65-beta, GELB 2: systemd fehlte). „manuell“: kein Dienst, kein Befehl.
+# Dienst neu starten, je Betriebsart — EINE Quelle für Oberfläche und Backup-README, damit
+# keine Betriebsart fehlt. „manuell“: kein Dienst, kein Befehl.
 NEUSTART_BEFEHL = {
     "windows": "Restart-Service ExoSmtpRelay",
     "systemd": "sudo systemctl restart exo-smtp-relay",
@@ -250,7 +248,7 @@ def planmaessig_pruefen() -> bool:
 
 def status() -> dict:
     # Ein nicht geschriebener End-Status (status.json gesperrt) wird hier nachgetragen bzw. gilt
-    # vorrangig (Labtest 0.2.55, gelb). Unlesbar ist nicht „ruhe“ (Suchlauf 0.2.55).
+    # vorrangig. Unlesbar ist nicht „ruhe“.
     update_tausch.status_nachtragen(_daten())
     try:
         s = (update_tausch.json_lesen_streng(update_tausch.status_ausstehend_pfad(_daten()))
@@ -265,7 +263,7 @@ NEUSTART_FRIST_S = 300
 
 def _neustart_unbestaetigt(s: dict) -> dict:
     """Ein angeforderter Wrapper-Neustart, den der neue Wrapper nach NEUSTART_FRIST_S nicht
-    bestätigt hat, ist eine WARNUNG mit Befehl — nicht dauerhaft „Neustart …“ (Labtest 0.2.55, ROT 3)."""
+    bestätigt hat, ist eine WARNUNG mit Befehl — nicht dauerhaft „Neustart …“."""
     n = update_tausch.json_lesen(_bereich() / update_tausch.WRAPPER_NEUSTART)
     if not n:
         return s
@@ -321,9 +319,9 @@ def einspielen(angefordert_von: str) -> dict:
     if status().get("zustand") in ("wartet", "laeuft") and update_tausch.auftrag_pfad(_daten()).exists():
         return {"ok": False, "error": "Eine Aktualisierung läuft bereits."}
     if ruecknahme_offen():
-        # Labtest 0.2.54: Bei offener Rücknahme lehnte der Knopf mit „Keine neuere Fassung bekannt“
-        # ab (409) — ohne Weboberflächen-Weg blieb unter systemd nur ein Befehl von Hand. Jetzt
-        # beauftragt er das Nachholen; der Tauscher macht nichts anderes, bis es gelang.
+        # Bei offener Rücknahme beauftragt der Knopf das Nachholen, statt mit „Keine neuere Fassung
+        # bekannt“ abzulehnen (409) — sonst bliebe unter systemd nur ein Befehl von Hand. Der Tauscher
+        # macht nichts anderes, bis es gelang.
         update_tausch.status_setzen(_daten(), "wartet", "Rücknahme nachholen — an den Tauscher übergeben",
                                     angefordert_von=angefordert_von)
         update_tausch.json_schreiben(update_tausch.auftrag_pfad(_daten()), {
@@ -376,8 +374,8 @@ def einspielen(angefordert_von: str) -> dict:
 
 
 def quittiert() -> str:
-    """Fassung des zuletzt bestätigten Abschluss-Dialogs (seit 0.2.71; vorher die Zeit des Stands —
-    die wechselte nach dem Dialog noch, Abnahme 02.12.2026). Gateway: _updClear löscht den Status.
+    """Fassung des zuletzt bestätigten Abschluss-Dialogs — nicht die Zeit des Stands, denn die wechselt
+    nach dem Dialog noch, und der Dialog käme erneut.
     Solange ein erfolgreicher Vorgang nicht bestätigt ist, zeigt die Seite den Dialog auch nach
     einem Neuladen oder einem Wechsel der Adresse (Neustart mit neuem Zertifikat)."""
     return str(update_tausch.json_lesen(_bereich() / "quittiert.json").get("zeit") or "")
@@ -398,7 +396,7 @@ def zustand() -> dict:
             "bereit": bereit, "hinweis": hinweis,
             "offline": art == "windows" and offline_installiert(),
             "ruecknahme_offen": ruecknahme_offen(),
-            # Echter Name der angebotenen Fassung (HV1 02.12.2026: „<neu>“ stand als Platzhalter da).
+            # Echter Name der angebotenen Fassung, kein Platzhalter.
             "paket": (update_paket.paket_name(stand().get("neueste") or "", paket_art(art))
                       if art != "docker" and stand().get("neueste") else ""),
             "schluessel": bool(update_paket.RELEASE_SCHLUESSEL),

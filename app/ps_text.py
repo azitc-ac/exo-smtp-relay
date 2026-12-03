@@ -1,12 +1,12 @@
 """Werte in PowerShell-Skripttext einsetzen — ein Weg, immer als Literal.
 
-ANLASS (v1.10.117)
-------------------
-Die Skripte für Exchange Online entstehen als Python-f-Strings. Einige setzten
-Einstellungswerte (Gateway-Name, Mitgliederliste, Regelnamen) roh ein, teils in
-doppelte Anführungszeichen. Dort wertet PowerShell `$(...)` und `$variable`
-aus; ein Gateway-Name mit `$(...)` liefe als Befehl, mit den Rechten der
-Exchange-Anmeldung. Ein Apostroph in einfachen Anführungszeichen brach das
+WARUM
+-----
+Die Skripte für Exchange Online entstehen als Python-f-Strings. Ein roh
+eingesetzter Einstellungswert (Gateway-Name, Mitgliederliste, Regelnamen) in
+doppelten Anführungszeichen würde ausgewertet: PowerShell löst dort `$(...)` und
+`$variable` auf; ein Gateway-Name mit `$(...)` liefe als Befehl, mit den Rechten
+der Exchange-Anmeldung. Ein Apostroph in einfachen Anführungszeichen bräche das
 Skript.
 
 REGEL
@@ -16,7 +16,6 @@ REGEL
   In einfachen Anführungszeichen ist `'` das einzige Sonderzeichen.
 * Zeilenumbrüche werden zu Leerzeichen, damit ein Wert keine Zeile einschiebt
   (auch nicht aus einem Kommentar heraus).
-* Erzwungen von `tests/test_ps_text.py` über alle Skript-f-Strings.
 """
 from __future__ import annotations
 

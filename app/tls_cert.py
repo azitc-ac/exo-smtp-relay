@@ -1,9 +1,8 @@
 """TLS-Zertifikat des Dienstes — aus PFX übernehmen oder von Let's Encrypt; nie selbstsigniert.
 
 Ohne Zertifikat läuft die Oberfläche über HTTP und der SMTP-Listener ohne STARTTLS
-(`main._run_webui`, `main._build_tls_context`). Seit 0.2.67 erzeugt das Relay KEIN
-selbstsigniertes mehr (Muster des Gateways); ein vorhandenes entfernt `altlast_entfernen()`
-beim Start, und der PFX-Import nimmt keins an. Mit einem Zertifikat einer CA wechselt die
+(`main._run_webui`, `main._build_tls_context`). Das Relay erzeugt KEIN selbstsigniertes;
+ein vorhandenes entfernt `altlast_entfernen()` beim Start, und der PFX-Import nimmt keins an. Mit einem Zertifikat einer CA wechselt die
 Oberfläche auf HTTPS: beim ersten Zertifikat startet das Relay von selbst neu (`tls_umschalten`),
 ein späteres mit anderen Namen kündigt das Band „Neustart nötig“ an (`tls_stand`).
 
@@ -44,7 +43,7 @@ log = logging.getLogger(__name__)
 
 def aussteller_anzeige(name) -> str:
     """Aussteller für die Statuszeilen: Organisation + Common Name („Let's Encrypt YR1“ statt nur
-    „YR1“, Klicktest Lauf 3 M7). Steckt die Organisation schon im CN, nur der CN."""
+    „YR1“). Steckt die Organisation schon im CN, nur der CN."""
     from cryptography.x509.oid import NameOID
     org = name.get_attributes_for_oid(NameOID.ORGANIZATION_NAME)
     o, cn = (str(org[0].value) if org else ""), _cn(name)
@@ -162,7 +161,7 @@ def _oeffentliche_wurzeln() -> set:
 
 def oeffentlich_vertraut(kette: list) -> bool:
     """Endet die Kette (Blatt, ggf. Zwischen-CAs) bei einer öffentlichen Wurzel? Name-Abgleich gegen das
-    Mozilla-Bündel — für Hinweise in der Oberfläche (Kunden-Klicktest M19/M10, 03.12.2026), nicht für
+    Mozilla-Bündel — für Hinweise in der Oberfläche, nicht für
     Vertrauensentscheidungen: Ein Zertifikat einer internen CA kennen Browser und Exchange nicht."""
     wurzeln = _oeffentliche_wurzeln()
     return any(c.issuer in wurzeln or c.subject in wurzeln for c in kette)
@@ -170,8 +169,8 @@ def oeffentlich_vertraut(kette: list) -> bool:
 
 def oeffentlicher_name(name: str) -> bool:
     """Kann eine öffentliche CA (Let's Encrypt) für diesen Namen ausstellen? Nein für interne Endungen
-    (.local, .lan, .home.arpa …), einteilige Namen und IP-Adressen (Kunden-Klicktest M10, 03.12.2026:
-    „Let's Encrypt empfohlen“ für relay-manuell.home.local)."""
+    (.local, .lan, .home.arpa …), einteilige Namen und IP-Adressen — sonst hieße es „Let's Encrypt
+    empfohlen“ auch für relay.firma.local."""
     import ipaddress
     name = (name or "").strip().lower().rstrip(".")
     if not name or "." not in name:
@@ -216,20 +215,20 @@ def info() -> dict:
                 "aussteller": aussteller,
                 "aussteller_name": _cn(cert.issuer) or aussteller,
                 "aussteller_anzeige": aussteller_anzeige(cert.issuer),
-                # Zum Vergleich mit der Zertifikatsanzeige des Browsers (Klicktest Lauf 2 M18).
+                # Zum Vergleich mit der Zertifikatsanzeige des Browsers.
                 "fingerabdruck": fingerabdruck(cert)}
     except Exception as exc:                                  # noqa: BLE001
         return {"vorhanden": True, "fehler": str(exc)}
 
 
 def altlast_entfernen() -> bool:
-    """Beim Start: ein selbstsigniertes Zertifikat (bis 0.2.66 beim ersten Start erzeugt) entfernen.
+    """Beim Start: ein selbstsigniertes Zertifikat entfernen (ältere Fassungen erzeugten es beim
+    ersten Start).
 
-    Seit 0.2.67 gibt es keine selbstsignierten Zertifikate mehr (Entscheidung Alex 01.12.2026,
-    Muster des Gateways): Ohne Zertifikat läuft die Oberfläche über HTTP und SMTP ohne STARTTLS,
-    mit einem Zertifikat einer CA (Let's Encrypt, PFX-Import) über HTTPS. Ein selbstsigniertes
-    brachte Warnseiten, und sein stiller Wechsel gegen Let's Encrypt beim nächsten Neustart ließ
-    die Aktualisierungsseite drei Minuten an „Failed to fetch“ hängen (Abnahme 0.2.66-beta).
+    Selbstsignierte Zertifikate gibt es nicht mehr: Ohne Zertifikat läuft die
+    Oberfläche über HTTP und SMTP ohne STARTTLS, mit einem Zertifikat einer CA (Let's Encrypt,
+    PFX-Import) über HTTPS. Ein selbstsigniertes bringt Warnseiten, und sein stiller Wechsel gegen
+    Let's Encrypt beim nächsten Neustart ließe die Aktualisierungsseite an „Failed to fetch“ hängen.
     True, wenn eines entfernt wurde."""
     st = info()
     if not (st.get("vorhanden") and st.get("selbstsigniert")):

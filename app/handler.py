@@ -1,20 +1,17 @@
 """Der Mailpfad: annehmen, prüfen, weiterreichen — nichts sonst.
 
-Im grossen Gateway ist der Relay-Zweig eine Abzweigung in `handle_DATA`, hinter
-der die Signatur- und S/MIME-Verarbeitung liegt. Hier ist er der ganze Weg:
+Der Relay-Zweig ist hier der ganze Weg:
 
     Quelle in der Geräteliste (oder im Lernlauf)?   → sonst 554
     Absenderdomäne eigen, Ziel zulässig?            → sonst 550 / 451
     An Exchange übergeben                            → sonst 451
     Zählen, protokollieren                          → 250
 
-Die Regeln selbst stehen in `smtp_relay.py` und sind mit dem Gateway
-inhaltsgleich (tools/driftcheck.py). Diese Datei ist nur die Verdrahtung —
+Die Regeln selbst stehen in `smtp_relay.py`. Diese Datei ist nur die Verdrahtung —
 und trägt die gefährlichere Invariante: Es gibt KEINEN zweiten Weg an der
 Geräteliste vorbei. Kein Exchange-Adressbereich, keine Zusatzliste.
 
-⚠️ GEZÄHLT WIRD ZUGESTELLTE POST. Das Gateway zählt vor der Zustellung; hier
-danach. Ein Gerät, dessen Post am Smarthost scheitert, soll in der Übersicht
+⚠️ GEZÄHLT WIRD ZUGESTELLTE POST, also erst nach der Zustellung. Ein Gerät, dessen Post am Smarthost scheitert, soll in der Übersicht
 nicht als „rege" erscheinen — es kommt ja nichts an.
 """
 from __future__ import annotations
@@ -59,8 +56,8 @@ def _received_header(peer_ip: str, tls: bool) -> bytes:
 
 def abweisung_geraet(ip: str) -> str:
     """Die Antwort an ein nicht freigegebenes Gerät — mit Adresse und Weg zur Freigabe.
-    Bis 0.2.61 hieß es nur „554 5.7.1 Access denied“, und davor kam (ohne STARTTLS)
-    „Must issue a STARTTLS command first“: Wer das las, suchte den Fehler am Zertifikat."""
+    Ein bloßes „554 5.7.1 Access denied“ oder (ohne STARTTLS) „Must issue a STARTTLS command
+    first“ ließe den Betreiber den Fehler am Zertifikat suchen."""
     return (f"554 5.7.1 Gerät {ip or '?'} nicht freigegeben — in der Oberfläche des Relays "
             "unter Einrichtung Schritt 5 bzw. Relay → Geräte eintragen")
 
