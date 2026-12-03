@@ -11,7 +11,7 @@ WORKDIR /app
 # ── Systempakete ──────────────────────────────────────────────────────────────
 # Bewusst nicht gepinnt (Debian entfernt alte Fassungen aus dem Spiegel) — der
 # Weg, auf dem Sicherheitsaktualisierungen von OpenSSL ins Abbild kommen.
-# certbot für Let's Encrypt über HTTP-01 (le_certbot.py, seit 0.2.38): Der
+# certbot für Let's Encrypt über HTTP-01 (le_certbot.py): Der
 # Connector am Zertifikat verlangt ein CA-signiertes Zertifikat. certbot bindet
 # keinen Port (webroot), Port 80 öffnet der Dienst selbst — dafür das setcap
 # unten, das auch Port 25 abdeckt. libicu braucht PowerShell.
@@ -42,7 +42,7 @@ RUN set -eux; \
     chmod +x /opt/microsoft/powershell/7/pwsh; \
     ln -sf /opt/microsoft/powershell/7/pwsh /usr/local/bin/pwsh
 
-# ── ExchangeOnlineManagement — FASSUNG FESTGENAGELT (3.10.1 wie im Gateway) ──
+# ── ExchangeOnlineManagement — FASSUNG FESTGENAGELT (3.10.1) ──
 # ⚠️ Nur NATIV bauen (amd64 auf amd64, arm64 auf arm64): pwsh unter QEMU-
 # Emulation stürzt hier mit SIGABRT ab (siehe Gateway-Dockerfile).
 RUN pwsh -NoProfile -NonInteractive -Command \
@@ -72,7 +72,7 @@ ENV RELAY_BETRIEBSART=docker
 # Container als root, docker-entrypoint.sh macht /app/data für appuser
 # beschreibbar und wechselt per setpriv auf appuser (uid 1000, festgenagelt).
 # Der Dienst läuft nie als root. Kein `USER appuser` hier — sonst fehlte dem
-# Einstieg das Recht zum chown (Labtest 0.2.42: Neustartschleife mit
+# Einstieg das Recht zum chown (Folge wäre eine Neustartschleife mit
 # PermissionError auf /app/data/logs).
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN mkdir -p /app/data && useradd -m -u 1000 appuser && chown -R appuser /app \

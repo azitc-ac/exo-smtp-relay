@@ -4,10 +4,10 @@
 # nie als root.
 #
 # WARUM: docker-compose.yml bindet ./data:/app/data ein. Fehlt ./data auf dem
-# Wirt, legt Docker es als root an — appuser (uid 1000) konnte dort nichts
-# schreiben, main.py brach mit „PermissionError: '/app/data/logs'“ ab und der
-# Container startete in Schleife (Labtest 0.2.42). Ein benanntes Volume hätte
-# das vermieden, hätte aber bestehende Installationen mit ./data gebrochen.
+# Wirt, legt Docker es als root an — appuser (uid 1000) könnte dort nichts
+# schreiben, main.py bräche mit „PermissionError: '/app/data/logs'“ ab und der
+# Container startete in Schleife. Ein benanntes Volume hätte das vermieden,
+# hätte aber bestehende Installationen mit ./data gebrochen.
 #
 # Nur was NICHT appuser gehört, wird umgeschrieben (find ! -user): Bei einer
 # laufenden Installation ist das nichts, beim ersten Start das leere

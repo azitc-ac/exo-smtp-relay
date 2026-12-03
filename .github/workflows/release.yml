@@ -9,15 +9,15 @@
 # nach GHCR geht oder ein Release entsteht. Ein Relay spielt ohne gültige
 # Signatur nichts ein; ein unsigniertes Release wäre also nur Ballast.
 #
-# Was Alex vor dem ersten Tag tun muss: docs/entwicklung.md → Releases.
+# Was vor dem ersten Tag einzurichten ist: docs/entwicklung.md → Releases.
 name: Release
 
 on:
   push:
     tags: ["v*"]
-  # Von Hand für einen VORHANDENEN Tag, wenn GitHub das Tag-Ereignis verliert (Actions-Störung
-  # 02.12.2026, v0.2.69-beta: Tag gepusht, kein Lauf). Statt den Tag zu löschen und neu zu pushen
-  # (Kunden könnten ihn schon geholt haben): gh workflow run release.yml -f tag=v0.2.69-beta
+  # Von Hand für einen VORHANDENEN Tag, wenn GitHub das Tag-Ereignis verliert (Tag gepusht,
+  # kein Lauf). Statt den Tag zu löschen und neu zu pushen (Kunden könnten ihn schon geholt
+  # haben): gh workflow run release.yml -f tag=vX.Y.Z
   workflow_dispatch:
     inputs:
       tag:
@@ -78,7 +78,7 @@ jobs:
         env:
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: python tools/release.py signieren dist/SHA256SUMS
-      - name: Gegenprobe mit dem im Relay eingebauten Schlüssel
+      - name: Signatur gegen den im Relay eingebauten Schlüssel prüfen
         run: python tools/release.py pruefen dist
       - name: Release-Notizen
         run: python tools/release.py notizen "${{ steps.tag.outputs.version }}" > dist-notizen.md
@@ -90,7 +90,7 @@ jobs:
             dist-notizen.md
 
   # Das SIGNIERTE Offline-Paket auf Windows ohne Netz fuer pip installieren (Authenticode,
-  # Gegenproben, Dienststart, Updater-Weg). Ohne gruenes Ergebnis kein Release.
+  # Gegentests, Dienststart, Updater-Weg). Ohne gruenes Ergebnis kein Release.
   offline:
     name: Offline-Paket (Windows, ohne Netz)
     needs: pakete
@@ -114,13 +114,13 @@ jobs:
         run: Get-Content C:\ProgramData\exo-smtp-relay\data\logs\app.log -Tail 60 -ErrorAction SilentlyContinue
 
   # Freigabe durch einen Menschen: Stable-Releases warten im Environment
-  # „release“ auf die Bestätigung von Alexander Zarenko (Pflicht-Prüfer),
+  # „release“ auf die Bestätigung eines Pflicht-Prüfers,
   # Betas laufen über „beta“ ohne Prüfer. Davor wird nur gebaut und signiert,
   # veröffentlicht (Image, Release) wird erst danach.
   freigabe:
     name: Freigabe (${{ needs.pakete.outputs.kanal }})
     # Auch vom Offline-Test abhaengig: ist er rot, wird NICHTS veroeffentlicht - auch kein
-    # Image (v0.2.52-beta: Images gepusht, obwohl der Offline-Test rot war).
+    # Image.
     needs: [pakete, offline]
     runs-on: ubuntu-latest
     environment: ${{ needs.pakete.outputs.kanal == 'stable' && 'release' || 'beta' }}

@@ -94,7 +94,7 @@ function Sync-RelayFirewall([int]$WebPort) {
     }
     # Eine Regel behalten, weitere Web-Regeln entfernen. Nie weiter oeffnen als vorher: es bleibt die
     # am staerksten eingeschraenkte (RemoteAddress, Profil), erst bei Gleichstand die zum Port passende,
-    # sonst die erste. Eine offene Any-Regel gewinnt nie gegen eine eingeschraenkte (Labtest 0.2.44).
+    # sonst die erste. Eine offene Any-Regel gewinnt nie gegen eine eingeschraenkte.
     $behalten = $null
     $besteStufe = -1
     foreach ($r in $web) {
@@ -123,7 +123,7 @@ function Sync-RelayFirewall([int]$WebPort) {
     Write-Ok "Regel '$webName' auf Port $WebPort - Einschraenkungen unveraendert"
 }
 
-# Rechte auf data\ ERZWINGEN (Labtest 0.2.44): genau SYSTEM (S-1-5-18) und Administratoren
+# Rechte auf data\ ERZWINGEN: genau SYSTEM (S-1-5-18) und Administratoren
 # (S-1-5-32-544) mit Vollzugriff, vererbt auf Unterordner und Dateien. Jeder andere explizite
 # Eintrag auf data\ wird entfernt und gemeldet; Unterobjekte mit eigenen Eintraegen oder
 # abgeschalteter Vererbung werden auf "nur geerbt" zurueckgesetzt und ebenfalls gemeldet.
@@ -141,9 +141,9 @@ function Get-RelayKontoName($Identitaet) {
 
 function Reset-RelayAclErbe([string]$Pfad) {
     # icacls /reset: nur geerbte Rechte, Vererbung an; Eigentuemer bleibt unberuehrt.
-    # Labtest 0.2.45 (Datei: Eigentuemer SYSTEM, nur SYSTEM:F): Unter PS 5.1 wird mit
+    # Fall einer Datei mit Eigentuemer SYSTEM, nur SYSTEM:F: Unter PS 5.1 wird mit
     # ErrorActionPreference=Stop jede stderr-Zeile eines nativen Programms bei 2>&1 zum
-    # beendenden Fehler - install.ps1 brach ab, der Dienst blieb gestoppt. Deshalb EAP hier
+    # beendenden Fehler - install.ps1 braeche ab, der Dienst bliebe gestoppt. Deshalb EAP hier
     # lokal Continue. Und KEIN /C: damit meldet icacls Exit 0 trotz "Failed processing".
     # Getestet in tests\test_windows_data_acl.py (Nachbau und echter NTFS-Lauf).
     $script:RelayIcaclsMeldung = ""
@@ -165,7 +165,7 @@ function Reset-RelayAclErbe([string]$Pfad) {
 }
 
 function Set-RelayDataAcl([string]$Pfad) {
-    # Nie beendend (Labtest 0.2.45): Ein Fehler hier darf das Upgrade nicht abbrechen -
+    # Nie beendend: Ein Fehler hier darf das Upgrade nicht abbrechen -
     # er wird als WARNUNG gemeldet, der Installer laeuft weiter und startet den Dienst.
     try {
         Set-RelayDataAclKern -Pfad $Pfad
@@ -211,7 +211,7 @@ function Set-RelayDataAclKern([string]$Pfad) {
             Write-Warn "Rechte nicht lesbar: $name"; $probleme++; continue
         }
         if ($eigene.Count -eq 0 -and -not $geschuetzt) { continue }
-        # Meldungen erst NACH dem Zuruecksetzen (Labtest 0.2.46: "entfernt auf ..." stand auch
+        # Meldungen erst NACH dem Zuruecksetzen (sonst stuende "entfernt auf ..." auch
         # vor einem gescheiterten Reset).
         if (Reset-RelayAclErbe $o.FullName) {
             foreach ($r in $eigene) { Write-Ok "entfernt auf ${name}: $(Get-RelayKontoName $r.IdentityReference) $($r.AccessControlType) $($r.FileSystemRights)" }
@@ -230,8 +230,8 @@ function Set-RelayDataAclKern([string]$Pfad) {
 # .install-alt\ sichert. data\ und venv\ stehen nie darin.
 $RelayTeile = @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md", "offline")
 
-# Natives Programm aufrufen und den Exit-Code PRUEFEN (Labtest 0.2.45: venv, pip und service.py
-# meldeten nach einem Fehler trotzdem "OK"). EAP lokal Continue: unter PS 5.1 wird stderr bei 2>&1
+# Natives Programm aufrufen und den Exit-Code PRUEFEN (sonst melden venv, pip und service.py
+# nach einem Fehler trotzdem "OK"). EAP lokal Continue: unter PS 5.1 wird stderr bei 2>&1
 # sonst zum beendenden Fehler, bevor der Exit-Code ausgewertet ist. Rueckgabe: stdout-Zeilen.
 function Invoke-RelayNativ([string]$Was, [scriptblock]$Befehl) {
     $vorher = $ErrorActionPreference
@@ -253,30 +253,30 @@ function Invoke-RelayNativ([string]$Was, [scriptblock]$Befehl) {
 }
 
 # Upgrade-Sicherung: bisherige Teile nach .install-alt\ VERSCHIEBEN (kein Kopieren, kein Loeschen).
-# Labtest 0.2.46 (e3): windows\ gesperrt (cmd mit Arbeitsverzeichnis darin) - app\ war schon
-# verschoben, windows\ nicht, die Rueckgabe ging verloren, die Ruecknahme meldete "unveraendert"
-# und ein zweiter Lauf LOESCHTE die einzige Sicherung von app\. Deshalb:
+# Fall "windows\ gesperrt" (cmd mit Arbeitsverzeichnis darin) - ist app\ schon verschoben,
+# windows\ nicht, darf weder die Rueckgabe verloren gehen noch die Ruecknahme "unveraendert" melden
+# noch ein zweiter Lauf die einzige Sicherung von app\ loeschen. Deshalb:
 #   1. Rest eines frueheren Laufs: erst zurueckholen, was am Platz fehlt; geloescht wird er nur,
 #      wenn danach alle Teile am Platz sind - sonst Abbruch, die Sicherung bleibt.
 #   2. Sperrtest VOR dem ersten Verschieben: jeder Teil wird probeweise umbenannt und zurueck.
 #      Scheitert einer, wird nichts verschoben.
 #   3. Die Ruecknahme liest, was WIRKLICH in .install-alt\ liegt (Get-RelaySicherungsTeile).
-# Labtest 0.2.48 (e5): windows\ erst WAEHREND der Lebenszeichen-Wartezeit gesperrt - die Ruecknahme
-# blieb unvollstaendig (richtig gemeldet), aber der naechste Lauf hielt die verworfene NEUE windows\
-# am Platz fuer "alle Teile am Platz" und loeschte die Sicherung der alten. Deshalb ein Merker
+# Fall "Sperre im Lebenszeichen": windows\ erst WAEHREND der Lebenszeichen-Wartezeit gesperrt - die Ruecknahme
+# bleibt unvollstaendig (richtig gemeldet), und ohne Merker hielte der naechste Lauf die verworfene
+# NEUE windows\ am Platz fuer "alle Teile am Platz" und loeschte die Sicherung der alten. Deshalb ein Merker
 # .install-alt\zurueckholen.json: welche Teile zurueck muessen (Fassung, Port). Ein Rest mit Merker
 # wird zurueckgeholt - auch ueber ein belegtes Ziel - oder der Lauf bricht ab, ohne ihn anzufassen.
 # Dazu traegt jeder kopierte Ordnerteil .relay-fassung (VERSION), damit sich pruefen laesst, wessen
 # Teil am Platz liegt.
-# Labtest 0.2.50 (Z3/Z1b): Move-Item auf einen ORDNER ist unter Windows PowerShell 5.1 NICHT
+# Fall "offene Datei": Move-Item auf einen ORDNER ist unter Windows PowerShell 5.1 NICHT
 # atomar - bei einer offenen Datei darin (Share Read, kein Delete) wirft es, hat aber schon einen
-# Teil der Dateien verschoben (der Sperrtest selbst zerlegte app\). Deshalb verschiebt install.ps1
+# Teil der Dateien verschoben (auch ein Sperrtest per Move-Item zerlegt so app\). Deshalb verschiebt install.ps1
 # NUR ueber Move-RelayPfad: [IO.Directory]::Move bzw. [IO.File]::Move (MoveFileEx, ein Rename -
 # scheitert ganz oder gar nicht) und nie auf ein vorhandenes Ziel (sonst landete der Ordner DARIN).
 # Reste frueherer Laeufe (*.relay-sperrtest, *.relay-verworfen) fuehrt Repair-RelayReste dateiweise
 # zurueck. Getestet in tests\test_install_abbruch.py und im CI-Job "Installer echt" (offene Dateien).
-# Nur echte Inhalte: ein LEERER Ordnerrest (Loeschen scheiterte an einer Sperre darin, Labtest
-# 0.2.49 Z2) ist nie eine Sicherung.
+# Nur echte Inhalte: ein LEERER Ordnerrest (Loeschen scheiterte an einer Sperre darin, Fall "Sperre
+# in .install-alt (erfolgreiches Upgrade)") ist nie eine Sicherung.
 function Get-RelaySicherungsTeile([string]$Sicherung, [string[]]$Teile) {
     if (-not (Test-Path -LiteralPath $Sicherung)) { return }
     foreach ($teil in $Teile) {
@@ -288,8 +288,8 @@ function Get-RelaySicherungsTeile([string]$Sicherung, [string[]]$Teile) {
 
 $RelayMerkerName = "zurueckholen.json"
 
-# UTF-8 OHNE BOM - alles, was Python liest (Labtest 0.2.54: Set-Content -Encoding UTF8 schreibt
-# unter PS 5.1 eine BOM; json.loads scheiterte, die offene Ruecknahme galt als "nichts offen").
+# UTF-8 OHNE BOM - alles, was Python liest (Set-Content -Encoding UTF8 schreibt unter PS 5.1
+# eine BOM; json.loads scheitert daran, eine offene Ruecknahme gaelte als "nichts offen").
 function Write-RelayTextOhneBom([string]$Pfad, [string]$Text) {
     [System.IO.File]::WriteAllText($Pfad, $Text, (New-Object System.Text.UTF8Encoding($false)))
 }
@@ -306,7 +306,7 @@ function Read-RelayMerker([string]$Sicherung) {
 }
 
 # .relay-fassung: Zeile 1 die Fassung, Zeile 2 "lauf=<ID>" - die Lauf-ID des install.ps1-Laufs, der
-# den Teil kopiert hat (Labtest 0.2.51, Z4: dieselbe Fassung noch einmal installiert - an der Fassung
+# den Teil kopiert hat (Fall "gleiche Fassung": dieselbe Fassung noch einmal installiert - an der Fassung
 # allein ist Neu und Alt nicht zu unterscheiden).
 function Get-RelayTeilFassung([string]$Pfad) {
     $f = Join-Path $Pfad ".relay-fassung"
@@ -369,7 +369,7 @@ function Merge-RelayOrdner([string]$Von, [string]$Nach, [string]$Ohne = "") {
     $erg
 }
 
-# Selbstheilung beim Start (Labtest 0.2.50 Z3): Reste des nicht-atomaren Verschiebens frueherer
+# Selbstheilung beim Start (Fall "offene Datei"): Reste des nicht-atomaren Verschiebens frueherer
 # Fassungen zurueckfuehren. *.relay-sperrtest war derselbe Teil (umbenannt) - fehlende Dateien
 # kommen zurueck, auch aus einer verschachtelten Ebene <teil>.relay-sperrtest\<teil>.
 # *.relay-verworfen ist eine verworfene NEUE Fassung - zurueck nur, wenn der Teil ganz fehlt,
@@ -468,11 +468,12 @@ function Backup-RelayFassung([string]$Ziel, [string]$Sicherung, [string[]]$Teile
 # zurueckkamen; die Sicherung bleibt dann liegen (Merker auf diese Teile gekuerzt).
 #   * Teil fehlt am Platz:                 die Sicherung wird verschoben (atomar).
 #   * am Platz die NEUE Fassung (.relay-fassung <> Fassung im Merker): beiseite (eindeutiger Name,
-#     nie geloescht), Sicherung hinein; scheitert das, kommt die neue zurueck (Labtest 0.2.49 Z1).
+#     nie geloescht), Sicherung hinein; scheitert das, kommt die neue zurueck (Fall "Sperre in
+#     .install-alt (kaputte Fassung)").
 #   * am Platz ein Teil der ALTEN Fassung (gleiche Marke oder keine - neue tragen immer eine):
-#     fehlende Dateien aus der Sicherung ergaenzen (Labtest 0.2.50 Z1b, Teilverschiebung).
+#     fehlende Dateien aus der Sicherung ergaenzen (Teilverschiebung).
 #     NIE fuer den Lauf, der die Sicherung angelegt hat: Traegt der Teil am Platz dessen Lauf-ID
-#     (Merker "lauf"), ist er dessen NEUER Stand - immer tauschen (Labtest 0.2.51 Z4: gleiche
+#     (Merker "lauf"), ist er dessen NEUER Stand - immer tauschen (Fall "gleiche Fassung": gleiche
 #     Fassung neu installiert, "ergaenzt" statt zurueckgerollt).
 function Restore-RelayFassung([string]$Ziel, [string]$Sicherung, [string[]]$Teile) {
     $offen = @()
@@ -535,7 +536,7 @@ function Restore-RelayNachAbbruch {
         } catch { }
     }
     # Zurueckgeholt wird nur, was DIESER Lauf verschoben hat oder ein Merker nennt - nie ein Rest
-    # ohne Merker (Labtest 0.2.49 Z2: leerer Rest galt als Sicherung, das GUTE windows\ flog raus).
+    # ohne Merker (sonst gaelte ein leerer Rest als Sicherung und das GUTE windows\ floege raus).
     $inSicherung = @()
     if (@($gesichert).Count -gt 0 -or (Read-RelayMerker $sicherung)) { $inSicherung = @(Get-RelaySicherungsTeile $sicherung $RelayTeile) }
     if ($inSicherung.Count -gt 0) {
@@ -550,8 +551,8 @@ function Restore-RelayNachAbbruch {
             if ($tf -and $altVersion -and $tf -ne $altVersion) { Write-Warn "$teil\ am Platz stammt aus Fassung $tf (nicht $altVersion)" }
         }
         # Abhaengigkeiten, Port in Dienst-Umgebung UND Firewall folgen EINER Regel: dem Code, der
-        # laeuft - also app\. Ist app\ zurueck, alles zurueck; sonst nichts (Labtest 0.2.48 e5a:
-        # Firewall alt, WEBUI_PORT neu).
+        # laeuft - also app\. Ist app\ zurueck, alles zurueck; sonst nichts (Fall "Sperre im Lebenszeichen":
+        # sonst Firewall alt, WEBUI_PORT neu).
         $appZurueck = ($inSicherung -contains "app") -and -not ($offen -contains "app")
         $lock = Join-Path $InstallDir "app\requirements.lock"
         if ($appZurueck -and $pipGelaufen -and (Test-Path $venvPython) -and (Test-Path $lock)) {
@@ -597,8 +598,8 @@ function Restore-RelayNachAbbruch {
     }
 }
 
-# Dienst starten - bis zu $Versuche Mal (Release v0.2.52-beta: einmaliger "Failed to start service"
-# auf dem CI-Runner, in vier Wiederholungen desselben Pakets nicht wieder aufgetreten). Jeder
+# Dienst starten - bis zu $Versuche Mal (ein einzelnes "Failed to start service" kann voruebergehend
+# sein). Jeder
 # Fehlschlag wird mit dem SCM-Ereignis und dem Ende von service.log gemeldet; erst wenn alle
 # Versuche scheitern, bricht der Lauf ab (Ruecknahme). Ob die Fassung TRAEGT, entscheidet danach
 # ohnehin das Lebenszeichen (/health).
@@ -659,8 +660,8 @@ function Start-RelayDienst([string]$DataDir, [int]$Versuche = 3, [int]$PauseS = 
 }
 
 # Lebenszeichen der NEUEN Fassung: /health auf dem wirksamen Port muss die Soll-Version melden
-# (Labtest 0.2.46, e4: main.py warf beim Import, der Dienst war "Running", nichts lauschte -
-# trotzdem "Aktualisiert"). Abfrage mit dem Python der venv (kein curl auf Server 2016 noetig);
+# (Fall "stumme Fassung": wirft main.py beim Import, ist der Dienst "Running", aber nichts lauscht - das
+# darf nicht als "Aktualisiert" gelten). Abfrage mit dem Python der venv (kein curl auf Server 2016 noetig);
 # das selbstsignierte Zertifikat wird dabei bewusst nicht geprueft - nur 127.0.0.1.
 function Wait-RelayGesund([string]$Python, [int]$Port, [string]$Version, [int]$Sekunden = 60) {
     $code = "import json,ssl,sys,urllib.request`nk=ssl._create_unverified_context()`nfor u in ('https','http'):`n    try:`n        print(json.load(urllib.request.urlopen(u+'://127.0.0.1:$Port/health',timeout=3,context=k)).get('version',''));sys.exit(0)`n    except Exception: pass`nprint('')"
@@ -738,8 +739,8 @@ $RelayPythonInstaller = @{
     Sha256    = "67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb"
     Signierer = "Python Software Foundation"
 }
-#   ExchangeOnlineManagement: unveraendertes nupkg der PowerShell Gallery (Fassung wie Gateway
-#   und Dockerfile), Lizenztext im Paket (license.txt, MIT-Text). Skriptdateien darin tragen eine
+#   ExchangeOnlineManagement: unveraendertes nupkg der PowerShell Gallery (gleiche Fassung
+#   wie im Dockerfile), Lizenztext im Paket (license.txt, MIT-Text). Skriptdateien darin tragen eine
 #   Authenticode-Signatur von Microsoft.
 $RelayExoModul = @{
     Name      = "ExchangeOnlineManagement"
@@ -826,7 +827,7 @@ function Install-RelayExoModul([string]$Nupkg) {
 # Gleichheit prueft tests\test_abhaengigkeiten.py.
 function Get-RelayPipArgumente([string]$InstallDir, [string]$Lock) {
     $a = @("-m", "pip", "install", "--quiet", "--disable-pip-version-check")
-    # Lock ohne Pruefsummen: nur Fassungen vor 0.2.47 (Ruecknahme dorthin, Labtest 0.2.48 e6a).
+    # Lock ohne Pruefsummen: nur Fassungen vor 0.2.47 (Fall "hash-lose Vorfassung").
     $mitHashes = $true
     if (Test-Path -LiteralPath $Lock) { $mitHashes = [bool](Select-String -LiteralPath $Lock -Pattern "--hash=sha256:" -SimpleMatch -Quiet) }
     if ($mitHashes) { $a += @("--require-hashes", "--only-binary", ":all:") }
@@ -857,7 +858,7 @@ if ($NurDatenRechte) {
     exit 0
 }
 
-# -- Nicht aus der Installation selbst (Geschwister von uninstall.ps1, Abnahme 0.2.65-beta) --
+# -- Nicht aus der Installation selbst (Geschwister von uninstall.ps1) --
 # Quelle = Ziel: Backup-RelayFassung verschoebe die Quelle nach .install-alt\, kopiert wuerde
 # nichts, der Lauf endete in der Ruecknahme. Erst hier (nach -NurDatenRechte, das der Updater aus
 # der Installation heraus aufruft).
@@ -960,7 +961,7 @@ if ($dienstLief) {
 # Ab hier ist der Dienst gestoppt. Jeder Fehler bis zum Start landet im catch unten: die
 # vorige Fassung (app\, windows\, VERSION ...) kommt aus .install-alt\ zurueck, die
 # Abhaengigkeiten werden auf deren Lock-Datei zurueckgesetzt und der Dienst startet wieder
-# (Labtest 0.2.45: Abbruch nach dem Stopp liess ein gestopptes Relay mit neuer VERSION zurueck).
+# (sonst hinterliesse ein Abbruch nach dem Stopp ein gestopptes Relay mit neuer VERSION).
 # Getestet in tests\test_install_abbruch.py und im CI-Job "Installer echt".
 $venv = Join-Path $InstallDir "venv"
 $venvPython = Join-Path $venv "Scripts\python.exe"
@@ -1095,7 +1096,7 @@ try {
         Invoke-RelayNativ "service.py install" { & $venvPython $service --startup auto install } | Out-Null
     }
     # SCM-Wiederherstellung: beendet sich der Wrapper ohne SERVICE_STOPPED (so startet ihn der
-    # Updater nach einem Tausch neu, Labtest 0.2.55 ROT 3), startet der SCM ihn neu.
+    # Updater nach einem Tausch neu), startet der SCM ihn neu.
     try {
         Invoke-RelayNativ "sc failure" { & sc.exe failure ExoSmtpRelay reset= 86400 actions= restart/5000/restart/5000/restart/60000 } | Out-Null
     } catch { Write-Warn "Wiederherstellung des Dienstes nicht gesetzt: $($_.Exception.Message)" }
@@ -1141,8 +1142,8 @@ try {
     Write-Step "Startmenue-Eintrag"
     $startmenue = [Environment]::GetFolderPath("CommonPrograms")
     $verknuepfung = Join-Path $startmenue "EXO SMTP Relay.url"
-    # Neu: http://localhost - ohne Zertifikat laeuft die Oberflaeche ueber HTTP (seit 0.2.67 kein
-    # selbstsigniertes mehr). Vorhanden: NICHT anfassen - der Dienst fuehrt den Link bei jedem Start
+    # Neu: http://localhost - ohne Zertifikat laeuft die Oberflaeche ueber HTTP (kein
+    # selbstsigniertes Zertifikat). Vorhanden: NICHT anfassen - der Dienst fuehrt den Link bei jedem Start
     # nach (startmenue.ziel_url: mit Zertifikat https://<Name im Zertifikat>), und er startet hier vorher.
     if (-not (Test-Path $verknuepfung)) {
         Set-Content -Path $verknuepfung -Encoding ASCII -Value @("[InternetShortcut]", "URL=http://localhost:$WebPort/")
@@ -1204,8 +1205,8 @@ try {
     New-Item -ItemType Directory -Force -Path (Join-Path $dataDir "update") | Out-Null
     Write-RelayTextOhneBom (Join-Path $dataDir "update\nachbereitet.json") (ConvertTo-Json -Compress -InputObject $nb)
 } catch { Write-Warn "nachbereitet.json nicht geschrieben: $($_.Exception.Message)" }
-# Der Updater-Status zeigte nach verworfener offener Ruecknahme weiter "UNVOLLSTAENDIG" (Labtest
-# 0.2.54, gelb) - diese Installation ist jetzt der Stand.
+# Sonst zeigte der Updater-Status nach verworfener offener Ruecknahme weiter "UNVOLLSTAENDIG"
+# (gelb) - diese Installation ist jetzt der Stand.
 if ($script:RelayOffenInhalt) {
     try {
         $st = [ordered]@{ zustand = "ok"; text = "install.ps1 hat $((Get-Content (Join-Path $InstallDir 'VERSION') -Raw).Trim()) installiert; die offene Ruecknahme des Updaters ist damit erledigt"; zeit = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") }
@@ -1217,13 +1218,13 @@ if (Test-Path $sicherung) {
     Remove-Item -LiteralPath (Join-Path $sicherung $RelayMerkerName) -Force -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force $sicherung -ErrorAction SilentlyContinue
     if (Test-Path $sicherung) {
-        # Labtest 0.2.49 Z2: Sperre in .install-alt\ - der Rest bleibt, ohne Merker gilt er nie als Sicherung.
+        # Sperre in .install-alt\ - der Rest bleibt, ohne Merker gilt er nie als Sicherung.
         Write-Warn "Rest $sicherung nicht loeschbar (gesperrt?) - kein Fehler; der naechste Lauf entfernt ihn, sobald die Sperre weg ist"
     }
 }
 
 # Kennwort-Hinweis nach DERSELBEN Regel wie die Oberflaeche (app\kennwort_stand.py):
-# nach einem Upgrade mit eigenem Kennwort kein "admin / admin" mehr (Labtest 0.2.43).
+# nach einem Upgrade mit eigenem Kennwort kein "admin / admin" mehr.
 $kennwortStand = "unbekannt"
 try {
     $kennwortStand = (& $venvPython (Join-Path $InstallDir "app\kennwort_stand.py") (Join-Path $dataDir "settings.json") | Select-Object -Last 1)
@@ -1240,12 +1241,11 @@ Write-Host ""
 if ($istUpgrade) { $fertig = "Aktualisiert" } else { $fertig = "Fertig" }
 Write-Host "${fertig}. Weboberflaeche: $weburl  ($kennwortHinweis; Startmenue: EXO SMTP Relay)" -ForegroundColor Green
 Write-Host "Protokoll: $InstallDir\data\logs\app.log"
-# Kunden-Klicktest M7 (03.12.2026): ".\uninstall.ps1" gab es im Paketordner nicht, und nur localhost
-# half anderen Rechnern nicht weiter. Voller Pfad, dazu die Adresse ueber den Rechnernamen.
-# Klicktest Lauf 2 M6 (03.12.2026): "http://RELAY-MANUELL:8443/" - der NetBIOS-Name hilft Arbeitsplaetzen
-# in anderen Netzen nicht. Voller DNS-Name: Domaene/primaeres Suffix, sonst der DNS-Name der eigenen
+# ".\uninstall.ps1" gibt es im Paketordner nicht, und nur localhost hilft anderen Rechnern nicht
+# weiter. Voller Pfad, dazu die Adresse ueber den Rechnernamen.
+# Ein NetBIOS-Name ("http://RECHNER:8443/") hilft Arbeitsplaetzen in anderen Netzen nicht. Voller DNS-Name: Domaene/primaeres Suffix, sonst der DNS-Name der eigenen
 # Adresse (PTR, vorwaerts gegengeprueft), sonst Verbindungssuffix, zuletzt der Rechnername.
-# Get-NetIPConfiguration bewusst nicht: auf relay-ps51 8 s, Route+Adresse 0,1 s (gemessen 03.12.2026).
+# Get-NetIPConfiguration bewusst nicht: unter PS 5.1 rund 8 s, Route+Adresse rund 0,1 s.
 function Get-RechnerName {
     $kurz = $env:COMPUTERNAME
     try {

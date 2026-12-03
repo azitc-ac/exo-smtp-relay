@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       stand:
-        description: "Nur Offline-Bau und -Probe: anderer Commit (Gegenprobe), leer = dieser"
+        description: "Nur Offline-Bau und -Probe: anderer Commit (Gegentest), leer = dieser"
         required: false
         default: ""
   # Wöchentlich auch ohne Push: Neue Lücken in den festgenagelten
@@ -31,9 +31,9 @@ jobs:
         run: |
           pip install --require-hashes --only-binary :all: -r app/requirements.lock
           pip install -r tests/requirements.txt
-      # Browser-Tests (Playwright, echtes Chromium). Bis 0.2.67 fehlte Playwright hier — die Tests
-      # der Aktualisierungsseite und der Layoutbreite wurden in JEDEM Lauf übersprungen, ohne dass
-      # es auffiel (Abnahme 0.2.66-beta). Nur für die Tests, nicht im Abbild.
+      # Browser-Tests (Playwright, echtes Chromium). Ohne Playwright würden die Tests der
+      # Aktualisierungsseite und der Layoutbreite stillschweigend übersprungen; der Schritt
+      # „Browser-Tests liefen wirklich“ macht das rot. Nur für die Tests, nicht im Abbild.
       - name: Browser für die Oberflächentests
         run: |
           pip install playwright==1.65.2
@@ -46,7 +46,7 @@ jobs:
             echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
           fi
 
-      # Standardwerkzeuge wie im Gateway (seit v1.11.6). Fassungen gepinnt wie
+      # Standardwerkzeuge, Fassungen gepinnt wie
       # alles andere. pip-audit prüft GENAU den Baum, der installiert wird
       # (Lock-Datei); --no-deps, weil die Lock-Datei bereits vollständig
       # aufgelöst ist.
@@ -73,8 +73,8 @@ jobs:
 
       # Fehlerklassen, die zur Laufzeit erst knallen (undefinierte Namen,
       # unbenutzte Zuweisungen …). F401/F811 (unbenutzte bzw. doppelte
-      # Importe) bleiben aus wie im Gateway: Sie treffen auch gespiegelte
-      # Dateien (secure_io.py), die nur dort geändert werden dürfen.
+      # Importe) bleiben aus: Sie treffen auch gespiegelte
+      # Dateien (secure_io.py), die nur in ihrer Quelle geändert werden.
       - name: Python-Fehlerklassen (ruff)
         run: |
           pip install ruff==0.17.4
@@ -82,8 +82,8 @@ jobs:
 
       - name: Spiegelprüfung
         run: python tools/driftcheck.py
-      - name: Keine Reste abgebrochener Gegenproben (*.gegenprobe)
-        # Sicherung eines abgestürzten Laufs = daneben steht noch die Mutation (NUC-OOM 01./02.12.2026)
+      - name: Keine Reste abgebrochener Mutationslaeufe (*.gegenprobe)
+        # Eine übrig gebliebene Sicherung heißt: Daneben steht noch die Mutation eines abgebrochenen Laufs.
         run: python tools/gegenprobe.py --reste
 
       # Release-Pakete bauen wie in release.yml — ohne Signatur und ohne
@@ -94,11 +94,10 @@ jobs:
           cd dist-probe && sha256sum -c --strict SHA256SUMS
 
   # Python 3.13 mit dem Debian-Vorgabewert `ulimit -n 1024`. Die systemd-Installation
-  # nimmt das System-Python (Debian 13 = 3.13), das Image 3.11. Anlass 27.11.2026:
-  # Unter 3.13 lief die Testreihe bei 1024 offenen Dateien in „Too many open files“ —
-  # SQLite-Verbindungen blieben offen (`with sqlite3.connect() as c` schließt nicht).
-  # Unter 3.11 und mit dem hohen Grenzwert der Runner fiel das nie auf.
-  # Seit 0.2.63-beta scharf: Jedes neue Leck wird rot.
+  # nimmt das System-Python (Debian 13 = 3.13), das Image 3.11. Offen bleibende Dateien
+  # (etwa SQLite-Verbindungen: `with sqlite3.connect() as c` schließt nicht) laufen unter 3.13
+  # bei 1024 offenen Dateien in „Too many open files“; unter 3.11 und mit dem hohen Grenzwert
+  # der Runner fällt das nicht auf. Jedes neue Leck wird hier rot.
   tests-py313:
     name: Tests unter Python 3.13 (ulimit -n 1024)
     runs-on: ubuntu-latest
@@ -129,9 +128,9 @@ jobs:
         run: |
           pip install --require-hashes --only-binary :all: -r app/requirements.lock
           pip install -r tests/requirements.txt
-      # Browser-Tests (Playwright, echtes Chromium). Bis 0.2.67 fehlte Playwright hier — die Tests
-      # der Aktualisierungsseite und der Layoutbreite wurden in JEDEM Lauf übersprungen, ohne dass
-      # es auffiel (Abnahme 0.2.66-beta). Nur für die Tests, nicht im Abbild.
+      # Browser-Tests (Playwright, echtes Chromium). Ohne Playwright würden die Tests der
+      # Aktualisierungsseite und der Layoutbreite stillschweigend übersprungen; der Schritt
+      # „Browser-Tests liefen wirklich“ macht das rot. Nur für die Tests, nicht im Abbild.
       - name: Browser für die Oberflächentests
         run: |
           pip install playwright==1.65.2
@@ -155,10 +154,10 @@ jobs:
             Write-Host "OK $($s.Name)"
           }
 
-  # Labtest 0.2.45: install.ps1 brach unter PS 5.1 an einer Datei ab, die der Administrator
-  # nicht zuruecksetzen darf (Eigentuemer SYSTEM, nur SYSTEM:F) — Dienst blieb gestoppt, VERSION
-  # schon neu. Hier ECHT: Erstinstallation, Upgrade mit SYSTEM-eigener Datei in data\ (Exit 0,
-  # WARNUNG), Gegenprobe mit 0.2.45 (bricht genau daran ab, Dienst gestoppt; ebenso an pip) und
+  # install.ps1 unter PS 5.1 mit einer Datei, die der Administrator nicht zuruecksetzen darf
+  # (Eigentuemer SYSTEM, nur SYSTEM:F) - ohne Schutz bliebe der Dienst gestoppt und VERSION
+  # waere schon neu. Hier ECHT: Erstinstallation, Upgrade mit SYSTEM-eigener Datei in data\ (Exit 0,
+  # WARNUNG), Gegentest gegen 0.2.45 (bricht genau daran ab, Dienst gestoppt; ebenso an pip) und
   # ein an pip scheiterndes Upgrade mit dem aktuellen Installer (Ruecknahme, Dienst laeuft).
   installer:
     name: Installer echt (Windows, PS 5.1)
@@ -170,7 +169,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Staende 0.2.45, 0.2.46 (2ea9192) 0.2.48-beta (efbf608) 0.2.49-beta (97cc8bf) 0.2.50 (aa45770) und 0.2.51 (3095166) fuer die Gegenproben
+      - name: Staende 0.2.45, 0.2.46, 0.2.48-beta, 0.2.49-beta, 0.2.50, 0.2.51 und 0.2.54-beta fuer die Gegentests
         shell: powershell
         run: |
           git worktree add "$env:RUNNER_TEMP\stand-0245" 4d78c34
@@ -180,7 +179,7 @@ jobs:
           git worktree add "$env:RUNNER_TEMP\stand-0250" aa45770
           git worktree add "$env:RUNNER_TEMP\stand-0251" 3095166
           git worktree add "$env:RUNNER_TEMP\stand-0254" ed5f3e3
-      - name: Installieren, Upgrade mit gesperrter Datei, Abbruch mit Ruecknahme, e3, e4
+      - name: Installieren, Upgrade mit gesperrter Datei, Abbruch mit Ruecknahme, windows gesperrt, stumme Fassung
         shell: powershell
         run: .\tests\installer_echt.ps1 -Gegenprobe "$env:RUNNER_TEMP\stand-0245" -Gegenprobe046 "$env:RUNNER_TEMP\stand-0246" -Gegenprobe048 "$env:RUNNER_TEMP\stand-0248" -Gegenprobe049 "$env:RUNNER_TEMP\stand-0249" -Gegenprobe050 "$env:RUNNER_TEMP\stand-0250" -Gegenprobe051 "$env:RUNNER_TEMP\stand-0251" -Stand054 "$env:RUNNER_TEMP\stand-0254"
       - name: Protokoll des Dienstes
@@ -190,11 +189,11 @@ jobs:
 
   # Offline-Paket wie im Release bauen (feste Quellen, Pruefsummen) und auf Windows OHNE Netz
   # fuer pip installieren: PIP_NO_INDEX, toter Index/Proxy, ausgehende Firewall-Sperre fuer
-  # python.exe. Prueft Authenticode des Python-Installers samt Gegenproben, die Microsoft-
+  # python.exe. Prueft Authenticode des Python-Installers samt Gegentests, die Microsoft-
   # Signatur des Moduls, Dienststart, /health und den Offline-Weg des Updaters.
   # Gebaut wie im Release: auf ubuntu-latest (Release-Job „pakete“), geprueft auf Windows.
-  # v0.2.52-beta: Der Release-Offline-Test war rot, die CI (Bau auf Windows) gruen - die CI
-  # muss DASSELBE Paket pruefen wie das Release.
+  # Die CI muss DASSELBE Paket pruefen wie das Release, sonst kann sie gruen sein, waehrend
+  # der Release-Offline-Test rot ist.
   offline-bau:
     name: Offline-Paket bauen (wie Release)
     runs-on: ubuntu-latest
@@ -247,8 +246,8 @@ jobs:
       - name: Docker build
         run: docker build -t exo-smtp-relay:ci .
 
-      # Labtest 0.2.42: Ein von Docker als root angelegtes ./data führte zur
-      # Neustartschleife (PermissionError /app/data/logs). Hier genau so:
+      # Ein von Docker als root angelegtes ./data darf nicht zur Neustartschleife
+      # führen (PermissionError /app/data/logs). Hier genau so:
       # Bind-Mount auf ein Verzeichnis, das es noch nicht gibt — Docker legt
       # es als root an. Erwartet: healthy, Dienst als appuser, data gehört 1000.
       - name: Start mit frischem Bind-Mount (root-eigenes data)

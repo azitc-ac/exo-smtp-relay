@@ -8,10 +8,7 @@
 Ablauf: erst ohne Mutation (muss grün sein), dann mit (muss rot sein), danach die Datei
 zurück — auch bei Abbruch, Strg+C oder Zeitüberschreitung (finally).
 
-Warum es dieses Werkzeug gibt (01./02.12.2026): Zwei Sessions mutierten von Hand. Ein Test, der
-time.sleep durch list.append ersetzte, lief mit der Mutation in eine endlose Schleife; der
-OOM-Killer beendete die Session, der NUC (3,3 GB) hing eine Stunde im Swap, und die Mutation
-blieb im Arbeitsbaum stehen. Deshalb erzwingt das Werkzeug selbst, statt es zu verabreden:
+Das Werkzeug erzwingt Grenzen, damit eine Mutation, die einen Test endlos laufen lässt, nichts anrichtet:
   * Speichergrenze: Läuft es unter Linux nicht schon in einer Gruppe mit memory.max, startet es
     sich unter `systemd-run --user --scope -p MemoryMax=1G -p MemorySwapMax=0` neu. Ist auch
     danach keine Grenze da, bricht es ab, statt ungeschützt zu laufen.

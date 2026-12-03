@@ -45,8 +45,8 @@ function Test-RelayUnter([string]$Pfad, [string]$Ordner) {
            $p.StartsWith($o + "/", [StringComparison]::OrdinalIgnoreCase)
 }
 
-# Abnahme 0.2.65-beta (Alex): ".\uninstall.ps1 -RemoveData" aus ...\exo-smtp-relay\windows heraus
-# scheiterte an "Cannot remove the item ... because it is in use" - PowerShell loescht keinen
+# ".\uninstall.ps1 -RemoveData" aus ...\exo-smtp-relay\windows heraus scheitert ohne Ortswechsel
+# an "Cannot remove the item ... because it is in use" - PowerShell loescht keinen
 # Ordner, in dem die eigene Sitzung steht. Deshalb vorher hinaus: Sitzungsort UND Prozess-
 # Arbeitsverzeichnis (pwsh 7 haelt es gleich, [IO]-Aufrufe nutzen es) auf den Elternordner.
 function Exit-RelayOrdner([string]$Ordner) {
@@ -79,7 +79,7 @@ $dienst = Get-Service -Name "ExoSmtpRelay" -ErrorAction SilentlyContinue
 if ($dienst) {
     Write-Step "Halte Dienst an und entferne ihn"
     if ($dienst.Status -eq "Running") { Stop-Service -Name "ExoSmtpRelay" -Force }
-    # Exit-Codes pruefen (wie install.ps1 seit 0.2.46): scheitert service.py, bleibt sc.exe.
+    # Exit-Codes pruefen (wie install.ps1): scheitert service.py, bleibt sc.exe.
     $entfernt = $false
     if ((Test-Path $venvPython) -and (Test-Path $service)) {
         # EAP lokal Continue: unter PS 5.1 waere eine stderr-Zeile sonst ein beendender Fehler.
@@ -97,8 +97,8 @@ if ($dienst) {
     Write-Ok "Kein Dienst ExoSmtpRelay registriert"
 }
 
-# Abnahme 0.2.66-beta (Alex): Nach einer ersten Deinstallation ohne -RemoveData war der Dienst weg,
-# ein Prozess hielt aber noch venv\...\servicemanager.pyd ("Access denied" beim Loeschen). Deshalb
+# Nach einer ersten Deinstallation ohne -RemoveData ist der Dienst weg, ein Prozess kann aber noch
+# venv\...\servicemanager.pyd halten ("Access denied" beim Loeschen). Deshalb
 # IMMER - auch ohne registrierten Dienst - jeden Prozess beenden, der Dateien aus dem
 # Installationsordner geladen hat. Kriterium sind die geladenen Module, nicht der Pfad der exe:
 # venv\Scripts\python.exe startet den eigentlichen Interpreter aus der Python-Installation.
@@ -149,9 +149,9 @@ if ($RemoveData) {
         if ($ausweich) { Write-Host "    Arbeitsverzeichnis lag im Installationsordner - gewechselt nach $ausweich" }
         Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-    # Abnahme 0.2.66-beta (Alex): Uebrig blieb nur venv\...\win32\servicemanager.pyd - "Access
+    # Uebrig bleiben kann venv\...\win32\servicemanager.pyd - "Access
     # denied" trotz Vollzugriff, kein Prozess mit diesem Modul sichtbar, Dienst und Ereignisquelle
-    # schon weg. Die Datei enthaelt die Meldungstexte der Ereignisquelle; vermutlich hielt sie das
+    # schon weg. Die Datei enthaelt die Meldungstexte der Ereignisquelle; vermutlich haelt sie das
     # Ereignisprotokoll geladen (Annahme). Eine geladene DLL laesst sich nicht loeschen, aber auf
     # demselben Laufwerk umbenennen: Programmdateien (.pyd/.dll/.exe) daher aus dem Ordner
     # schieben und zum Loeschen beim Neustart vormerken - Daten (offene Dateien) NICHT, dort gilt

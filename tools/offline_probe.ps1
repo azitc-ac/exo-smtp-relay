@@ -5,7 +5,7 @@
 
 .DESCRIPTION
       1. Paket entpacken; Python-Installer: SHA256 und Authenticode (Python Software Foundation)
-         ECHT pruefen - Gegenproben: ein veraendertes Byte und ein falscher Signierer muessen
+         ECHT pruefen - Gegentests: ein veraendertes Byte und ein falscher Signierer muessen
          abgelehnt werden.
       2. ExchangeOnlineManagement aus dem nupkg: Pruefsumme, Microsoft-Signatur jeder
          Skriptdatei, Import-Module 3.10.1.
@@ -127,7 +127,7 @@ Pruefe ("$((Get-Service ExoSmtpRelay).Status)" -eq "Running") "Dienst laeuft"
 $version = (Get-Content (Join-Path $baum "VERSION") -Raw).Trim()
 $g = $null
 for ($n = 0; $n -lt 40 -and -not $g; $n++) {
-    # Ohne Zertifikat HTTP (seit 0.2.67), mit Zertifikat HTTPS - beide fragen.
+    # Ohne Zertifikat HTTP, mit Zertifikat HTTPS - beide fragen.
     $roh = & curl.exe -s --max-time 5 "http://localhost:8443/health" 2>$null
     if (-not $roh) { $roh = & curl.exe -sk --max-time 5 "https://localhost:8443/health" 2>$null }
     if ($LASTEXITCODE -eq 0 -and $roh) { try { $g = $roh | ConvertFrom-Json } catch { } }

@@ -113,8 +113,6 @@ Prüfen von Hand: `sha256sum -c SHA256SUMS`.
 
 ### Ablauf eines Releases (Checkliste)
 
-Erprobt mit dem ersten Release v0.2.42 am 24.11.2026.
-
 1. **Vorher:** `VERSION` und `CHANGELOG.md` angehoben, auf `main` gepusht, CI grün
    (Linux, Windows, Container).
 2. **Tag setzen:** `git tag -a v<version> -m "…" && git push origin v<version>`.

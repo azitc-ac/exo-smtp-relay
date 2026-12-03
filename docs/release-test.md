@@ -62,7 +62,7 @@ docker exec exo-smtp-relay grep -E '^(Uid|CapEff)' /proc/1/status   # Uid 1000
 Alle drei: `curl -s http://<host>:<port>/health` (mit Zertifikat `curl -s https://<Hostname>:<port>/health`) →
 `{"ok":true,"smtp":true,"version":"<v>"}`.
 
-**Windows-Upgrade mit gesperrter Datei** (Labtest 0.2.45): in `data\` eine Datei, die
+**Windows-Upgrade mit gesperrter Datei**: in `data\` eine Datei, die
 der Administrator nicht zurücksetzen darf, dann `install.ps1 -Unattended` erneut:
 ```powershell
 $f = 'C:\ProgramData\exo-smtp-relay\data\gesperrt.json'; Set-Content $f '{}'
@@ -77,35 +77,35 @@ Erwartet: `WARNUNG: nicht zurueckgesetzt: gesperrt.json (Exit 5: …)` oder
 Zeile `gibt-es-nicht==0.0.1` anhängen, `install.ps1 -Unattended` → Exit ≠ 0,
 „ABBRUCH im Schritt 'Abhaengigkeiten'“, „Vorige Fassung <alt> zurueckgeholt“, „Dienst
 laeuft wieder (Fassung <alt>)“; `/health` meldet `<alt>`, kein `.install-alt\` bleibt.
-**Windows-Upgrade bei gesperrtem `windows\`** (Labtest e3): `cmd` mit Arbeitsverzeichnis
+**`windows\` gesperrt** (Windows-Upgrade): `cmd` mit Arbeitsverzeichnis
 `C:\ProgramData\exo-smtp-relay\windows` offen lassen, `install.ps1 -Unattended` **zweimal** →
 jeweils Exit ≠ 0, „gesperrt …: windows - nichts verschoben“, „unveraendert“; `app\` vorhanden,
 Dienst `Running`, `/health` alte Fassung. `cmd` schließen, erneut → Exit 0.
 
-**Neue Fassung lauscht nicht** (Labtest e4): im Paket `app\main.py` oben `import gibt_es_nicht`,
+**Stumme Fassung** (neue Fassung lauscht nicht): im Paket `app\main.py` oben `import gibt_es_nicht`,
 `install.ps1 -Unattended -WebPort 9443` → Exit ≠ 0, „ABBRUCH im Schritt 'Lebenszeichen'“,
 `/health` auf dem alten Port mit `<alt>`, `WEBUI_PORT` in der Dienst-Umgebung und die
 Firewall-Regel wie vorher.
 
-**Rücknahme auf hash-lose Vorfassung** (Labtest e6a): Paket mit `app\requirements.lock` ohne
+**Hash-lose Vorfassung** (Rücknahme dorthin): Paket mit `app\requirements.lock` ohne
 `--hash`-Zeilen als Fassung 9.9.1 installieren, dann eine Fassung mit `idna==3.10` (mit
 Prüfsumme) und kaputter `main.py` → Rücknahme, „Abhaengigkeiten auf Fassung 9.9.1
 zurueckgesetzt“, `pip show idna` → 3.18.
 
-**Sperre während des Lebenszeichens** (Labtest e5): neue Fassung mit kaputter `main.py`,
+**Sperre im Lebenszeichen**: neue Fassung mit kaputter `main.py`,
 `-WebPort 9443`; sobald der Dienst läuft, `cmd` mit Arbeitsverzeichnis in `windows\` öffnen →
 „Ruecknahme UNVOLLSTAENDIG: windows“, `WEBUI_PORT` und Firewall beide 8443, in `.install-alt\`
 liegen `windows\` und `zurueckholen.json`. Erneuter Lauf mit offener Sperre → „nicht
 zurueckholbar: windows“, Sicherung bleibt. `cmd` schließen, erneut → „zurueckgeholt (Fassung
 <alt>): windows“, Exit 0.
 
-**Sperre in `.install-alt\windows`** (Labtest Z1/Z2): sobald der Dienst während des
+**Sperre in `.install-alt`** (kaputte Fassung / erfolgreiches Upgrade): sobald der Dienst während des
 Upgrades läuft, `cmd` mit Arbeitsverzeichnis `C:\ProgramData\exo-smtp-relay\.install-alt\windows`
 öffnen. Kaputte neue Fassung → „UNVOLLSTAENDIG: windows“, `windows\` bleibt am Platz, Dienst
 läuft. Funktionierende neue Fassung → Exit 0 mit „Rest … nicht loeschbar … kein Fehler“; ein
 Folgelauf bei offener Sperre → „Rest … nicht entfernbar“, `windows\` unverändert, Dienst läuft.
 
-**Offene Datei** (Labtest 0.2.50): eine Datei mit Share Read, ohne Delete offen halten:
+**Offene Datei**: eine Datei mit Share Read, ohne Delete offen halten:
 ```powershell
 $h = [IO.File]::Open('C:\ProgramData\exo-smtp-relay\app\main.py', 'Open', 'Read', 'Read')
 ```
@@ -143,7 +143,7 @@ Erwartet, in dieser Reihenfolge:
 - `C:\ProgramData\exo-smtp-relay\offline\wheels` vorhanden, `offline\python` **nicht**.
 - *Aktualisierung → Installationsart*: „Offline-Paket“, geladen wird `…-windows-offline.zip`.
 
-**Gegenprobe Manipulation:** eine Kopie des Pakets, in `offline\python\` ein Byte des
+**Gegentest Manipulation:** eine Kopie des Pakets, in `offline\python\` ein Byte des
 Installers ändern → `Pruefsumme stimmt nicht … Datei NICHT verwendet`, Abbruch vor der
 Python-Installation. Dasselbe für `offline\module\*.nupkg`: WARNUNG, kein Modul.
 
@@ -164,7 +164,7 @@ Python-Installers selbst (der Runner hat Python schon) und der netzlosen Signatu
 - **ExchangeOnlineManagement**: `$RelayExoModul` — nupkg von
   `https://www.powershellgallery.com/api/v2/package/ExchangeOnlineManagement/<fassung>`
   laden, SHA256 eintragen, `Dockerfile` (`-RequiredVersion`) mitziehen.
-- **Python-Pakete**: Fassungen wie im Gateway in `app/requirements.lock`, dann
+- **Python-Pakete**: Fassungen in `app/requirements.lock`, dann
   `python3 tools/lock_hashes.py schreiben` und `abdeckung` (jede Zielplattform hat ein Wheel).
 - Danach `python3 tools/offline_paket.py vorbereiten <stufe>` — bricht bei jeder
   Abweichung ab.
@@ -342,5 +342,5 @@ Server erledigt. Zertifikat ausstellen (Let's Encrypt HTTP-01, DNS-01 oder PFX) 
 von selbst neu (Protokoll: „Erstes TLS-Zertifikat liegt vor — Neustart …“), der Browser wechselt
 ohne Knopf auf `https://<Hostname>:<Port>/` (neu anmelden), der Startmenü-Link zeigt dorthin.
 Das Band „Neustart nötig“ kommt nur noch bei einem Zertifikat mit anderen Namen, während schon HTTPS
-läuft, und bei von Hand gestartetem Dienst. Gegenprobe: Erreicht der Browser den Namen nicht (Eintrag nur auf dem
+läuft, und bei von Hand gestartetem Dienst. Gegentest: Erreicht der Browser den Namen nicht (Eintrag nur auf dem
 Server), bleibt die Seite stehen und nennt den Grund.

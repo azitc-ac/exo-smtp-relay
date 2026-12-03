@@ -16,8 +16,8 @@ Entfernen:
     venv\\Scripts\\python.exe windows\\service.py stop
     venv\\Scripts\\python.exe windows\\service.py remove
 
-AKTUALISIERUNG (seit 0.2.40)
-----------------------------
+AKTUALISIERUNG
+--------------
 Der Wrapper ist auch der Tauscher: Erscheint `data\\update\\auftrag.json`
 (geschrieben von der Weboberfläche NACH Prüfung von Signatur und Prüfsumme),
 ruft er `app\\update_tausch.ablauf()` auf — erneut prüfen, Prozess anhalten,
@@ -95,7 +95,7 @@ class RelayService(win32serviceutil.ServiceFramework):
         umgebung.setdefault("PYTHONUNBUFFERED", "1")
         umgebung["RELAY_BETRIEBSART"] = "windows"
         # stdout/stderr des Kindes landen in service.log. Ohne Konsole nimmt Python dafür die
-        # ANSI-Codepage (cp1252): „übersprungen“ stand dort als 0xFC (Labtest 0.2.43).
+        # ANSI-Codepage (cp1252): „übersprungen“ stünde dort als 0xFC.
         # Fest UTF-8 wie app.log - gesetzt, nicht setdefault: eine geerbte Codepage zählt nicht.
         umgebung["PYTHONIOENCODING"] = "utf-8"
         # Im Dienst ist sys.executable pythonservice.exe - der Kindprozess nimmt die venv.
@@ -143,7 +143,7 @@ class RelayService(win32serviceutil.ServiceFramework):
 
     def _nachholen(self) -> None:
         """Eine offene Rücknahme (data\\update\\ruecknahme_offen.json, Sperre bei der letzten)
-        erneut versuchen, BEVOR die Anwendung startet (Labtest 0.2.53 l4b)."""
+        erneut versuchen, BEVOR die Anwendung startet."""
         if not (UPDATE / "ruecknahme_offen.json").exists() and not (UPDATE / "wrapper_neustart.json").exists():
             return
         try:
