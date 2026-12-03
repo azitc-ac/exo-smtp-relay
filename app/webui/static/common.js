@@ -1221,13 +1221,19 @@ function ankersprungEinrichten(kartenSelektor) {
   ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach(function (art) {
     window.addEventListener(art, function () { _selbst = true; }, {passive: true, once: true});
   });
+  // Neu laden und Zurück/Vor: Der Browser stellt die letzte Stelle selbst
+  // wieder her. Ein Sprung zum Anker der Adresse überschriebe sie — nach
+  // jeder Aktion mit location.reload() stünde man wieder beim Einstiegsziel.
+  var _nav = (window.performance && performance.getEntriesByType &&
+              performance.getEntriesByType('navigation')[0]) || {};
+  var _rueckkehr = _nav.type === 'reload' || _nav.type === 'back_forward';
   document.addEventListener('DOMContentLoaded', function () {
     _polster();
-    ankerZeigen(location.hash);
+    if (!_rueckkehr) ankerZeigen(location.hash);
   });
   window.addEventListener('load', function () {
     _polster();
-    if (!_selbst) requestAnimationFrame(function () { ankerZeigen(location.hash); });
+    if (!_selbst && !_rueckkehr) requestAnimationFrame(function () { ankerZeigen(location.hash); });
   });
   window.addEventListener('resize', _polster);
   window.addEventListener('hashchange', function () { ankerZeigen(location.hash); });
