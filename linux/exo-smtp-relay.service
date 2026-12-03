@@ -36,7 +36,7 @@ Environment=DATA_DIR=/opt/exo-smtp-relay/data
 Environment=RELAY_BETRIEBSART=systemd
 # HOME im beschreibbaren data/: pwsh (Postfachliste, Connector) legt $HOME/.cache an. Das HOME des
 # Dienstkontos (/opt/exo-smtp-relay, useradd -d oben) ist unter ProtectSystem=strict schreibgeschützt —
-# pwsh brach dort mit „Read-only file system“ ab (HV1-Test 02.12.2026, 0.2.72-beta).
+# pwsh bräche dort mit „Read-only file system“ ab.
 Environment=HOME=/opt/exo-smtp-relay/data
 # Offene Rücknahme des Updaters (data/update/ruecknahme_offen.json) VOR dem Start nachholen —
 # derselbe Pfad wie der Windows-Dienst-Wrapper. „+“: als root und ohne ProtectSystem, denn die
