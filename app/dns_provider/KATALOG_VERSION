@@ -1,7 +1,7 @@
 # DNS-Provider-Katalog — Fassung und SHA-256 je Datei (LF-normalisiert).
 # Neu schreiben: cd app && python -m dns_provider schreiben <fassung>
-version 1.0.3
-c5b0564860a4b7dfa102532b64ecc58325d9196583ee02e57573662260629585  __init__.py
+version 1.0.4
+f8f85a161e40313a1d1b04ee57dc121c1dad863605554934558f986b3fe361ba  __init__.py
 c21902fd9c243e0cd565791fc17822ba0a1367b508085fe37914b58120bfc2f9  __main__.py
 eb9942258d4c4b20ba0562f526cbd8f6c15f65deab80e8d09744d0e113220081  azure.py
 9407d688ae02803039f98704d80b31db490e8e73e705399ef398d2c29cabc4f7  basis.py
