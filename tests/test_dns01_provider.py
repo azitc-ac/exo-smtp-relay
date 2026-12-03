@@ -849,3 +849,15 @@ def test_azure_anleitung_verlinkt_gespiegelt_und_passt_zu_den_feldern():
     zeilen = _re.findall(r"^\| \*\*(.+?)\*\* \|", anleitung, _re.M)
     assert zeilen == [f.titel for f in AzureProvider.FELDER], zeilen
     assert "ungeprüft" in anleitung       # managed ist nicht erprobt
+
+
+def test_oberflaeche_verlinkt_die_azure_anleitung(client):  # noqa: F811
+    """Neben dem Provider „Azure DNS“ steht der Hinweis auf die Vorbereitung mit Link auf die Anleitung."""
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "azure"})
+    seite = client.get("/einstellungen").text
+    block = seite.split('id="dns01-felder-azure"', 1)[1].split('class="dns01-felder"', 1)[0]
+    assert 'id="dns01-azure-vorbereitung"' in block
+    assert 'href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md"' in block
+    assert 'id="dns01-azure-vorbereitung"' not in seite.split('id="dns01-felder-ionos"', 1)[1].split('class="dns01-felder"', 1)[0]

@@ -54,6 +54,11 @@
     </div>
     {% for p in le.katalog %}
     <div class="dns01-felder" id="dns01-felder-{{ p.name }}" {% if le.provider != p.name %}style="display:none"{% endif %}>
+      {%- if p.name == 'azure' %}
+      {#- Lauf 4 geht diesen Weg (Alex 03.12.2026): ohne App-Registrierung in Azure kommt man hier nicht weiter. -#}
+      <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Vorbereitung in Azure nötig (App-Registrierung,
+        Geheimnis, Rolle nur auf die Zone) — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md" target="_blank" rel="noopener">Anleitung</a>.</p>
+      {%- endif %}
       {% for f in p.felder %}
       <div class="settings-row">
         <label for="{{ f.id }}">{{ f.titel }}</label>
