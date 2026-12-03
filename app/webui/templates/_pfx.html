@@ -4,13 +4,16 @@
     ohne Kennwort (M22, M18), Statuszeile blieb auf „Kein Zertifikat“ (M18), kein Hinweis auf die interne CA
     (M19). Jetzt: Kennwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung. -#}
 {% macro feld(id, art, knopf, hostname="") -%}
+{#- Klicktest Lauf 2 M8: „PFX-Datei“ steckte in „Kennwort der PFX-Datei“ und kam auf /einstellungen
+    zweimal vor — jetzt je Art eindeutig (TLS-PFX-Datei, Auth-PFX-Kennwort …). -#}
+{%- set marke = 'TLS-PFX' if art == 'tls' else 'Auth-PFX' %}
 <div class="pfx-import" id="{{ id }}" data-art="{{ art }}" data-hostname="{{ hostname }}">
   <div class="settings-row">
-    <label for="{{ id }}-pw">Kennwort der PFX-Datei</label>
+    <label for="{{ id }}-pw">{{ marke }}-Kennwort</label>
     <input type="password" id="{{ id }}-pw" autocomplete="off" style="width:240px" placeholder="leer lassen, wenn keins gesetzt">
   </div>
   <div class="settings-row">
-    <label for="{{ id }}-datei">PFX-Datei</label>
+    <label for="{{ id }}-datei">{{ marke }}-Datei</label>
     <input type="file" id="{{ id }}-datei" accept=".pfx,.p12" onchange="pfxGewaehlt('{{ id }}')">
   </div>
   {% if art == 'tls' %}
@@ -53,7 +56,13 @@ function pfxCaHinweis(d) {
   if (d.oeffentlich !== false) return '';
   return '<br><strong>Hinweis:</strong> Das Zertifikat stammt von „' + esc(d.aussteller_name || d.aussteller || 'einer internen CA')
     + '“, keiner öffentlichen CA. Verteile diese CA an die Arbeitsplätze (z. B. per Gruppenrichtlinie) — sonst zeigt der Browser'
-    + ' eine Zertifikatswarnung; Geräte, die das Zertifikat prüfen, brauchen sie ebenso.';
+    + ' eine Zertifikatswarnung; Geräte, die das Zertifikat prüfen, brauchen sie ebenso.'
+    // Klicktest Lauf 2 M18: Darf man die Warnung übergehen? Ja, für die Einrichtung — nach Prüfung.
+    + '<br><strong>Bis die CA verteilt ist</strong>, zeigt der Browser nach dem Wechsel auf HTTPS die Warnung'
+    + ' „Dies ist keine sichere Verbindung“. Öffne dort das Zertifikat und vergleiche Name, Aussteller „'
+    + esc(d.aussteller_name || d.aussteller || '') + '“' + (d.fingerabdruck ? ' und den SHA-256-Fingerabdruck <code class="fingerabdruck">'
+    + esc(d.fingerabdruck) + '</code>' : '') + ' — stimmen sie, kannst du für die Einrichtung fortfahren'
+    + ' („Erweitert“ → „Weiter zu …“).';
 }
 async function pfxHochladen(id) {
   const kasten = document.getElementById(id);
@@ -68,7 +77,7 @@ async function pfxHochladen(id) {
     btn.disabled = false;
     if (!d) return;
     showAlert(box, 'success', 'Importiert — Thumbprint <code>' + esc(d.thumbprint) + '</code>.');
-    setTimeout(function () { location.reload(); }, 1500);
+    setTimeout(function () { neuLaden(); }, 1500);
     return;
   }
   const ueb = document.getElementById(id + '-uebergehen');
@@ -93,7 +102,7 @@ async function pfxHochladen(id) {
     return;
   }
   showAlert(box, art, kopf + '<br>SMTP nutzt es sofort, die Weboberfläche nach einem Neustart des Dienstes (siehe Banner oben).');
-  setTimeout(function () { location.reload(); }, 4000);
+  setTimeout(function () { neuLaden(); }, 4000);
 }
 </script>
 {%- endmacro %}

@@ -52,6 +52,22 @@
     <script>
       function showAlert(el, type, html){ if(!el) return; el.className='alert '+type; el.innerHTML=html; el.style.display='block'; }
       function hideAlert(el){ if(el) el.style.display='none'; }
+      // Neu laden und dabei bei der Karte bleiben, in der gearbeitet wurde (Klicktest Lauf 2 M14/M12,
+      // 03.12.2026): Nach jeder Aktion lud /einrichtung#step-1 neu, und der Ankersprung (common.js)
+      // zeigte wieder Schritt 1. Jetzt trägt die Adresse vor dem Neuladen die Karte der letzten
+      // Eingabe oder des letzten Klicks. Aktionen rufen neuLaden() statt location.reload() —
+      // erzwungen von tests/test_layout_breite.py (Browser) und tests/test_pfx_baustein.py (Quelltext).
+      var _arbeitsKarte = null;
+      ['click', 'focusin'].forEach(function (art) {
+        document.addEventListener(art, function (ev) {
+          var k = ev.target && ev.target.closest && ev.target.closest('.wizard-step[id], .settings-card[id], .card[id]');
+          _arbeitsKarte = k ? k.id : null;     // Klick außerhalb jeder Karte: einfach neu laden
+        }, true);
+      });
+      function neuLaden() {
+        if (_arbeitsKarte) history.replaceState(history.state, '', location.pathname + location.search + '#' + _arbeitsKarte);
+        location.reload();
+      }
       (function(){
         var btn=document.getElementById('theme-toggle');
         if(btn) btn.textContent=document.documentElement.getAttribute('data-theme')==='dark'?'☀':'☾';
@@ -173,7 +189,30 @@
       ziel = String(ziel || '').replace(/\/$/, '');
       const T = window.TLS_TEST || {};
       const start = Date.now();
-      zeigen('Dienst wird neu gestartet — danach öffnet sich die Seite unter <code>' + esc(ziel) + '</code>.');
+      // Klicktest Lauf 2 M9 (03.12.2026): Eine Minute lang stand nur „offline“ oben rechts. Jetzt ein
+      // fester Hinweis unter der Kopfleiste (sichtbar, egal wohin gerollt ist): was gerade passiert, in
+      // zwei Schritten, mit Laufanzeige — bewusst OHNE Sekundenzähler (Abnahme Alex 02.12.2026,
+      // tests/test_tls_ohne_selbstsigniert.py). tests/test_tls_umschalten.py.
+      let hinweis = document.getElementById('tls-wechsel-hinweis');
+      if (!hinweis) {
+        hinweis = document.createElement('div');
+        hinweis.id = 'tls-wechsel-hinweis';
+        hinweis.className = 'alert warn';
+        hinweis.setAttribute('role', 'status');
+        const navUnten = document.querySelector('nav') ? Math.ceil(document.querySelector('nav').getBoundingClientRect().bottom) : 0;
+        hinweis.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (navUnten + 8)
+          + 'px;z-index:1000;max-width:min(640px,calc(100vw - 32px));box-shadow:0 4px 16px rgba(0,0,0,.18);margin:0';
+        document.body.appendChild(hinweis);
+      }
+      function anzeigen(schritt) {
+        const h = '<strong>' + (schritt === 1 ? 'Schritt 1 von 2: Der Dienst beendet sich' : 'Schritt 2 von 2: Der Dienst startet mit HTTPS')
+          + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach wechselt die Seite von selbst auf <code>'
+          + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal.';
+        hinweis.innerHTML = h;
+        laeuftZeigen(hinweis.querySelector('strong'));
+        zeigen(h);
+      }
+      anzeigen(1);
       function oeffnen() { location.href = ziel + location.pathname + location.search + location.hash; }
       async function alterDienstWeg() {
         try {
@@ -181,6 +220,7 @@
           // hängendes SMTP). Nur ein Netzwerkfehler heißt: er ist beendet.
           await fetch('/health?t=' + Date.now(), {cache: 'no-store'});
         } catch (e) {
+          anzeigen(2);
           setTimeout(oeffnen, T.danach || 12000);       // Gateway: _REDIRECT_COUNTDOWN = 12
           return;
         }

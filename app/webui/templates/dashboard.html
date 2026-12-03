@@ -26,6 +26,11 @@
   <div class="stat-card"><div class="stat-value" id="k-geraete">–</div><div class="stat-label">Geräte</div></div>
   <div class="stat-card" id="c-abgewiesen"><div class="stat-value" id="k-abgewiesen">–</div><div class="stat-label">Abgewiesene Geräte</div></div>
 </div>
+{#- Klicktest Lauf 2 M17: „Zugestellt 0“ neben einer zugestellten Testmail. Testmails zählen bewusst
+    nicht (mail_audit._OHNE_TESTMAIL — die Zahlen zeigen, was Geräte liefern); das steht jetzt hier
+    und an jeder Testmail-Zeile der Tabelle. -#}
+<p class="hint" id="zaehler-ohne-testmail" style="margin:-12px 0 20px">Die Kacheln zählen nur Post von Geräten —
+  Testmails stehen unten in der Tabelle, gehen aber nicht in die Zahlen ein.</p>
 
 <!-- ── Geräte ────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px">
@@ -183,6 +188,7 @@ function zeichneEreignisse(liste) {
   const label = {relay: 'zugestellt', relay_abgelehnt: 'abgelehnt', relay_fehler: 'Zustellfehler'};
   tb.innerHTML = liste.map(function (ev) {
     const ok = ev.action === 'relay';
+    const testmail = (ev.quelle || '').indexOf('Testmail (') === 0;
     return '<tr><td style="white-space:nowrap;font-size:12px">' + esc(ortszeitJs(ev.ts)) + '</td>'
       + '<td><code>' + esc(ev.quelle || '—') + '</code></td>'
       + '<td style="font-size:12px">' + esc(ev.sender || '—') + '</td>'
@@ -190,6 +196,7 @@ function zeichneEreignisse(liste) {
       + '<td style="font-size:12px">' + esc(ev.subject || '') + '</td>'
       + '<td>' + (ev.tls ? '✓' : '<span data-state="err">Klartext</span>') + '</td>'
       + '<td><span data-state="' + (ok ? 'ok' : 'err') + '">' + esc(label[ev.action] || ev.action) + '</span>'
+      + (testmail ? '<div class="hint testmail-nicht-gezaehlt" style="margin:2px 0 0">Testmail, nicht gezählt</div>' : '')
       + (ev.error ? '<div class="hint" style="margin:2px 0 0">' + esc(ev.error) + '</div>' : '') + '</td></tr>';
   }).join('');
 }

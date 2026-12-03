@@ -97,4 +97,10 @@ def test_installer_nennt_deinstaller_mit_vollem_pfad_und_fremdadresse():
     ende = "\n".join(z for z in install[install.rindex('Write-Host ""'):].splitlines() if not z.lstrip().startswith("#"))
     assert ".\\uninstall.ps1" not in ende
     assert "Join-Path $InstallDir 'windows\\uninstall.ps1'" in ende
-    assert "$env:COMPUTERNAME" in ende
+    # Lauf 2 M6: voller DNS-Name statt NetBIOS (Domäne, sonst PTR der eigenen Adresse, sonst Suffix).
+    assert '"//$(Get-RechnerName)"' in ende and '"//$env:COMPUTERNAME"' not in ende
+    funktion = install[install.index("function Get-RechnerName"):install.index('"//$(Get-RechnerName)"')]
+    for teil in ("IPGlobalProperties", "DomainName", "GetHostEntry($adr)", "GetHostAddresses($ptr)",
+                 "ConnectionSpecificSuffix", "return $kurz"):
+        assert teil in funktion, teil
+    assert "Get-NetIPConfiguration" not in funktion.split("#")[-1], "8 s auf relay-ps51"

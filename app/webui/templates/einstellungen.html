@@ -13,7 +13,7 @@
     <span class="hint">Abgeschaltet weist der Dienst jede Einlieferung ab — die Geräteliste bleibt erhalten.</span>
   </div>
   <div class="settings-row">
-    <label for="GATEWAY_NAME">Name</label>
+    <label for="GATEWAY_NAME">Anzeigename</label>
     <input type="text" id="GATEWAY_NAME" value="{{ s.GATEWAY_NAME }}" style="width:260px">
     <span class="hint">Erscheint in der Oberfläche und im Namen des Inbound-Connectors.</span>
   </div>
@@ -46,12 +46,12 @@
   </div>
   <div id="teil-smarthost">
     <div class="settings-row">
-      <label for="EXO_SMARTHOST">Smarthost</label>
+      <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
       <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma-de.mail.protection.outlook.com" style="width:320px">
       <span class="hint">Der MX-Eintrag deiner Domäne bei Exchange Online, Form <code>firma-de.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen). Die Einrichtung trägt ihn in Schritt 3 selbst ein.</span>
     </div>
     <div class="settings-row">
-      <label for="EXO_PORT">Port</label>
+      <label for="EXO_PORT">Smarthost-Port</label>
       <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
     </div>
   </div>
@@ -62,11 +62,11 @@
       <input type="number" id="SUBMIT_PORT" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
     </div>
     <div class="settings-row">
-      <label for="SUBMIT_USER">Konto</label>
+      <label for="SUBMIT_USER">SMTP-Konto</label>
       <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@firma.de" style="width:260px" autocomplete="off">
     </div>
     <div class="settings-row">
-      <label for="SUBMIT_PASSWORD">Passwort</label>
+      <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
       <input type="password" id="SUBMIT_PASSWORD" value="{{ s.SUBMIT_PASSWORD }}" style="width:260px" autocomplete="new-password">
       <span class="hint">SMTP AUTH muss am Konto freigeschaltet sein (Exchange Online: „Authentifiziertes SMTP").</span>
     </div>
@@ -190,7 +190,7 @@
     <button class="btn secondary" onclick="connectorPruefen(this)">Prüfen</button>
     <span id="conn-result" style="font-size:12px"></span>
   </div>
-  <pre id="conn-output" class="log-pre" style="display:none;margin-top:10px;max-height:260px;overflow:auto;font-size:11px"></pre>
+  <pre id="conn-output" class="log-wrap log-pre" style="display:none;margin-top:10px;max-height:260px;overflow:auto;font-size:11px"></pre>
   <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App schon herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück (der Knopf „Admin-Recht für Änderungen holen“ steht dort, sobald herabgestuft ist) und stufe danach dort wieder herab.</p>
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
 </div>
@@ -203,7 +203,7 @@
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
       <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller_name or tls.aussteller }}</span>
-      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA.</p>{% endif %}
+      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
     {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
       Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
@@ -235,7 +235,7 @@
     <span class="hint">Mindestens 10 Zeichen.</span>
   </div>
   <div class="settings-row">
-    <label for="pw-neu2">Neues Passwort wiederholen</label>
+    <label for="pw-neu2">Wiederholung des neuen Passworts</label>
     <input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password">
   </div>
   <div class="actions">
@@ -299,7 +299,7 @@ async function abfragen(btn) {
   const r = await postJSON('/api/exo/abfragen', {});
   btn.disabled = false; btn.textContent = alt;
   showMsg('adressen-result', r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || r.error || 'Abfrage fehlgeschlagen'), !!r.ok);
-  if (r.ok) setTimeout(function () { location.reload(); }, 1200);
+  if (r.ok) setTimeout(function () { neuLaden(); }, 1200);
 }
 async function authErzeugen(btn) {
   if (!confirm('Neues Auth-Zertifikat erzeugen? Das Relay meldet sich danach nur noch mit dem neuen an — bis du dessen öffentlichen Teil in Entra hochgeladen hast, schlägt die Anmeldung bei Exchange fehl. Für die vom Assistenten angelegte App geht es ohne Hochladen: Einrichtung, Schritt 4, „Jetzt erneuern“.')) return;
@@ -309,7 +309,7 @@ async function authErzeugen(btn) {
   const box = document.getElementById('auth-result');
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
   showAlert(box, 'success', 'Erzeugt — Thumbprint <code>' + esc(r.thumbprint) + '</code>. Jetzt den öffentlichen Teil herunterladen und in Entra hochladen.');
-  setTimeout(function () { location.reload(); }, 2500);
+  setTimeout(function () { neuLaden(); }, 2500);
 }
 async function connectorEinrichten(btn) {
   const alt = btn.textContent;
@@ -341,7 +341,7 @@ async function passwortAendern(btn) {
                                              repeat: document.getElementById('pw-neu2').value });
   btn.disabled = false;
   showMsg('pw-result', r.ok ? 'geändert' : (r.error || 'Fehler'), !!r.ok);
-  if (r.ok) { ['pw-alt', 'pw-neu', 'pw-neu2'].forEach(function (i) { document.getElementById(i).value = ''; }); setTimeout(function () { location.reload(); }, 1000); }
+  if (r.ok) { ['pw-alt', 'pw-neu', 'pw-neu2'].forEach(function (i) { document.getElementById(i).value = ''; }); setTimeout(function () { neuLaden(); }, 1000); }
 }
 modusZeigen();
 </script>

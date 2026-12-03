@@ -278,12 +278,12 @@ async function lernStarten(btn) {
   if (r.verstanden < r.eingetragen) {
     showAlert(box, 'warn', (r.eingetragen - r.verstanden) + ' von ' + r.eingetragen + ' Angaben sind weder ein Netz noch eine Spanne und bleiben wirkungslos. Erwartet wird <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.');
   } else { hideAlert(box); }
-  setTimeout(function () { location.reload(); }, r.verstanden < r.eingetragen ? 4000 : 800);
+  setTimeout(function () { neuLaden(); }, r.verstanden < r.eingetragen ? 4000 : 800);
 }
 async function lernStoppen(btn) {
   btn.disabled = true;
   await postJSON('/api/relay/lernmodus', { start: false });
-  location.reload();
+  neuLaden();
 }
 
 laden(false);

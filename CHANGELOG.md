@@ -1,5 +1,36 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.78-beta — 2026-12-03 — Befunde aus dem Kunden-Klicktest (Lauf 2)
+
+- **Geändert: Zertifikat in Schritt 2 — Let's Encrypt steht oben und ist „Empfohlen“, das Zertifikat
+  einer internen CA darunter als „2. Wahl“.** Gleich bei der Wahl steht die Folge: Mit einem internen
+  Zertifikat erkennt Exchange Online das Relay nur an einer festen öffentlichen IP. Es ist nichts zu tun.
+- **Geändert: Die Anmeldung in Schritt 3 fragt nach `Directory.Read.All` statt `Directory.ReadWrite.All`.**
+  Das Relay schreibt nicht ins Verzeichnis; App-Registrierung und Dienstprinzipal deckt
+  `Application.ReadWrite.All`. Das Protokoll nennt nach der Anmeldung die Rechte, die das Token wirklich
+  trägt. Es ist nichts zu tun.
+- **Geändert: Nach einer Aktion (Testmail, Gerät eintragen, Anmeldung …) bleibt die Seite bei dem
+  Schritt, in dem du gearbeitet hast.** Bisher sprang sie nach dem Neuladen zu Schritt 1.
+- **Geändert: Hinweis während des Neustarts nach dem ersten Zertifikat** — fest unter der Kopfleiste,
+  mit Sekundenzähler und der Adresse, auf die die Seite dann selbst wechselt.
+- **Geändert: Nach dem Import eines Zertifikats einer internen CA** zeigt die Oberfläche den
+  SHA-256-Fingerabdruck und sagt, wann du die Warnung des Browsers für die Einrichtung übergehen kannst.
+- **Geändert: Die Testmail trägt Datum und Uhrzeit im Betreff.**
+- **Geändert: Das Dashboard sagt, dass Testmails nicht in den Zahlen stehen**, und kennzeichnet sie in
+  der Tabelle.
+- **Geändert: Eindeutige Feldbeschriftungen** (z. B. „TLS-PFX-Datei“, „Auth-PFX-Datei“, „IP-Adresse
+  des Geräts“, „Smarthost-Port“).
+- **Geändert: Die Anmeldung erklärt die localhost-Fehlerseite** — warum sie kommt und warum das Kopieren
+  der Adresse sicher ist. Der Hinweis zur Zustimmung gilt nur, wenn Microsoft danach fragt.
+- **Geändert: Der Windows-Installer nennt die Adresse für andere Rechner mit vollem DNS-Namen**
+  (z. B. `http://relay01.firma.local:8443/`) statt des NetBIOS-Namens.
+- **Geändert: Die Anleitung (README)** nennt die Download-Befehle für Windows-Server ohne Browser, die
+  Adresse vom Arbeitsplatz aus, was `-Unattended` ohne Nachfrage installiert, und den vollen Namen der
+  Rollengruppe „EXO SMTP Relay - nur lesen“.
+- **Behoben: Das Protokoll beim Anlegen des Connectors war kaum lesbar** (hellgrau auf weiß).
+
+Es ist nichts zu tun.
+
 ## 0.2.77-beta — 2026-12-03 — Befunde aus dem Kunden-Klicktest
 
 - **Neu: Eigenes Zertifikat (PFX) direkt in Schritt 2 der Einrichtung**, gleichrangig neben Let's

@@ -307,7 +307,7 @@ def test_scopes_der_anmeldung_sind_festgeschrieben():
     assert pkce.BOOTSTRAP_SCOPES == [
         "https://graph.microsoft.com/Application.ReadWrite.All",
         "https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All",
-        "https://graph.microsoft.com/Directory.ReadWrite.All",
+        "https://graph.microsoft.com/Directory.Read.All",
         "https://graph.microsoft.com/RoleManagement.ReadWrite.Directory",
     ]
     _, url = pkce.create_session("http://localhost:1/cb")

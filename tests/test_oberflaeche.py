@@ -331,6 +331,9 @@ def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(clien
     assert len(kasten) == 1, "Anleitung beim ersten Login nicht im Warnkasten"
     assert "<strong>komplette Adresse aus der Adressleiste</strong>" in kasten[0]
     assert "<strong>Die Fehlerseite ist normal.</strong>" in kasten[0]
+    # Klicktest Lauf 2 M19: WARUM die Fehlerseite kommt und warum das Kopieren sicher ist.
+    for teil in ("localhost", "einmaligen Anmeldecode", "nur wenige Minuten", "PKCE", "sicher"):
+        assert teil in kasten[0], teil
     assert "<em>das ist normal</em>" not in seite, "alte, unauffällige Fassung steht noch da"
     # Dieselbe Fassung dort, wo das Rechte-Login auf localhost landet.
     settings_store.update({"SETUP_COMPLETE": True, "AZURE_APP_CREATED": True, "APP_EIGEN": True,

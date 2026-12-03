@@ -48,6 +48,43 @@ def test_kein_knopftext_zweimal_auf_einer_seite(client, pfad):  # noqa: F811
     assert not doppelt, doppelt
 
 
+class _Beschriftungen(HTMLParser):
+    """Texte aller <label> und <legend> — so finden Nutzer (und Klicktest-Werkzeuge) ein Feld."""
+    def __init__(self):
+        super().__init__()
+        self.texte, self._stapel = [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("label", "legend"):
+            self._stapel.append([tag, ""])
+
+    def handle_data(self, data):
+        for s in self._stapel:
+            s[1] += data
+
+    def handle_endtag(self, tag):
+        if self._stapel and tag == self._stapel[-1][0]:
+            self.texte.append(" ".join(self._stapel.pop()[1].split()))
+
+
+@pytest.mark.parametrize("pfad", ["/", "/relay", "/einstellungen", "/einrichtung", "/backup", "/aktualisierung", "/log"])
+def test_keine_feldbeschriftung_doppelt_oder_in_einer_anderen(client, pfad):  # noqa: F811
+    """Klicktest Lauf 2 M8/M15 (03.12.2026): „PFX-Datei“ fand zwei Felder (steckt in „Kennwort der
+    PFX-Datei“), „Adresse“ auch „Adresse aus der Adressleiste“. Geschwister-Suchlauf als Test: Keine
+    Beschriftung darf auf derselben Seite doppelt vorkommen oder als ganzes Wort in einer anderen stehen."""
+    import settings_store
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    p = _Beschriftungen()
+    p.feed(client.get(pfad).text)
+    texte = [t for t in p.texte if t]
+    doppelt = {k: n for k, n in collections.Counter(texte).items() if n > 1}
+    assert not doppelt, doppelt
+    enthalten = sorted({(a, b) for a in set(texte) for b in set(texte) if a != b
+                        and re.search(rf"(?<![\w-]){re.escape(a.lower())}(?![\w-])", b.lower())})
+    assert not enthalten, enthalten
+
+
 def _pfx_bloecke(seite):
     return {m.group(1): seite[m.start():seite.index("</button>", m.start())]
             for m in re.finditer(r'<div class="pfx-import" id="([\w-]+)"', seite)}
@@ -64,13 +101,28 @@ def test_einstellungen_zwei_eindeutige_pfx_bloecke_kennwort_vor_datei_vor_knopf(
     for kid, b in bloecke.items():
         pw, datei, knopf = b.index(f'id="{kid}-pw"'), b.index(f'id="{kid}-datei"'), b.index(f'id="{kid}-btn"')
         assert pw < datei < knopf, kid                                     # Kennwort → Datei → Knopf
-        assert f'<label for="{kid}-pw">Kennwort der PFX-Datei</label>' in b, kid
+        marke = 'TLS-PFX' if kid == 'tls-pfx' else 'Auth-PFX'
+        assert f'<label for="{kid}-pw">{marke}-Kennwort</label>' in b and f'>{marke}-Datei</label>' in b, kid
         assert re.search(rf'id="{kid}-btn" disabled', b), kid             # erst nach der Dateiwahl
         datei_tag = b[b.rindex("<input", 0, datei):b.index(">", datei)]
         assert "pfxGewaehlt" in datei_tag and "Hochladen" not in datei_tag, datei_tag  # Wahl ≠ Import
 
 
-def test_interner_name_pfx_zuerst_ohne_le_empfehlung(client):  # noqa: F811
+def _reihenfolge_le_vor_interner_ca(schritt: str):
+    """Alex 03.12.2026 (Klicktest Lauf 2 M10): Let's Encrypt steht oben und ist „Empfohlen“; das
+    Zertifikat der internen CA darunter als „2. Wahl“ — mit Grund und der Folge für den Connector."""
+    le, empf = schritt.index("TLS-Zertifikat von Let's Encrypt"), schritt.index('id="le-empfohlen"')
+    weg = schritt.index('id="pfx-weg"')
+    assert le < empf < weg and schritt.index('id="le-details"') < weg, "empfohlener Weg nicht zuerst"
+    pfx = schritt[weg:]
+    assert re.search(r'id="pfx-zweite-wahl">2\. Wahl<', pfx), "2.-Wahl-Kennzeichnung fehlt"
+    grund = re.sub(r"<[^>]+>|\s+", " ", pfx)
+    assert "Nur wenn kein öffentlicher DNS-Name möglich ist" in grund, grund[:400]
+    assert "festen öffentlichen IP" in grund and "Schritt 4" in grund, grund[:400]
+    assert 'id="ass-pfx"' in pfx
+
+
+def test_interner_name_le_trotzdem_oben_interne_ca_zweite_wahl(client):  # noqa: F811
     import settings_store
     _anmelden(client)
     settings_store.update({"PUBLIC_HOSTNAME": "relay-manuell.home.local", "LE_METHODE": "dns01", "DNS01_PROVIDER": ""})
@@ -82,8 +134,8 @@ def test_interner_name_pfx_zuerst_ohne_le_empfehlung(client):  # noqa: F811
     finally:
         dns_pruefung.pruefen = orig
     schritt = seite.split('id="step-2"', 1)[1].split('id="step-3"', 1)[0]
-    assert 'id="le-empfohlen"' not in schritt and 'id="le-nicht-moeglich"' in schritt
-    assert 'id="ass-pfx"' in schritt and schritt.index('id="pfx-weg"') < schritt.index("TLS-Zertifikat von Let's Encrypt")
+    assert 'id="le-nicht-moeglich"' in schritt and "öffentlichen" in schritt
+    _reihenfolge_le_vor_interner_ca(schritt)
     haken = re.search(r'<input type="checkbox" id="LE_AUTO_RENEW"[^>]*>', schritt).group(0)
     assert "disabled" in haken and "checked" not in haken, haken
 
@@ -101,7 +153,8 @@ def test_oeffentlicher_name_le_empfohlen_pfx_daneben(client):  # noqa: F811
     finally:
         dns_pruefung.pruefen = orig
     schritt = seite.split('id="step-2"', 1)[1].split('id="step-3"', 1)[0]
-    assert 'id="le-empfohlen"' in schritt and 'id="ass-pfx"' in schritt
+    assert 'id="le-nicht-moeglich"' not in schritt
+    _reihenfolge_le_vor_interner_ca(schritt)
     haken = re.search(r'<input type="checkbox" id="LE_AUTO_RENEW"[^>]*>', schritt).group(0)
     assert "checked" in haken and "disabled" not in haken, haken
 
@@ -123,3 +176,52 @@ def test_test_ca_gilt_als_nicht_oeffentlich_und_wird_benannt(client):  # noqa: F
     _anmelden(client)
     seite = client.get("/einstellungen").text
     assert "Keine öffentliche CA" in seite and "„Test-CA R1“" in seite
+
+
+def test_aktionen_laden_ueber_neuladen_neu_nicht_direkt():
+    """Klicktest Lauf 2 M14/M12: location.reload() behielt den Einstiegsanker (#step-1), der Ankersprung
+    zeigte danach Schritt 1. Seiten mit Aktionen laden über neuLaden() (base.html) neu. Ausgenommen:
+    Aktualisierung und Protokolle (Neustart des Dienstes, kein Kartenbezug)."""
+    from pathlib import Path
+    vorlagen = Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
+    frei = {"base.html", "aktualisierung.html", "log.html"}
+    treffer = [f.name for f in vorlagen.glob("*.html") if f.name not in frei
+               and "location.reload()" in f.read_text(encoding="utf-8")]
+    assert not treffer, treffer
+
+
+def test_readme_nennt_lets_encrypt_zuerst_und_die_interne_ca_als_zweite_wahl():
+    """Alex 03.12.2026 (Klicktest Lauf 2 M10): README in derselben Reihenfolge und mit derselben
+    Begründung wie der Assistent."""
+    from pathlib import Path
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    schritt = readme.split("2. **Hostname**", 1)[1].split("3. **Entra-Login**", 1)[0]
+    le, zweit = schritt.index("**Empfohlen: Let's Encrypt.**"), schritt.index("**2. Wahl: Zertifikat der internen CA")
+    assert le < zweit, "empfohlener Weg nicht zuerst"
+    grund = " ".join(schritt[zweit:].split())
+    assert "Nur wenn kein öffentlicher DNS-Name möglich ist" in grund and "**festen öffentlichen IP**" in grund, grund
+
+
+def test_zustimmung_ist_bedingt_angekuendigt(client):  # noqa: F811
+    """Klicktest Lauf 2 M11: „Microsoft fragt dabei nach einer Zustimmung … Klicke Accept“ — nach früherer
+    Zustimmung kam aber kein Dialog. Formulierung bedingt."""
+    _anmelden(client)
+    seite = client.get("/einrichtung").text
+    assert "Fragt Microsoft nach einer Zustimmung" in seite and "nicht noch einmal" in seite
+    assert "Microsoft fragt dabei nach einer Zustimmung" not in seite
+
+
+def test_fingerabdruck_ist_sha256_wie_im_browser(einstellungen, monkeypatch, tmp_path):
+    """Klicktest Lauf 2 M18: Fingerabdruck zum Vergleich mit der Zertifikatsanzeige des Browsers."""
+    import hashlib
+
+    import config
+    from cryptography import x509
+    from cryptography.hazmat.primitives.serialization import Encoding
+    import zert_hilfe
+    monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
+    monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
+    info = zert_hilfe.ablegen("relay.firma.local")
+    der = x509.load_pem_x509_certificate((tmp_path / "cert.pem").read_bytes()).public_bytes(Encoding.DER)
+    erwartet = ":".join(f"{b:02X}" for b in hashlib.sha256(der).digest())
+    assert info["fingerabdruck"] == erwartet, info["fingerabdruck"]

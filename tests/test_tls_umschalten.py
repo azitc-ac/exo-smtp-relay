@@ -261,3 +261,57 @@ def test_browser_wechselt_nicht_solange_der_alte_dienst_antwortet(client, monkey
     url, _ = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": {"ziel": ZIEL}},
                          frist_s=2.0, alter_dienst_weg=False)
     assert not url.startswith(ZIEL), url
+
+
+def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monkeypatch):
+    """Klicktest Lauf 2 M9 (03.12.2026): Rund eine Minute stand nur „offline“ oben rechts, kein Hinweis,
+    dass der Dienst neu startet und die Seite gleich selbst wechselt. Jetzt: fester Hinweis unter der
+    Kopfleiste — sichtbar, auch wenn die Seite gerollt ist — in zwei Schritten mit Laufanzeige (ohne
+    Sekundenzähler, Abnahme Alex 02.12.2026)."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    c = TestClient(app, base_url="http://testserver")
+    weg = {"alt": False}
+
+    def weiter(route):
+        url = route.request.url.replace("http://testserver", "")
+        if url.split("?")[0] == "/health" and weg["alt"]:
+            route.abort()
+            return
+        r = c.get(url)
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+    lage = """() => { const h = document.getElementById('tls-wechsel-hinweis'); if (!h) return null;
+      const r = h.getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect();
+      return {text: h.textContent, oben: r.top, unten: r.bottom, nav: n.bottom, hoehe: innerHeight,
+              fest: getComputedStyle(h).position, laeuft: !!h.querySelector('[data-laeuft]')}; }"""
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page(viewport={"width": 1280, "height": 800})
+            seite.add_init_script("window.TLS_TEST = {erst: 200, takt: 100, danach: 60000, frist: 60000};")
+            seite.route("http://testserver/**", weiter)
+            seite.goto("http://testserver/einstellungen")
+            seite.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+            seite.evaluate("r => leFertig(document.getElementById('le-result'), r)",
+                           {**_ANTWORT, "umschalten": {"ziel": ZIEL}})
+            seite.wait_for_timeout(500)
+            frueh = seite.evaluate(lage)                       # alter Dienst antwortet noch
+            weg["alt"] = True
+            seite.wait_for_timeout(800)
+            spaet = seite.evaluate(lage)                       # alter Dienst beendet
+            b.close()
+    finally:
+        app.dependency_overrides.clear()
+    assert frueh and spaet, "kein Hinweis während des Neustarts"
+    for m in (frueh, spaet):
+        assert m["fest"] == "fixed" and m["oben"] >= m["nav"] and m["unten"] <= m["hoehe"] and m["laeuft"], m
+        for teil in ("bitte warten", "etwa eine Minute", "relay.firma.de:8443", "offline"):
+            assert teil in m["text"], (teil, m["text"])
+    assert "Schritt 1 von 2" in frueh["text"] and "Schritt 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])

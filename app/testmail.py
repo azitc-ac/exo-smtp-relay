@@ -43,6 +43,19 @@ GUELTIG_S = 300
 _offen: dict[str, dict] = {}
 
 
+
+def _betreff_zeit() -> str:
+    """Uhrzeit im Betreff (Klicktest Lauf 2 M16): mehrere Testmails im Postfach unterscheidbar.
+    Zeitzone wie die Oberfläche (Einstellungen → Betrieb, LOG_TIMEZONE)."""
+    import zoneinfo
+    name = settings_store.get("LOG_TIMEZONE") or "UTC"
+    try:
+        zone = zoneinfo.ZoneInfo(name)
+    except Exception:                                         # noqa: BLE001 — unbekannte Zone: UTC
+        zone, name = timezone.utc, "UTC"
+    aus = datetime.now(timezone.utc).astimezone(zone).strftime("%d.%m.%Y %H:%M:%S")
+    return aus + " UTC" if name.upper() in ("UTC", "ETC/UTC", "GMT") else aus
+
 def _jetzt() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -118,7 +131,7 @@ def senden(von: str, an: str, geraet: str) -> dict:
 
     msg = EmailMessage()
     msg["From"], msg["To"] = von, an
-    msg["Subject"] = "Testmail vom EXO SMTP Relay"
+    msg["Subject"] = f"Testmail vom EXO SMTP Relay – {_betreff_zeit()}"
     msg["Date"] = email.utils.formatdate(localtime=True)
     msg["Message-ID"] = mid
     msg[KOPF] = kennung

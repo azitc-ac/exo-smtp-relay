@@ -183,3 +183,18 @@ def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
     assert mail_audit.zustellfehler_offen() == 1
     assert mail_audit.zaehler_heute().get("relay_fehler") == 1
     assert mail_audit.auswertung(1)["gesamt"]["fehler"] == 1
+
+
+def test_betreff_traegt_datum_und_uhrzeit_in_der_ortszeit(dienst):
+    """Klicktest Lauf 2 M16 (03.12.2026): fester Betreff „Testmail vom EXO SMTP Relay“ — mehrere Testmails
+    waren im Postfach nicht zu unterscheiden. Jetzt mit Datum und Uhrzeit (Zeitzone der Oberfläche)."""
+    import re
+    import testmail
+    dienst["werte"]["LOG_TIMEZONE"] = "Europe/Berlin"
+    lauf = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    assert lauf["ok"], lauf
+    (_, _, inhalt, _), = dienst["exo"].post
+    import email
+    import email.policy
+    betreff = email.message_from_bytes(inhalt, policy=email.policy.default)["Subject"]
+    assert re.fullmatch(r"Testmail vom EXO SMTP Relay – \d\d\.\d\d\.\d{4} \d\d:\d\d:\d\d", betreff), betreff

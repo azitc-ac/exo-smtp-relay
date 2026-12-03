@@ -29,16 +29,21 @@ _FALLBACK_CLIENT_ID = "14d82eec-204b-4c2f-b7e8-296a70dab67e"     # Microsoft Gra
 BOOTSTRAP_SCOPES = [
     "https://graph.microsoft.com/Application.ReadWrite.All",
     "https://graph.microsoft.com/AppRoleAssignment.ReadWrite.All",
-    "https://graph.microsoft.com/Directory.ReadWrite.All",
+    "https://graph.microsoft.com/Directory.Read.All",
     "https://graph.microsoft.com/RoleManagement.ReadWrite.Directory",
 ]
 # Wozu jedes Recht dient — steht VOR dem Anmeldeknopf in Schritt 3 (Kunden-Klicktest M13, 03.12.2026:
 # die Oberfläche nannte nur Exchange.ManageAsApp, Microsoft fragte nach vier weitreichenden Rechten).
 # tests/test_einrichtung_aufbau.py verlangt für JEDEN Eintrag in BOOTSTRAP_SCOPES einen Zweck hier.
+# Directory.Read.All statt ReadWrite.All seit 0.2.78 (Alex 03.12.2026): Laut Graph-Referenz
+# (Delegated, v1.0) braucht keiner der Aufrufe Schreibrecht aufs Verzeichnis — POST
+# /servicePrincipals und addKey: Application.ReadWrite.All; GET /organization: Directory.Read.All;
+# appRoleAssignments: AppRoleAssignment.ReadWrite.All + Application.Read.All/Directory.Read.All;
+# roleAssignments: RoleManagement.ReadWrite.Directory.
 BOOTSTRAP_ZWECK = {
     "Application.ReadWrite.All": "App-Registrierung des Relays anlegen, Auth-Zertifikat hochladen",
     "AppRoleAssignment.ReadWrite.All": "der App das Recht Exchange.ManageAsApp erteilen (Zustimmung)",
-    "Directory.ReadWrite.All": "Tenant erkennen und Dienstprinzipal der App anlegen",
+    "Directory.Read.All": "Tenant und seine Domänen erkennen, vorhandene App und Dienstprinzipal finden",
     "RoleManagement.ReadWrite.Directory": "der App die Rolle Exchange-Administrator zuweisen und später wieder entziehen",
 }
 
@@ -140,5 +145,8 @@ async def exchange_code(code: str, verifier: str, redirect_uri: str, client_id: 
     if "access_token" not in body:
         raise RuntimeError("Token-Austausch fehlgeschlagen: "
                            + (body.get("error_description") or body.get("error") or str(body)))
-    log.info("PKCE-Token-Austausch erfolgreich")
+    # Welche Rechte das Token WIRKLICH trägt: Microsoft fasst früher erteilte Zustimmungen derselben
+    # Login-App zusammen — ein Tenant, der früher Directory.ReadWrite.All bestätigt hat, bekommt es
+    # weiter. Der Beleg für Least Privilege ist diese Zeile, nicht die Anfrage.
+    log.info("PKCE-Token-Austausch erfolgreich, Rechte im Token: %s", body.get("scope") or "?")
     return body

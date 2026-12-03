@@ -175,6 +175,12 @@ def oeffentlicher_name(name: str) -> bool:
     return not name.endswith(intern)
 
 
+def fingerabdruck(cert) -> str:
+    """SHA-256 wie Browser und Windows ihn zeigen: AB:CD:… in Großbuchstaben."""
+    from cryptography.hazmat.primitives import hashes
+    return cert.fingerprint(hashes.SHA256()).hex(":").upper()
+
+
 def info() -> dict:
     """Was liegt gerade da? Für die Oberfläche."""
     cert_pfad, key_pfad = Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)
@@ -197,7 +203,9 @@ def info() -> dict:
                 "lets_encrypt": "let's encrypt" in aussteller.lower(),
                 "oeffentlich": not staging and oeffentlich_vertraut(kette),
                 "aussteller": aussteller,
-                "aussteller_name": _cn(cert.issuer) or aussteller}
+                "aussteller_name": _cn(cert.issuer) or aussteller,
+                # Zum Vergleich mit der Zertifikatsanzeige des Browsers (Klicktest Lauf 2 M18).
+                "fingerabdruck": fingerabdruck(cert)}
     except Exception as exc:                                  # noqa: BLE001
         return {"vorhanden": True, "fehler": str(exc)}
 

@@ -112,7 +112,8 @@ Betreibst du das grosse Gateway, kannst du dessen `auth.pfx` und App-ID
 
 Die App braucht *Exchange-Administrator* nur, um den Inbound-Connector anzulegen.
 Gleich danach stuft der Assistent sie herab: Sie kommt in eine Exchange-Rollengruppe
-*„<Name> - nur lesen“* (*View-Only Recipients* + *View-Only Configuration*), und
+*„EXO SMTP Relay - nur lesen“* (*View-Only Recipients* + *View-Only Configuration*; mit eigenem
+Anzeigenamen aus *Einstellungen → Relay* steht dieser vorn), und
 die Entra-Rolle wird entfernt. Das ist eine zusätzliche Absicherung: Die App meldet
 sich mit dem Auth-Zertifikat des Servers an, dessen privater Schlüssel geschützt auf dem
 Server liegt (lesbar nur für den Dienst und lokale Administratoren). Nach dem Herabstufen
@@ -207,7 +208,20 @@ in `SHA256SUMS`.
 
 1. **Herunterladen.** Lade von der
    [Release-Seite](https://github.com/azitc-ac/exo-smtp-relay/releases) die Datei
-   `exo-smtp-relay-<version>-windows.zip` und `SHA256SUMS` in denselben Ordner.
+   `exo-smtp-relay-<version>-windows.zip` und `SHA256SUMS` in denselben Ordner — oder direkt auf
+   dem Server, ohne Browser, in PowerShell:
+
+   ```powershell
+   $V = '<version>'      # z. B. 0.2.78-beta
+   $B = "https://github.com/azitc-ac/exo-smtp-relay/releases/download/v$V"
+   $ProgressPreference = 'SilentlyContinue'   # sonst lädt PowerShell 5.1 sehr langsam
+   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
+   Invoke-WebRequest "$B/exo-smtp-relay-$V-windows.zip" -OutFile "exo-smtp-relay-$V-windows.zip" -UseBasicParsing
+   Invoke-WebRequest "$B/SHA256SUMS" -OutFile SHA256SUMS -UseBasicParsing
+   ```
+
+   In den folgenden Schritten steht `<version>` für dieselbe Fassung (mit `$V` von oben:
+   `exo-smtp-relay-$V-windows.zip`).
 2. **Prüfsumme prüfen.** In PowerShell in diesem Ordner:
 
    ```powershell
@@ -245,8 +259,13 @@ in `SHA256SUMS`.
    10/11 ist die Vorgabe *Restricted*), erlaube es nur für dieses Fenster und starte erneut:
    `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
 
-Danach öffnest du die Weboberfläche über den Startmenü-Eintrag **EXO SMTP Relay** und meldest dich
-mit `admin` / `admin` an; weiter geht es mit der [Einrichtung](#einrichtung--wenige-klicks).
+Danach öffnest du die Weboberfläche — auf dem Server über den Startmenü-Eintrag **EXO SMTP Relay**,
+**von deinem Arbeitsplatz aus unter `http://<Servername>:8443`** (voller DNS-Name, z. B.
+`http://relay01.firma.local:8443`; der Installer zeigt die Adresse am Ende an und öffnet den Port in
+der Windows-Firewall) — und meldest dich mit `admin` / `admin` an; weiter geht es mit der
+[Einrichtung](#einrichtung--wenige-klicks). Fürs Zertifikat empfiehlt der Assistent Let's Encrypt
+mit einem öffentlichen DNS-Namen; das Zertifikat einer internen CA ist die 2. Wahl (Begründung in
+Schritt 2 der Einrichtung).
 
 **Parameter von `install.ps1`** (alle optional):
 
@@ -257,7 +276,7 @@ mit `admin` / `admin` an; weiter geht es mit der [Einrichtung](#einrichtung--wen
 | `-PythonExe <Pfad>` | ein bestimmtes `python.exe` (3.11 bis 3.13) statt der Suche |
 | `-SkipFirewall` | keine Firewall-Regeln anlegen |
 | `-SkipExoModule` | ExchangeOnlineManagement nicht installieren oder prüfen |
-| `-Unattended` | keine Rückfragen (für Skripte und Fernausführung) |
+| `-Unattended` | keine Rückfragen (für Skripte und Fernausführung): Fehlt Python 3.11–3.13 oder das Modul ExchangeOnlineManagement, lädt und installiert der Installer beides **ohne Nachfrage** (geprüft wie unten beschrieben). Ohne Modul: zusätzlich `-SkipExoModule` |
 
 Das Skript:
 - **Prüft Python 3.11 bis 3.13** (dafür hat `requirements.lock` Wheels; `py -3.13`, `-3.12`, `-3.11` vor `py -3`, das sonst die höchste Fassung nimmt) — falls keine passende vorhanden ist, lädt es Python 3.12.10 von der fest eingetragenen python.org-Adresse und installiert es **nur**, wenn SHA256 und Authenticode-Signatur („Python Software Foundation“) stimmen, sonst Abbruch
@@ -268,7 +287,7 @@ Das Skript:
 - Öffnet die Firewall für Port 25 (eingehend von Geräten) und den Web-Port, in allen Netzwerkprofilen
 - Bietet die Installation des PowerShell-Moduls **ExchangeOnlineManagement** an (optional, aber für den Einrichtungsassistenten nötig): Fassung 3.10.1 als nupkg von der fest eingetragenen PowerShell-Gallery-Adresse, geprüft auf SHA256 und die Microsoft-Signatur jeder Skriptdatei — kein `Install-Module`
 
-Der Installer läuft unter **Windows PowerShell 5.1** und PowerShell 7. Für Skripte und Fernausführung gibt es `-Unattended` (keine Rückfragen).
+Der Installer läuft unter **Windows PowerShell 5.1** und PowerShell 7. Für Skripte und Fernausführung gibt es `-Unattended` (keine Rückfragen; fehlendes Python und Modul werden dann installiert, siehe Tabelle).
 
 **Upgrade mit Rücknahme:** Vorab prüft der Installer, ob sich jeder Teil verschieben lässt (ist z. B. `windows\` durch ein offenes Programm gesperrt, bricht er ab, ohne etwas zu verschieben). Dann wandert die installierte Fassung nach `.install-alt\`. Nach dem Start wartet er bis 60 s, bis `/health` die neue Fassung meldet. Scheitert danach ein Schritt (pip, Dienstregistrierung, Start …), holt der Installer sie zurück (nach dem, was tatsächlich in `.install-alt\` liegt), setzt die Abhängigkeiten auf ihre Lock-Datei, den Web-Port in Dienst-Umgebung und Firewall auf den bisherigen zurück und startet den Dienst wieder, wenn er vorher lief; Exit-Code ungleich 0 und „ABBRUCH im Schritt …“. Rechte auf `data\`, die sich nicht setzen lassen, und ein fehlendes ExchangeOnlineManagement sind nur WARNUNGEN.
 
@@ -405,16 +424,25 @@ sichtbarem Zustand:
    in `data/settings.json` die Zeile `ADMIN_PASSWORD_HASH` löschen und den Dienst neu starten —
    dann gilt wieder `admin` / `admin`, und die Oberfläche verlangt ein neues Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
-   eintragen, der Assistent prüft das. Danach das TLS-Zertifikat, zwei gleichrangige Wege:
-   **Let's Encrypt** (nur für öffentliche Namen) oder **eigenes Zertifikat (PFX) hochladen**, etwa
-   von deiner internen CA — bei internen Namen wie `relay.firma.local` geht nur dieses. Bei einer
-   internen CA müssen Browser und prüfende Geräte die CA kennen (z. B. per Gruppenrichtlinie
-   verteilen), sonst zeigen sie eine Zertifikatswarnung. Mit dem ersten Zertifikat startet das
-   Relay von selbst neu, und der Browser wechselt auf `https://<Hostname>:<Port>`; die alte
+   eintragen, der Assistent prüft das. Danach das TLS-Zertifikat:
+   - **Empfohlen: Let's Encrypt.** Braucht einen öffentlichen DNS-Namen (z. B. `relay.firma.de`).
+     Exchange Online erkennt das Relay dann am Zertifikat — ohne feste öffentliche IP — und Browser
+     zeigen keine Warnung.
+   - **2. Wahl: Zertifikat der internen CA (PFX hochladen).** Nur wenn kein öffentlicher DNS-Name
+     möglich ist (interne Namen wie `relay.firma.local`): Exchange Online erkennt das Relay dann nicht
+     am Zertifikat, sondern an einer **festen öffentlichen IP** (Schritt 4). Welche öffentliche IP der
+     Server hat, zeigt z. B. `https://ifconfig.me`, auf dem Server geöffnet; sie muss fest sein.
+     Browser und prüfende Geräte müssen die CA kennen (z. B. per Gruppenrichtlinie verteilen). Bis
+     dahin warnt der Browser; der Assistent zeigt den SHA-256-Fingerabdruck — stimmt er mit dem im
+     Browser angezeigten überein, kannst du für die Einrichtung fortfahren. Ein gekauftes Zertifikat
+     einer öffentlichen CA lädst du ebenso hoch; es wirkt wie Let's Encrypt.
+
+   Mit dem ersten Zertifikat startet das Relay von selbst neu (etwa eine Minute; die Seite zeigt
+   solange einen Hinweis mit Zähler), und der Browser wechselt auf `https://<Hostname>:<Port>`; die alte
    `http://`-Adresse am selben Port leitet danach dorthin weiter.
-3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Microsoft fragt dabei für
-   dich nach `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
-   `Directory.ReadWrite.All` und `RoleManagement.ReadWrite.Directory`; der Assistent zeigt vor dem
+3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Microsoft fragt beim ersten
+   Mal für dich nach `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
+   `Directory.Read.All` und `RoleManagement.ReadWrite.Directory`; der Assistent zeigt vor dem
    Klick, wozu jedes dient. Das Token bleibt befristet im Arbeitsspeicher. Im
    Hintergrund legt der Dienst die App-Registrierung an (nur
    `Exchange.ManageAsApp`, kein Geheimnis), erteilt die Zustimmung, weist die

@@ -322,7 +322,7 @@ _PFX_ABLAUF = """async () => {
   let gesendet = 0;
   window.fetch = async (url, opt) => { gesendet++; return new Response(JSON.stringify({ok: true,
       hostnames: ['relay.firma.de'], not_after: '2027-01-01T00:00:00+00:00', aussteller: 'CN=Firmen-CA',
-      aussteller_name: 'Firmen-CA', oeffentlich: false, warnung: ''}), {status: 200}); };
+      aussteller_name: 'Firmen-CA', oeffentlich: false, warnung: '', fingerabdruck: 'AB:CD:EF'}), {status: 200}); };
   inp.dispatchEvent(new Event('change'));
   const nachWahl = {gesendet, disabled: btn.disabled};
   btn.click();
@@ -342,3 +342,107 @@ def test_pfx_import_erst_auf_knopf_statuszeile_und_ca_hinweis(anlage):
     assert m["gesendet"] == 1, m                                    # erst der Knopf
     assert "relay.firma.de" in m["status"] and "Kein Zertifikat" not in m["status"], m
     assert "Firmen-CA" in m["ergebnis"] and "Verteile diese CA" in m["ergebnis"], m
+    # Lauf 2 M18: Darf man die Browserwarnung übergehen? Ja, nach Vergleich — mit Fingerabdruck.
+    assert "Bis die CA verteilt ist" in m["ergebnis"] and "AB:CD:EF" in m["ergebnis"], m
+    assert "für die Einrichtung fortfahren" in m["ergebnis"], m
+
+
+# Kunden-Klicktest Lauf 2 M14/M12 (03.12.2026): Nach „Testmail senden“, „Gerät eintragen“, dem
+# Entra-Login (Rückadresse eingefügt) usw. lud /einrichtung#step-1 neu und zeigte Schritt 1. Ursache
+# (belegt mit diesem Test): Jede Aktion endet in location.reload(); die Adresse trägt noch den Anker
+# vom Einstieg (#step-1 aus „Jetzt ändern“/Anmeldung), und ankersprungEinrichten (common.js) springt
+# beim Laden zum Anker — die Rücksprung-Position des Browsers wird überschrieben. Lösung:
+# neuLaden() (base.html) setzt vor dem Neuladen den Anker auf die Karte, in der gearbeitet wurde.
+_AKTIONEN = {
+    "testmail": ("step-6", """() => { document.getElementById('testmail-btn').click(); }""",
+                 {"ok": True, "zeit": "2026-12-03T10:00:00+00:00"}),
+    "geraet": ("step-5", """() => { document.querySelector('#step-5 button[onclick^="geraetHinzufuegen"]').click(); }""",
+               {"ok": True}),
+    "entra": ("step-3", """() => { document.getElementById('paste').style.display = '';
+                 const e = document.getElementById('paste-url');
+                 e.focus(); e.value = 'http://localhost/?code=abc&state=xyz';
+                 e.dispatchEvent(new Event('input')); }""", {"ok": True, "app_id": "0000"}),
+}
+
+
+@pytest.mark.parametrize("aktion", list(_AKTIONEN))
+def test_nach_einer_aktion_bleibt_die_ansicht_beim_schritt(anlage, aktion):
+    import json
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    karte, ausloesen, antwort = _AKTIONEN[aktion]
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    c = TestClient(app, base_url="https://testserver")
+
+    def weiter(route):
+        r = c.get(route.request.url.replace("https://testserver", ""))
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+    lage = """(k) => { const n = document.querySelector('nav').getBoundingClientRect().bottom;
+                       const r = document.getElementById(k).getBoundingClientRect();
+                       return {nav: n, oben: r.top, unten: r.bottom, hoehe: innerHeight, y: scrollY}; }"""
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page(viewport={"width": 1280, "height": 900})
+            seite.route("https://testserver/**", weiter)
+            seite.goto("https://testserver/einrichtung#step-1")
+            seite.wait_for_function("document.readyState === 'complete'")
+            seite.wait_for_timeout(300)
+            seite.evaluate(f"""() => {{
+              document.getElementById({karte!r}).scrollIntoView();
+              window.fetch = async () => new Response({json.dumps(json.dumps(antwort))}, {{status: 200, headers: {{"content-type": "application/json"}}}});
+            }}""")
+            seite.mouse.move(5, 5)                        # Nutzer „rollt“ nicht — wie nach Mausklick
+            with seite.expect_navigation(wait_until="load", timeout=10000):
+                seite.evaluate(ausloesen)
+            seite.wait_for_timeout(400)
+            m = seite.evaluate(lage, karte)
+            b.close()
+    finally:
+        app.dependency_overrides.clear()
+    # Die Karte, in der gearbeitet wurde, steht im Bild (Kopf unter der Leiste, nicht unterhalb).
+    assert m["unten"] > m["nav"] and m["oben"] < m["hoehe"] / 2, (aktion, m)
+
+
+def test_dashboard_kennzeichnet_testmails_als_nicht_gezaehlt(anlage):
+    """Klicktest Lauf 2 M17 (03.12.2026): Kachel „Zugestellt 0“, darunter in der Tabelle die zugestellte
+    Testmail. Testmails zählen bewusst nicht — das steht jetzt an der Kachelreihe und an der Zeile."""
+    import mail_audit
+    mail_audit.log_event(sender="scanner@firma.de", recipients=["chefin@firma.de"],
+                         subject="Testmail vom EXO SMTP Relay", message_id="<t@x>", action="relay",
+                         quelle=mail_audit.testmail_quelle("10.1.5.30"), tls=True)
+    m = _messen("/", 1280, "document.getElementById('k-zugestellt').textContent !== '–'", """() => ({
+      zugestellt: document.getElementById('k-zugestellt').textContent,
+      hinweis: (document.getElementById('zaehler-ohne-testmail') || {}).textContent || '',
+      zeilen: [...document.querySelectorAll('#ereignis-body tr')].map(z => z.textContent)})""")
+    assert m["zugestellt"] == "32", m["zugestellt"]                    # die Testmail zählt nicht mit
+    assert "Testmails" in m["hinweis"] and "nicht in die Zahlen" in m["hinweis"], m["hinweis"]
+    test = [z for z in m["zeilen"] if "Testmail (" in z]
+    assert test and all("Testmail, nicht gezählt" in z for z in test), test
+    assert not any("nicht gezählt" in z for z in m["zeilen"] if "Testmail (" not in z)
+
+
+_KONSOLE = """() => { const p = document.getElementById('conn-output'); if (!p) return null;
+  p.textContent = '[RELAY-SETUP] Connector angelegt\\n[OK] Fertig.'; p.style.display = '';
+  let g = p, grund = 'rgba(0, 0, 0, 0)';
+  while (g && (grund === 'rgba(0, 0, 0, 0)' || grund === 'transparent')) { grund = getComputedStyle(g).backgroundColor; g = g.parentElement; }
+  return {farbe: getComputedStyle(p).color, grund: grund}; }"""
+
+
+@pytest.mark.parametrize("thema", ["light", "dark"])
+@pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
+def test_connector_protokoll_ist_lesbar(anlage, pfad, thema):
+    """Klicktest Lauf 2 M13 (03.12.2026): „[RELAY-SETUP] … [OK] Fertig.“ stand in sehr hellem Grau auf Weiß —
+    .log-pre ist für die dunkle Konsolenfläche (.log-wrap) gebaut, die hier fehlte."""
+    m = _messen(pfad, 1280, "document.readyState === 'complete'", _KONSOLE, thema)
+    if m is None:
+        assert pfad == "/einrichtung", "Connector-Protokoll fehlt auf " + pfad
+        pytest.skip("Schritt 4 in diesem Zustand ohne Protokollfeld")
+    hell, dunkel = sorted((_leucht(m["farbe"]), _leucht(m["grund"])), reverse=True)
+    assert (hell + 0.05) / (dunkel + 0.05) >= 4.5, (pfad, thema, m)

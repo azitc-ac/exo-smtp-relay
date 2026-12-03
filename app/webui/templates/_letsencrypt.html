@@ -102,7 +102,7 @@
     <p class="hint" style="margin-top:0">Erst „DNS-Provider testen“, dann ausstellen — gespeichert wird dabei automatisch. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
-      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>
+      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Über den Provider erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
     </div>
   </div>
   <div id="dns01-manuell" {% if le.provider %}style="display:none"{% endif %}>
@@ -119,7 +119,7 @@
   </div>
   <div class="actions" id="dns01-start" style="gap:8px;{% if le.dns01 %}display:none{% endif %}">
     <button class="btn secondary" onclick="dns01Start(this)">DNS-01-Bestellung starten</button>
-    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging"> Von Hand erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
   </div>
   </div>
   </div>
@@ -154,7 +154,7 @@ function leFertig(box, r) {
     return;
   }
   showAlert(box, 'success', kopf + ' — SMTP sofort, Weboberfläche nach Neustart des Dienstes (siehe Banner oben).');
-  setTimeout(function () { location.reload(); }, 2500);
+  setTimeout(function () { neuLaden(); }, 2500);
 }
 function leMethodeZeigen() {
   const dns = wert('LE_METHODE') === 'dns01';
@@ -236,6 +236,6 @@ async function dns01Fertig(btn) {
 async function dns01Verwerfen(btn) {
   btn.disabled = true;
   await postJSON('/api/tls/dns01/verwerfen', {});
-  location.reload();
+  neuLaden();
 }
 </script>

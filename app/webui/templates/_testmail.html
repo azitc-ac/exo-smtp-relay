@@ -49,6 +49,6 @@ async function testmailSenden(btn) {
                                        geraet: feldWert('testmail-geraet') });
   });
   showMsg('testmail-result', r.ok ? 'an Exchange übergeben' : (r.fehler || errText(r)), !!r.ok);
-  if (r.zeit) setTimeout(function () { location.reload(); }, 1200);   // Ergebnis bleibt stehen
+  if (r.zeit) setTimeout(function () { neuLaden(); }, 1200);   // Ergebnis bleibt stehen
 }
 </script>

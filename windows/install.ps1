@@ -1242,5 +1242,32 @@ Write-Host "${fertig}. Weboberflaeche: $weburl  ($kennwortHinweis; Startmenue: E
 Write-Host "Protokoll: $InstallDir\data\logs\app.log"
 # Kunden-Klicktest M7 (03.12.2026): ".\uninstall.ps1" gab es im Paketordner nicht, und nur localhost
 # half anderen Rechnern nicht weiter. Voller Pfad, dazu die Adresse ueber den Rechnernamen.
-if ($weburl -match '//localhost[:/]') { Write-Host "Von anderen Rechnern: $($weburl -replace '//localhost', "//$env:COMPUTERNAME")" }
+# Klicktest Lauf 2 M6 (03.12.2026): "http://RELAY-MANUELL:8443/" - der NetBIOS-Name hilft Arbeitsplaetzen
+# in anderen Netzen nicht. Voller DNS-Name: Domaene/primaeres Suffix, sonst der DNS-Name der eigenen
+# Adresse (PTR, vorwaerts gegengeprueft), sonst Verbindungssuffix, zuletzt der Rechnername.
+# Get-NetIPConfiguration bewusst nicht: auf relay-ps51 8 s, Route+Adresse 0,1 s (gemessen 03.12.2026).
+function Get-RechnerName {
+    $kurz = $env:COMPUTERNAME
+    try {
+        $ipg = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+        if ($ipg.DomainName) { return ("{0}.{1}" -f $ipg.HostName, $ipg.DomainName).ToLower() }
+    } catch { }
+    try {
+        $route = Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | Sort-Object RouteMetric | Select-Object -First 1
+        if ($route) {
+            $adr = @(Get-NetIPAddress -InterfaceIndex $route.InterfaceIndex -AddressFamily IPv4 -ErrorAction Stop)[0].IPAddress
+            try {
+                $ptr = [System.Net.Dns]::GetHostEntry($adr).HostName
+                if ($ptr -and $ptr.Contains('.') -and $ptr.Split('.')[0] -ieq $kurz) {
+                    $vor = @([System.Net.Dns]::GetHostAddresses($ptr) | ForEach-Object { $_.IPAddressToString })
+                    if ($vor -contains $adr) { return $ptr.ToLower() }
+                }
+            } catch { }
+            $suffix = (Get-DnsClient -InterfaceIndex $route.InterfaceIndex -ErrorAction SilentlyContinue).ConnectionSpecificSuffix
+            if ($suffix) { return ("{0}.{1}" -f $kurz, $suffix).ToLower() }
+        }
+    } catch { }
+    return $kurz
+}
+if ($weburl -match '//localhost[:/]') { Write-Host "Von anderen Rechnern: $($weburl -replace '//localhost', "//$(Get-RechnerName)")" }
 Write-Host "Entfernen: & '$(Join-Path $InstallDir 'windows\uninstall.ps1')'  (oder Einstellungen > Apps)"
