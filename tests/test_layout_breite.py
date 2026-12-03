@@ -536,7 +536,8 @@ def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_w
                 mehr: !!(box.nextElementSibling && box.nextElementSibling.classList.contains('hint-toggle')),
                 zustand: box.dataset.clamp || ''});
       }, 900); })""")
-    assert len(m["zeilen"]) == 4 and all(m["zeilen"]) and m["abgeschnitten"] <= 1 and not m["mehr"], m
+    # ≤ 8 px: Rundung der Schriftmetrik (CI-Runner: 2 px); gekürzt fehlen ganze Zeilen (Gegenprobe: 106 px)
+    assert len(m["zeilen"]) == 4 and all(m["zeilen"]) and m["abgeschnitten"] <= 8 and not m["mehr"], m
 
 
 def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
