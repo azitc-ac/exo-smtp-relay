@@ -18,8 +18,7 @@ und die Seite „Getting started“ des IONOS Developer Portals:
 * ``DELETE /v1/zones/{zoneId}/records/{recordId}`` → 200.
 * Ratenbegrenzung: 1200 Anfragen je Stunde und Schlüssel (dann 429).
 
-Vorlage für Zonensuche und Vergleich: das Posh-ACME-Plugin IONOS.ps1 (in
-AcmeExchange). Dort wie hier: IONOS liefert TXT-Inhalte in Anführungszeichen
+Vorlage für Zonensuche und Vergleich: das Posh-ACME-Plugin IONOS.ps1. Dort wie hier: IONOS liefert TXT-Inhalte in Anführungszeichen
 zurück (``"wert"``), angelegt wird ohne. Verglichen wird deshalb ohne
 Anführungszeichen — sonst fände das Aufräumen den eigenen Wert nicht.
 

@@ -6,8 +6,7 @@
 
 Gegen ein echtes Azure erprobt am 03.12.2026 (Anmeldung app): Ausstellung über App-Registrierung mit Rolle nur
 auf die Zone, Zertifikat ausgestellt, automatische Erneuerung an. Anmeldung ``managed`` (verwaltete Identität)
-ist weiterhin UNGEPRÜFT. Die Aufrufe folgen dem Posh-ACME-Plugin Azure.ps1 (in AcmeExchange), das dort im
-Einsatz ist:
+ist nicht erprobt. Die Aufrufe folgen dem Posh-ACME-Plugin Azure.ps1:
 
 * Token: App-Registrierung mit Geheimnis (client_credentials gegen
   login.microsoftonline.com, Scope ``https://management.azure.com/.default``)

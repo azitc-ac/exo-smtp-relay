@@ -12,7 +12,7 @@ ihn unverändert.
 
 ## Ablauf bei jeder Änderung an einer `*.py`
 
-1. Änderung im **Relay** machen (Herkunft), nicht zuerst im Gateway.
+1. Die `*.py`-Datei ändern.
 2. Fassung hochzählen (SemVer: Fehlerbehebung `1.0.x`, neuer Provider/neue
    Funktion `1.x.0`, inkompatible Schnittstelle `x.0.0`).
 3. Manifest neu schreiben, aus `app/` heraus:

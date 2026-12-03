@@ -12,7 +12,7 @@ Deshalb:
 * `KATALOG_VERSION` trägt Fassung und SHA-256 jeder Datei. Ein Test in jeder
   Anwendung vergleicht Manifest und Inhalt; wer eine Datei ändert, schreibt
   das Manifest neu (``python -m dns_provider schreiben`` aus app/) und hebt
-  die Fassung an. Im Gateway kommt beim Port ein Gleichlauf-Test hinzu.
+  die Fassung an.
 
 Provider: IONOS (erprobt), Azure DNS (erprobt 03.12.2026; Anmeldung managed ungeprüft). Ein neuer Provider ist
 eine Unterklasse von `basis.DnsProvider` plus ein Eintrag in `PROVIDER`.
