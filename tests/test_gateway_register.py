@@ -4,8 +4,8 @@ Die volle Prüfung (jede Gateway-Datei mit Zustellbezug eingeordnet) macht das G
 (tools/relay_register.py, in seiner CI und hier in test_register_gegen_gateway, wenn der
 Gateway-Baum daneben liegt). Dieser Test fängt die Fehler, die nur das Relay sieht, schon in
 der Relay-CI ab: Datei nicht als reine Daten lesbar, unbekannter Status, fehlende Pflichtfelder,
-`ziel` nicht vorhanden, Pfad zugleich in MIRRORED. Regeln wie im Format
-(claude-memory exo-smtp-relay/register-gateway-format.md).
+`ziel` nicht vorhanden, Pfad zugleich in MIRRORED. Regeln wie im Kopf von
+tools/gateway_register.py.
 """
 import ast
 import datetime as dt

@@ -9,7 +9,7 @@
 #          bewusst_nicht  gehört nicht ins Relay (Grund)
 #          offen          eingeordnet, Port/Entscheidung steht aus (Grund, bis JJJJ-MM-TT, wer);
 #                         nach `bis` ist die Gateway-CI rot
-# Format: claude-memory exo-smtp-relay/register-gateway-format.md (Koordinator 29.11.2026).
+# Format abgestimmt mit dem Koordinator (29.11.2026); maßgeblich ist der Kopf dieser Datei.
 # Ziele unter `portiert` am 29.11.2026 inhaltlich geprüft (Relay 486aeca, Gateway f1e9cf3).
 REGISTER = {
     # ── offen: Phase 1 (bis 31.12.2026, Auflage Koordinator) ──
