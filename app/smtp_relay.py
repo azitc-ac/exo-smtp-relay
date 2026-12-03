@@ -185,9 +185,7 @@ def ist_relay_quelle(ip: str) -> bool:
     dem gelernt werden darf.
     """
     import settings_store
-    # `get_bool()` gibt es nur im Hub (settings_schema); im Gateway ist die
-    # schlichte Wahrheitsprüfung das übliche Muster für einen Schalter mit
-    # Vorgabe AUS — siehe reinject.py bei GRAPH_SMTP_FALLBACK.
+    # Schalter mit Vorgabe AUS (wie GRAPH_SMTP_FALLBACK in reinject.py).
     if not settings_store.get("SMTP_RELAY_ENABLED"):
         return False
     ip = (ip or "").strip()

@@ -191,13 +191,9 @@ nav a.nav-planned:hover { background: none; }
 
 @media (max-width: 600px) {
     .nav-toggle { display: flex; }
-    /* Der Markenname trug `flex-shrink:0` und `nowrap`. Bei einem langen
-       Gateway-Namen ("EXO Signature Gateway RASPI") schob er alles dahinter
-       ueber den rechten Rand: Theme-Umschalter und Kontomenue lagen bei 393px
-       Breite ausserhalb des Bildschirms, und die Leiste scrollt nicht — beide
-       waren auf dem Telefon nicht erreichbar, auch nicht ueber das
-       Hamburger-Menue, das nur die Seitenlinks aufnimmt.
-       Der Name darf jetzt schrumpfen und wird abgeschnitten; die
+    /* Ein langer Gateway-Name darf Theme-Umschalter und Kontomenü nicht
+       über den rechten Rand schieben (die Leiste scrollt nicht).
+       Der Name darf schrumpfen und wird abgeschnitten; die
        Bedienelemente haben Vorrang. Die Fassungsnummer entfaellt mobil, sie
        steht ohnehin unter Einstellungen. */
     .nav-brand {
@@ -391,7 +387,6 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
  *
  * Die Grenze ist die, an der die beiden Spalten TATSAECHLICH nebeneinander
  * stehen: flex-basis 360 + 280 + 16 Abstand + 48 Innenabstand ~= 704px.
- * Im Browser nachgemessen — bei 760px nebeneinander, bei 700px umgebrochen.
  * 760 ist deshalb die sichere Untergrenze.
  *
  * Untereinander umgebrochen waere eine klebende Vorschau schaedlich: sie wuerde
@@ -523,11 +518,9 @@ input[data-invalid="1"], select[data-invalid="1"], textarea[data-invalid="1"] {
 /* Lange Erklärtexte: zwei Zeilen, Rest per Schalter (initHintClamps()).
  * -webkit-line-clamp ist trotz des Präfixes in allen aktuellen Browsern
  * umgesetzt; fällt es aus, steht schlicht der ganze Text da — kein Verlust. */
-/* ⚠️ Alle .hint, nicht nur p und div: Auf den Einstellungsseiten stehen
- * Hinweise regelmässig als `span.hint` mit display:block. Solange hier `p` und
- * `div` aufgezählt waren, bekam ein solcher span zwar eine Bewertung im
- * JavaScript, aber nie eine Zeilenbegrenzung — die Messung „läuft über?" fiel
- * dadurch immer negativ aus, und der Schalter erschien nie. Welche Elemente
+/* Alle .hint, nicht nur p und div: Hinweise stehen auch als `span.hint`
+ * mit display:block und brauchen dieselbe Zeilenbegrenzung, sonst fällt die
+ * Messung „läuft über?" immer negativ aus. Welche Elemente
  * gemeint sind, entscheidet das JavaScript (inline bleibt aussen vor). */
 .hint[data-clamp="zu"] {
     display: -webkit-box;
@@ -682,9 +675,7 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
 
 /* Gedämpfter Text OHNE Grössenänderung — der Unterschied zu `.hint`, das
    zusätzlich auf 12px geht und einen Abstand nach oben setzt.
-   ⚠️ 25 Stellen benutzten `.muted`, ohne dass es die Klasse gab: „Wird
-   geladen…", Zusätze wie „— kostenpflichtig", Schrittangaben. Sie erschienen
-   alle in normaler Textfarbe. Gefunden von tools/cssklassencheck.py. */
+   Für Zusätze wie „Wird geladen…“, „— kostenpflichtig“ oder Schrittangaben. */
 .muted { color: #64748b; }
 .hint code { background: #eef2f7; padding: 2px 6px; border-radius: 4px; }
 
@@ -876,8 +867,7 @@ input[type="number"] {
     .settings-row { flex-direction: column; }
     /* ⚠️ `flex-basis` gilt auf der HAUPTACHSE. Sobald die Zeile hier auf
        Spalten umstellt, wäre die 200px-Basis aus der Grundregel eine HÖHE —
-       jede Beschriftung bekäme einen 200px hohen Kasten unter sich. Gemessen
-       bei 393px, bevor es jemand zu sehen bekam. `flex: 0 0 auto` nimmt die
+       jede Beschriftung bekäme einen 200px hohen Kasten unter sich. `flex: 0 0 auto` nimmt die
        Basis zurück und behält „nicht wachsen, nicht schrumpfen". */
     .settings-row > label:first-child { flex: 0 0 auto; padding-top: 0; }
 }

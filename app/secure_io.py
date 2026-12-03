@@ -37,7 +37,7 @@ DIR_MODE = 0o700
 SECRET_GLOBS = (
     "*.pem", "*.key", "*.pfx", "*.p12", "*.jks",
     "settings.json", "settings.bak",
-    "*.db",                      # portal.db, mail_audit.db, legal_consent.db
+    "*.db",                      # Datenbanken der Anwendung
     "orders.json", "customers.json", "hub_settings.json", "licenses.json",
     "account_url_*.txt",
     # certbots ACME-Konto-Schlüssel. Certbot legt ihn selbst mit 400 ab; der
@@ -50,9 +50,8 @@ def ensure_dir(path: Path | str, mode: int = DIR_MODE) -> Path:
     """Verzeichnis anlegen und Rechte durchsetzen (auch wenn es schon existierte).
 
     Zwischenverzeichnisse, die `mkdir(parents=True)` dabei NEU anlegt, werden
-    ebenfalls gehärtet. Bis 2026-11 bekamen sie die umask (im Container 755):
-    `ensure_dir(ablage / "a" / "b")` hinterließ `ablage` und `a` offen, und eine
-    600-Datei darin war nur halb geschützt (Kopfkommentar, Falle 2). Nur NEU
+    ebenfalls gehärtet — sonst trügen sie die umask (im Container 755), und eine
+    600-Datei darin wäre nur halb geschützt. Nur NEU
     entstandene — ein schon vorhandenes Elternverzeichnis (etwa der Einhängepunkt
     des Datenverzeichnisses) gehört dem Betreiber und bleibt unberührt. Härten
     nimmt nur Rechte weg (`_tightened`), nie hinzu.

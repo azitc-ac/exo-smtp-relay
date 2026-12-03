@@ -168,8 +168,7 @@
 
 /* ── Info-Box + Dialog-Card ──────────────────────────────────────────────── */
 /* Hinweis auf nicht erprobte Bereiche. Die Farben stehen in style.css als
-   KLASSE, nicht inline — darkcheck.py sieht nur Inline-Styles und haette den
-   Kasten deshalb nicht gemeldet. Ohne diese Regel leuchtet er im Dunkelmodus. */
+   Klasse, nicht inline; diese Regel stellt sie im Dunkelmodus um. */
 [data-theme="dark"] .preview-hinweis {
   background: #1a1200 !important;
   border-color: #92400e !important;
@@ -512,7 +511,7 @@
  * Elements — ohne ID-Regel heller Kasten mit hellem Text.
  *
  * Diese Regeln sprechen die IDs an und tragen deshalb unabhängig davon, wie das
- * Attribut gerade serialisiert ist. tools/darkcheck.py prüft die Liste.
+ * Attribut gerade serialisiert ist.
  * Zielfarben wie in den Sammelregeln oben.                                   */
 
 [data-theme="dark"] #upd-target-version,

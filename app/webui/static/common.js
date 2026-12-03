@@ -1,9 +1,4 @@
-/* common.js — gemeinsame Frontend-Helfer für Gateway UND Hub.
- *
- * DIESE DATEI MUSS IN BEIDEN ANWENDUNGEN INHALTSGLEICH SEIN.
- * tools/driftcheck.py vergleicht die SHA-256 und schlägt bei Abweichung an.
- * Änderungen also immer in beide Kopien, oder driftcheck meldet es beim
- * nächsten Lauf.
+/* common.js — gemeinsame Frontend-Helfer.
  *
  * Warum es das gibt: es existierten elf handgeschriebene HTML-Escaper mit elf
  * verschiedenen Namen (_esc, escHtml, _escH, _escT, _escAttr, escC, escR,
@@ -166,7 +161,7 @@ async function dateiHerunterladen(url, vorgabeName) {
  *
  * Liefert, was `arbeit()` liefert (bei postJSON/sendJSON/getJSON immer {ok, …}).
  * Meldet selbst nichts: Wie das Ergebnis erscheint (showAlert, showMsg,
- * wacheFertig), entscheidet die Seite — Hub und Relay haben kein showAlert. */
+ * wacheFertig), entscheidet die Seite — nicht jede Oberfläche hat showAlert. */
 async function knopfAktion(knopf, arbeitsText, arbeit, optionen) {
   optionen = optionen || {};
   if (typeof knopf === 'string') knopf = document.getElementById(knopf);
@@ -480,10 +475,9 @@ function _hintMessbar(p) {
 function _hintBewerten(p, schalter) {
   var vorher = p.dataset.clamp;
   p.dataset.clamp = 'zu';
-  // Nicht "ein Pixel mehr", sondern "mindestens eine weitere Zeile".
-  // Im Browser gemessen: drei Absätze liefen um genau 2px über — Rundung und
-  // Unterlängen, kein verborgener Inhalt. Ihr Schalter erschien, klappte auf
-  // und zeigte exakt dasselbe. Bei -webkit-line-clamp:2 ist clientHeight/2
+  // Nicht "ein Pixel mehr", sondern "mindestens eine weitere Zeile": Rundung
+  // und Unterlängen lassen Absätze um wenige Pixel überlaufen, ohne dass
+  // etwas verborgen ist. Bei -webkit-line-clamp:2 ist clientHeight/2
   // eine Zeile; ein Viertel davon liegt sicher über jedem Rundungsrest und
   // sicher unter einer echten Zeile.
   var laeuftUeber = p.scrollHeight - p.clientHeight > p.clientHeight / 4;
