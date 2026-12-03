@@ -65,7 +65,9 @@ def einstellungen(monkeypatch):
     return werte
 
 
-ZEITLIMIT_S = 300   # längster Einzeltest der Suite: deutlich unter einer Minute
+# Gemessen 03.12.2026 (relay-testlauf, --durations): längster Test 24,4 s (Ankersprung), alle anderen < 5 s.
+# Rund das Dreifache plus Reserve für langsamere Runner — bei 300 s fiel ein Hänger kaum früher auf (Alex).
+ZEITLIMIT_S = 90
 
 
 @pytest.fixture(autouse=True)
