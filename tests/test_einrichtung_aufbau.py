@@ -215,7 +215,7 @@ BLEIBEND = {
     "herabstufen": ['id="rechte-ergebnis"'],
     "rechteMessen": ['id="messung-ergebnis"'],
     "schluesselErneuern": ["{{ e.auth_cert_lauf.text }}"],
-    "abfragen": ["(Stand {{ e.exo.letzter_erfolg[:16] | replace('T', ' ') }} UTC)"],
+    "abfragen": ["(Stand {{ e.exo.letzter_erfolg | ortszeit }})"],
     "lernStarten": ['id="lern-ergebnis"'],
     "geraetHinzufuegen": ["{{ e.geraete }} Gerät"],
     "abschliessen": ['<span class="step-status done">Erledigt</span>'],
@@ -274,7 +274,8 @@ def test_connector_ergebnis_bleibt_mit_zeitpunkt_und_variante(client, monkeypatc
     assert lauf["hostname"] == "relay.firma.de" and lauf["ips"] == [] and lauf["zeit"].endswith("Z")
     seite = client.get("/einrichtung").text
     kasten = re.search(r'<div class="alert success" id="conn-ergebnis"[^>]*>(.*?)</div>', seite, re.S).group(1)
-    assert "✓ Connector angelegt am " + lauf["zeit"][:10] in kasten
+    from webui import deps
+    assert "✓ Connector angelegt am " + deps.ortszeit(lauf["zeit"]) in kasten
     assert "am Zertifikat für <code>relay.firma.de</code>" in kasten
     settings_store.update({"EXO_CONNECTOR_LAUF": {**lauf, "ips": ["203.0.113.10"]}})
     kasten = re.search(r'id="conn-ergebnis"[^>]*>(.*?)</div>', client.get("/einrichtung").text, re.S).group(1)
@@ -288,7 +289,7 @@ def test_herabgestuft_und_lernmodus_bleiben_sichtbar(client):  # noqa: F811
     settings_store.update({**_GRUND, **_APP, "EXO_CONNECTOR_CREATED": True,
                            "RECHTE_HERABGESTUFT": "2026-11-27T10:00:00Z"})
     seite = client.get("/einrichtung").text
-    assert re.search(r'id="rechte-ergebnis"[^>]*>✓ Rechte herabgestuft am 2026-11-27 10:00 UTC', seite)
+    assert re.search(r'id="rechte-ergebnis"[^>]*>✓ Rechte herabgestuft am 27.11.2026 11:00', seite)  # Europe/Berlin
     assert 'href="#step-5">Schritt 5' in seite
     assert 'id="lern-ergebnis"' not in seite
     settings_store.update({"SMTP_RELAY_LERN_NETZE": ["10.99.0.0/24"],
@@ -672,10 +673,60 @@ def test_kein_pwsh_aufruf_an_der_gemeinsamen_stelle_vorbei():
 
 def test_keine_rohe_iso_zeit_in_den_vorlagen():
     """Prüfer-Fund 28 und HV1 03.12.2026 („Stand 2026-12-02T23:33:57Z“): Zeitwerte nie roh ausgeben.
-    Jede Ausgabe eines Feldes mit zeit/erfolg/geprueft im Namen braucht [:16] | replace('T', ' ')."""
+    Jede Ausgabe eines Feldes mit zeit/erfolg/geprueft/herabgestuft im Namen braucht den Filter
+    „ortszeit“ — Kunden-Klicktest M15 (03.12.2026): UTC wirkte wie „gestern“."""
     import pathlib
     vorlagen = pathlib.Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
     roh = [f"{p.name}: {m.group(0)}" for p in vorlagen.glob("*.html")
-           for m in re.finditer(r"\{\{ *[a-z_.]*(?:zeit|erfolg|geprueft)\b[^}]*\}\}", p.read_text(encoding="utf-8"))
-           if "replace('T'" not in m.group(0)]
+           for m in re.finditer(r"\{\{ *\(?[a-z_.]*(?:zeit|erfolg|geprueft|herabgestuft)\b[^}]*\}\}",
+                                p.read_text(encoding="utf-8"))
+           if "| ortszeit" not in m.group(0)]
     assert not roh, roh
+    utc = [p.name for p in vorlagen.glob("*.html") if "replace('T', ' ') }} UTC" in p.read_text(encoding="utf-8")]
+    assert not utc, utc
+
+
+def test_ortszeit_rechnet_in_die_eingestellte_zone(monkeypatch):
+    """M15: 2026-12-02T23:53Z ist in Berlin der 03.12. 00:53 — nicht „gestern“."""
+    from webui import deps
+    monkeypatch.setattr(deps.settings_store, "get", lambda k, *a: {"LOG_TIMEZONE": "Europe/Berlin"}.get(k))
+    assert deps.ortszeit("2026-12-02T23:53:10Z") == "03.12.2026 00:53"
+    assert deps.ortszeit("2026-12-02T23:53:10+00:00") == "03.12.2026 00:53"
+    assert deps.ortszeit("") == ""
+    monkeypatch.setattr(deps.settings_store, "get", lambda k, *a: {"LOG_TIMEZONE": "UTC"}.get(k))
+    assert deps.ortszeit("2026-12-02T23:53:10Z") == "02.12.2026 23:53 UTC"
+    monkeypatch.setattr(deps.settings_store, "get", lambda k, *a: {"LOG_TIMEZONE": "Mond/Krater"}.get(k))
+    assert deps.ortszeit("2026-12-02T23:53:10Z") == "02.12.2026 23:53 UTC"
+
+
+def test_rechte_des_admin_logins_stehen_vor_dem_knopf(client):  # noqa: F811
+    """Kunden-Klicktest M13 (03.12.2026): Die Oberfläche nannte nur Exchange.ManageAsApp, Microsoft fragte
+    für den Admin nach vier weitreichenden Rechten. Jedes angefragte Recht steht mit Zweck vor dem Knopf."""
+    import pkce
+    _anmelden(client)
+    seite = client.get("/einrichtung").text
+    assert 'id="login-rechte"' in seite
+    block = seite.split('id="login-rechte"', 1)[1].split("</div>", 1)[0]
+    for scope in pkce.BOOTSTRAP_SCOPES:
+        recht = scope.rsplit("/", 1)[-1]
+        assert pkce.BOOTSTRAP_ZWECK.get(recht), f"kein Zweck für {recht}"
+        assert f"<code>{recht}</code> — " in block, recht
+    assert seite.index('id="login-rechte"') < seite.index('id="login-block"') + 4000
+
+
+def test_schritt5_listet_geraete_und_beschriftet_jedes_feld(client):  # noqa: F811
+    """Kunden-Klicktest M14 (03.12.2026): eingetragenes Gerät nur als „1 Gerät“, zweites Handfeld ohne
+    Beschriftung, Fehlermeldungen blieben nach dem Ausfüllen stehen."""
+    import relay_hosts
+    _anmelden(client)
+    relay_hosts.speichern("10.1.5.7", kommentar="Kopierer Empfang")
+    try:
+        seite = client.get("/einrichtung").text
+    finally:
+        relay_hosts.entfernen("10.1.5.7")
+    schritt = seite.split('id="step-5"', 1)[1].split('id="step-6"', 1)[0]
+    assert 'id="geraete-liste"' in schritt and "<code>10.1.5.7</code> — Kopierer Empfang" in schritt
+    for feld in ("lern-bereiche", "lern-minuten", "neu-ip", "neu-kommentar"):
+        assert f'<label for="{feld}"' in schritt, feld
+    assert "oninput=\"meldungWeg('lern-result')\"" in schritt and "oninput=\"meldungWeg('neu-result')\"" in schritt
+    assert "btn-sm" not in schritt

@@ -1240,4 +1240,7 @@ Write-Host ""
 if ($istUpgrade) { $fertig = "Aktualisiert" } else { $fertig = "Fertig" }
 Write-Host "${fertig}. Weboberflaeche: $weburl  ($kennwortHinweis; Startmenue: EXO SMTP Relay)" -ForegroundColor Green
 Write-Host "Protokoll: $InstallDir\data\logs\app.log"
-Write-Host "Entfernen: .\uninstall.ps1"
+# Kunden-Klicktest M7 (03.12.2026): ".\uninstall.ps1" gab es im Paketordner nicht, und nur localhost
+# half anderen Rechnern nicht weiter. Voller Pfad, dazu die Adresse ueber den Rechnernamen.
+if ($weburl -match '//localhost[:/]') { Write-Host "Von anderen Rechnern: $($weburl -replace '//localhost', "//$env:COMPUTERNAME")" }
+Write-Host "Entfernen: & '$(Join-Path $InstallDir 'windows\uninstall.ps1')'  (oder Einstellungen > Apps)"

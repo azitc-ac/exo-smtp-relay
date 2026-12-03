@@ -9,7 +9,7 @@
 # nach GHCR geht oder ein Release entsteht. Ein Relay spielt ohne gültige
 # Signatur nichts ein; ein unsigniertes Release wäre also nur Ballast.
 #
-# Was Alex vor dem ersten Tag tun muss: README → Releases.
+# Was Alex vor dem ersten Tag tun muss: docs/entwicklung.md → Releases.
 name: Release
 
 on:

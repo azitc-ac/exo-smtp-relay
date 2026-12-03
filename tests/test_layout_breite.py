@@ -241,3 +241,104 @@ def test_nach_dem_speichern_springt_nichts_in_der_knopfzeile(pfad):
     settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "PUBLIC_HOSTNAME": "relay.firma.de"})
     gesprungen = _messen(pfad, 1280, "document.readyState === 'complete'", _NACH_SPEICHERN)
     assert gesprungen == [], f"springt nach dem Speichern (Knopf, Element, dx, dy): {gesprungen}"
+
+
+def _ankerziele():
+    """Jedes Ankerziel, auf das die Oberfläche verlinkt (Vorlagen und Weiterleitungen im Code)."""
+    import pathlib
+    import re as _re
+    wurzel = pathlib.Path(__file__).resolve().parents[1] / "app"
+    ziele = set()
+    for p in (wurzel / "webui" / "templates").glob("*.html"):
+        t = p.read_text(encoding="utf-8")
+        for m in _re.finditer(r'href="(/[a-z_]*)?#([A-Za-z][\w-]*)"', t):
+            seite = m.group(1) or (None if p.stem.startswith("_") or p.stem == "base" else "/" + p.stem)
+            if seite:
+                ziele.add((seite, m.group(2)))
+    for p in wurzel.rglob("*.py"):
+        for m in _re.finditer(r"[\"'](/[a-z_]+)#([A-Za-z][\w-]*)[\"']", p.read_text(encoding="utf-8")):
+            ziele.add((m.group(1), m.group(2)))
+    return sorted(ziele)
+
+
+_ANKER_LAGE = """z => new Promise(fertig => setTimeout(() => {
+  const nav = document.querySelector('nav').getBoundingClientRect().bottom;
+  const el = document.getElementById(z);
+  if (!el || !el.getClientRects().length) return fertig(null);
+  const karte = el.closest('.wizard-step, .settings-card, .card') || el;
+  fertig({nav, karte: karte.getBoundingClientRect().top, ziel: el.getBoundingClientRect().top,
+          hoehe: innerHeight, y: scrollY,
+          ende: scrollY >= document.documentElement.scrollHeight - innerHeight - 16});
+}, 600))"""
+
+
+@pytest.mark.parametrize("breite", [1280, 393])
+def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
+    """Kunden-Klicktest M8 (03.12.2026): Nach der Anmeldung (/einrichtung#step-1) und bei
+    /einstellungen#tls lag die Überschrift unter der festen Kopfleiste. Lösung und Prüfung wie im
+    Gateway (test_ui_browser.py test_ankersprung_zeigt_die_karte_ab_ihrem_kopf). Geschwister-Suchlauf als
+    Test: JEDES verlinkte Ankerziel der Oberfläche wird angesprungen."""
+    import settings_store
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    ziele = _ankerziele()
+    assert ("/einrichtung", "step-1") in ziele and ("/einstellungen", "tls") in ziele, ziele
+    gemessen, falsch = [], []
+    for seite, anker in ziele:
+        lage = _messen(f"{seite}#{anker}", breite, "document.readyState === 'complete'",
+                       "() => (" + _ANKER_LAGE + ")(" + repr(anker) + ")")
+        if lage is None:          # manche Ziele gibt es nur in bestimmten Zuständen (#le-block)
+            continue
+        gemessen.append((seite, anker))
+        passt = lage["ziel"] - lage["karte"] + 80 <= lage["hoehe"] - lage["nav"]
+        oben = lage["karte"] if passt else lage["ziel"]
+        if lage["ziel"] < lage["nav"]:                      # verdeckt — der Befund M8
+            falsch.append((seite, anker, lage))
+        elif lage["ende"] and lage["y"] > 0:                # Seite zu Ende: tiefer liegen ist erlaubt
+            continue
+        elif lage["y"] > 0 and not (lage["nav"] <= oben <= lage["nav"] + 16):
+            falsch.append((seite, anker, lage))
+    assert not falsch, falsch
+    assert len(gemessen) >= 8 and ("/einrichtung", "step-1") in gemessen, gemessen
+
+
+def test_schritt5_beschriftungen_buendig(anlage):
+    """Kunden-Klicktest M14: „Minuten“ stand höher als „Bereich“ (<br> + margin). Je Feldzeile liegen
+    alle Beschriftungen auf einer Höhe."""
+    m = _messen("/einrichtung", 1280, "document.readyState === 'complete'", """() =>
+      [...document.querySelectorAll('#step-5 .feldzeile')].map(z =>
+        [...z.querySelectorAll('label')].map(l => Math.round(l.getBoundingClientRect().top)))""")
+    assert len(m) == 2, m
+    for zeile in m:
+        assert len(zeile) == 2 and max(zeile) - min(zeile) <= 1, m
+
+
+_PFX_ABLAUF = """async () => {
+  const btn = document.getElementById('tls-pfx-btn');
+  const vorher = btn.disabled;
+  const dt = new DataTransfer();
+  dt.items.add(new File([new Uint8Array([48, 130])], 'relay.pfx'));
+  const inp = document.getElementById('tls-pfx-datei');
+  inp.files = dt.files;
+  let gesendet = 0;
+  window.fetch = async (url, opt) => { gesendet++; return new Response(JSON.stringify({ok: true,
+      hostnames: ['relay.firma.de'], not_after: '2027-01-01T00:00:00+00:00', aussteller: 'CN=Firmen-CA',
+      aussteller_name: 'Firmen-CA', oeffentlich: false, warnung: ''}), {status: 200}); };
+  inp.dispatchEvent(new Event('change'));
+  const nachWahl = {gesendet, disabled: btn.disabled};
+  btn.click();
+  await new Promise(r => setTimeout(r, 200));
+  return {vorher, nachWahl, gesendet,
+          status: document.querySelector('[data-tls-status]').textContent,
+          ergebnis: document.getElementById('tls-pfx-result').textContent};
+}"""
+
+
+def test_pfx_import_erst_auf_knopf_statuszeile_und_ca_hinweis(anlage):
+    """Kunden-Klicktest M22/M18/M19 (03.12.2026): Import startete bei der Dateiauswahl, die Statuszeile
+    blieb auf „Kein Zertifikat“, und niemand sagte, dass die interne CA verteilt werden muss."""
+    m = _messen("/einstellungen", 1280, "document.readyState === 'complete'", _PFX_ABLAUF)
+    assert m["vorher"] is True, m                                   # Knopf gesperrt ohne Datei
+    assert m["nachWahl"] == {"gesendet": 0, "disabled": False}, m   # Wahl lädt NICHT hoch
+    assert m["gesendet"] == 1, m                                    # erst der Knopf
+    assert "relay.firma.de" in m["status"] and "Kein Zertifikat" not in m["status"], m
+    assert "Firmen-CA" in m["ergebnis"] and "Verteile diese CA" in m["ergebnis"], m

@@ -42,6 +42,13 @@ import secure_io
 log = logging.getLogger(__name__)
 
 
+def _cn(name) -> str:
+    """Common Name eines x509.Name (Aussteller lesbar: „Firmen-CA“ statt „CN=Firmen-CA,O=…“)."""
+    from cryptography.x509.oid import NameOID
+    werte = name.get_attributes_for_oid(NameOID.COMMON_NAME)
+    return str(werte[0].value) if werte else ""
+
+
 def cert_hostnames(cert) -> list[str]:
     from cryptography import x509
     from cryptography.x509.oid import ExtensionOID, NameOID
@@ -121,6 +128,53 @@ def install_pfx(pfx_bytes: bytes, password: str, expected_host: str = "",
     return aus
 
 
+_OEFFENTLICHE_WURZELN: set | None = None
+
+
+def _oeffentliche_wurzeln() -> set:
+    """Namen der Wurzel-CAs aus dem Mozilla-Bündel (certifi) — die Liste öffentlich vertrauter CAs."""
+    global _OEFFENTLICHE_WURZELN
+    if _OEFFENTLICHE_WURZELN is None:
+        from cryptography import x509
+        try:
+            import certifi
+            import warnings
+            daten = Path(certifi.where()).read_bytes()
+            with warnings.catch_warnings():                   # alte Wurzeln mit Seriennummer ≤ 0
+                warnings.simplefilter("ignore")
+                _OEFFENTLICHE_WURZELN = {c.subject for c in x509.load_pem_x509_certificates(daten)}
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("certifi-Bündel nicht lesbar (%s) — Zertifikate gelten als nicht öffentlich", exc)
+            _OEFFENTLICHE_WURZELN = set()
+    return _OEFFENTLICHE_WURZELN
+
+
+def oeffentlich_vertraut(kette: list) -> bool:
+    """Endet die Kette (Blatt, ggf. Zwischen-CAs) bei einer öffentlichen Wurzel? Name-Abgleich gegen das
+    Mozilla-Bündel — für Hinweise in der Oberfläche (Kunden-Klicktest M19/M10, 03.12.2026), nicht für
+    Vertrauensentscheidungen: Ein Zertifikat einer internen CA kennen Browser und Exchange nicht."""
+    wurzeln = _oeffentliche_wurzeln()
+    return any(c.issuer in wurzeln or c.subject in wurzeln for c in kette)
+
+
+def oeffentlicher_name(name: str) -> bool:
+    """Kann eine öffentliche CA (Let's Encrypt) für diesen Namen ausstellen? Nein für interne Endungen
+    (.local, .lan, .home.arpa …), einteilige Namen und IP-Adressen (Kunden-Klicktest M10, 03.12.2026:
+    „Let's Encrypt empfohlen“ für relay-manuell.home.local)."""
+    import ipaddress
+    name = (name or "").strip().lower().rstrip(".")
+    if not name or "." not in name:
+        return False
+    try:
+        ipaddress.ip_address(name)
+        return False
+    except ValueError:
+        pass
+    intern = (".local", ".lan", ".localdomain", ".internal", ".intranet", ".corp", ".home", ".home.arpa",
+              ".private", ".test", ".example", ".invalid", ".localhost")
+    return not name.endswith(intern)
+
+
 def info() -> dict:
     """Was liegt gerade da? Für die Oberfläche."""
     cert_pfad, key_pfad = Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)
@@ -128,7 +182,8 @@ def info() -> dict:
         return {"vorhanden": False}
     try:
         from cryptography import x509
-        cert = x509.load_pem_x509_certificate(cert_pfad.read_bytes())
+        kette = x509.load_pem_x509_certificates(cert_pfad.read_bytes())
+        cert = kette[0]
         selbst = cert.issuer == cert.subject
         aussteller = cert.issuer.rfc4514_string()
         staging = "(STAGING)" in aussteller.upper()
@@ -140,7 +195,9 @@ def info() -> dict:
                 "staging": staging,
                 "ca_signiert": not selbst and not staging,
                 "lets_encrypt": "let's encrypt" in aussteller.lower(),
-                "aussteller": aussteller}
+                "oeffentlich": not staging and oeffentlich_vertraut(kette),
+                "aussteller": aussteller,
+                "aussteller_name": _cn(cert.issuer) or aussteller}
     except Exception as exc:                                  # noqa: BLE001
         return {"vorhanden": True, "fehler": str(exc)}
 

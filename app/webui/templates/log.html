@@ -8,7 +8,7 @@
     <input readonly type="text" id="searchInput" placeholder="Suchbegriff (z. B. IP-Adresse, ERROR, [mail:…])"
       style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') doSearch()" onfocus="this.removeAttribute('readonly')">
     <button class="btn primary" onclick="doSearch()">Suchen</button>
-    <button class="btn secondary" onclick="clearSearch()">Leeren</button>
+    <button class="btn secondary" onclick="clearSearch()">Suche leeren</button>
   </div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
     <label style="font-size:12px;color:#888">Von</label>
@@ -46,7 +46,7 @@
         oninput="applyFilter()">
     <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
         <button class="btn secondary btn-sm" onclick="kopiereProtokoll(this)">Kopieren</button>
-        <button class="btn secondary btn-sm" onclick="clearLog()">Leeren</button>
+        <button class="btn secondary btn-sm" onclick="clearLog()">Anzeige leeren</button>
         <button id="btnScroll"   class="btn-toggle active" onclick="toggleScroll()">Mitlaufen ✓</button>
         <button id="btnVerbose"  class="btn-toggle"        onclick="toggleVerbose()">DEBUG zeigen ✗</button>
         <button id="btnLogging"  class="btn-toggle active" onclick="toggleLogging()">Live ✓</button>

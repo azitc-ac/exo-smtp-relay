@@ -9,12 +9,12 @@
     funktioniert der ganze Weg.</p>
   {% if l.zeit %}
   {% if l.ok %}
-  <div class="alert success" id="testmail-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit[:16]|replace('T', ' ') }} UTC
+  <div class="alert success" id="testmail-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
     an Exchange übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
     Message-ID <code>{{ l.mid }}</code>{% if l.antwort %} · Antwort von Exchange: <code>{{ l.antwort }}</code>{% endif %}<br>
     Nachverfolgen: Exchange Admin Center → Nachrichtenfluss → Nachrichtenablaufverfolgung, nach der Message-ID suchen.</div>
   {% else %}
-  <div class="alert warn" id="testmail-ergebnis" style="margin-bottom:10px">Testmail am {{ l.zeit[:16]|replace('T', ' ') }} UTC
+  <div class="alert warn" id="testmail-ergebnis" style="margin-bottom:10px">Testmail am {{ l.zeit | ortszeit }}
     nicht zugestellt{% if l.von %} (<code>{{ l.von }}</code> → <code>{{ l.an }}</code>){% endif %}: {{ l.fehler }}
     {% if l.antwort_listener %}<br>Antwort an das Gerät wäre: <code>{{ l.antwort_listener }}</code>{% endif %}</div>
   {% endif %}

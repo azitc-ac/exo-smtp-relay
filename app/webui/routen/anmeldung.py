@@ -104,6 +104,11 @@ async def api_password(request: Request, user: str = Depends(_check_auth)):
     daten = await request.json()
     alt = daten.get("current") or ""
     neu = daten.get("new") or ""
+    # Bestätigung (Kunden-Klicktest M9, 03.12.2026): Ein Tippfehler sperrte den Admin aus. Die Oberfläche
+    # schickt „repeat“ immer mit; ältere Aufrufer ohne das Feld bleiben unberührt.
+    if "repeat" in daten and (daten.get("repeat") or "") != neu:
+        return JSONResponse({"ok": False, "error": "Die beiden neuen Passwörter stimmen nicht überein."},
+                            status_code=400)
     if not _check_password(alt):
         return JSONResponse({"ok": False, "error": "Aktuelles Passwort falsch."}, status_code=400)
     if len(neu) < 10:

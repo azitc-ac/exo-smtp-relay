@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_pfx.html" as pfx %}
 {#- EINE Fassung der Anleitung für die localhost-Fehlerseite (0.2.59-beta), an jeder Stelle, an der
     der Browser beim Login auf localhost landet: erster Login (#paste) und Rechte (#paste-rechte).
     Als Warnkasten, weil der Satz im Fließtext übersehen wurde. Keine Farbe inline (Dark-Mode-Regel 2):
@@ -48,8 +49,10 @@
     <p class="hint" style="margin:0 0 10px">Die Anmeldung läuft noch mit <code>admin</code> / <code>admin</code>.</p>
     <div class="settings-row"><label for="pw-alt">Aktuelles Passwort</label><input type="password" id="pw-alt" style="width:200px" autocomplete="current-password"></div>
     <div class="settings-row"><label for="pw-neu">Neues Passwort</label><input type="password" id="pw-neu" style="width:200px" autocomplete="new-password"><span class="hint">Mindestens 10 Zeichen.</span></div>
+    <div class="settings-row"><label for="pw-neu2">Neues Passwort wiederholen</label><input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password"></div>
     <div class="actions"><button class="btn primary" onclick="passwortSetzen(this)">Passwort setzen</button><span id="pw-result" style="font-size:12px;margin-left:8px"></span></div>
     <p class="hint" style="margin:10px 0 0">Umzug eines bestehenden Relays? Erst hier ein Passwort setzen, dann unter <strong>Backup</strong> das alte Relay einspielen.</p>
+    <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
     {% endif %}
   </div>
 </div>
@@ -84,9 +87,10 @@
     </div>
     <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
     {% if e.tls.vorhanden %}
-    <p class="hint" style="margin-top:8px">TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · {{ e.tls.aussteller }} · bis {{ e.tls.not_after[:10] }}</p>
+    <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · {{ e.tls.aussteller_name or e.tls.aussteller }} · bis {{ e.tls.not_after[:10] }}</span>
+      {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Browser und prüfende Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“ (z. B. per Gruppenrichtlinie verteilen).{% endif %}</p>
     {% else %}
-    <p class="hint" style="margin-top:8px" id="tls-ohne">Noch kein TLS-Zertifikat: Geräte liefern ohne STARTTLS (im Klartext) ein, die Weboberfläche läuft über HTTP.</p>
+    <p class="hint" style="margin-top:8px" id="tls-ohne"><span data-tls-status>Noch kein TLS-Zertifikat: Geräte liefern ohne STARTTLS (im Klartext) ein, die Weboberfläche läuft über HTTP.</span></p>
     {% endif %}
 
     {% if e.hostname and e.dns.ok %}
@@ -94,8 +98,23 @@
         Einstellungen → TLS (0.2.60-beta). Die IP-Variante (Schritt 4) bleibt Alternative. -#}
     {% set le_ok = e.tls.lets_encrypt and not e.tls.staging %}
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="le-block">
+      {#- Zwei gleichrangige Wege (Kunden-Klicktest M10/M17): Let's Encrypt nur „empfohlen“, wenn es für den
+          Namen überhaupt ausstellen KANN; bei internen Namen (.local, .lan …) zuerst das eigene PFX. -#}
+      {% macro pfx_weg() -%}
+      <div id="pfx-weg" data-alternative style="margin-bottom:12px">
+        <p style="font-weight:600;font-size:13px;margin:0 0 6px">Eigenes Zertifikat (PFX) hochladen
+          {% if not e.name_oeffentlich %}<span class="conn-badge conn-ok">Für {{ e.hostname }}</span>{% endif %}</p>
+        <p class="hint" style="margin:0 0 8px">Zum Beispiel von deiner internen CA oder einer gekauften öffentlichen CA.
+          Das Zertifikat muss <code>{{ e.hostname }}</code> enthalten.</p>
+        {{ pfx.feld('ass-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', e.hostname) }}
+      </div>
+      {%- endmacro %}
+      {% if not e.name_oeffentlich %}{{ pfx_weg() }}
+      <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px">Let's Encrypt kann für <code>{{ e.hostname }}</code> nicht
+        ausstellen — der Name ist nicht öffentlich. Brauchst du ein öffentliches Zertifikat (Connector ohne
+        feste IP), nimm einen öffentlichen Namen.</p>{% endif %}
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">TLS-Zertifikat von Let's Encrypt
-        <span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span></p>
+        {% if e.name_oeffentlich %}<span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span>{% endif %}</p>
       {% if le_ok %}
       <div class="alert success" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
         <code>{{ e.tls.hostnames|join(', ') }}</code>, gültig bis {{ e.tls.not_after[:10] }}{% if s.LE_AUTO_RENEW %} — wird automatisch erneuert{% endif %}.
@@ -106,15 +125,15 @@
         Clients sehen keine Zertifikatswarnung. Methode HTTP-01 (Port 80) oder DNS-01 über deinen
         DNS-Provider: Methode wählen, speichern, dann unten ausstellen.</p>
       {% endif %}
-      <details id="le-details" data-baustein {% if not le_ok %}open{% endif %}>
+      <details id="le-details" data-baustein {% if not le_ok and e.name_oeffentlich %}open{% endif %}>
         <summary style="cursor:pointer;font-size:13px">{% if le_ok %}Einstellungen und neu ausstellen{% else %}Let's Encrypt einrichten{% endif %}</summary>
         {% include "_letsencrypt.html" %}
       </details>
-      <p class="hint" style="margin:8px 0 0" id="le-alternative"><strong>Alternative:</strong> ohne
-        öffentliches Zertifikat erkennt Exchange das Relay an seiner <strong>festen öffentlichen IP</strong>
-        (Schritt 4). Für STARTTLS genügt jedes Zertifikat, auch ein PFX einer internen CA — ohne jedes
-        Zertifikat liefern Geräte im Klartext ein. Alles Weitere zu Zertifikaten (PFX-Import) unter
-        <a href="/einstellungen#tls">Einstellungen → TLS</a>.</p>
+      {% if e.name_oeffentlich %}<div style="margin-top:12px">{{ pfx_weg() }}</div>{% endif %}
+      <p class="hint" style="margin:8px 0 0" id="le-alternative"><strong>Ohne öffentliches Zertifikat</strong>
+        erkennt Exchange das Relay an seiner <strong>festen öffentlichen IP</strong> (Schritt 4). Für STARTTLS
+        genügt jedes Zertifikat, auch eines einer internen CA — ohne jedes Zertifikat liefern Geräte im
+        Klartext ein.</p>
     </div>
     {% endif %}
   </div>
@@ -150,7 +169,7 @@
     {% else %}
     <p style="font-size:13px;margin:0 0 12px">
       Einmal als Entra-Administrator anmelden — danach legt der Dienst
-      <strong>automatisch</strong> die App-Registrierung an (nur <code>Exchange.ManageAsApp</code>),
+      <strong>automatisch</strong> die App-Registrierung an (die App selbst bekommt nur <code>Exchange.ManageAsApp</code>),
       erteilt die Zustimmung, weist die Rolle Exchange-Administrator zu — nur bis der
       Connector in Schritt 4 steht, danach wird auf Lesen herabgestuft —, erzeugt das
       Auth-Zertifikat und lädt es hoch. Tenant und Smarthost werden dabei erkannt.
@@ -160,6 +179,11 @@
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="login-block">
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">Als Entra-Administrator anmelden</p>
       <p class="hint" style="margin-bottom:8px">Dieser Login läuft über Microsofts Graph-CLI-App; die späteren Logins für die Rechte der App laufen über die Login-App des Relays.</p>
+      <div class="hint" id="login-rechte" style="margin:0 0 8px">Microsoft fragt dabei <strong>für dich als Administrator</strong> nach diesen Rechten.
+        Das Relay nutzt sie nur für die Einrichtung; das Token hält es befristet im Arbeitsspeicher, nie auf der Platte:
+        <ul style="margin:4px 0 0 18px">
+          {% for recht, zweck in e.login_rechte %}<li><code>{{ recht }}</code> — {{ zweck }}</li>{% endfor %}
+        </ul></div>
       <ol style="margin:0 0 10px 16px;line-height:1.9;font-size:13px">
         <li><strong>Jetzt anmelden</strong> öffnet den Microsoft-Login in einem neuen Fenster (MFA wird unterstützt).</li>
         <li>Danach landet der Browser auf <code>localhost</code> mit einer Fehlerseite.
@@ -242,7 +266,7 @@
     {% endif %}
     {% if r.eigene_app and r.lauf.text %}
     <div class="alert {{ 'success' if r.lauf.ok else 'warn' }}" style="margin-bottom:10px">{{ r.lauf.text }}
-      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
+      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '') | ortszeit }})</span></div>
     {% endif %}
     <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
       <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
@@ -252,32 +276,32 @@
     {#- Bleibende Ergebnisanzeige (0.2.61-beta): aus dem gespeicherten Zustand, nicht nur die
         kurze Meldung am Knopf. Vor 0.2.61 angelegte Connectoren haben keinen Zeitpunkt. -#}
     {% set c = e.connector_lauf %}
-    <div class="alert success" id="conn-ergebnis" style="margin-bottom:8px">✓ Connector angelegt{% if c.zeit %} am {{ c.zeit[:16]|replace('T', ' ') }} UTC{% endif %}.
+    <div class="alert success" id="conn-ergebnis" style="margin-bottom:8px">✓ Connector angelegt{% if c.zeit %} am {{ c.zeit | ortszeit }}{% endif %}.
       {% if c.ips %}Exchange erkennt das Relay an der IP <code>{{ c.ips|join(', ') }}</code>.
       {% elif c.zeit %}Exchange erkennt das Relay am Zertifikat für <code>{{ c.hostname or e.hostname }}</code>.{% endif %}</div>
     {% if r.eigene_app and r.lauf.text and not r.lauf.ok and not herab_offen %}
     <div class="alert warn" style="margin-bottom:8px">{{ r.lauf.text }}
-      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
+      <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '') | ortszeit }})</span></div>
     {% endif %}
     {% endif %}
 
     {% if r.herabgestuft %}
-    <div class="alert success" id="rechte-ergebnis" style="margin-bottom:8px">✓ Rechte herabgestuft am {{ r.herabgestuft[:16]|replace('T', ' ') }} UTC —
+    <div class="alert success" id="rechte-ergebnis" style="margin-bottom:8px">✓ Rechte herabgestuft am {{ r.herabgestuft | ortszeit }} —
       Rolle Exchange-Administrator entfernt, die App darf nur noch lesen.{% if not e.geraete %} Weiter mit <a href="#step-5">Schritt 5</a>.{% endif %}</div>
     {% if r.wirksam.zeit %}
     <div class="alert success" style="margin-bottom:8px">In Exchange wirksam: keine Schreibrechte mehr
       {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Herabstufen){% endif %}
-      <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
+      <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '') | ortszeit }})</span></div>
     {% else %}
     <div class="alert warn" style="margin-bottom:8px">Exchange hat das Herabstufen noch nicht übernommen
       {% if r.messung.zeit %}— letzte Messung: {{ r.messung.text }}
-      <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '')[:16] | replace('T', ' ') }} UTC)</span>{% else %}— noch nicht gemessen{% endif %}.
+      <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span>{% else %}— noch nicht gemessen{% endif %}.
       Der Dienst misst stündlich nach.</div>
     {% endif %}
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
       <summary style="cursor:pointer;font-size:13px;color:#64748b">{% if e.connector_created %}Connector, Postfachliste, Rechte und Auth-Zertifikat der App{% else %}Postfachliste, Rechte und Auth-Zertifikat der App{% endif %}</summary>
-      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg[:16] | replace('T', ' ') }} UTC){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
+      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg | ortszeit }}){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
 
       {% if e.connector_created %}
       <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="conn-nachziehen">
@@ -317,7 +341,7 @@
         </p>
         {% if r.messung.zeit %}
         <p class="hint" id="messung-ergebnis" style="margin:0 0 8px">Letzte Messung: {{ r.messung.text }}
-          <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></p>
+          <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span></p>
         {% endif %}
         {% if r.herabgestuft or (not e.connector_created and not r.admin_token) %}{{ zustimmung_hinweis() }}{% endif %}
         <div class="actions" style="flex-wrap:wrap;gap:8px">
@@ -347,7 +371,7 @@
         </p>
         {% if e.auth_cert_lauf.text %}
         <div class="alert {{ 'success' if e.auth_cert_lauf.ok else 'warn' }}" style="margin-bottom:8px">{{ e.auth_cert_lauf.text }}
-          <span style="font-size:11px;opacity:.8">({{ (e.auth_cert_lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
+          <span style="font-size:11px;opacity:.8">({{ (e.auth_cert_lauf.zeit or '') | ortszeit }})</span></div>
         {% endif %}
         {% if r.eigene_app %}
         <div class="actions"><button class="btn secondary" onclick="schluesselErneuern(this)">Jetzt erneuern</button>
@@ -365,7 +389,7 @@
           der nächste Schritt, keine Störung. Echte Fehler des letzten Versuchs bleiben sichtbar. -#}
       {% if r.lauf.text and not r.lauf.ok and r.lauf.stufe != 'admin' %}
       <div class="alert warn" style="margin-bottom:8px">Letzter Versuch: {{ r.lauf.text }}
-        <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '')[:16] | replace('T', ' ') }} UTC)</span></div>
+        <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '') | ortszeit }})</span></div>
       {% endif %}
       <p class="hint" style="margin:0 0 8px">Die App braucht Exchange-Administrator nur zum Anlegen des
         Connectors und liest künftig nur die Postfachliste.
@@ -408,16 +432,42 @@
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.
       Beenden und Geräteliste unter <a href="/relay">Relay</a>.</div>
     {% endif %}
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    {#- Kunden-Klicktest M14 (03.12.2026): Beschriftungen ungleich hoch, zweites Feld ohne Beschriftung,
+        Knopf klein und grau, Fehlermeldungen blieben nach dem Ausfüllen stehen, Geräte nicht aufgelistet.
+        Jetzt: zwei gleich gebaute Zeilen (.feldzeile), Meldungen verschwinden bei Eingabe, Liste unten. -#}
+    {% if e.geraete_liste %}
+    <div id="geraete-liste" style="margin:0 0 12px;font-size:13px">Eingetragen:
+      <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · extern erlaubt{% endif %}</li>{% endfor %}</ul>
+      {% if e.geraete > e.geraete_liste|length %}<span class="hint">… und {{ e.geraete - e.geraete_liste|length }} weitere unter <a href="/relay">Relay</a>.</span>{% endif %}
+    </div>
+    {% endif %}
+    <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:240px">
-        <label for="lern-bereiche" style="font-size:12px;color:#555">Bereich</label>
-        <input type="text" id="lern-bereiche" style="width:100%;margin-top:3px" placeholder="z. B. 192.168.1.0/24">
+        <label for="lern-bereiche" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Bereich</label>
+        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.168.1.0/24" oninput="meldungWeg('lern-result')">
       </div>
-      <div><label for="lern-minuten" style="font-size:12px;color:#555">Minuten</label><br><input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px;margin-top:3px"></div>
+      <div>
+        <label for="lern-minuten" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Minuten</label>
+        <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px">
+      </div>
       <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
     <div id="lern-result" style="display:none;margin-top:10px"></div>
-    <p class="hint" data-alternative style="margin-top:10px">Oder von Hand: Adresse <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7" style="width:130px"> <input type="text" id="neu-kommentar" placeholder="z. B. Kopierer Empfang" style="width:180px"> <button class="btn secondary btn-sm" onclick="geraetHinzufuegen(this)">Hinzufügen</button> <span id="neu-result" style="font-size:12px"></span></p>
+    <div data-alternative style="margin-top:14px">
+      <p class="hint" style="margin:0 0 6px">Oder ein Gerät von Hand eintragen:</p>
+      <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div>
+          <label for="neu-ip" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Adresse</label>
+          <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7" style="width:150px" oninput="meldungWeg('neu-result')">
+        </div>
+        <div style="flex:1;min-width:200px">
+          <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
+          <input type="text" id="neu-kommentar" placeholder="z. B. Kopierer Empfang" style="width:100%">
+        </div>
+        <button class="btn secondary" onclick="geraetHinzufuegen(this)">Gerät eintragen</button>
+      </div>
+      <div id="neu-result" style="font-size:12px;margin-top:6px"></div>
+    </div>
   </div>
 </div>
 
@@ -444,7 +494,8 @@
 <script>
 async function passwortSetzen(btn) {
   btn.disabled = true;
-  const r = await postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value });
+  const r = await postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value,
+                                             repeat: document.getElementById('pw-neu2').value });
   btn.disabled = false;
   showMsg('pw-result', r.ok ? 'gesetzt' : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
@@ -603,6 +654,10 @@ async function abfragen(a) {
   a.textContent = r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || 'fehlgeschlagen');
   if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
+function meldungWeg(id) {          // Fehlermeldung verschwindet, sobald man korrigiert (M14)
+  const el = document.getElementById(id);
+  if (el) { el.style.display = el.id === 'neu-result' ? '' : 'none'; el.textContent = ''; }
+}
 async function lernStarten(btn) {
   const box = document.getElementById('lern-result');
   const bereiche = (document.getElementById('lern-bereiche').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -630,4 +685,5 @@ async function abschliessen(btn) {
   else btn.disabled = false;
 }
 </script>
+{{ pfx.skript() }}
 {% endblock %}

@@ -134,7 +134,7 @@ def test_wache_ohne_tls_laeuft_auch_ohne_zertifikat_beim_start(monkeypatch, tmp_
         def start(self):
             pass
     monkeypatch.setattr(main.threading, "Thread", _T)
-    monkeypatch.setattr(uvicorn, "run", lambda *a, **kw: None)
+    monkeypatch.setattr(uvicorn.Server, "run", lambda *a, **kw: None)
     main._run_webui()
     assert (main._webui_tls_wache, (False,)) in gestartet
 

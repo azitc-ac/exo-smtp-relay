@@ -10,6 +10,7 @@ import logging
 import signal
 import ssl
 import sys
+import socket
 import threading
 import time
 from pathlib import Path
@@ -214,7 +215,9 @@ class _LenientController(Controller):
 
     def factory(self):
         self.tls_auffrischen()
-        return _LenientSMTP(self.handler, **self.SMTP_kwargs)
+        # Neutrale Begrüßung „220 <name> ESMTP“ — aiosmtpd nennt sonst „Python SMTP 1.4.6“ und verrät so
+        # Software und Fassung (Kunden-Klicktest M21, 03.12.2026).
+        return _LenientSMTP(self.handler, **{"ident": "ESMTP", **self.SMTP_kwargs})
 
     def _trigger_server(self):
         # aiosmtpd verbindet sich zur Bereitschaftspruefung mit dem Bind-Namen. Unter
@@ -304,9 +307,14 @@ def _run_webui() -> None:
         ssl_kwargs["ssl_context_factory"] = _fabrik
     threading.Thread(target=_webui_tls_wache, args=(bool(ssl_kwargs),), name="webui-tls",
                      daemon=True).start()
-    uvicorn.run(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
-                log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
-                access_log=True, **ssl_kwargs)
+    # Mit Zertifikat nimmt derselbe Port auch http:// an und leitet auf https:// weiter
+    # (https_weiche, Kunden-Klicktest M20) — sonst sah ein altes Lesezeichen eine leere Antwort.
+    import https_weiche
+    uv_config = uvicorn.Config(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
+                               log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
+                               access_log=True, **ssl_kwargs)
+    rueckfall = f"{settings_store.get('PUBLIC_HOSTNAME') or socket.gethostname()}:{config.WEBUI_PORT}"
+    https_weiche.server_klasse(rueckfall)(uv_config).run()
 
 
 _webui_ssl: ssl.SSLContext | None = None

@@ -24,7 +24,7 @@ ZWEI WEGE DER ABSICHERUNG
 
 Ohne eingebauten Schlüssel gilt JEDE Signatur als ungültig — dann wird nichts
 eingespielt. Der private Schlüssel liegt nur bei der Release-CI (GitHub-Secret
-RELEASE_SIGNING_KEY); wie er entsteht, steht in der README unter „Releases“.
+RELEASE_SIGNING_KEY); wie er entsteht, steht in docs/entwicklung.md unter „Releases“.
 """
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 # ── Öffentliche Prüfschlüssel (Ed25519, 32 Byte roh, Base64) ─────────────────
-# Angelegt am 24.11.2026 (README → Releases). Mehrere
+# Angelegt am 24.11.2026 (docs/entwicklung.md → Releases). Mehrere
 # Einträge erlauben einen Schlüsselwechsel: neuen dazunehmen, ein Release mit
 # beiden ausliefern, dann den alten streichen.
 RELEASE_SCHLUESSEL: tuple[str, ...] = (

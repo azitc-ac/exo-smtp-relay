@@ -61,6 +61,9 @@ def zustand() -> dict:
         "hostname": s.get("PUBLIC_HOSTNAME") or "",
         "dns": dns_pruefung.pruefen(s.get("PUBLIC_HOSTNAME") or ""),
         "tls": tls,
+        # Kann Let's Encrypt für diesen Namen überhaupt ausstellen? (Kunden-Klicktest M10, 03.12.2026)
+        "name_oeffentlich": tls_cert.oeffentlicher_name(s.get("PUBLIC_HOSTNAME") or ""),
+        "login_rechte": pkce_mod.bootstrap_rechte(),
         "bootstrap_client_id": s.get("BOOTSTRAP_CLIENT_ID") or "",
         "bootstrap_redirect_uris": s.get("BOOTSTRAP_REDIRECT_URIS") or [],
         "sso_redirect_uri": setup_wizard.sso_redirect_uri(),
@@ -80,6 +83,9 @@ def zustand() -> dict:
         "lern_rest_min": _lern_rest_min(),
         "lern_netze": s.get("SMTP_RELAY_LERN_NETZE") or [],
         "geraete": len(geraete),
+        # Liste im Schritt selbst (Kunden-Klicktest M14, 03.12.2026: nur „1 Gerät“, keine Namen).
+        "geraete_liste": [{"ip": g["ip"], "name": g.get("kommentar") or g.get("dns") or "",
+                           "extern": g.get("extern")} for g in geraete[:20]],
         "setup_complete": bool(s.get("SETUP_COMPLETE")),
         "pwsh": config.PWSH,
         "webui_port": config.WEBUI_PORT,

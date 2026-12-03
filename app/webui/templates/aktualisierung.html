@@ -27,7 +27,7 @@
   {% endif %}
   <div class="settings-row"><label>Neueste im Kanal {{ z.kanal }}</label>
     <span class="wert" id="neueste">{% if z.stand.neueste %}v{{ z.stand.neueste }}{% if z.stand.url %} — <a href="{{ z.stand.url }}" target="_blank" rel="noopener">Release ansehen</a>{% endif %}{% elif z.stand.hinweis %}{{ z.stand.hinweis }}{% elif z.stand.error %}{{ z.stand.error }}{% else %}noch nicht geprüft{% endif %}</span></div>
-  <div class="settings-row"><label>Zuletzt geprüft</label><span class="wert" id="geprueft">{% if z.stand.geprueft %}{{ z.stand.geprueft[:16] | replace('T', ' ') }} UTC{% else %}—{% endif %}</span></div>
+  <div class="settings-row"><label>Zuletzt geprüft</label><span class="wert" id="geprueft">{% if z.stand.geprueft %}{{ z.stand.geprueft | ortszeit }}{% else %}—{% endif %}</span></div>
   <div class="actions">
     <button class="btn secondary" id="pruefen-btn" onclick="pruefen(this)">Jetzt prüfen</button>
   </div>
@@ -79,7 +79,7 @@
   </div>
   <div id="status" class="hint" style="margin-top:12px">
     {% if z.status.zustand and z.status.zustand != 'ruhe' %}
-    Letzter Vorgang ({{ (z.status.zeit or '')[:16] | replace('T', ' ') }} UTC): <strong>{{ {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) }}</strong> — {{ z.status.text }}
+    Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): <strong>{{ {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) }}</strong> — {{ z.status.text }}
     {% endif %}
   </div>
 </div>

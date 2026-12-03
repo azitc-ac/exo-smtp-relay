@@ -8,8 +8,26 @@ entgegen, prüft Gerät, Absender und Ziel und übergibt sie an Exchange Online.
 Er ist die Auskopplung des SMTP-Relays aus dem
 [EXO Signature Gateway](https://github.com/azitc-ac/EXO-Signature-Gateway):
 dieselben Regeln, dieselbe Geräteliste, derselbe Lernmodus — ohne Signaturen,
-S/MIME, ACME und Graph. Du betreibst ihn als Docker-Container (amd64/arm64), als
+S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64), als
 systemd-Dienst oder als **Windows-Dienst**.
+
+**Womit das Relay ausserhalb deines Netzes spricht:**
+
+- **Exchange Online per SMTP** — die Zustellung (Port 25 oder 587).
+- **Exchange Online per PowerShell** (Modul ExchangeOnlineManagement, Anmeldung mit dem
+  Auth-Zertifikat der App) — im Betrieb stündlich für die Postfachliste und, nach dem
+  Herabstufen, für die Messung der Rechte der App, bis das Herabstufen wirkt.
+- **Microsoft Entra / Graph** — die Anmeldung als Entra-Administrator gibt es nur im
+  Einrichtungsassistenten (Schritt 3) und wenn du die Rechte der App später kurz
+  zurückholst. Im Betrieb ruft das Relay Graph nur auf, um den Schlüssel seiner eigenen
+  App einmal im Jahr zu erneuern (siehe [Rechte der App](#rechte-der-app--so-wenig-wie-nötig)).
+- **Let's Encrypt** (ACME) — für das TLS-Zertifikat, wenn du es so wählst
+  ([HTTP-01 oder DNS-01](#lets-encrypt-http-01-und-dns-01)); bei DNS-01 mit Provider
+  zusätzlich dessen DNS-API (IONOS, Azure DNS).
+- **GitHub** — nur für die Prüfung auf neue Fassungen und deren Download.
+
+Die Weboberfläche selbst hat ein eigenes Konto mit Kennwort; eine Anmeldung mit
+Microsoft-Konto gibt es dort nicht.
 
 ```
 Drucker / Scanner / Anwendung
@@ -26,8 +44,7 @@ Drucker / Scanner / Anwendung
 ## Die drei Grenzen
 
 Ein Relay, das zu viel durchlässt, fällt nicht auf den Dienst zurück, sondern
-auf deinen Ruf. Deshalb gelten drei Grenzen, inhaltsgleich mit dem Gateway
-(`app/smtp_relay.py`):
+auf deinen Ruf. Deshalb gelten drei Grenzen, inhaltsgleich mit dem Gateway:
 
 1. **Gerät** — nur Adressen aus deiner Geräteliste dürfen einliefern. Ein Netz
    ist keine Freigabe; es sagt nur, woraus der Lernmodus lernen darf.
@@ -71,7 +88,7 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
     der Listener ohne Neustart; ohne Zertifikat gibt es kein STARTTLS (selbstsignierte Zertifikate
     gibt es seit 0.2.67 nicht mehr).
   - Braucht ausgehenden **Port 25** (blockiert in vielen Netzen)
-  - Dreier: `app/scripts/setup_relay_connector.ps1` richtet den Connector automatisch ein
+  - Den Connector richtet der Einrichtungsassistent automatisch ein (Schritt 4)
 
 **submit** — Port 587 + Authentifizierung
   - Für Standorte **ohne ausgehenden Port 25**
@@ -105,11 +122,12 @@ Für eine spätere Änderung am Connector holst du das Admin-Recht unter
 *Einrichtung → Schritt 4* kurz zurück; danach wird wieder herabgestuft.
 
 **Mehrere Relays in einem Tenant:** Jedes Relay legt seine eigene App
-(„EXO SMTP Relay (Hostname)“) und seinen eigenen Inbound-Connector an (seit 0.2.73) — keines
-ersetzt die Schlüssel oder den Connector eines anderen. Gemeinsam bleibt nur die Login-App
-„EXO SMTP Relay Login“ für die Anmeldefenster: Sie hat weder Schlüssel noch eigene Rechte, jedes
-Relay ergänzt dort nur seine Rückadressen (Entscheidung 03.12.2026).
-Dort misst *Rechte jetzt messen* auch, was die App gerade wirklich darf.
+(„EXO SMTP Relay (Hostname)“) und seinen eigenen Inbound-Connector an (ab 0.2.73) — keines
+ersetzt die Schlüssel oder den Connector eines anderen. Gemeinsam ist nur die Login-App
+„EXO SMTP Relay Login“ für die Anmeldefenster: Sie hat weder Schlüssel noch eigene Rechte;
+jedes Relay trägt dort nur seine Rückadressen ein.
+
+Was die App gerade wirklich darf, zeigt dir *Einrichtung → Rechte der App → Rechte jetzt messen*.
 
 Exchange übernimmt das Herabstufen **nicht sofort**: Die Entra-Rolle ist sofort
 weg, Exchange lässt die App aber noch eine Weile schreiben. Gemessen wurden
@@ -157,36 +175,89 @@ mit dem sich jemand bei Microsoft 365 anmelden könnte.
 
 ## Installation
 
-### Docker (Linux, Raspberry Pi)
+### Welche Fassung? Stabil oder Vorabversion
 
-```bash
-git clone https://github.com/azitc-ac/exo-smtp-relay.git && cd exo-smtp-relay
-docker compose up -d --build
-```
+Alle Fassungen findest du auf der Release-Seite
+**<https://github.com/azitc-ac/exo-smtp-relay/releases>**.
 
-Die Weboberfläche erreichst du unter `http://<host>:8443` — bis ein Zertifikat da ist über HTTP,
-danach unter `https://<Hostname>:8443` (im Container lauscht sie auf 8080, `docker-compose.yml`
-bildet sie auf 8443 ab),
-Anmeldung `admin` / `admin`. Mit diesem Auslieferungs-Kennwort ist nur Schritt 1
-der Einrichtung erreichbar, bis du ein eigenes gesetzt hast. Port 25 ist im
-Container freigegeben; das Abbild enthält PowerShell 7 und das
-ExchangeOnlineManagement-Modul.
+- **Stabile Fassung** — Tag ohne Zusatz, z. B. `v0.2.56`. GitHub zeigt sie mit dem
+  Etikett **Latest**, auch rechts in der Seitenleiste des Repositorys.
+- **Vorabversion** — Tag mit `-beta`, z. B. `v0.2.76-beta`, auf der Release-Seite als
+  **Pre-release** markiert. Das ist der neueste Stand, aber noch nicht als stabil
+  freigegeben. GitHub zeigt Vorabversionen **nie** als „Latest“: Steht in der Seitenleiste
+  eine ältere Nummer als oben auf der Release-Seite, ist das kein Fehler — die neueren
+  Einträge sind Vorabversionen. Du findest sie in der Liste unter *Releases*.
 
-**Daten und Rechte:** Alles Veränderliche liegt in `./data` neben der
-`docker-compose.yml` (Bind-Mount nach `/app/data`). Du musst das Verzeichnis
-nicht anlegen: Fehlt es, legt Docker es als root an, und der Container setzt
-beim Start den Besitz auf `appuser` (uid 1000), bevor er den Dienst als
-`appuser` startet (`docker-entrypoint.sh`). Der Dienst läuft nie als root.
-Liegt `./data` auf einem Speicher, auf dem root nicht umschreiben darf (z. B.
-NFS mit `root_squash`), setze den Besitz selbst: `sudo chown -R 1000:1000 data`.
+Welchen Kanal das installierte Relay später selbst verfolgt, stellst du unter
+*Aktualisierung* ein (`stable` oder `beta`, siehe [Betrieb](#betrieb)).
+
+Jedes Release enthält:
+
+| Datei | Für |
+|---|---|
+| `exo-smtp-relay-<version>-windows.zip` | Windows-Dienst |
+| `exo-smtp-relay-<version>-windows-offline.zip` | Windows-Dienst auf einem Server ohne Internet |
+| `exo-smtp-relay-<version>-linux.tar.gz` | systemd (ohne Docker) |
+| `SHA256SUMS`, `SHA256SUMS.sig` | Prüfsummen aller Pakete und ihre Signatur |
+
+Für Docker gibt es das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` (siehe unten); es steht nicht
+in `SHA256SUMS`.
 
 ### Windows-Dienst
 
-Öffne PowerShell **als Administrator** im entpackten Verzeichnis:
+1. **Herunterladen.** Lade von der
+   [Release-Seite](https://github.com/azitc-ac/exo-smtp-relay/releases) die Datei
+   `exo-smtp-relay-<version>-windows.zip` und `SHA256SUMS` in denselben Ordner.
+2. **Prüfsumme prüfen.** In PowerShell in diesem Ordner:
 
-```powershell
-.\windows\install.ps1
-```
+   ```powershell
+   (Get-FileHash .\exo-smtp-relay-<version>-windows.zip -Algorithm SHA256).Hash
+   Select-String -Path .\SHA256SUMS -Pattern 'windows.zip'
+   ```
+
+   Der erste Wert muss mit der Zeichenfolge vor `exo-smtp-relay-<version>-windows.zip` in
+   `SHA256SUMS` übereinstimmen (Gross-/Kleinschreibung spielt keine Rolle). Weicht er ab,
+   installiere nicht und lade neu.
+3. **Internet-Markierung entfernen — vor dem Entpacken:**
+
+   ```powershell
+   Unblock-File .\exo-smtp-relay-<version>-windows.zip
+   ```
+
+   Windows markiert Dateien aus dem Browser als „aus dem Internet“, und beim Entpacken erben
+   alle Skripte diese Markierung. `install.ps1` ist nicht signiert; unter der
+   Ausführungsrichtlinie *RemoteSigned* verweigert PowerShell dann den Start.
+4. **Entpacken** und in den Unterordner wechseln — das ZIP enthält einen Ordner
+   `exo-smtp-relay-<version>`:
+
+   ```powershell
+   Expand-Archive .\exo-smtp-relay-<version>-windows.zip -DestinationPath .
+   cd .\exo-smtp-relay-<version>
+   ```
+
+5. **Installieren.** Öffne PowerShell **als Administrator**, wechsle in diesen Ordner und starte:
+
+   ```powershell
+   .\windows\install.ps1
+   ```
+
+   Meldet PowerShell trotzdem, dass das Ausführen von Skripten deaktiviert ist (auf Windows
+   10/11 ist die Vorgabe *Restricted*), erlaube es nur für dieses Fenster und starte erneut:
+   `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.
+
+Danach öffnest du die Weboberfläche über den Startmenü-Eintrag **EXO SMTP Relay** und meldest dich
+mit `admin` / `admin` an; weiter geht es mit der [Einrichtung](#einrichtung--wenige-klicks).
+
+**Parameter von `install.ps1`** (alle optional):
+
+| Parameter | Wirkung |
+|---|---|
+| `-WebPort <Port>` | Port der Weboberfläche, Vorgabe 8443; bei einem Upgrade ohne Angabe bleibt der bisherige |
+| `-InstallDir <Pfad>` | Zielverzeichnis, Vorgabe `C:\ProgramData\exo-smtp-relay` |
+| `-PythonExe <Pfad>` | ein bestimmtes `python.exe` (3.11 bis 3.13) statt der Suche |
+| `-SkipFirewall` | keine Firewall-Regeln anlegen |
+| `-SkipExoModule` | ExchangeOnlineManagement nicht installieren oder prüfen |
+| `-Unattended` | keine Rückfragen (für Skripte und Fernausführung) |
 
 Das Skript:
 - **Prüft Python 3.11 bis 3.13** (dafür hat `requirements.lock` Wheels; `py -3.13`, `-3.12`, `-3.11` vor `py -3`, das sonst die höchste Fassung nimmt) — falls keine passende vorhanden ist, lädt es Python 3.12.10 von der fest eingetragenen python.org-Adresse und installiert es **nur**, wenn SHA256 und Authenticode-Signatur („Python Software Foundation“) stimmen, sonst Abbruch
@@ -216,7 +287,8 @@ Jedes Release hat zusätzlich `exo-smtp-relay-<version>-windows-offline.zip` (Wi
 | `module\` | ExchangeOnlineManagement 3.10.1 (nupkg, unverändert) | SHA256 + Microsoft-Signatur der Skripte |
 | `inhalt.json` | Fassungen, Dateien, Prüfsummen | — |
 
-Entpacken (vorher `Get-FileHash` gegen `SHA256SUMS`), dann wie online `.\windows\install.ps1`.
+Installation wie oben in den Schritten 1 bis 5, nur mit `exo-smtp-relay-<version>-windows-offline.zip`
+statt des normalen Pakets (Prüfsumme, `Unblock-File`, Entpacken, `.\windows\install.ps1`).
 Der Installer erkennt den Inhalt selbst, meldet **„Offline-Installation“**, lädt nichts herunter
 (der Download-Weg verweigert dann) und installiert mit `pip --no-index` aus `offline\wheels`.
 Gefunden wird ein vorhandenes Python 3.11–3.13; sonst installiert er das mitgelieferte. Python
@@ -239,9 +311,38 @@ der Installer den Prozess. Der Dienst startet erst, wenn der Port frei ist.
 
 ### systemd (ohne Docker)
 
-Sieh dir `linux/exo-smtp-relay.service` an — die Unit erklärt die Schritte im
-Kopf, ausgehend vom Linux-Archiv eines Releases. Für die Postfachabfrage
-installierst du `pwsh` getrennt.
+Für Debian/Ubuntu und Raspberry Pi OS, Python 3.11 bis 3.13 auf x86_64 oder aarch64. Debian
+braucht für die venv das Paket `python3-venv`.
+
+1. **Herunterladen und prüfen:**
+
+   ```bash
+   V=<version>      # z. B. 0.2.76-beta
+   B=https://github.com/azitc-ac/exo-smtp-relay/releases/download/v$V
+   curl -fL -O $B/exo-smtp-relay-$V-linux.tar.gz -O $B/SHA256SUMS
+   sha256sum -c --ignore-missing SHA256SUMS
+   ```
+
+   `--ignore-missing` prüft nur die geladenen Dateien. Erwartet ist `…-linux.tar.gz: OK`.
+2. **Einrichten** (dieselben Schritte stehen im Kopf von `linux/exo-smtp-relay.service`):
+
+   ```bash
+   sudo useradd -r -s /usr/sbin/nologin -d /opt/exo-smtp-relay exo-relay
+   sudo mkdir -p /opt/exo-smtp-relay
+   sudo tar -xzf exo-smtp-relay-$V-linux.tar.gz --strip-components=1 -C /opt/exo-smtp-relay
+   sudo python3 -m venv /opt/exo-smtp-relay/venv
+   sudo /opt/exo-smtp-relay/venv/bin/pip install --require-hashes --only-binary :all: -r /opt/exo-smtp-relay/app/requirements.lock
+   sudo mkdir -p /opt/exo-smtp-relay/data && sudo chown -R exo-relay /opt/exo-smtp-relay/data
+   sudo cp /opt/exo-smtp-relay/linux/*.service /opt/exo-smtp-relay/linux/*.path /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now exo-smtp-relay exo-smtp-relay-update.path
+   ```
+
+   pip installiert nur Wheels mit den Prüfsummen aus der Lock-Datei. Nur `data/` gehört dem
+   Dienstkonto; `app/` und `venv/` bleiben root.
+3. **PowerShell 7** (`pwsh`) für die Postfachabfrage installierst du getrennt:
+   <https://learn.microsoft.com/powershell/scripting/install/install-debian>. Für Let's Encrypt
+   über HTTP-01 zusätzlich `sudo apt install certbot`.
 
 Die Weboberfläche erreichst du unter `http://<host>:8080` (mit Zertifikat `https://<Hostname>:8080`) —
 das ist die Vorgabe von `WEBUI_PORT`. Docker und der Windows-Installer zeigen
@@ -259,18 +360,62 @@ ihn ab.
 
 ---
 
+### Docker (Linux, Raspberry Pi)
+
+Für Docker gibt es keine Datei zum Prüfen: Entweder baust du das Abbild aus dem Quellcode eines
+Release-Tags, oder du nimmst das fertige Abbild von `ghcr.io` (amd64 und arm64).
+
+**Selbst bauen** aus einem bestimmten Release (`<version>` wie auf der Release-Seite):
+
+```bash
+git clone --branch v<version> https://github.com/azitc-ac/exo-smtp-relay.git && cd exo-smtp-relay
+docker compose up -d --build
+```
+
+**Fertiges Abbild:** In `docker-compose.yml` die beiden Zeilen `build: .` und
+`image: exo-smtp-relay:latest` ersetzen durch
+`image: ghcr.io/azitc-ac/exo-smtp-relay:stable` (oder `:beta`, oder `:<version>`), dann
+`docker compose up -d`.
+
+Die Weboberfläche erreichst du unter `http://<host>:8443` — bis ein Zertifikat da ist über HTTP,
+danach unter `https://<Hostname>:8443` (im Container lauscht sie auf 8080, `docker-compose.yml`
+bildet sie auf 8443 ab),
+Anmeldung `admin` / `admin`. Mit diesem Auslieferungs-Kennwort ist nur Schritt 1
+der Einrichtung erreichbar, bis du ein eigenes gesetzt hast. Port 25 ist im
+Container freigegeben; das Abbild enthält PowerShell 7 und das
+ExchangeOnlineManagement-Modul.
+
+**Daten und Rechte:** Alles Veränderliche liegt in `./data` neben der
+`docker-compose.yml` (Bind-Mount nach `/app/data`). Du musst das Verzeichnis
+nicht anlegen: Fehlt es, legt Docker es als root an, und der Container setzt
+beim Start den Besitz auf `appuser` (uid 1000), bevor er den Dienst als
+`appuser` startet (`docker-entrypoint.sh`). Der Dienst läuft nie als root.
+Liegt `./data` auf einem Speicher, auf dem root nicht umschreiben darf (z. B.
+NFS mit `root_squash`), setze den Besitz selbst: `sudo chown -R 1000:1000 data`.
+
+---
+
 ## Einrichtung — wenige Klicks
 
 Nach der Anmeldung führt dich die Startseite zum **Einrichtungsassistenten**
 (`/einrichtung`), bis du ihn abgeschlossen hast. Sechs Schritte, jeder mit
 sichtbarem Zustand:
 
-1. **Adminzugang sichern** — dein eigenes Passwort.
+1. **Adminzugang sichern** — dein eigenes Passwort (zweimal eingeben). Vergessen? Auf dem Server
+   in `data/settings.json` die Zeile `ADMIN_PASSWORD_HASH` löschen und den Dienst neu starten —
+   dann gilt wieder `admin` / `admin`, und die Oberfläche verlangt ein neues Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
-   eintragen, der Assistent prüft das. Danach das Zertifikat von Let's Encrypt (oder ein PFX);
-   mit dem ersten Zertifikat startet das Relay von selbst neu, und der Browser wechselt auf
-   `https://<Hostname>`.
-3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Im
+   eintragen, der Assistent prüft das. Danach das TLS-Zertifikat, zwei gleichrangige Wege:
+   **Let's Encrypt** (nur für öffentliche Namen) oder **eigenes Zertifikat (PFX) hochladen**, etwa
+   von deiner internen CA — bei internen Namen wie `relay.firma.local` geht nur dieses. Bei einer
+   internen CA müssen Browser und prüfende Geräte die CA kennen (z. B. per Gruppenrichtlinie
+   verteilen), sonst zeigen sie eine Zertifikatswarnung. Mit dem ersten Zertifikat startet das
+   Relay von selbst neu, und der Browser wechselt auf `https://<Hostname>:<Port>`; die alte
+   `http://`-Adresse am selben Port leitet danach dorthin weiter.
+3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Microsoft fragt dabei für
+   dich nach `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
+   `Directory.ReadWrite.All` und `RoleManagement.ReadWrite.Directory`; der Assistent zeigt vor dem
+   Klick, wozu jedes dient. Das Token bleibt befristet im Arbeitsspeicher. Im
    Hintergrund legt der Dienst die App-Registrierung an (nur
    `Exchange.ManageAsApp`, kein Geheimnis), erteilt die Zustimmung, weist die
    Rolle Exchange-Administrator zu (nur bis der Connector steht, siehe
@@ -313,7 +458,7 @@ Ausstellen UND automatische Erneuerung (`LE_AUTO_RENEW`, `LE_RENEW_DAYS` Tage vo
    *Create New Key*, eine Bezeichnung vergeben.
 2. **Öffentliches Präfix** und **Geheimnis** kopieren. IONOS zeigt das Geheimnis nur einmal.
 3. Im Relay: Methode *DNS-01*, Provider *IONOS*, Präfix in `DNS01_IONOS_PREFIX`, Geheimnis in
-   `DNS01_IONOS_SECRET`. *Speichern* → *Verbindung testen* (liest nur die Zonen) →
+   `DNS01_IONOS_SECRET`. *Speichern* → *DNS-Provider testen* (liest nur die Zonen) →
    *Zertifikat über DNS-01 ausstellen*. Mit *Testumgebung* zuerst gegen Let's Encrypt
    Staging üben (zählt nicht für den Connector).
 
@@ -333,9 +478,6 @@ Die Oberfläche zeigt sie nur maskiert. In Protokoll, Status und Antworten ersch
 **Grenzen:** Die Sichtbarkeitsprüfung fragt die Nameserver direkt (UDP/TCP 53 nach außen).
 Ist das gesperrt, wartet das Relay das Zeitlimit ab und versucht es trotzdem. Ein CNAME auf
 `_acme-challenge` (Delegation an einen anderen DNS-Dienst) wird nicht verfolgt.
-
-Den Provider-Katalog (`app/dns_provider/`, Apache 2.0) teilt sich das Relay mit dem Gateway.
-`KATALOG_VERSION` trägt Fassung und SHA-256 jeder Datei; ein Test gleicht beides ab.
 
 ---
 
@@ -390,157 +532,17 @@ Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**
 
 ## Verhältnis zum EXO Signature Gateway
 
-Die Regeln (`smtp_relay.py`), die Geräteliste (`relay_hosts.py`) und einige
-Bausteine sind **geprüfte Kopien** aus dem Gateway — kein gemeinsames Paket,
-damit du jeden Dienst für sich installieren kannst. Was das Relay bewusst
-**nicht** hat: Signaturen, S/MIME, ACME, Graph im Betrieb, Microsoft-Login,
-Hub-Anbindung. Brauchst du das, betreib das Gateway — dessen Relay ist
-dasselbe.
-
-### Spiegelung — so kommen Änderungen aus dem Gateway herüber
-
-Nichts kommt von allein. Drei Werkzeuge halten dir die Kopien gleich:
-
-| Werkzeug | Was es tut |
-|---|---|
-| `tools/driftcheck.py` | **Meldet** dir Abweichungen der zehn gespiegelten Dateien (SHA-256), wenn das Gateway daneben liegt (`../EXO-Signature-Gateway`). Läuft in der Testsuite mit. |
-| `tools/spiegel_holen.py` | **Zeigt** dir je abweichender Datei den letzten Gateway-Commit und **übernimmt** sie mit `--uebernehmen`. Kopiert nur Gateway → Relay; ist die Datei im Relay neuer, sagt es dir das und lässt sie stehen. |
-| `.github/workflows/spiegel.yml` | **Nächtlich**: checkt das öffentliche Gateway aus, vergleicht, und öffnet dir bei Abweichung einen Pull Request mit den aktualisierten Kopien samt Testergebnis. Kein Secret nötig. |
-
-Damit der Workflow den PR anlegen darf, setz in den Repo-Einstellungen unter
-*Settings → Actions → General → Workflow permissions* den Haken „Allow GitHub
-Actions to create and approve pull requests". Ohne ihn bleibt der Lauf bei der
-Abweichung stehen und zeigt sie dir nur.
-
-Was **nicht** gespiegelt wird und im Relay eigens gebaut werden muss: der
-Handler, das Dashboard, die Einrichtung, die Einstellungen. Ein neues Feature,
-das im Gateway die Verdrahtung oder die Oberfläche berührt, kommt hier nicht
-von selbst an — nur seine Regeln, wenn sie in `smtp_relay.py` oder
-`relay_hosts.py` liegen.
-
-Die Gegenrichtung (Änderung im Relay-Kern → Gateway) machst du von Hand im
-Gateway-Repo; `spiegel_holen.py` weist dich darauf hin.
-
-### Herkunft
-
-Der Dienst entstand als Auskopplung aus dem Gateway
-([Pull Request #1](https://github.com/azitc-ac/EXO-Signature-Gateway/pull/1)),
-in dem du die Entstehung Schritt für Schritt nachlesen kannst. Seit v0.2.0 lebt
-er in diesem eigenen Repository.
+Die Regeln und die Geräteliste stammen aus dem Gateway und verhalten sich dort genauso; du
+installierst das Relay aber für sich, ohne das Gateway. Was das Relay **nicht** hat:
+Signaturen, S/MIME und die Hub-Anbindung. Brauchst du das, betreib das Gateway — dessen
+Relay ist dasselbe.
 
 ---
 
-## Entwicklung
+## Für Entwickler und Herausgeber
 
-```bash
-pip install --require-hashes --only-binary :all: -r app/requirements.lock   # Hash-Modus: eigener Aufruf
-pip install -r tests/requirements.txt
-pytest tests/ -v
-python tools/driftcheck.py          # Spiegelung gegen das Gateway prüfen
-python tools/spiegel_holen.py       # Abweichungen zeigen, --uebernehmen kopiert
-cd app && DATA_DIR=../data SMTP_PORT=2525 WEBUI_PORT=8080 python main.py
-```
-
-Speichere PowerShell-Skripte **mit BOM** und halte sie **PowerShell 5.1**-
-tauglich; `tests/test_ps_skripte.py` prüft beides, die Windows-CI parst sie mit
-5.1.
-
-## Releases
-
-Ein Release entsteht **nur** durch ein Tag `v*` (`.github/workflows/release.yml`):
-`vX.Y.Z` ist Kanal `stable`, `vX.Y.Z-beta[.N]` Kanal `beta` (Vorabfassung).
-Das Tag muss zu `VERSION` passen. Verliert GitHub das Tag-Ereignis (Actions-Störung), startet
-`gh workflow run release.yml -f tag=vX.Y.Z` den Lauf für diesen vorhandenen Tag von Hand — nur,
-solange es zu ihm noch kein Release gibt (sonst setzte ein alter Tag `stable`/`beta` zurück).
-Der Lauf baut
-
-- das Windows-Paket `exo-smtp-relay-<version>-windows.zip` (entpacken,
-  `windows\install.ps1` als Administrator), das Windows-Offline-Paket
-  `exo-smtp-relay-<version>-windows-offline.zip` (dasselbe plus `offline\`, siehe
-  Offline-Installation; vor der Veröffentlichung auf Windows ohne Netz installiert und
-  geprüft, Job „Offline-Paket“) und das Linux-Archiv
-  `exo-smtp-relay-<version>-linux.tar.gz` — gleicher Inhalt, jeweils mit
-  `LICENSE.md` und `NOTICE`,
-- `SHA256SUMS` und dessen Ed25519-Signatur `SHA256SUMS.sig`,
-- das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` für amd64 und arm64 mit den
-  Tags `<version>` und `stable` bzw. `beta`.
-
-Signiert wird VOR jeder Veröffentlichung. Fehlt das Secret oder passt es nicht
-zum im Relay eingebauten Schlüssel, bricht der Lauf ab, bevor ein Abbild oder
-Release entsteht.
-
-### Signaturschlüssel anlegen (einmalig, durch den Herausgeber)
-
-1. Lokal, **ausserhalb** des Repositorys:
-   ```bash
-   python tools/release.py schluessel-erzeugen ~/sicher/exo-smtp-relay-release.pem
-   ```
-   Das legt den privaten Schlüssel an (Rechte 600) und gibt den öffentlichen
-   aus. Den privaten Schlüssel sicher aufbewahren (Passwortsafe, Offline-Kopie);
-   wer ihn hat, kann Fassungen signieren, die jedes Relay einspielt.
-   Alternativ mit OpenSSL: `openssl genpkey -algorithm ed25519 -out <datei.pem>`,
-   den öffentlichen Teil dann mit `python tools/release.py oeffentlich <datei.pem>`.
-2. Als Secret hinterlegen:
-   ```bash
-   gh secret set RELEASE_SIGNING_KEY -R azitc-ac/exo-smtp-relay < ~/sicher/exo-smtp-relay-release.pem
-   ```
-3. Den öffentlichen Schlüssel in `app/update_paket.py` bei `RELEASE_SCHLUESSEL`
-   eintragen, `VERSION` und `CHANGELOG.md` anheben, committen. Erst Fassungen
-   mit eingebautem Schlüssel können Aktualisierungen einspielen.
-4. Release auslösen: `git tag v<version> && git push origin v<version>`.
-
-Schlüsselwechsel: neuen Schlüssel zusätzlich eintragen, ein Release mit dem
-ALTEN signieren und ausliefern, danach das Secret tauschen und den alten
-Eintrag streichen.
-
-Prüfen von Hand: `sha256sum -c SHA256SUMS`.
-
-### Ablauf eines Releases (Checkliste)
-
-Erprobt mit dem ersten Release v0.2.42 am 24.11.2026.
-
-1. **Vorher:** `VERSION` und `CHANGELOG.md` angehoben, auf `main` gepusht, CI grün
-   (Linux, Windows, Container).
-2. **Tag setzen:** `git tag -a v<version> -m "…" && git push origin v<version>`.
-   Für eine Vorabfassung `v<version>-beta` nehmen. Das erreicht nur Relays mit
-   `UPDATE_KANAL=beta`.
-3. **Lauf beobachten:** `gh run watch <id> --exit-status`.
-   Bekannter Stolperstein beim allerersten Release: Ein Image-Job kann mit
-   `failed to push ghcr.io/…: denied` scheitern, weil GitHub das Paket gerade
-   anlegt. Dann `gh run rerun <id> --failed` ausführen. Beim zweiten Versuch
-   ist das Paket da.
-4. **Nachprüfen, wie ein Relay es sieht:**
-   ```bash
-   gh release download v<version> -R azitc-ac/exo-smtp-relay -D /tmp/rel
-   cd /tmp/rel && sha256sum -c SHA256SUMS
-   python tools/release.py pruefen /tmp/rel      # Signatur gegen eingebaute Schlüssel
-   tar tzf exo-smtp-relay-<version>-linux.tar.gz | grep -E 'LICENSE|NOTICE'
-   ```
-   Für das Abbild: Tags `<version>` und `stable` bzw. `beta` vorhanden,
-   Plattformen amd64 und arm64, ohne Anmeldung abrufbar (öffentlich).
-5. **Test auf echten Installationen:** siehe `docs/release-test.md`.
-6. **Freigabe:** Stable-Releases (Tag ohne `-beta`) halten nach dem Bauen und
-   Signieren im Job „Freigabe“ an. Veröffentlicht wird erst, wenn der Herausgeber
-   im GitHub-Environment `release` zustimmt („Review deployments“ → Approve).
-   Betas laufen über das Environment `beta` ohne Prüfer.
-
-Es sind zwei Prüfschlüssel eingebaut, ein Haupt- und ein Reserveschlüssel. Der
-Hauptschlüssel signiert über das Secret. Der Reserveschlüssel liegt offline,
-damit Aktualisierungen auch nach Verlust des Hauptschlüssels möglich bleiben.
-
-### Optional: Authenticode für die Windows-Skripte
-
-Die PowerShell-Skripte unter `windows\` lassen sich mit einem
-Code-Signing-Zertifikat (z. B. Certum Open Source über SimplySign) signieren.
-Das ist **nicht** Teil der CI — SimplySign verlangt die Bestätigung am Handy —
-und für den Betrieb nicht nötig. Ablauf, falls gewünscht: vor dem Tag auf einem
-Windows-Rechner mit verbundenem SimplySign
-```powershell
-$z = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Where-Object Subject -like "*<Name>*"
-Get-ChildItem windows\*.ps1 | Set-AuthenticodeSignature -Certificate $z -TimestampServer http://time.certum.pl -HashAlgorithm SHA256
-```
-und die signierten Skripte committen (die Signatur steht im Skript selbst;
-jede spätere Änderung macht sie ungültig).
+Wie die Kopien aus dem Gateway aktuell bleiben, wie du lokal entwickelst und testest und wie ein
+Release gebaut und signiert wird, steht in [docs/entwicklung.md](docs/entwicklung.md).
 
 ## Lizenz
 

@@ -87,7 +87,7 @@ def test_lock_neu_schreiben_ist_stabil():
 # schlägt test_jede_installation_prueft_hashes fehl, bis sie hier steht UND die Prüfung hat.
 # install.ps1 und update_tausch bauen ihre Argumente in EINER Funktion (test_offline_paket).
 _INSTALLATIONEN = {
-    "Dockerfile", "linux/exo-smtp-relay.service", "README.md", "tools/lock_hashes.py",
+    "Dockerfile", "linux/exo-smtp-relay.service", "README.md", "docs/entwicklung.md", "tools/lock_hashes.py",
     ".github/workflows/ci.yml", ".github/workflows/spiegel.yml", ".github/workflows/release.yml",
 }
 

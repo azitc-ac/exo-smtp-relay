@@ -88,3 +88,13 @@ def test_ohne_installer_eintrag_wird_nichts_angelegt(monkeypatch):
 def test_dienst_fuehrt_beim_start_nach():
     main_py = (WURZEL / "app" / "main.py").read_text(encoding="utf-8")
     assert "apps_eintrag.version_nachfuehren()" in main_py
+
+
+def test_installer_nennt_deinstaller_mit_vollem_pfad_und_fremdadresse():
+    """Kunden-Klicktest M7 (03.12.2026): „Entfernen: .\\uninstall.ps1“ — im Paketordner gibt es das nicht;
+    nur http://localhost half anderen Rechnern nicht. Ausgabe am Ende des Installers prüfen."""
+    install = _ps("install.ps1")
+    ende = "\n".join(z for z in install[install.rindex('Write-Host ""'):].splitlines() if not z.lstrip().startswith("#"))
+    assert ".\\uninstall.ps1" not in ende
+    assert "Join-Path $InstallDir 'windows\\uninstall.ps1'" in ende
+    assert "$env:COMPUTERNAME" in ende

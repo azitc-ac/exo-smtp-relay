@@ -67,13 +67,25 @@
   </div>
   <div class="tabellen-rollbereich" style="margin-top:10px">
     <table class="config-table" style="min-width:820px">
-      <thead><tr><th>Zeit (UTC)</th><th>Gerät</th><th>Absender</th><th>An</th><th>Betreff</th><th>TLS</th><th>Ergebnis</th></tr></thead>
+      <thead><tr><th>Zeit</th><th>Gerät</th><th>Absender</th><th>An</th><th>Betreff</th><th>TLS</th><th>Ergebnis</th></tr></thead>
       <tbody id="ereignis-body"><tr><td colspan="7" style="color:#888">Wird geladen …</td></tr></tbody>
     </table>
   </div>
 </div>
 
 <script>
+// Wie der Filter „ortszeit“ (Kunden-Klicktest M15): Zeitzone aus Einstellungen → Betrieb.
+const ZEITZONE = {{ zeitzone() | tojson }};
+function ortszeitJs(iso) {
+  if (!iso) return '';
+  const t = new Date(iso);
+  if (isNaN(t)) return String(iso).slice(0, 16).replace('T', ' ');
+  try {
+    const f = new Intl.DateTimeFormat('de-DE', { timeZone: ZEITZONE, day: '2-digit', month: '2-digit', year: 'numeric',
+                                                 hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    return f.format(t).replace(',', '') + (/^(UTC|Etc\/UTC|GMT)$/i.test(ZEITZONE) ? ' UTC' : '');
+  } catch (e) { return String(iso).slice(0, 19).replace('T', ' ') + ' UTC'; }
+}
 const FENSTER = {{ fenster|tojson }};
 let _stand = null;
 
@@ -171,7 +183,7 @@ function zeichneEreignisse(liste) {
   const label = {relay: 'zugestellt', relay_abgelehnt: 'abgelehnt', relay_fehler: 'Zustellfehler'};
   tb.innerHTML = liste.map(function (ev) {
     const ok = ev.action === 'relay';
-    return '<tr><td style="white-space:nowrap;font-size:12px">' + esc((ev.ts || '').replace('T', ' ').replace('Z', '')) + '</td>'
+    return '<tr><td style="white-space:nowrap;font-size:12px">' + esc(ortszeitJs(ev.ts)) + '</td>'
       + '<td><code>' + esc(ev.quelle || '—') + '</code></td>'
       + '<td style="font-size:12px">' + esc(ev.sender || '—') + '</td>'
       + '<td style="font-size:12px">' + esc((ev.recipients || []).slice(0, 3).join(', ')) + (ev.extern ? ' <span class="hint" style="display:inline">extern</span>' : '') + '</td>'

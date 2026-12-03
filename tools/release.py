@@ -75,8 +75,11 @@ def notizen(version: str) -> int:
     if not m:
         return _fehler(f"Kein Abschnitt „## {version}“ in CHANGELOG.md")
     print(m.group(0).strip())
-    print("\nPrüfen: `sha256sum -c SHA256SUMS`; die Signatur SHA256SUMS.sig (Ed25519) "
-          "prüft das Relay vor dem Einspielen selbst.")
+    print("\nPrüfen: unter Linux `sha256sum -c --ignore-missing SHA256SUMS` (prüft die "
+          "geladenen Dateien), unter Windows `(Get-FileHash .\\<datei> -Algorithm SHA256).Hash` "
+          "und den Wert mit der Zeile der Datei in SHA256SUMS vergleichen. Die Signatur "
+          "SHA256SUMS.sig (Ed25519) prüft das Relay vor dem Einspielen selbst. "
+          "Vorabversionen (-beta) zeigt GitHub nicht als „Latest“.")
     return 0
 
 
@@ -86,7 +89,7 @@ def signieren(summen: str) -> int:
     pem = os.environ.get("RELEASE_SIGNING_KEY", "").strip()
     if not pem:
         return _fehler("RELEASE_SIGNING_KEY ist leer — ohne Signatur wird kein Release "
-                       "veröffentlicht (README → Releases).")
+                       "veröffentlicht (docs/entwicklung.md → Releases).")
     schluessel = load_pem_private_key(pem.encode(), password=None)
     if not isinstance(schluessel, Ed25519PrivateKey):
         return _fehler("RELEASE_SIGNING_KEY ist kein Ed25519-Schlüssel")

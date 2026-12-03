@@ -32,6 +32,21 @@ BOOTSTRAP_SCOPES = [
     "https://graph.microsoft.com/Directory.ReadWrite.All",
     "https://graph.microsoft.com/RoleManagement.ReadWrite.Directory",
 ]
+# Wozu jedes Recht dient — steht VOR dem Anmeldeknopf in Schritt 3 (Kunden-Klicktest M13, 03.12.2026:
+# die Oberfläche nannte nur Exchange.ManageAsApp, Microsoft fragte nach vier weitreichenden Rechten).
+# tests/test_einrichtung_aufbau.py verlangt für JEDEN Eintrag in BOOTSTRAP_SCOPES einen Zweck hier.
+BOOTSTRAP_ZWECK = {
+    "Application.ReadWrite.All": "App-Registrierung des Relays anlegen, Auth-Zertifikat hochladen",
+    "AppRoleAssignment.ReadWrite.All": "der App das Recht Exchange.ManageAsApp erteilen (Zustimmung)",
+    "Directory.ReadWrite.All": "Tenant erkennen und Dienstprinzipal der App anlegen",
+    "RoleManagement.ReadWrite.Directory": "der App die Rolle Exchange-Administrator zuweisen und später wieder entziehen",
+}
+
+
+def bootstrap_rechte() -> list[tuple[str, str]]:
+    """(Recht, Zweck) je angefragtem Scope, in der Reihenfolge der Anfrage."""
+    namen = [s.rsplit("/", 1)[-1] for s in BOOTSTRAP_SCOPES]
+    return [(n, BOOTSTRAP_ZWECK.get(n, "")) for n in namen]
 # Kein `offline_access` (bis 0.2.60 angefordert): Das Relay nutzt nur das Zugriffstoken
 # (exchange_code → access_token, Admin-Token befristet im Speicher, rechte._admin) und
 # nie ein Refresh-Token. Der Scope erschien im Zustimmungsdialog als „Maintain access to

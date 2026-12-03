@@ -23,8 +23,11 @@
   </div>
   <div class="settings-row">
     <label for="LE_AUTO_RENEW">Automatisch erneuern</label>
-    <input type="checkbox" id="LE_AUTO_RENEW" {% if s.LE_AUTO_RENEW %}checked{% endif %}>
-    <span class="hint">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
+    {#- Nur bedienbar, wenn die Erneuerung WIRKT: HTTP-01 mit certbot oder DNS-01 mit DNS-Provider
+        (Kunden-Klicktest M10, 03.12.2026: angehakt, obwohl mit Provider „keiner“ von Hand erneuert wird). -#}
+    {% set le_erneuerbar = (le.methode == 'http01' and le.certbot) or (le.methode == 'dns01' and le.provider) %}
+    <input type="checkbox" id="LE_AUTO_RENEW" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
+    <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
   <div class="settings-row">
     <label for="LE_RENEW_DAYS">Tage vor Ablauf</label>
@@ -73,11 +76,11 @@
   <div class="actions" style="flex-wrap:wrap;gap:8px">
     <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}"
             onclick="speichern('le-btn', LE_FELDER)">Speichern</button>
-    <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>Verbindung testen</button>
+    <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
     <span id="dns01-test-result" style="font-size:12px"></span>
   </div>
   {% if le.lauf.zeit %}
-  <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf.weg | upper }}, {{ le.lauf.zeit[:16] | replace('T', ' ') }} UTC):
+  <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf.weg | upper }}, {{ le.lauf.zeit | ortszeit }}):
     <span data-state="{{ 'ok' if le.lauf.ok else 'err' }}">{{ le.lauf.text }}</span></p>
   {% endif %}
 
@@ -96,7 +99,7 @@
   <div id="le-teil-dns01-aktion" {% if le.methode != 'dns01' %}style="display:none"{% endif %}>
   <div id="dns01-auto" {% if not le.provider %}style="display:none"{% endif %}>
     <h4 style="margin:14px 0 4px;font-size:13px">DNS-01 über den DNS-Provider</h4>
-    <p class="hint" style="margin-top:0">Erst „Verbindung testen“, dann ausstellen — gespeichert wird dabei automatisch. Dauert meist ein bis drei Minuten.</p>
+    <p class="hint" style="margin-top:0">Erst „DNS-Provider testen“, dann ausstellen — gespeichert wird dabei automatisch. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
       <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Testumgebung (Staging — nur Probe, installiert nichts)</label>
@@ -170,7 +173,13 @@ function dns01ProviderZeigen() {
   document.getElementById('dns01-test-btn').style.display = (dns && p) ? '' : 'none';
   document.getElementById('dns01-auto').style.display = p ? '' : 'none';
   document.getElementById('dns01-manuell').style.display = p ? 'none' : '';
+  // Automatisch erneuern nur, wenn es wirkt (M10): HTTP-01 mit certbot oder DNS-01 mit Provider.
+  const haken = document.getElementById('LE_AUTO_RENEW');
+  const erneuerbar = dns ? !!p : LE_CERTBOT;
+  haken.disabled = !erneuerbar;
+  if (!erneuerbar) haken.checked = false;
 }
+const LE_CERTBOT = {{ (le.certbot or false) | tojson }};
 async function dns01Testen(btn) {
   const p = wert('DNS01_PROVIDER');
   const eintrag = DNS01_KATALOG.find(function (k) { return k.name === p; });

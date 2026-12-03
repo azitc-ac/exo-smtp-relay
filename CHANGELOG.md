@@ -1,5 +1,39 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.77-beta — 2026-12-03 — Befunde aus dem Kunden-Klicktest
+
+- **Neu: Eigenes Zertifikat (PFX) direkt in Schritt 2 der Einrichtung**, gleichrangig neben Let's
+  Encrypt. Bei internen Namen (z. B. `.local`, `.lan`) empfiehlt der Assistent Let's Encrypt nicht
+  mehr — es kann für sie nicht ausstellen — und bietet zuerst das PFX an. Es ist nichts zu tun.
+- **Neu: Die alte `http://`-Adresse leitet nach dem Wechsel auf HTTPS weiter.** Bisher kam am selben
+  Port nur eine leere Antwort, alte Lesezeichen wirkten wie ein ausgefallener Dienst. Es ist nichts zu tun.
+- **Neu: Hinweis bei Zertifikaten einer internen CA.** Nach dem Import und unter Einstellungen → TLS
+  steht, welche CA an die Arbeitsplätze verteilt werden muss, damit der Browser nicht warnt.
+- **Neu: Schritt 3 nennt vor der Anmeldung die Rechte, nach denen Microsoft fragt,** und wozu jedes dient.
+- **Neu: Neues Passwort zweimal eingeben**, dazu ein Hinweis, wie man ein vergessenes zurücksetzt.
+- **Neu: Schritt 5 listet die eingetragenen Geräte.**
+- **Geändert: PFX hochladen in festen Schritten** — Kennwort, Datei, dann der Knopf
+  „TLS-Zertifikat (PFX) hochladen“ bzw. „Auth-Zertifikat (PFX) hochladen“. Bisher startete der Import
+  schon bei der Dateiauswahl, wer das Kennwort danach eingab, importierte ohne. Die Statuszeile zeigt
+  das neue Zertifikat sofort.
+- **Geändert: Zeitangaben in der eingestellten Zeitzone** (Einstellungen → Betrieb → Zeitzone) statt
+  in UTC, z. B. „03.12.2026 00:53“. Das gilt auch für die Ereignisse auf dem Dashboard.
+- **Geändert: Die SMTP-Begrüßung nennt keine Software und Fassung mehr** („220 relay.firma.de ESMTP“).
+- **Geändert: „Automatisch erneuern“ (Let's Encrypt) ist nur wählbar, wenn es auch wirkt** — mit
+  certbot (HTTP-01) oder einem DNS-Provider (DNS-01).
+- **Geändert: Eindeutige Knöpfe** — „Smarthost testen“ und „DNS-Provider testen“ statt zweimal
+  „Verbindung testen“, „Suche leeren“ und „Anzeige leeren“ im Protokoll.
+- **Geändert: Die Anleitung (README) richtet sich an Betreiber** — mit Download, Prüfsumme (auch unter
+  Windows), `Unblock-File` und dem Unterordner des Pakets. Entwicklerinhalte stehen in `docs/entwicklung.md`.
+- **Behoben: Ein Sprung auf einen Abschnitt (z. B. nach der Anmeldung zu Schritt 1) verdeckte die
+  Überschrift unter der Kopfleiste.**
+- **Behoben: Schritt 5 — Beschriftungen ungleich hoch, Feld „Name/Bemerkung“ ohne Beschriftung,
+  Fehlermeldungen blieben nach der Korrektur stehen.**
+- **Behoben: Der Windows-Installer nannte am Ende `.\uninstall.ps1`**, das es im Paketordner nicht gibt.
+  Jetzt mit vollem Pfad und zusätzlich der Adresse für andere Rechner.
+
+Es ist nichts zu tun.
+
 ## 0.2.76-beta — 2026-12-03 — Zeitangaben einheitlich
 
 - **Behoben: Der Stand der Postfachliste stand im Rohformat da** („2026-12-02T23:33:57Z“). Jetzt wie

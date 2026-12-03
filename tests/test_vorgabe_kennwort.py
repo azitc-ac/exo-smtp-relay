@@ -79,3 +79,25 @@ def test_microsoft_rueckruf_ist_mit_vorgabe_kennwort_gesperrt(stand, client, mon
     client.post("/auth/local", json=dict(zip(("username", "password"), VORGABE)))
     r = client.get("/auth/callback", params={"code": "c", "state": "s"})
     assert "Startpasswort" in r.text and not gelaufen
+
+
+
+def test_neues_passwort_muss_bestaetigt_werden(stand, client):
+    """Kunden-Klicktest M9 (03.12.2026): ohne Bestätigungsfeld sperrte ein Tippfehler den Admin aus."""
+    r = client.post("/api/password", auth=VORGABE, json={"current": "admin", "new": NEU, "repeat": NEU + "x"})
+    assert r.status_code == 400 and "stimmen nicht überein" in r.json()["error"]
+    assert not stand.get("ADMIN_PASSWORD_HASH")
+    r = client.post("/api/password", auth=VORGABE, json={"current": "admin", "new": NEU, "repeat": NEU})
+    assert r.status_code == 200, r.text
+    wurzel = Path(__file__).resolve().parents[1] / "app" / "webui" / "templates"
+    for vorlage in ("einrichtung.html", "einstellungen.html"):
+        t = (wurzel / vorlage).read_text(encoding="utf-8")
+        assert 'id="pw-neu2"' in t and "repeat: document.getElementById('pw-neu2').value" in t, vorlage
+
+
+def test_passwort_vergessen_weg_aus_dem_hinweis_funktioniert(stand, client):
+    """Der Hinweis „ADMIN_PASSWORD_HASH löschen, neu starten → Startpasswort“ muss stimmen."""
+    client.post("/api/password", auth=VORGABE, json={"current": "admin", "new": NEU, "repeat": NEU})
+    assert client.get("/api/relay/liste", auth=VORGABE).status_code == 401
+    stand.pop("ADMIN_PASSWORD_HASH")                                    # Zeile gelöscht
+    assert client.get("/api/relay/liste", auth=VORGABE).status_code == 403   # Startpasswort, Änderung verlangt

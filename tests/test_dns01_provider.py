@@ -693,7 +693,7 @@ def test_jede_dns01_einstellung_hat_oberflaeche_und_wird_gespeichert(client):  #
     for k in schluessel:
         assert f'id="{k}"' in seite, f"{k} ohne Oberflächenpunkt"
         assert k in gespeichert, f"{k} wird nicht gespeichert"
-    assert 'id="dns01-test-btn"' in seite and "Verbindung testen" in seite
+    assert 'id="dns01-test-btn"' in seite and "DNS-Provider testen" in seite
     readme = (WURZEL / "README.md").read_text("utf-8")
     for k in ("LE_METHODE", "DNS01_PROVIDER", "DNS01_IONOS_PREFIX", "DNS01_IONOS_SECRET", "DNS01_WARTEN_S"):
         assert k in readme, f"{k} nicht im README"

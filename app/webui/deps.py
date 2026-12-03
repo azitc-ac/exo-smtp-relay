@@ -35,6 +35,34 @@ templates = Jinja2Templates(directory=str(_TEMPLATE_DIR))
 templates.env.globals["version"] = config.VERSION
 
 
+def ortszeit(wert) -> str:
+    """ISO-Zeit (UTC) → „03.12.2026 00:53“ in der Zeitzone aus Einstellungen → Betrieb (LOG_TIMEZONE).
+    Kunden-Klicktest M15 (03.12.2026): „Testmail am 2026-12-02 23:53 UTC“ wirkte wie gestern. EIN Filter
+    für jede Zeitangabe der Oberfläche; der Wächter in test_einrichtung_aufbau verlangt ihn."""
+    import datetime as _dt
+    import zoneinfo
+    text = str(wert or "").strip()
+    if not text:
+        return ""
+    try:
+        t = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text[:16].replace("T", " ")
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=_dt.timezone.utc)
+    name = settings_store.get("LOG_TIMEZONE") or "UTC"
+    try:
+        zone = zoneinfo.ZoneInfo(name)
+    except Exception:                                         # noqa: BLE001 — unbekannte Zone: UTC
+        zone, name = _dt.timezone.utc, "UTC"
+    aus = t.astimezone(zone).strftime("%d.%m.%Y %H:%M")
+    return aus + " UTC" if name.upper() in ("UTC", "ETC/UTC", "GMT") else aus
+
+
+templates.env.filters["ortszeit"] = ortszeit
+templates.env.globals["zeitzone"] = lambda: settings_store.get("LOG_TIMEZONE") or "UTC"
+
+
 def fusszeile() -> str:
     """Die „Über“-Fußzeile als HTML — für Seiten ohne base.html (Callback der
     Einrichtung). base.html bindet dieselbe Vorlage per include ein."""

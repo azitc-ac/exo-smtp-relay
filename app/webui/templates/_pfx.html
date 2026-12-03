@@ -1,0 +1,99 @@
+{#- PFX hochladen — EIN Baustein für Einstellungen (TLS, Auth-Zertifikat) und Einrichtung Schritt 2.
+    Kunden-Klicktest 03.12.2026: zwei gleich beschriftete „PFX importieren“ (M11), Kennwortfeld ohne
+    Beschriftung HINTER dem Knopf, Import startete schon bei der Dateiauswahl — wer zuerst wählte, importierte
+    ohne Kennwort (M22, M18), Statuszeile blieb auf „Kein Zertifikat“ (M18), kein Hinweis auf die interne CA
+    (M19). Jetzt: Kennwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung. -#}
+{% macro feld(id, art, knopf, hostname="") -%}
+<div class="pfx-import" id="{{ id }}" data-art="{{ art }}" data-hostname="{{ hostname }}">
+  <div class="settings-row">
+    <label for="{{ id }}-pw">Kennwort der PFX-Datei</label>
+    <input type="password" id="{{ id }}-pw" autocomplete="off" style="width:240px" placeholder="leer lassen, wenn keins gesetzt">
+  </div>
+  <div class="settings-row">
+    <label for="{{ id }}-datei">PFX-Datei</label>
+    <input type="file" id="{{ id }}-datei" accept=".pfx,.p12" onchange="pfxGewaehlt('{{ id }}')">
+  </div>
+  {% if art == 'tls' %}
+  <div class="settings-row">
+    <label for="{{ id }}-uebergehen">Hostnamen-Prüfung</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="{{ id }}-uebergehen"> übergehen (Zertifikat trägt einen anderen Namen)</label>
+  </div>
+  {% endif %}
+  <div class="actions">
+    <button class="btn secondary" id="{{ id }}-btn" disabled onclick="pfxHochladen('{{ id }}')">{{ knopf }}</button>
+    <span class="hint" id="{{ id }}-wahl" style="display:inline">Erst die Datei wählen.</span>
+  </div>
+  <div id="{{ id }}-result" style="display:none;margin-top:10px"></div>
+</div>
+{%- endmacro %}
+
+{% macro skript() -%}
+<script>
+function pfxGewaehlt(id) {
+  const datei = document.getElementById(id + '-datei').files[0];
+  document.getElementById(id + '-btn').disabled = !datei;
+  document.getElementById(id + '-wahl').textContent = datei ? datei.name : 'Erst die Datei wählen.';
+}
+async function pfxSenden(url, datei, felder, box) {
+  const fd = new FormData();
+  fd.append('datei', datei);
+  Object.keys(felder).forEach(function (k) { fd.append(k, felder[k]); });
+  try {
+    const resp = await fetch(url, { method: 'POST', body: fd });
+    const d = await resp.json().catch(function () { return {}; });
+    if (!resp.ok || !d.ok) { showAlert(box, 'error', esc(d.error || ('HTTP ' + resp.status))); return null; }
+    return d;
+  } catch (e) {
+    showAlert(box, 'error', 'Netzwerkfehler' + ursache(e, 'pfx:hochladen'));
+    return null;
+  }
+}
+// Interne CA: Browser und prüfende Geräte kennen sie nicht (M19). Der Text nennt sie beim Namen.
+function pfxCaHinweis(d) {
+  if (d.oeffentlich !== false) return '';
+  return '<br><strong>Hinweis:</strong> Das Zertifikat stammt von „' + esc(d.aussteller_name || d.aussteller || 'einer internen CA')
+    + '“, keiner öffentlichen CA. Verteile diese CA an die Arbeitsplätze (z. B. per Gruppenrichtlinie) — sonst zeigt der Browser'
+    + ' eine Zertifikatswarnung; Geräte, die das Zertifikat prüfen, brauchen sie ebenso.';
+}
+async function pfxHochladen(id) {
+  const kasten = document.getElementById(id);
+  const datei = document.getElementById(id + '-datei').files[0];
+  const box = document.getElementById(id + '-result');
+  if (!datei) { showAlert(box, 'error', 'Bitte zuerst die PFX-Datei wählen.'); return; }
+  const btn = document.getElementById(id + '-btn');
+  btn.disabled = true;
+  const pw = document.getElementById(id + '-pw').value;
+  if (kasten.dataset.art === 'auth') {
+    const d = await pfxSenden('/api/auth-cert/import', datei, { passwort: pw }, box);
+    btn.disabled = false;
+    if (!d) return;
+    showAlert(box, 'success', 'Importiert — Thumbprint <code>' + esc(d.thumbprint) + '</code>.');
+    setTimeout(function () { location.reload(); }, 1500);
+    return;
+  }
+  const ueb = document.getElementById(id + '-uebergehen');
+  const d = await pfxSenden('/api/tls/import', datei, {
+    passwort: pw, hostname: kasten.dataset.hostname || '', uebergehen: ueb && ueb.checked ? '1' : '',
+  }, box);
+  btn.disabled = false;
+  if (!d) return;
+  // Statuszeile sofort auf den neuen Stand (M18) — nicht erst nach dem Neuladen.
+  const namen = esc((d.hostnames || []).join(', ')), bis = esc((d.not_after || '').slice(0, 10));
+  document.querySelectorAll('[data-tls-status]').forEach(function (el) {
+    el.innerHTML = 'Zertifikat <code>' + namen + '</code> · gültig bis ' + bis + ' · Aussteller: '
+      + esc(d.aussteller_name || d.aussteller || '');
+    el.removeAttribute('data-state');
+  });
+  const art = d.warnung || d.oeffentlich === false ? 'warn' : 'success';
+  const kopf = 'Importiert: <code>' + namen + '</code>, gültig bis ' + bis
+    + (d.warnung ? '<br>' + esc(d.warnung) : '') + pfxCaHinweis(d);
+  if (d.umschalten) {   // erstes Zertifikat: das Relay startet von selbst neu und läuft danach über HTTPS
+    showAlert(box, art, kopf + '<br>Das Relay startet neu und wechselt auf HTTPS.');
+    tlsWechseln(d.umschalten.ziel, function (h) { showAlert(box, art, kopf + '<br>' + h); });
+    return;
+  }
+  showAlert(box, art, kopf + '<br>SMTP nutzt es sofort, die Weboberfläche nach einem Neustart des Dienstes (siehe Banner oben).');
+  setTimeout(function () { location.reload(); }, 4000);
+}
+</script>
+{%- endmacro %}
