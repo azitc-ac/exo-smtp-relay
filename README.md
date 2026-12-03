@@ -500,7 +500,9 @@ Stunde und Schlüssel.
 `DNS01_AZURE_SUBSCRIPTION`, optional `DNS01_AZURE_RESOURCE_GROUP` und `DNS01_AZURE_ZONE`,
 Anmeldung `DNS01_AZURE_AUTH` = `app` (`DNS01_AZURE_TENANT`, `DNS01_AZURE_CLIENT_ID`,
 `DNS01_AZURE_CLIENT_SECRET`) oder `managed` (verwaltete Identität einer Azure-VM). Die
-Identität braucht die Rolle *DNS Zone Contributor*.
+Identität braucht die Rolle *DNS-Zonenmitwirkender* (*DNS Zone Contributor*), nur auf der Zone.
+**Vorbereitung in Azure** (App-Registrierung, Geheimnis, Rolle; Portal oder Azure CLI, etwa
+10 Minuten): [Azure DNS vorbereiten](app/dns_provider/AZURE-DNS.md).
 
 **Geheimnisse** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`) liegen wie alle
 Zugangsdaten in `data/settings.json` (600, unter Windows nur SYSTEM und Administratoren).

@@ -834,3 +834,18 @@ def test_katalog_im_paket():
     im_paket = {rel for _f, rel in update_paket._dateien(WURZEL)}
     for datei in [p.name for p in KATALOG.glob("*.py")] + ["KATALOG_VERSION", "FASSUNGEN"]:
         assert f"app/dns_provider/{datei}" in im_paket, datei
+
+
+def test_azure_anleitung_verlinkt_gespiegelt_und_passt_zu_den_feldern():
+    """Lauf 4 geht den Azure-DNS-Weg (Alex 03.12.2026): Die Anleitung liegt im Katalog-Ordner (Gateway
+    übernimmt ihn unverändert), steht in der Spiegelliste, die README verlinkt sie, und sie nennt jedes
+    Feld des Providers mit seinem Titel aus FELDER — in derselben Reihenfolge."""
+    import re as _re
+    from dns_provider.azure import AzureProvider
+    wurzel = Path(__file__).resolve().parent.parent
+    anleitung = (wurzel / "app/dns_provider/AZURE-DNS.md").read_text(encoding="utf-8")
+    assert "(app/dns_provider/AZURE-DNS.md)" in (wurzel / "README.md").read_text(encoding="utf-8")
+    assert '"app/dns_provider/AZURE-DNS.md"' in (wurzel / "tools/driftcheck.py").read_text(encoding="utf-8")
+    zeilen = _re.findall(r"^\| \*\*(.+?)\*\* \|", anleitung, _re.M)
+    assert zeilen == [f.titel for f in AzureProvider.FELDER], zeilen
+    assert "ungeprüft" in anleitung       # managed ist nicht erprobt
