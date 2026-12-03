@@ -35,6 +35,7 @@ REGISTER = {
     "app/tls_acme_dns.py":   {"status": "portiert", "ziel": "app/tls_acme_dns.py", "grund": "eigene Fassung im Relay; Staging-Fix b37e4e8 in 0.2.65 nachgezogen"},
     "app/tls_ausgehend.py":  {"status": "portiert", "ziel": "app/tls_vertrauen.py", "grund": "Gegenstück: ein TLS-Weg ausgehend (create_default_context, Prüfung ab Werk); Prüfregeln abgleichen"},
     "app/setup_wizard.py":   {"status": "portiert", "ziel": "app/setup_wizard.py", "grund": "EXO_SMARTHOST-Ermittlung; Rest Gateway-eigen"},
+    "app/web_listener.py":   {"status": "portiert", "ziel": "app/https_weiche.py", "grund": "HTTP und HTTPS am selben Web-Port, 301 auf https:// (Klicktest M20); eigene Weiche: SSLProtocol direkt, gelesene Bytes übergeben statt start_tls"},
     "app/webui/app.py":      {"status": "portiert", "ziel": "app/webui/app.py", "grund": "eigene Oberfläche; Listener-/TLS-Teile von Hand"},
     "app/webui/deps.py":     {"status": "portiert", "ziel": "app/webui/deps.py", "grund": "eigene Fassung der Oberflächen-Abhängigkeiten im Relay"},
     "app/webui/routen/relay.py":    {"status": "portiert", "ziel": "app/webui/routen/relay.py", "grund": "Geräteliste-Oberfläche"},
