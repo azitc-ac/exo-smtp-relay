@@ -858,7 +858,7 @@ if ($NurDatenRechte) {
     exit 0
 }
 
-# -- Nicht aus der Installation selbst (Geschwister von uninstall.ps1) --
+# -- Nicht aus der Installation selbst (wie in uninstall.ps1) --
 # Quelle = Ziel: Backup-RelayFassung verschoebe die Quelle nach .install-alt\, kopiert wuerde
 # nichts, der Lauf endete in der Ruecknahme. Erst hier (nach -NurDatenRechte, das der Updater aus
 # der Installation heraus aufruft).
