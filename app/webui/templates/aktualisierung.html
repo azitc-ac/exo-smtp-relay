@@ -175,7 +175,7 @@ async function einspielen(btn) {
  * Seite einer ÄLTEREN Fassung, die gegen die neue API pollt — sie bleiben (Test). */
 const AKT_VERSION_SEITE = {{ z.aktuell|tojson }};
 const AKT_PROTOKOLL = {{ (protokoll or "")|tojson }};   // tojson: Windows-Pfad mit \\
-const AKT_ZIEL = {{ (ziel or "")|tojson }};
+const AKT_ZIEL = zielMitEigenemPort({{ (ziel or "")|tojson }});   // base.html: Port aus der Adressleiste
 const AKT_STATUS = {{ z.status|tojson }};
 const AKT_QUITTIERT = {{ (z.quittiert or "")|tojson }};
 // Zustände des Tauschers lesbar: nie die interne Kennung anzeigen.

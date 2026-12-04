@@ -54,7 +54,7 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8, ziel=None, zaehler_aus
     zaehler.update({"api": 0, "seite": 0, "ziel": 0})
 
     def weiter(route):
-        url = route.request.url.replace("https://testserver", "")
+        url = route.request.url.replace("https://testserver:8443", "")
         if url.split("?")[0] == "/api/aktualisierung":
             a = antworten[min(zaehler["api"], len(antworten) - 1)]
             zaehler["api"] += 1
@@ -76,14 +76,14 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8, ziel=None, zaehler_aus
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page(viewport={"width": 393, "height": 800})
             seite.add_init_script("window.AKT_TEST = {takt: 100, frist: 1500, laufFrist: 3000};")
-            seite.route("https://testserver/**", weiter)
+            seite.route("https://testserver:8443/**", weiter)
             if ziel and not ziel.startswith("https://testserver"):
                 def am_ziel(route):
                     if "/aktualisierung" in route.request.url:
                         zaehler["ziel"] += 1
                     route.fulfill(status=200, body="{}", headers={"content-type": "application/json"})
                 seite.route(ziel.rstrip("/") + "/**", am_ziel)
-            seite.goto("https://testserver/aktualisierung")
+            seite.goto("https://testserver:8443/aktualisierung")
             ende = time.time() + frist_s
             ergebnis = None
             while time.time() < ende:
@@ -329,5 +329,5 @@ def test_neustart_mit_neuer_adresse_wechselt_dorthin(monkeypatch):
 def test_ohne_neue_adresse_kein_wechsel(monkeypatch):
     """Gegenstück: Ziel = eigene Adresse → kein Sprung, sondern Warten bis zur Fehlermeldung."""
     z = {}
-    fehler, _, _ = _ablauf(monkeypatch, [NETZ_WEG], _FEHLER, ziel="https://testserver/", zaehler_aus=z)
+    fehler, _, _ = _ablauf(monkeypatch, [NETZ_WEG], _FEHLER, ziel="https://testserver:8443/", zaehler_aus=z)
     assert z["ziel"] == 0 and fehler and "nicht erreichbar" in fehler

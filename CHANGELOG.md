@@ -1,5 +1,16 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.82-beta — 2026-12-04 — HTTPS-Wechsel unter Docker auf dem richtigen Port
+
+- **Behoben: Unter Docker sprang die Seite beim Wechsel auf HTTPS auf den falschen Port.** Ziel war
+  der Port im Container (8080), nicht der, über den du die Oberfläche aufrufst (z. B. 8443). Jetzt
+  bleibt die Seite auf deinem Port. Ebenso nennt das Band „Neustart nötig“ die Adresse mit deinem Port.
+- **Geändert: Einrichtung Schritt 3, Adresse einfügen.** Nach dem Einfügen geht es von selbst weiter;
+  der Knopf „Einrichtung fortsetzen“ verschwindet dann. Nur nach einem Fehler erscheint er wieder
+  als „Erneut versuchen“.
+
+Es ist nichts zu tun.
+
 ## 0.2.81-beta — 2026-12-04 — Verständliche Fehler beim Connector, Schritt 2 erst mit Zertifikat erledigt
 
 - **Geändert: Connector anlegen wiederholt einen kurzen Netzfehler selbst.** Bricht die Verbindung zu

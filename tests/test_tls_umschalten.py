@@ -9,6 +9,7 @@ bleibt für: anderer Name bei laufendem HTTPS, von Hand gestartet.
 Die Wache-Tests sichern, dass `tls_umschalten.pruefen()` in der Wache läuft (auch im HTTP-Fall);
 die Routen- und Browser-Tests sichern, dass ein neues Zertifikat wirklich zum Wechsel führt.
 """
+import re
 import sys
 import time
 from pathlib import Path
@@ -189,13 +190,16 @@ def test_band_beim_ersten_zertifikat_ohne_knopf_wechselt_selbst(client, ohne_tls
 # ── Browser: die Seite wechselt nach der Ausstellung von selbst ──────────────
 
 ZIEL = "https://relay.firma.de:8443/"
+BASIS = "http://testserver:8443"      # wie ein Dienst ohne Port-Zuordnung: innen = außen
 
 
 def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0,
-                alter_dienst_weg: bool = True) -> tuple[str, int]:
+                alter_dienst_weg: bool = True, basis: str = BASIS, ziel: str = ZIEL) -> tuple[str, int]:
     """/einstellungen laden, leFertig(box, antwort) wie nach Let's Encrypt aufrufen.
     `alter_dienst_weg`: /health der eigenen Adresse antwortet nicht mehr (der alte Prozess ist
     beendet) — erst dann darf die Seite auf das Ziel wechseln (wie im Gateway).
+    `basis`: Adresse, unter der der Browser die Oberfläche aufruft (mit Port, wie von außen);
+    `ziel`: wohin die Seite danach wechseln soll.
     Rückgabe: (URL am Ende, Zahl der Ladevorgänge von /einstellungen)."""
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
@@ -206,7 +210,7 @@ def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0,
     zaehler = {"seite": 0, "ziel": 0}
 
     def weiter(route):
-        url = route.request.url.replace("http://testserver", "")
+        url = route.request.url.replace(basis, "")
         if url.split("?")[0] == "/health" and alter_dienst_weg:
             route.abort()
             return
@@ -227,12 +231,12 @@ def _im_browser(monkeypatch, antwort: dict, frist_s: float = 6.0,
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page()
             seite.add_init_script("window.TLS_TEST = {erst: 200, takt: 100, danach: 300, frist: 60000};")
-            seite.route("http://testserver/**", weiter)
-            seite.route(ZIEL + "**", am_ziel)
-            seite.goto("http://testserver/einstellungen")
+            seite.route(basis + "/**", weiter)
+            seite.route(ziel + "**", am_ziel)
+            seite.goto(basis + "/einstellungen")
             seite.evaluate("r => leFertig(document.getElementById('le-result'), r)", antwort)
             ende = time.time() + frist_s
-            while time.time() < ende and not seite.url.startswith(ZIEL) and zaehler["seite"] < 2:
+            while time.time() < ende and not seite.url.startswith(ziel) and zaehler["seite"] < 2:
                 seite.wait_for_timeout(100)
             url = seite.url
             b.close()
@@ -247,6 +251,54 @@ _ANTWORT = {"ok": True, "neustart_webui": True, "hostnames": ["relay.firma.de"],
 def test_browser_wechselt_nach_erstem_zertifikat_auf_https(client, monkeypatch):
     url, _ = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": {"ziel": ZIEL}})
     assert url == ZIEL + "einstellungen", url
+
+
+def test_browser_wechselt_auf_den_port_aus_der_adressleiste(client, monkeypatch):
+    """Docker: Der Dienst lauscht im Container auf 8080 und kennt nur diesen Port; außen ist er z. B.
+    auf 8450 zugeordnet. Die Seite wechselt auf den Port, über den der Browser sie erreicht — nicht auf
+    8080, wo auf dem Rechner etwas anderes laufen kann."""
+    url, _ = _im_browser(monkeypatch, {**_ANTWORT, "umschalten": {"ziel": "https://relay.example.com:8080/"}},
+                         basis="http://testserver:8450", ziel="https://relay.example.com:8450/")
+    assert url == "https://relay.example.com:8450/einstellungen", url
+
+
+def test_angezeigte_zieladresse_mit_dem_port_aus_der_adressleiste(client, monkeypatch):  # noqa: F811
+    """Das Band „Neustart nötig“ nennt die Adresse danach mit dem Port, den der Browser nutzt."""
+    import tls_stand
+    import aktualisierung
+    import tls_umschalten
+    monkeypatch.setattr(tls_stand, "stand", lambda: {"neustart_noetig": True,
+                                                     "datei": {"namen": ["relay.example.com"]}})
+    monkeypatch.setattr(aktualisierung, "betriebsart", lambda: "dienst")
+    monkeypatch.setattr(tls_umschalten, "kommt", lambda: None)   # Band „Neustart nötig“ mit Knopf
+    sync_api = pytest.importorskip("playwright.sync_api")  # noqa: F841
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    c = TestClient(app, base_url="http://testserver")
+
+    def weiter(route):
+        url = route.request.url.replace("http://testserver:8450", "")
+        r = c.get(url)
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+    import startmenue
+    monkeypatch.setattr(startmenue, "ziel_url", lambda: "https://relay.example.com:8080/")
+    try:
+        with sync_api.sync_playwright() as p:
+            try:
+                b = p.chromium.launch()
+            except Exception as exc:
+                pytest.skip(f"Chromium fehlt: {exc}")
+            seite = b.new_page()
+            seite.route("http://testserver:8450/**", weiter)
+            seite.goto("http://testserver:8450/einstellungen")
+            texte = seite.evaluate("() => [...document.querySelectorAll('[data-ziel-port]')].map(e => e.textContent)")
+            b.close()
+    finally:
+        app.dependency_overrides.clear()
+    assert texte and all(t == "https://relay.example.com:8450/" for t in texte), texte
 
 
 def test_browser_ohne_umschalten_laedt_nur_neu(client, monkeypatch):
@@ -277,7 +329,7 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
     weg = {"alt": False}
 
     def weiter(route):
-        url = route.request.url.replace("http://testserver", "")
+        url = route.request.url.replace(BASIS, "")
         if url.split("?")[0] == "/health" and weg["alt"]:
             route.abort()
             return
@@ -298,8 +350,8 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page(viewport={"width": 1280, "height": 800})
             seite.add_init_script("window.TLS_TEST = {erst: 200, takt: 100, danach: 60000, frist: 60000};")
-            seite.route("http://testserver/**", weiter)
-            seite.goto("http://testserver/einstellungen")
+            seite.route(BASIS + "/**", weiter)
+            seite.goto(BASIS + "/einstellungen")
             # Gerollt, ein Eingabefeld direkt unter der Kopfleiste: Das Band darf es nicht verdecken.
             seite.evaluate("""() => { const f = document.getElementById('LE_EMAIL'),
                 n = document.querySelector('nav').getBoundingClientRect().bottom;
@@ -322,3 +374,17 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
             assert teil in m["text"], (teil, m["text"])
     assert "Teil 1 von 2" in frueh["text"] and "Teil 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])
     assert "Dort meldest du dich einmal neu an" in spaet["text"], spaet["text"]
+
+
+def test_jede_zieladresse_vom_dienst_laeuft_ueber_den_port_der_adressleiste():
+    """Die Zieladresse vom Dienst (startmenue.ziel_url) trägt den Port im Container bzw. Prozess.
+    In den Vorlagen wird sie nur über zielMitEigenemPort (direkt, in tlsWechseln oder über
+    data-ziel-port/data-ziel) benutzt — nie roh angezeigt oder angesprungen."""
+    vorlagen = Path(__file__).resolve().parent.parent / "app/webui/templates"
+    erlaubt = ("zielMitEigenemPort(", "tlsWechseln(", "data-ziel-port", "data-ziel=")
+    funde = []
+    for p in vorlagen.glob("*.html"):
+        for nr, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\{\{[^}]*\bziel\b[^}]*\}\}", z) and not any(e in z for e in erlaubt):
+                funde.append(f"{p.name}:{nr}: {z.strip()[:100]}")
+    assert not funde, funde

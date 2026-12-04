@@ -748,3 +748,34 @@ def test_smarthost_hinweis_nennt_die_form_der_einrichtung(client):  # noqa: F811
     assert "<code>firma.onmicrosoft.com</code>" in hinweis
     assert "<code>firma.mail.protection.outlook.com</code>" in hinweis
     assert "<code>firma-de.mail.protection.outlook.com</code>" in hinweis
+
+
+def test_browser_fortsetzen_knopf_verschwindet_beim_einfuegen(client, monkeypatch):  # noqa: F811
+    """Nach dem Einfügen der Rückadresse geht es von selbst los — der Knopf „Einrichtung fortsetzen“
+    verschwindet dann, sonst sieht es aus, als müsse man ihn noch drücken. Nach einem Fehler kommt er
+    als „Erneut versuchen“ zurück."""
+    from test_tls_anzeige import _browser
+
+    def schritte(seite):
+        seite.evaluate("""() => { window.ANTWORT = new Promise(() => {});
+            window.postJSON = () => window.ANTWORT; pasteZeigen('paste');
+            const e = document.getElementById('paste-url');
+            e.value = 'http://localhost/?code=1.AbC&state=xyz'; e.dispatchEvent(new Event('input')); }""")
+        seite.wait_for_timeout(200)
+        waehrend = seite.evaluate("() => document.querySelector('#paste [data-fortsetzen-knopf]').checkVisibility()")
+        seite.evaluate("""() => { window.postJSON = async () => ({ok: false, error: 'state passt nicht'});
+            delete document.getElementById('paste-url').dataset.laeuft; einfuegen('paste'); }""")
+        seite.wait_for_timeout(300)
+        nachher = seite.evaluate("""() => { const k = document.querySelector('#paste [data-fortsetzen-knopf]');
+            return {sichtbar: k.checkVisibility(), text: k.textContent.trim()}; }""")
+        return waehrend, nachher
+    waehrend, nachher = _browser(monkeypatch, "/einrichtung", schritte)
+    assert waehrend is False, "Knopf noch sichtbar, obwohl die Einrichtung schon läuft"
+    assert nachher == {"sichtbar": True, "text": "Erneut versuchen"}, nachher
+
+
+def test_jeder_fortsetzen_knopf_ist_markiert():
+    """Alle Einfügefelder (Rückadresse) haben den markierten Knopf, den einfuegen() ausblendet."""
+    text = (Path(__file__).resolve().parent.parent / "app/webui/templates/einrichtung.html").read_text(encoding="utf-8")
+    knoepfe = re.findall(r'<div class="actions"[^>]*>\s*<button[^>]*onclick="einfuegen\(', text)
+    assert len(knoepfe) == 3 and all("data-fortsetzen-knopf" in k for k in knoepfe), knoepfe

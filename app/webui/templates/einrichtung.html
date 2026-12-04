@@ -175,7 +175,7 @@
         <div id="paste-retry" data-fortsetzung style="display:none;margin-top:10px">
           <input type="text" id="paste-retry-url" placeholder="{{ e.erstlogin_uri }}/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px" autocapitalize="off" spellcheck="false">
           <div id="paste-retry-result" style="display:none;margin-top:8px"></div>
-          <div class="actions" style="margin-top:8px"><button class="btn primary" onclick="einfuegen('paste-retry')">Einrichtung fortsetzen</button></div>
+          <div class="actions" style="margin-top:8px" data-fortsetzen-knopf><button class="btn primary" onclick="einfuegen('paste-retry')">Einrichtung fortsetzen</button></div>
         </div>
       </div>
     </details>
@@ -213,7 +213,7 @@
         <label for="paste-url" style="font-size:12px;color:#555">Adresse aus der Adressleiste</label>
         <input type="text" id="paste-url" placeholder="{{ e.erstlogin_uri }}/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px;margin-top:3px" autocapitalize="off" spellcheck="false">
         <div id="paste-result" style="display:none;margin-top:8px"></div>
-        <div class="actions" style="margin-top:8px"><button class="btn primary" onclick="einfuegen('paste')">Einrichtung fortsetzen</button></div>
+        <div class="actions" style="margin-top:8px" data-fortsetzen-knopf><button class="btn primary" onclick="einfuegen('paste')">Einrichtung fortsetzen</button></div>
       </div>
     </div>
     {% endif %}
@@ -267,7 +267,7 @@
         <label for="paste-rechte-url" style="font-size:12px;color:#555">Adresse aus der Adressleiste</label>
         <input type="text" id="paste-rechte-url" placeholder="{{ e.localhost_redirect_uri }}?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px;margin-top:3px" autocapitalize="off" spellcheck="false">
         <div id="paste-rechte-result" style="display:none;margin-top:8px"></div>
-        <div class="actions" style="margin-top:8px"><button class="btn primary" onclick="einfuegen('paste-rechte')">Fortsetzen</button></div>
+        <div class="actions" style="margin-top:8px" data-fortsetzen-knopf><button class="btn primary" onclick="einfuegen('paste-rechte')">Fortsetzen</button></div>
       </div>
     {%- endmacro %}
 
@@ -614,16 +614,24 @@ async function einfuegen(pasteId) {
   const box = document.getElementById(pasteId + '-result');
   const url = (document.getElementById(pasteId + '-url').value || '').trim();
   if (!url) { showAlert(box, 'error', 'Bitte die Adresse einfügen.'); return; }
+  // Läuft es (von selbst nach dem Einfügen oder per Klick), verschwindet der Knopf — sonst sieht es
+  // aus, als müsse man ihn noch drücken. Nur nach einem Fehler kommt er als „Erneut versuchen“ zurück.
+  const knopf = document.querySelector('#' + pasteId + ' [data-fortsetzen-knopf]');
+  if (knopf) knopf.style.display = 'none';
+  const fehler = function (text) {
+    showAlert(box, 'error', text);
+    if (knopf) { knopf.style.display = ''; knopf.querySelector('button').textContent = 'Erneut versuchen'; }
+  };
   const rechte = pasteId === 'paste-rechte';
   showAlert(box, 'warn', rechte ? 'Anmeldung wird übernommen …'
                                 : 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
   const r = await postJSON('/api/setup/auth-paste', { url: url });
-  if (!r.ok) { showAlert(box, 'error', esc(errText(r))); return; }
+  if (!r.ok) { fehler(esc(errText(r))); return; }
   if (ANMELDEFENSTER) { try { ANMELDEFENSTER.close(); } catch (e) { /* schon zu */ } ANMELDEFENSTER = null; }
   if (rechte && r.rechte) {
     // Herab-/Hochstufen: dessen Ergebnis zeigen, nicht pauschal grün „Eingerichtet“.
     showAlert(box, r.rechte.ok ? 'success' : 'warn', esc(r.rechte.text || ''));
-    if (!r.rechte.ok) return;
+    if (!r.rechte.ok) { if (knopf) knopf.style.display = ''; return; }
   } else {
     showAlert(box, 'success', 'Eingerichtet: App <code>' + esc(r.app_id) + '</code>' + (r.auth_cert_error ? ' — Zertifikat: ' + esc(r.auth_cert_error) : ''));
   }

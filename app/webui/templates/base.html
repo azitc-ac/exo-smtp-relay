@@ -205,6 +205,25 @@
     /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name).
      * Ein Weg für das Band („Jetzt neu starten“) und für den Neustart von selbst nach dem ersten
      * Zertifikat (tls_umschalten; Antworten der Zertifikats-Routen mit `umschalten`). */
+    // Der Dienst kennt nur seinen Port im Container bzw. Prozess (WEBUI_PORT). Unter Docker ordnet
+    // docker-compose.yml ihn außen auf einen anderen Port (8443:8080 oder eigene). Erreichbar ist die
+    // Oberfläche nach dem Wechsel auf HTTPS unter demselben Port wie jetzt — den kennt nur der
+    // Browser. Der Name kommt vom Dienst (passt zum Zertifikat), der Port aus der Adressleiste.
+    function zielMitEigenemPort(ziel) {
+      ziel = String(ziel || '').replace(/\/$/, '');
+      try {
+        const u = new URL(ziel);
+        if (u.protocol !== 'https:') return ziel;
+        u.port = location.port || (location.protocol === 'https:' ? '443' : '80');
+        return u.origin;
+      } catch (e) { return ziel; }
+    }
+    // Angezeigte Zieladressen (data-ziel-port) ebenso mit dem Port aus der Adressleiste.
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('[data-ziel-port]').forEach(function (el) {
+        el.textContent = zielMitEigenemPort(el.textContent.trim()) + '/';
+      });
+    });
     function tlsWechseln(ziel, zeigen) {
       // Feste Wartezeit, dann die
       // neue Adresse ÖFFNEN — nicht vorher per fetch abfragen: Eine Abfrage von https://<Name>/health
@@ -212,7 +231,7 @@
       // Ein Seitenaufruf scheitert daran nicht.
       // Damit nicht zu früh gesprungen wird, wartet die Seite zuerst, bis der ALTE Dienst unter
       // der EIGENEN Adresse nicht mehr antwortet (gleiche Herkunft, kein Hindernis im Browser).
-      ziel = String(ziel || '').replace(/\/$/, '');
+      ziel = zielMitEigenemPort(ziel);
       const T = window.TLS_TEST || {};
       const start = Date.now();
       // Festes Band unter der Kopfleiste, sichtbar auch beim Rollen: was gerade passiert, in zwei
@@ -271,12 +290,12 @@
       {% if _tls_neu.auto %}
       <strong>Wechsel auf HTTPS</strong>
       <span id="tls-neustart-text">Erstes TLS-Zertifikat ({{ _tls_neu.namen }}) liegt bereit. Das Relay startet von selbst neu;
-        danach erreichst du es unter <code>{{ _tls_neu.ziel }}</code> und meldest dich dort neu an.</span>
+        danach erreichst du es unter <code data-ziel-port>{{ _tls_neu.ziel }}</code> und meldest dich dort neu an.</span>
       <script>tlsWechseln({{ _tls_neu.ziel|tojson }}, function (h) { document.getElementById('tls-neustart-text').innerHTML = h; });</script>
       {% else %}
       <strong>Neustart nötig</strong>
       <span id="tls-neustart-text">Neues TLS-Zertifikat ({{ _tls_neu.namen }}) liegt bereit. Die Oberfläche nutzt es nach einem
-        Neustart des Dienstes; danach erreichst du sie unter <code>{{ _tls_neu.ziel }}</code> und meldest dich dort neu an.</span>
+        Neustart des Dienstes; danach erreichst du sie unter <code data-ziel-port>{{ _tls_neu.ziel }}</code> und meldest dich dort neu an.</span>
       {% if _tls_neu.knopf %}
       <button type="button" class="btn secondary btn-sm" id="tls-neustart-btn" style="margin-left:auto"
               data-ziel="{{ _tls_neu.ziel }}" onclick="tlsNeustart(this)">Jetzt neu starten</button>

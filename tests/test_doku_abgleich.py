@@ -96,3 +96,12 @@ def test_azure_cli_unterzone_vor_der_rolle():
     rolle = cli.index("az role assignment create")
     assert anlegen < umsetzen < rolle, (anlegen, umsetzen, rolle)
     assert cli[rolle:].split("\n", 2)[1].rstrip().endswith("/dnszones/$ZONE")
+
+
+def test_readme_docker_aktualisieren_und_belegte_ports():
+    """Selbst gebaut: Update im vorhandenen Ordner (Daten in ./data), nicht neu klonen; belegte Ports
+    über docker-compose.override.yml mit !override. Der Daten-Pfad muss zur docker-compose.yml passen."""
+    docker = README.split("### Docker (Linux, Raspberry Pi)", 1)[1].split("\n### ", 1)[0]
+    assert "git fetch --tags && git checkout v<version>" in docker and "nicht neu klonen" in docker
+    assert "./data" in docker and "- ./data:/app/data" in (WURZEL / "docker-compose.yml").read_text(encoding="utf-8")
+    assert "docker-compose.override.yml" in docker and "ports: !override" in docker

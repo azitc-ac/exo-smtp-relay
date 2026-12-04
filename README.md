@@ -409,6 +409,29 @@ git clone --branch v<version> https://github.com/azitc-ac/exo-smtp-relay.git && 
 docker compose up -d --build
 ```
 
+**Selbst gebaut aktualisieren:** im vorhandenen Ordner bleiben, nicht neu klonen. Die Daten liegen
+in `./data` in diesem Ordner und bleiben erhalten:
+
+```bash
+cd exo-smtp-relay
+git fetch --tags && git checkout v<version>
+docker compose up -d --build
+```
+
+**Ports schon belegt** (Port 25 oder 8443 nutzt auf dem Rechner schon ein anderer Dienst): Lege
+neben `docker-compose.yml` eine `docker-compose.override.yml` an. Sie bleibt beim Aktualisieren
+unberührt. `!override` ersetzt die Liste, statt sie zu ergänzen (Docker Compose ab 2.24):
+
+```yaml
+services:
+  exo-smtp-relay:
+    ports: !override
+      - "2525:25"     # Geräte liefern dann an Port 2525
+      - "8450:8080"   # Weboberfläche unter http://<host>:8450
+```
+
+Beim Wechsel auf HTTPS bleibt die Oberfläche auf dem Port, über den du sie aufrufst.
+
 **Fertiges Abbild:** In `docker-compose.yml` die beiden Zeilen `build: .` und
 `image: exo-smtp-relay:latest` ersetzen durch
 `image: ghcr.io/azitc-ac/exo-smtp-relay:stable` (oder `:beta`, oder `:<version>`), dann
