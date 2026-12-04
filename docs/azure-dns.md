@@ -59,9 +59,9 @@ Wer kein Schreibrecht auf die Hauptzone vergeben will, legt eine Unterzone an (z
 
 Der Name des Relays lautet dann z. B. `relay.mail.example.com`.
 
-**Namen mit Blick auf Exchange Online wählen.** Exchange Online ordnet eine eingehende Verbindung
-zuerst dem Tenant zu, dessen On-Premises-Connector auf den Zertifikatsnamen passt, auch über eine
-Wildcard wie `*.example.com`. Gibt es in einem **anderen** Tenant (Tochterfirma, Migration,
+**Namen mit Blick auf Exchange Online wählen.** Passt der Name im Zertifikat deines Relays auf den
+Zertifikats-Connector (Typ On-Premises, auch über eine Wildcard wie `*.example.com`) eines **anderen**
+Tenants, kann Exchange Online die Post diesem Tenant zuordnen statt deinem. Gibt es in einem **anderen** Tenant (Tochterfirma, Migration,
 Test-Tenant) schon einen Zertifikats-Connector für den Namensraum, in dem dein Name liegt, dann
 landet die Post dort und nicht in deinem Tenant. Wähle in dem Fall einen Namen außerhalb dieses
 Namensraums, oder sorge dafür, dass der dortige Connector keine Wildcard verwendet. Welcher

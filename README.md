@@ -104,9 +104,9 @@ Windows-Rechner mit PowerShell 5.1 und dem Modul ExchangeOnlineManagement.
 
 #### Zertifikatsname: nicht im Namensraum eines anderen Tenants
 
-Exchange Online ordnet eine eingehende Verbindung **zuerst** dem Tenant zu, dessen
-On-Premises-Connector auf den Namen im Zertifikat des Absenders passt. Das gilt auch für Wildcards wie
-`*.example.com`. Erst danach greifen die Connectoren des Empfänger-Tenants.
+Passt der Name im Zertifikat deines Relays auf den Zertifikats-Connector (Typ On-Premises, auch über
+eine Wildcard wie `*.example.com`) eines **anderen** Tenants, kann Exchange Online die Post diesem
+Tenant zuordnen statt deinem.
 
 Liegt der Zertifikatsname deines Relays in einem Namensraum, für den in einem **anderen** Tenant
 schon ein Zertifikats-Connector existiert, dann landet die Post dort und nicht in deinem Tenant. Typisch
