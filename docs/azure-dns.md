@@ -18,7 +18,7 @@ Unter Let's Encrypt → DNS-Provider „Azure DNS“, in dieser Reihenfolge:
 | **Ressourcengruppe** | Ressourcengruppe der DNS-Zone. Leer = das Relay sucht die Zone in allen Zonen der Subscription; das geht auch, wenn die App nur auf die Zone berechtigt ist. |
 | **Zone** | z. B. `example.com`. Leer = aus dem Namen des Zertifikats ermittelt. |
 | **Anmeldung** | `app` |
-| **Tenant-ID** | Der Tenant, in dem die **Azure-Subscription mit der DNS-Zone** und die App aus Schritt 2 liegen: Microsoft Entra ID → Übersicht (*Overview*) → Mandanten-ID (*Tenant ID*). Das kann ein anderer sein als der Microsoft-365-Tenant, an den das Relay die Post zustellt. |
+| **Tenant-ID** | Der Tenant, in dem die **Azure-Subscription mit der DNS-Zone** und die App aus Schritt 2 liegen: Microsoft Entra ID → Übersicht (*Overview*) → Mandanten-ID (*Tenant ID*). Das kann ein anderer sein als der Microsoft-365-Tenant, an den die Post geht. |
 | **Client-ID der App** | App-Registrierung → Übersicht → Anwendungs-ID (Client-ID) (*Application (client) ID*) |
 | **Client-Geheimnis** | App-Registrierung → Zertifikate & Geheimnisse (*Certificates & secrets*). Wird **nur einmal** angezeigt. |
 
