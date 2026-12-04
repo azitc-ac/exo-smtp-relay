@@ -38,7 +38,8 @@ SECRET_GLOBS = (
     "*.pem", "*.key", "*.pfx", "*.p12", "*.jks",
     "settings.json", "settings.bak",
     "*.db",                      # Datenbanken der Anwendung
-    "orders.json", "customers.json", "hub_settings.json", "licenses.json",
+    "orders.json",
+    # Weitere anwendungseigene Namen reicht der Aufrufer über `globs` dazu.
     "account_url_*.txt",
     # certbots ACME-Konto-Schlüssel. Certbot legt ihn selbst mit 400 ab; der
     # Eintrag dient dazu, dass sein Verzeichnis mitgehärtet wird.
