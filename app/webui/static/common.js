@@ -1019,6 +1019,21 @@ function wacheFertig(knopfId, ok, text) {
 document.addEventListener('DOMContentLoaded', () => wacheEinrichten(document));
 
 
+/* Knopf des laufenden Klicks — für Helfer, die selbst keinen Knopf übergeben
+ * bekommen (savePartial). Gesetzt in der Capture-Phase, also vor jedem
+ * onclick, und am Ende der Aufgabe wieder geleert: Wer erst nach einem
+ * eigenen await speichert, bekommt keinen Knopf statt eines fremden. Ein
+ * synthetischer Klick (Speicherleiste: b.click()) läuft als eigenes Ereignis
+ * und trägt damit seinen eigenen Knopf. */
+let _klickKnopf = null;
+document.addEventListener('click', (e) => {
+  const k = e.target && e.target.closest &&
+            e.target.closest('button, .btn, input[type=button], input[type=submit]');
+  if (!k) return;
+  _klickKnopf = k;
+  setTimeout(() => { if (_klickKnopf === k) _klickKnopf = null; }, 0);
+}, true);
+
 /* Einstellungen schreiben — die EINE Fassung.
  *
  * Liefert einen Rückgabewert, damit der Aufrufer weiss, ob es geklappt hat —
@@ -1028,9 +1043,17 @@ document.addEventListener('DOMContentLoaded', () => wacheEinrichten(document));
  * `el.style.color`: JS-gesetzte Farben normalisiert der Browser zu rgb(), und
  * der Dark-Mode-Selektor greift dann nicht mehr.
  *
+ * Der auslösende Knopf ist während des Abrufs gesperrt und zeigt den Pfeil
+ * (knopfAktion). Ohne Knopf (Schalter speichern sofort) läuft derselbe Weg
+ * ohne Sperre.
+ *
  * Rückgabe: true bei Erfolg, false sonst.
  */
 async function savePartial(payload, resultElId, ort) {
+  return knopfAktion(_klickKnopf, '', () => _savePartial(payload, resultElId, ort));
+}
+
+async function _savePartial(payload, resultElId, ort) {
   const el = resultElId ? document.getElementById(resultElId) : null;
   const melde = (zustand, text) => {
     if (!el) return;
