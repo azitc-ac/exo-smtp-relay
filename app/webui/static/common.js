@@ -1034,6 +1034,11 @@ document.addEventListener('click', (e) => {
   setTimeout(() => { if (_klickKnopf === k) _klickKnopf = null; }, 0);
 }, true);
 
+/* Knopf des laufenden Klicks oder null — für knopfAktion(klickKnopf(), …) in
+ * Funktionen, die per onclick ohne `this` aufgerufen werden. Nur vor dem
+ * ersten eigenen await gültig. */
+function klickKnopf() { return _klickKnopf; }
+
 /* Einstellungen schreiben — die EINE Fassung.
  *
  * Liefert einen Rückgabewert, damit der Aufrufer weiss, ob es geklappt hat —
@@ -1050,7 +1055,7 @@ document.addEventListener('click', (e) => {
  * Rückgabe: true bei Erfolg, false sonst.
  */
 async function savePartial(payload, resultElId, ort) {
-  return knopfAktion(_klickKnopf, '', () => _savePartial(payload, resultElId, ort));
+  return knopfAktion(klickKnopf(), '', () => _savePartial(payload, resultElId, ort));
 }
 
 async function _savePartial(payload, resultElId, ort) {
