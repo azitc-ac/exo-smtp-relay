@@ -117,8 +117,10 @@ def test_letzter_versuch_fehlgeschlagen_macht_gelb(welt):
     z = erneuerung.zustand()
     art, text = erneuerung.anzeige(z)
     assert z["automatisch"] and art == "warn", (z, text)
-    assert "Letzte automatische Erneuerung fehlgeschlagen: DNS-01 (ionos): Erneuerung fehlgeschlagen: " \
+    # Ohne Kürzel und ohne gedoppeltes „Erneuerung fehlgeschlagen“.
+    assert "Letzte automatische Erneuerung fehlgeschlagen: " \
            "Fake: keine Verbindung. Wird täglich erneut versucht." in text, text
+    assert text.count("fehlgeschlagen") == 1 and "ionos" not in text, text
 
 
 def test_seiten_zeigen_die_entscheidung(client, monkeypatch):  # noqa: F811

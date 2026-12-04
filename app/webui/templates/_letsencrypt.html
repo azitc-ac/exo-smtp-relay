@@ -90,8 +90,8 @@
     <span id="dns01-test-result" style="font-size:12px"></span>
   </div>
   {% if le.lauf.zeit %}
-  <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf.weg | upper }}, {{ le.lauf.zeit | ortszeit }}):
-    <span data-state="{{ 'ok' if le.lauf.ok else 'err' }}">{{ le.lauf.text }}</span></p>
+  <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf_anzeige.weg }}, {{ le.lauf.zeit | ortszeit }}):
+    <span data-state="{{ 'ok' if le.lauf.ok else 'err' }}">{{ le.lauf_anzeige.text }}</span></p>
   {% endif %}
 
   <div id="le-teil-http01" {% if le.methode != 'http01' %}style="display:none"{% endif %}>

@@ -38,6 +38,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import re
 import shutil
 # certbot mit fester Argumentliste, ohne Shell:
 import subprocess  # nosec B404
@@ -120,14 +121,48 @@ def _expiry(cert_path: Path) -> datetime | None:
         return None
 
 
-def lauf_vermerken(ok: bool, text: str, weg: str) -> None:
+def lauf_vermerken(ok: bool, text: str, weg: str, provider: str = "") -> None:
     """Letzten Let's-Encrypt-Vorgang festhalten (Oberfläche, Zeitplaner).
 
     `weg` (http01/dns01) sagt dem Zeitplaner, ob er nach einer Wiederherstellung
-    ohne certbot-Konfiguration neu ausstellen darf (siehe scheduler)."""
+    ohne certbot-Konfiguration neu ausstellen darf (siehe scheduler). `provider` ist der
+    DNS-Provider bei DNS-01 (leer = von Hand); die Anzeige baut daraus „DNS-01 über …“."""
     settings_store.update({"LE_LAUF": {
         "zeit": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "ok": bool(ok), "text": (text or "")[:500], "weg": weg}})
+        "ok": bool(ok), "text": (text or "")[:500], "weg": weg, "provider": provider or ""}})
+
+
+_ISO_DATUM = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?:[T ][0-9:.]+(?:Z|[+-]\d{2}:?\d{2})?)?\b")
+_DNS01_VORSATZ = re.compile(r"^DNS-01(?: \(([a-z0-9_-]+)\))?:\s*", re.IGNORECASE)
+
+
+def lauf_anzeige(lauf: dict | None) -> dict:
+    """Letzten Vorgang für die Oberfläche: {"weg": "DNS-01 über IONOS", "text": "Ausgestellt, gültig
+    bis 04.03.2027"}. Datumsangaben als TT.MM.JJJJ, Weg und Provider mit ihren Anzeigenamen —
+    auch für Einträge, die eine ältere Fassung gespeichert hat."""
+    lauf = lauf or {}
+    text = str(lauf.get("text") or "").strip()
+    provider = str(lauf.get("provider") or "").strip().lower()
+    m = _DNS01_VORSATZ.match(text)
+    if m:
+        provider = provider or (m.group(1) or "").lower()
+        text = text[m.end():]
+    text = _ISO_DATUM.sub(lambda t: f"{t.group(3)}.{t.group(2)}.{t.group(1)}", text)
+    if text:
+        text = text[0].upper() + text[1:]
+    weg = str(lauf.get("weg") or "").lower()
+    if weg == "dns01":
+        if provider:
+            import dns_provider
+            cls = dns_provider.PROVIDER.get(provider)
+            wort = f"DNS-01 über {cls.TITEL if cls else provider}"
+        else:
+            wort = "DNS-01 von Hand"
+    elif weg == "http01":
+        wort = "HTTP-01"
+    else:
+        wort = weg.upper()
+    return {"weg": wort, "text": text}
 
 
 def uebernehmen() -> str:

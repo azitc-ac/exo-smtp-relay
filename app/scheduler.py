@@ -147,12 +147,12 @@ def _dns01_erneuern(tage: int) -> str:
         # liegen.
     except Exception as exc:                                  # noqa: BLE001
         log.error("Erneuerung des TLS-Zertifikats über DNS-01 fehlgeschlagen: %s", exc)
-        le_certbot.lauf_vermerken(False, f"DNS-01 ({provider}): Erneuerung fehlgeschlagen: {exc}", "dns01")
+        le_certbot.lauf_vermerken(False, f"Erneuerung fehlgeschlagen: {exc}", "dns01", provider)
         return "error"
     import erneuerung
     bis = erneuerung.datum(info.get("not_after")) or "?"
     log.info("TLS-Zertifikat über DNS-01 erneuert, gültig bis %s — ab der nächsten Verbindung genutzt", bis)
-    le_certbot.lauf_vermerken(True, f"DNS-01 ({provider}): erneuert, gültig bis {bis}", "dns01")
+    le_certbot.lauf_vermerken(True, f"Erneuert, gültig bis {bis}", "dns01", provider)
     return "renewed"
 
 

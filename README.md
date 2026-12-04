@@ -73,7 +73,7 @@ du verlierst nichts.
 |---|---|---|
 | **Inbound-Connector** (OnPremises) | Exchange nimmt Post vom Relay für beliebige Absender deiner Domänen an | ja |
 | **App-Registrierung** mit `Exchange.ManageAsApp` + Zertifikat — *Exchange-Administrator* nur zum Anlegen des Connectors, danach **nur Lesen** | Postfachliste abrufen, Connector anlegen | empfohlen |
-| Ausgehend **Port 25** zum Smarthost `<domäne>.mail.protection.outlook.com` (oder Port 587) | Rückweg zu Exchange | ja |
+| Ausgehend **Port 25** zum Smarthost `<tenant>.mail.protection.outlook.com` (oder Port 587) | Rückweg zu Exchange | ja |
 
 ### Rückweg: smarthost oder submit
 

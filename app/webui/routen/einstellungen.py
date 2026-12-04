@@ -13,6 +13,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import auth_cert
 import config
+import erneuerung
 import exo_mailboxes
 import exo_setup
 import settings_store
@@ -245,6 +246,7 @@ def _le_zustand() -> dict:
             "provider": settings_store.get("DNS01_PROVIDER") or "",
             "katalog": _katalog(), "katalog_version": dns_provider.__version__,
             "lauf": settings_store.get("LE_LAUF") or {},
+            "lauf_anzeige": le_certbot.lauf_anzeige(settings_store.get("LE_LAUF")),
             "dns01": {k: p.get(k) for k in ("domain", "record_name", "record_value", "staging")}
             if p else None}
 
@@ -320,10 +322,10 @@ async def api_dns01_finish(user: str = Depends(_require_admin)):
     try:
         info = await tls_acme_dns.finish()
     except Exception as exc:                                  # noqa: BLE001
-        le_certbot.lauf_vermerken(False, f"DNS-01: {exc}", "dns01")
+        le_certbot.lauf_vermerken(False, str(exc), "dns01")
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
-    le_certbot.lauf_vermerken(True, "DNS-01: ausgestellt, gültig bis "
-                              + (info.get("not_after") or "?")[:10]
+    le_certbot.lauf_vermerken(True, "Ausgestellt, gültig bis "
+                              + (erneuerung.datum(info.get("not_after")) or "?")
                               + (" (Testumgebung)" if info.get("staging") else ""), "dns01")
     if info.get("staging"):
         log.info("DNS-01-Probe (Staging) für %s durch %s: Zertifikat geholt, nicht installiert",
@@ -388,12 +390,12 @@ async def api_dns01_auto(request: Request, user: str = Depends(_require_admin)):
     try:
         info = await tls_acme_dns.automatisch(namen, email, staging)
     except Exception as exc:                                  # noqa: BLE001
-        le_certbot.lauf_vermerken(False, f"DNS-01 ({provider}): {exc}", "dns01")
+        le_certbot.lauf_vermerken(False, str(exc), "dns01", provider)
         log.error("DNS-01 (%s) für %s fehlgeschlagen: %s", provider, ", ".join(namen), exc)
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=502)
-    le_certbot.lauf_vermerken(True, f"DNS-01 ({provider}): ausgestellt, gültig bis "
-                              + (info.get("not_after") or "?")[:10]
-                              + (" (Testumgebung)" if staging else ""), "dns01")
+    le_certbot.lauf_vermerken(True, "Ausgestellt, gültig bis "
+                              + (erneuerung.datum(info.get("not_after")) or "?")
+                              + (" (Testumgebung)" if staging else ""), "dns01", provider)
     if staging:
         log.info("DNS-01-Probe (Staging, %s) für %s durch %s: Zertifikat geholt, nicht installiert",
                  provider, ", ".join(namen), user)

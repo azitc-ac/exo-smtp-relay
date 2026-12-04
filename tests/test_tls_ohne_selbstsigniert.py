@@ -221,7 +221,27 @@ def test_schritt2_erst_mit_dns_erledigt(client, dns):
     assert r.json()["dns"]["ok"]
     seite = client.get("/einrichtung").text
     schritt = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
-    assert "done" in schritt and 'id="le-block"' in seite
+    # Name und DNS da, aber noch kein Zertifikat: Zwischenstand, nicht erledigt.
+    assert "done" not in schritt and 'id="le-block"' in seite
+    assert '<span class="step-status pending" title="relay.firma.de">Zertifikat fehlt</span>' in seite
+
+
+def test_schritt2_erst_mit_zertifikat_erledigt(client, dns, monkeypatch):
+    import settings_store
+    import tls_cert
+    _anmelden(client)
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    dns["relay.firma.de"] = ["10.0.0.5"]
+    client.post("/api/setup/dns-pruefen", json={})
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"],
+                                                    "not_after": "2027-03-04T00:00:00+00:00",
+                                                    "selbstsigniert": False, "oeffentlich": True,
+                                                    "ca_signiert": True, "lets_encrypt": True,
+                                                    "aussteller_name": "Let's Encrypt"})
+    seite = client.get("/einrichtung").text
+    kopf = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
+    assert "done" in kopf and "Zertifikat fehlt" not in seite.split('id="step-3"', 1)[0]
+    assert '<span class="step-status done">relay.firma.de</span>' in seite
 
 
 def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):

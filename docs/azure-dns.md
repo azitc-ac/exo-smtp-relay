@@ -55,38 +55,54 @@ autoritativen Nameservern steht. Die Vorgabe passt für Azure DNS, du musst nich
 Wer kein Schreibrecht auf die Hauptzone vergeben will, legt eine Unterzone an (z. B.
 `mail.example.com`):
 - aus der Hauptzone delegieren: NS-Eintrag `mail` mit den vier Namensservern der Unterzone;
-- die Rolle aus Schritt 4 nur auf die Unterzone vergeben.
+- die Rolle aus Schritt 4 nur auf die Unterzone vergeben, also erst die Unterzone anlegen, dann die
+  Rolle;
+- im Relay als „Zone“ die Unterzone eintragen.
 
 Der Name des Relays lautet dann z. B. `relay.mail.example.com`.
 
 **Namen mit Blick auf Exchange Online wählen.** Passt der Name im Zertifikat deines Relays auf den
 Zertifikats-Connector (Typ On-Premises, auch über eine Wildcard wie `*.example.com`) eines **anderen**
 Tenants, kann Exchange Online die Post diesem Tenant zuordnen statt deinem. Gibt es in einem **anderen** Tenant (Tochterfirma, Migration,
-Test-Tenant) schon einen Zertifikats-Connector für den Namensraum, in dem dein Name liegt, dann
-landet die Post dort und nicht in deinem Tenant. Wähle in dem Fall einen Namen außerhalb dieses
+Test-Tenant) schon einen Zertifikats-Connector für den Namensraum, in dem dein Name liegt, kann die
+Post dort landen statt in deinem Tenant. Wähle in dem Fall einen Namen außerhalb dieses
 Namensraums, oder sorge dafür, dass der dortige Connector keine Wildcard verwendet. Welcher
 Connector gegriffen hat, zeigt im Message Trace das Empfangsereignis unter `InboundConnectorData`.
 
 ## Dasselbe per Azure CLI
 
+Die Befehle sind für **Bash**: Azure Cloud Shell (Bash) im Portal, Linux oder macOS. In Windows
+PowerShell laufen sie so nicht (Variablen, `$( … )`, Zeilenfortsetzung mit `\`). Unter Windows
+deshalb die Cloud Shell im Portal nehmen (Symbol `>_` oben rechts, dort „Bash“ wählen).
+
+Die Blöcke der Reihe nach ausführen:
+
 ```sh
 SUB=<subscription-id>; RG=<ressourcengruppe>; ZONE=<zone>
-APP=$(az ad app create --display-name relay-dns --sign-in-audience AzureADMyOrg --query appId -o tsv)
-az ad sp create --id $APP
-az role assignment create --assignee $APP --role "DNS Zone Contributor" \
-  --scope /subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Network/dnszones/$ZONE
-az ad app credential reset --id $APP --display-name relay --years 2 --query password -o tsv   # Client-Geheimnis
-az account show --query tenantId -o tsv                                                       # Tenant-ID
-echo $APP                                                                                      # Client-ID
 ```
 
-Unterzone anlegen und delegieren:
+Nur mit eigener Unterzone (Empfehlung oben), **vor** der Rolle: Unterzone anlegen, aus der Hauptzone
+delegieren und danach `ZONE` auf die Unterzone setzen. Dann gilt die Rolle nur für die Unterzone, und
+sie ist auch die „Zone“, die du im Relay einträgst.
 
 ```sh
 az network dns zone create -g $RG -n mail.$ZONE
 for ns in $(az network dns zone show -g $RG -n mail.$ZONE --query "nameServers[]" -o tsv); do
   az network dns record-set ns add-record -g $RG -z $ZONE -n mail -d $ns
 done
+ZONE=mail.$ZONE
+```
+
+App, Rolle auf `$ZONE` und Geheimnis:
+
+```sh
+APP=$(az ad app create --display-name relay-dns --sign-in-audience AzureADMyOrg --query appId -o tsv)
+az ad sp create --id $APP
+az role assignment create --assignee $APP --role "DNS Zone Contributor" \
+  --scope /subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Network/dnszones/$ZONE
+az ad app credential reset --id $APP --display-name relay --years 2 --query password -o tsv   # Client-Geheimnis
+az account show --query tenantId -o tsv                                                       # Tenant-ID
+echo $APP $ZONE                                                                                # Client-ID, Zone
 ```
 
 ## Auf einer Azure-VM ohne Geheimnis (ungeprüft)

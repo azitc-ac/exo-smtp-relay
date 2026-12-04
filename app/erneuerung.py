@@ -13,6 +13,7 @@ automatisch = Zertifikat von Let's Encrypt UND Schalter an UND
 from __future__ import annotations
 
 import datetime as _dt
+import re
 
 import le_certbot
 import settings_store
@@ -91,7 +92,10 @@ def zustand(st: dict | None = None) -> dict:
     erg["automatisch"] = True
     lauf = settings_store.get("LE_LAUF") or {}
     if lauf.get("ok") is False:
-        erg["letzter_fehler"] = lauf.get("text") or "unbekannter Fehler"
+        # Der Kasten sagt selbst „Letzte automatische Erneuerung fehlgeschlagen:“ — nicht doppeln.
+        text = le_certbot.lauf_anzeige(lauf)["text"]
+        text = re.sub(r"^Erneuerung fehlgeschlagen:\s*", "", text)
+        erg["letzter_fehler"] = text or "unbekannter Fehler"
     return erg
 
 

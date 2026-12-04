@@ -306,15 +306,26 @@ def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
     assert len(gemessen) >= 8 and ("/einrichtung", "step-1") in gemessen, gemessen
 
 
-def test_schritt5_beschriftungen_buendig(anlage):
+@pytest.mark.parametrize("pfad, bereich", [("/einrichtung", "#step-5"), ("/relay", "main")])
+def test_lernmodus_beschriftungen_buendig(anlage, pfad, bereich):
     """„Minuten“ darf nicht höher stehen als „Bereich“ (<br> + margin). Je Feldzeile liegen
-    alle Beschriftungen auf einer Höhe."""
-    m = _messen("/einrichtung", 1280, "document.readyState === 'complete'", """() =>
-      [...document.querySelectorAll('#step-5 .feldzeile')].map(z =>
-        [...z.querySelectorAll('label')].map(l => Math.round(l.getBoundingClientRect().top)))""")
+    alle Beschriftungen über Feldern auf einer Höhe — in der Einrichtung und auf der Seite Relay."""
+    m = _messen(pfad, 1280, "document.readyState === 'complete'", """() =>
+      [...document.querySelectorAll('BEREICH .feldzeile')].map(z =>
+        [...z.querySelectorAll('label[for]')].map(l => Math.round(l.getBoundingClientRect().top)))"""
+                .replace("BEREICH", bereich))
     assert len(m) == 2, m
     for zeile in m:
         assert len(zeile) == 2 and max(zeile) - min(zeile) <= 1, m
+
+
+def test_keine_beschriftung_mit_zeilenumbruch_davor_im_feld():
+    """<label>…</label><br> über einem Feld setzt die Beschriftung höher als eine mit display:block
+    daneben. Beschriftete Feldzeilen sind .feldzeile mit display:block-Beschriftungen."""
+    funde = [f"{p.name}:{nr}" for p in VORLAGEN.glob("*.html")
+             for nr, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+             if re.search(r"</label>\s*<br", z)]
+    assert not funde, funde
 
 
 _PFX_ABLAUF = """async () => {
@@ -584,13 +595,28 @@ def test_protokoll_kopieren_meldet_sich_auch_ohne_antwort_der_zwischenablage(anl
     """Antwortet die Zwischenablage nie (offene Berechtigungsabfrage), zeigt der Knopf trotzdem sofort
     eine Rückmeldung und markiert nach kurzer Zeit den Text — er bleibt nicht stumm."""
     m = _messen("/log", 1280, "document.readyState === 'complete'", """() => new Promise(fertig => {
+      // Der Live-Stream ist im Test abgeschaltet; nach zwei Fehlversuchen lüde die Seite neu (~6 s).
+      wiederverbinden = function () {};
       Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => new Promise(() => {})}});
       document.getElementById('searchResults').style.display = '';
       document.getElementById('searchPre').textContent = 'TREFFER-ZEILE';
       const b = document.getElementById('btnKopierenSuche');
       b.click();
       const sofort = b.textContent;
-      setTimeout(() => fertig({sofort, spaeter: b.textContent,
-                               markiert: String(window.getSelection())}), 2300); })""")
+      let spaeter = null, markiert = null;
+      setTimeout(() => { spaeter = b.textContent; markiert = String(window.getSelection()); }, 2300);
+      // Muss der Nutzer noch selbst kopieren, bleibt die Rückmeldung länger stehen (8 s, nicht 2,5 s).
+      setTimeout(() => fertig({sofort, spaeter, markiert, nachVier: b.textContent}), 6000); })""")
     assert m["sofort"] != "Treffer kopieren", m
     assert m["spaeter"] == "markiert — jetzt kopieren" and m["markiert"] == "TREFFER-ZEILE", m
+    assert m["nachVier"] == "markiert — jetzt kopieren", m
+
+
+def test_aktualisierung_kopieren_meldet_jeden_ausgang():
+    """Der Kopieren-Knopf im Aktualisierungsdialog meldet sich sofort, und schlägt auch der Ersatzweg
+    fehl (execCommand liefert false oder wirft), sagt er das — statt stumm zu bleiben oder „Kopiert!“
+    zu zeigen."""
+    text = (VORLAGEN / "aktualisierung.html").read_text(encoding="utf-8")
+    rumpf = text.split("function _aktKopieren(btn) {", 1)[1].split("\n}\n", 1)[0]
+    assert "btn.textContent = 'kopiere …'" in rumpf.split("const ersatz", 1)[0]
+    assert "ok = document.execCommand('copy')" in rumpf and "nicht kopiert" in rumpf

@@ -1,5 +1,21 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.81-beta — 2026-12-04 — Verständliche Fehler beim Connector, Schritt 2 erst mit Zertifikat erledigt
+
+- **Geändert: Connector anlegen wiederholt einen kurzen Netzfehler selbst.** Bricht die Verbindung zu
+  Exchange Online unterwegs ab, versucht das Relay es nach 20 Sekunden einmal erneut. Bleibt es beim
+  Fehler, steht ein Satz da, was passiert ist und was zu tun ist; die Ausgabe von PowerShell ist nur
+  noch aufklappbar. Dasselbe gilt für „Anmeldung testen“ und „Connector prüfen“.
+- **Geändert: Schritt 2 der Einrichtung ist erst mit Zertifikat erledigt.** Bis dahin zeigt sein Kopf
+  gelb „Zertifikat fehlt“ statt grün den Hostnamen.
+- **Behoben: „Letzter Vorgang“ unter Let's Encrypt zeigte das Datum noch als JJJJ-MM-TT** und Kürzel
+  wie „DNS01“ und „ionos“. Jetzt steht dort etwa „DNS-01 über IONOS … gültig bis 04.03.2027“, auch für
+  einen Eintrag aus einer älteren Fassung.
+- **Geändert: Der Hilfetext zur Smarthost-Adresse nennt die Form, die die Einrichtung einträgt**
+  (`firma.mail.protection.outlook.com` aus der Erstdomäne), und daneben die MX-Form einer eigenen Domäne.
+- **Behoben: Auf der Seite Relay standen die Beschriftungen „Bereich“ und „Minuten“ versetzt.** Das
+  Feld für den Handeintrag hat jetzt wie in der Einrichtung je eine Beschriftung für IP und Name.
+
 ## 0.2.80-beta — 2026-12-04 — Azure DNS erprobt, Statuszeilen sofort aktuell, ein Datumsformat
 
 - **Geändert: Azure DNS ist erprobt.** Die Auswahl nennt es nicht mehr „vorbereitet“. Neben dem Provider

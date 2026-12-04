@@ -30,14 +30,14 @@
       Gibt einen Bereich <strong>befristet</strong> frei und trägt jedes Gerät ein, das
       darin gültig einliefert. Danach an jedem Gerät einen Testversand auslösen.
     </p>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+    <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:260px">
-        <label for="lern-bereiche" style="font-size:12px;color:#555">Bereich</label>
-        <input type="text" id="lern-bereiche" style="width:100%;margin-top:3px" placeholder="z. B. 192.168.1.0/24 oder 172.16.16.10-172.16.17.20">
+        <label for="lern-bereiche" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Bereich</label>
+        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.168.1.0/24 oder 172.16.16.10-172.16.17.20">
       </div>
       <div>
-        <label for="lern-minuten" style="font-size:12px;color:#555">Minuten</label><br>
-        <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px;margin-top:3px">
+        <label for="lern-minuten" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Minuten</label>
+        <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px">
       </div>
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:6px">
         <input type="checkbox" id="lern-extern"><span style="font-size:13px">neue Geräte: Extern erlaubt</span>
@@ -81,12 +81,16 @@
   </div>
 
   <div style="border-top:1px solid #e2e8f0;margin-top:16px;padding-top:14px">
-    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+    <p class="hint" style="margin:0 0 6px">Gerät von Hand hinzufügen:</p>
+    <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div>
-        <label for="neu-ip" style="font-size:12px;color:#555">Gerät von Hand hinzufügen</label><br>
-        <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7" style="margin-top:3px">
+        <label for="neu-ip" style="display:block;font-size:12px;color:#555;margin-bottom:3px">IP-Adresse des Geräts</label>
+        <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7">
       </div>
-      <input type="text" id="neu-kommentar" aria-label="Name/Bemerkung" placeholder="z. B. Kopierer Empfang" style="flex:1;min-width:160px">
+      <div style="flex:1;min-width:160px">
+        <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
+        <input type="text" id="neu-kommentar" placeholder="z. B. Kopierer Empfang" style="width:100%">
+      </div>
       <button class="btn secondary" onclick="geraetHinzufuegen(this)">Hinzufügen</button>
     </div>
     <div id="neu-result" style="display:none;margin-top:10px"></div>

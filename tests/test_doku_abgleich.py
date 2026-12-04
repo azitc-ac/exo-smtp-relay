@@ -73,3 +73,26 @@ def test_zwischenablage_nur_ueber_den_gemeinsamen_weg():
     funde = [p.name for p in VORLAGEN.glob("*.html")
              if "clipboard.writeText(" in p.read_text(encoding="utf-8") and p.name != "base.html"]
     assert not funde, funde
+
+
+def _cli_teil() -> str:
+    text = (WURZEL / "docs/azure-dns.md").read_text(encoding="utf-8")
+    return text.split("## Dasselbe per Azure CLI", 1)[1].split("\n## ", 1)[0]
+
+
+def test_azure_cli_sagt_fuer_welche_shell():
+    """Die Befehle sind Bash-Syntax. Vor dem ersten Block steht, dass sie für Bash bzw. die Cloud Shell
+    sind und in Windows PowerShell so nicht laufen."""
+    vorspann = _cli_teil().split("```", 1)[0]
+    assert "Bash" in vorspann and "Cloud Shell" in vorspann and "PowerShell" in vorspann, vorspann
+
+
+def test_azure_cli_unterzone_vor_der_rolle():
+    """Mit Unterzone: erst anlegen, dann ZONE auf die Unterzone setzen, dann die Rolle auf $ZONE —
+    sonst bekäme die App das Recht auf die Hauptzone, gegen die Empfehlung der Anleitung."""
+    cli = _cli_teil()
+    anlegen = cli.index("az network dns zone create")
+    umsetzen = cli.index("ZONE=mail.$ZONE")
+    rolle = cli.index("az role assignment create")
+    assert anlegen < umsetzen < rolle, (anlegen, umsetzen, rolle)
+    assert cli[rolle:].split("\n", 2)[1].rstrip().endswith("/dnszones/$ZONE")

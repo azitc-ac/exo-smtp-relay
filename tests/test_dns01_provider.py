@@ -568,7 +568,7 @@ def test_erneuerung_ueber_dns01_ohne_certbot(dns01, monkeypatch):
     assert scheduler._tls_pruefen() == "renewed"
     assert tls_cert.info()["tage_rest"] > 80
     lauf = settings_store.get("LE_LAUF")
-    assert lauf["ok"] and lauf["weg"] == "dns01" and "ionos" in lauf["text"]
+    assert lauf["ok"] and lauf["weg"] == "dns01" and lauf["provider"] == "ionos"
 
 
 def test_erneuerung_dns01_ohne_provider_bleibt_manuell(dns01, monkeypatch):

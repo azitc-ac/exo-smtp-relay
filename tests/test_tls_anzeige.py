@@ -131,3 +131,32 @@ def test_browser_erneuerungskasten_nach_speichern(client, monkeypatch):  # noqa:
     vorher, text = _browser(monkeypatch, "/einstellungen", schritte)
     assert "success" in vorher, vorher
     assert "NICHT automatisch" in text, text
+
+
+def test_letzter_vorgang_deutsch_und_ohne_kuerzel(client, monkeypatch):  # noqa: F811
+    """„Letzter Vorgang“: gültig bis TT.MM.JJJJ und „DNS-01 über IONOS“ statt „DNS01“/„ionos“ — auch
+    für einen Eintrag, den eine ältere Fassung gespeichert hat."""
+    import settings_store
+    settings_store.update({"PUBLIC_HOSTNAME": NAME, "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos",
+                           "LE_LAUF": {"zeit": "2026-12-04T13:18:00Z", "ok": True, "weg": "dns01",
+                                       "text": "DNS-01 (ionos): ausgestellt, gültig bis 2027-03-04"}})
+    _anmelden(client)
+    for pfad in ("/einstellungen", "/einrichtung"):
+        zeile = client.get(pfad).text.split('id="le-lauf"', 1)[1].split("</p>", 1)[0]
+        flach = " ".join(zeile.split())
+        assert "DNS-01 über IONOS" in flach and "Ausgestellt, gültig bis 04.03.2027" in flach, flach
+        assert "DNS01" not in flach and "(ionos)" not in flach and "2027-03-04" not in flach, flach
+
+
+def test_letzter_vorgang_neu_geschrieben_ohne_isodatum(monkeypatch):
+    """Alle Stellen, die LE_LAUF schreiben, schreiben das Datum deutsch und den Provider getrennt."""
+    import re
+    app = Path(__file__).resolve().parent.parent / "app"
+    funde = []
+    for p in list(app.glob("*.py")) + list(app.glob("webui/routen/*.py")):
+        text = p.read_text(encoding="utf-8")
+        for m in re.finditer(r"lauf_vermerken\((.*?)\)\n", text, re.S):
+            aufruf = m.group(1)
+            if "[:10]" in aufruf or re.search(r"DNS-01 \(\{provider\}\)|\"DNS-01: ", aufruf):
+                funde.append(f"{p.name}: {aufruf[:80]}")
+    assert not funde, funde

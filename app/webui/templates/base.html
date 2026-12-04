@@ -22,6 +22,21 @@
         return Promise.race([navigator.clipboard.writeText(text), new Promise(function (_, nein) {
           setTimeout(function () { nein(new Error('Zwischenablage antwortet nicht')); }, 2000); })]);
       }
+      // Ergebnis eines PowerShell-Laufs (Exchange Online): Bei einem Fehler steht der Satz aus
+      // r.meldung an der Meldung, die Rohausgabe zugeklappt darunter („Ausgabe von PowerShell“).
+      // ausgabeId ist ein <pre> in einem <details>. offen=true klappt sie auf (etwa für ein Ergebnis).
+      function psErgebnis(r, meldungId, ausgabeId, okText, offen) {
+        showMsg(meldungId, r.ok ? okText : (r.meldung || r.text || r.error || 'fehlgeschlagen'), !!r.ok);
+        rohausgabe(ausgabeId, r.output || '', offen);
+      }
+      function rohausgabe(ausgabeId, text, offen) {
+        const pre = document.getElementById(ausgabeId);
+        if (!pre) return;
+        const box = pre.closest('details');
+        pre.textContent = text || '';
+        box.style.display = pre.textContent ? '' : 'none';
+        box.open = !!offen;
+      }
       // Nach einem neuen TLS-Zertifikat (PFX oder Let's Encrypt): alle Statuszeilen der Seite sofort
       // auf den neuen Stand, nicht erst nach dem Neuladen — sonst steht neben der Erfolgsmeldung
       // noch „Noch kein TLS-Zertifikat“. d = Antwort der Zertifikats-Route (tls_cert.info()).

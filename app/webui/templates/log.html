@@ -238,6 +238,7 @@ async function kopiereProtokoll(btn, quelle) {
     var nurMarkierung = _merkFrisch(quelle);
     var text = nurMarkierung ? _merk.text : (quelle.textContent || '');
     btn.dataset.meldet = '1';
+    var stehen = 2500;   // so lange bleibt die Rückmeldung — gezählt ab dem Ergebnis, nicht ab dem Klick
     if (!text.trim()) { btn.textContent = 'nichts da'; }
     else {
         btn.textContent = 'kopiere …';   // sofort sichtbar, auch wenn die Zwischenablage zögert
@@ -253,9 +254,10 @@ async function kopiereProtokoll(btn, quelle) {
             var s = window.getSelection();
             s.removeAllRanges(); s.addRange(r);
             btn.textContent = 'markiert — jetzt kopieren';
+            stehen = 8000;   // der Nutzer muss noch selbst kopieren: länger stehen lassen
         }
     }
-    setTimeout(function () { delete btn.dataset.meldet; _knoepfeBeschriften(); }, 2500);
+    setTimeout(function () { delete btn.dataset.meldet; _knoepfeBeschriften(); }, stehen);
 }
 
 function setStatus(label, cls) {

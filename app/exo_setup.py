@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import subprocess
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -56,7 +58,62 @@ def _voraussetzungen() -> tuple[bool, str]:
     return True, ""
 
 
+# Netzfehler unterwegs zu Exchange Online (Verbindung abgerissen, Zeitüberschreitung, Name nicht
+# auflösbar). Sie vergehen meist von selbst; ein zweiter Versuch kurz danach gelingt in der Regel.
+_VORUEBERGEHEND = re.compile(
+    r"HttpRequestException|Error while copying content to a stream|WebException|SocketException"
+    r"|TaskCanceledException|The operation has timed out|Unable to connect to the remote server"
+    r"|The remote name could not be resolved|An existing connection was forcibly closed"
+    r"|The underlying connection was closed|Der Remotename konnte nicht aufgel"
+    r"|Die zugrunde liegende Verbindung wurde geschlossen|Eine vorhandene Verbindung wurde",
+    re.IGNORECASE)
+WARTEN_VOR_WIEDERHOLUNG = 20      # Sekunden bis zum zweiten Versuch
+
+
+def voruebergehend(ausgabe: str) -> bool:
+    return bool(_VORUEBERGEHEND.search(ausgabe or ""))
+
+
+def fehler_erklaeren(ausgabe: str) -> str:
+    """Ein Satz dazu, was passiert ist und was zu tun ist. Die Rohausgabe von PowerShell bleibt
+    daneben aufklappbar; sie allein sagt einem Betreiber nichts."""
+    text = ausgabe or ""
+    if voruebergehend(text):
+        return ("Die Verbindung zu Exchange Online ist unterwegs abgebrochen (vorübergehender Netzfehler); "
+                "auch ein zweiter Versuch kurz danach schlug fehl. Bitte in ein paar Minuten erneut "
+                "versuchen. Hält der Fehler an: Internetzugang und Proxy dieses Servers prüfen.")
+    if "AADSTS" in text:
+        return ("Die Anmeldung der App bei Microsoft wurde abgelehnt (AADSTS). Auth-Zertifikat der App und "
+                "die Zustimmung des Administrators prüfen, notfalls die Anmeldung in Schritt 3 wiederholen.")
+    if re.search(r"is not recognized as (?:the )?name of a cmdlet|wurde nicht als Name eines Cmdlet", text,
+                 re.IGNORECASE):
+        return ("Der App fehlt in Exchange Online das Recht für diesen Befehl. Die Rolle "
+                "Exchange-Administrator zuweisen (Schritt 4) und es in ein paar Minuten erneut versuchen.")
+    if text.startswith("Zeitüberschreitung"):
+        return text + " — Exchange Online hat nicht rechtzeitig geantwortet. Bitte erneut versuchen."
+    zeile = next((z.strip() for z in text.splitlines()
+                  if z.strip() and not z.lstrip().startswith(("[", "At ", "+", "Bei ", "~"))), "")
+    return ("Exchange Online meldet einen Fehler" + (f": {zeile[:300]}" if zeile else "")
+            + ". Die vollständige Ausgabe steht darunter.")
+
+
 def _run(args: list[str], timeout: int = 300) -> dict:
+    """PowerShell ausführen. Ein vorübergehender Netzfehler wird nach kurzer Pause EINMAL
+    wiederholt — alle Skripte hier sind wiederholbar (lesen bzw. legen an oder ziehen nach).
+    Bei Fehlschlag steht in `meldung` ein Satz für die Oberfläche, in `output` die Rohausgabe."""
+    r = _run_einmal(args, timeout)
+    if not r["ok"] and voruebergehend(r.get("output", "")):
+        log.warning("Exchange Online: vorübergehender Netzfehler, zweiter Versuch in %d s",
+                    WARTEN_VOR_WIEDERHOLUNG)
+        time.sleep(WARTEN_VOR_WIEDERHOLUNG)
+        r = _run_einmal(args, timeout)
+        r["wiederholt"] = True
+    if not r["ok"]:
+        r["meldung"] = fehler_erklaeren(r.get("output", ""))
+    return r
+
+
+def _run_einmal(args: list[str], timeout: int = 300) -> dict:
     cmd = [*config.pwsh_aufruf(), *args]
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
@@ -133,7 +190,7 @@ def verbindung_testen() -> dict:
     if r["ok"] and "VERBUNDEN" in r["output"]:
         zeile = [z for z in r["output"].splitlines() if z.startswith("VERBUNDEN")][-1]
         return {"ok": True, "text": "Angemeldet als Anwendung — Organisation: " + zeile[10:].strip()}
-    return {"ok": False, "text": (r.get("output") or "unbekannter Fehler")[-600:]}
+    return {"ok": False, "text": r.get("meldung") or "unbekannter Fehler", "output": r.get("output", "")[-2000:]}
 
 
 def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> dict:
@@ -207,4 +264,4 @@ def connector_pruefen() -> dict:
                 return {"ok": True, "vorhanden": True, "connector": json.loads(zeile[10:])}
             except ValueError:
                 break
-    return {"ok": False, "text": out[-600:] or "unbekannter Fehler"}
+    return {"ok": False, "text": r.get("meldung") or fehler_erklaeren(out), "output": out[-2000:]}

@@ -47,8 +47,8 @@
   <div id="teil-smarthost">
     <div class="settings-row">
       <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
-      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma-de.mail.protection.outlook.com" style="width:320px">
-      <span class="hint">Der MX-Eintrag deiner Domäne bei Exchange Online, Form <code>firma-de.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen). Die Einrichtung trägt ihn in Schritt 3 selbst ein.</span>
+      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma.mail.protection.outlook.com" style="width:320px">
+      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus <code>firma.onmicrosoft.com</code> wird <code>firma.mail.protection.outlook.com</code>. Ebenso geht der MX-Eintrag einer eigenen Domäne bei Exchange Online, Form <code>firma-de.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen).</span>
     </div>
     <div class="settings-row">
       <label for="EXO_PORT">Smarthost-Port</label>
@@ -190,7 +190,8 @@
     <button class="btn secondary" onclick="connectorPruefen(this)">Prüfen</button>
     <span id="conn-result" style="font-size:12px"></span>
   </div>
-  <pre id="conn-output" class="log-wrap log-pre" style="display:none;margin-top:10px;max-height:260px;overflow:auto;font-size:11px"></pre>
+  <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
+  <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:260px;overflow:auto;font-size:11px"></pre></details>
   <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App schon herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück (der Knopf „Admin-Recht für Änderungen holen“ steht dort, sobald herabgestuft ist) und stufe danach dort wieder herab.</p>
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
 </div>
@@ -318,23 +319,18 @@ async function connectorEinrichten(btn) {
   btn.disabled = true; btn.textContent = 'läuft (bis zu einer Minute) …';
   const r = await postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: document.getElementById('conn-ips').value });
   btn.disabled = false; btn.textContent = alt;
-  showMsg('conn-result', r.ok ? 'Connector eingerichtet' : 'fehlgeschlagen', !!r.ok);
-  const pre = document.getElementById('conn-output');
-  pre.textContent = r.output || r.error || '';
-  pre.style.display = pre.textContent ? '' : 'none';
+  psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet');
 }
 async function connectorPruefen(btn) {
   const alt = btn.textContent;
   btn.disabled = true; btn.textContent = 'prüft …';
   const r = await getJSON('/api/exo/connector');
   btn.disabled = false; btn.textContent = alt;
-  const pre = document.getElementById('conn-output');
   if (r.ok && r.vorhanden) {
     showMsg('conn-result', 'Connector vorhanden' + (r.connector.Enabled ? '' : ' (deaktiviert)'), !!r.connector.Enabled);
-    pre.textContent = JSON.stringify(r.connector, null, 2); pre.style.display = '';
+    rohausgabe('conn-output', JSON.stringify(r.connector, null, 2), true);
   } else {
-    showMsg('conn-result', r.text || r.error || 'Fehler', false);
-    pre.style.display = 'none';
+    psErgebnis(r, 'conn-result', 'conn-output', r.text || '');
   }
 }
 async function passwortAendern(btn) {

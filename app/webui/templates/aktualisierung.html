@@ -345,16 +345,20 @@ async function _aktSchliessen(neuLaden) {
 }
 
 function _aktKopieren(btn) {
-  const fertig = function () {
-    const alt = btn.textContent; btn.textContent = 'Kopiert!';
-    setTimeout(function () { btn.textContent = alt; }, 1500);
+  // Rückmeldung sofort und in jedem Ausgang — auch wenn weder Zwischenablage noch Ersatzweg kopieren.
+  const alt = btn.dataset.titel || btn.textContent; btn.dataset.titel = alt;
+  const melden = function (text, ms) {
+    btn.textContent = text; setTimeout(function () { btn.textContent = alt; }, ms);
   };
+  btn.textContent = 'kopiere …';
   const ersatz = function () {
     const ta = document.createElement('textarea');
     ta.value = _aktDialogText; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); fertig(); } catch (e) {} finally { ta.remove(); }
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {} finally { ta.remove(); }
+    melden(ok ? 'Kopiert!' : 'nicht kopiert — Text bitte markieren und kopieren', ok ? 1500 : 8000);
   };
-  zwischenablage(_aktDialogText).then(fertig).catch(ersatz);
+  zwischenablage(_aktDialogText).then(function () { melden('Kopiert!', 1500); }).catch(ersatz);
 }
 
 {#- Verfolgen nur, solange die Zielfassung noch NICHT läuft: Nach dem Tausch schreibt der Tauscher

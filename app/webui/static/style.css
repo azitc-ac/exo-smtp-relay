@@ -529,6 +529,10 @@ input[data-invalid="1"], select[data-invalid="1"], textarea[data-invalid="1"] {
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
+/* overflow:hidden schneidet an der Zeilengrenze; ein <code> der verborgenen dritten Zeile ragt mit
+ * seinem Innenabstand darüber und stünde als Strich unter der zweiten. Gekürzt ohne Innenabstand
+ * oben und unten — aufgeklappt wieder mit. */
+.hint[data-clamp="zu"] code { padding-top: 0; padding-bottom: 0; }
 .hint-toggle {
     background: none;
     border: none;

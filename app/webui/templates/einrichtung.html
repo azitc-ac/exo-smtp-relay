@@ -65,10 +65,12 @@
 </div>
 
 <!-- ── 2 Hostname ────────────────────────────────────────────────────────── -->
-<div class="wizard-step {% if e.hostname and e.dns.ok %}done{% endif %}" id="step-2">
+{#- Erledigt erst mit Zertifikat: Es gehört zu diesem Schritt; mit Name und DNS allein ist er halb fertig. -#}
+{% set zert_da = e.tls.vorhanden and not e.tls.fehler %}
+<div class="wizard-step {% if e.hostname and e.dns.ok and zert_da %}done{% endif %}" id="step-2" data-dns-ok="{{ '1' if e.hostname and e.dns.ok else '' }}">
   <div class="step-header">
     <span class="step-badge">2</span><span class="step-title">Hostname</span>
-    {% if e.hostname and e.dns.ok %}<span class="step-status done">{{ e.hostname }}</span>{% elif e.hostname %}<span class="step-status pending">DNS-Eintrag fehlt</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
+    {% if e.hostname and e.dns.ok and zert_da %}<span class="step-status done">{{ e.hostname }}</span>{% elif e.hostname and e.dns.ok %}<span class="step-status pending" title="{{ e.hostname }}">Zertifikat fehlt</span>{% elif e.hostname %}<span class="step-status pending">DNS-Eintrag fehlt</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
   </div>
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">
@@ -255,7 +257,8 @@
       <button class="btn {{ 'primary' if primaer else 'secondary' }}" onclick="connectorEinrichten(this)">{% if e.connector_created %}Connector nachziehen{% else %}Connector anlegen{% endif %}</button>
       <span id="conn-result" style="font-size:12px"></span>
     </div>
-    <pre id="conn-output" class="log-wrap log-pre" style="display:none;margin-top:10px;max-height:240px;overflow:auto;font-size:11px"></pre>
+    <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
+    <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:240px;overflow:auto;font-size:11px"></pre></details>
     {%- endmacro %}
     {% macro rechte_login() -%}
       <div id="paste-rechte" data-fortsetzung style="display:none;margin-top:10px">
@@ -544,7 +547,7 @@ async function dnsPruefen(btn) {
   btn.disabled = false;
   if (!r.ok) { showAlert(document.getElementById('dns-status'), 'error', esc(r.error || 'Fehler')); return; }
   dnsZeigen(r.dns);
-  if (r.dns.ok && !document.getElementById('step-2').classList.contains('done')) setTimeout(function () { location.reload(); }, 1500);
+  if (r.dns.ok && !document.getElementById('step-2').dataset.dnsOk) setTimeout(function () { location.reload(); }, 1500);
 }
 window.addEventListener('message', function (ev) {
   if (ev.origin !== window.location.origin || !ev.data) return;
@@ -636,9 +639,7 @@ async function connectorEinrichten(btn) {
   const alt = btn.textContent; btn.disabled = true; btn.textContent = 'läuft (bis zu einer Minute) …';
   const r = await postJSON('/api/setup/connector', { sender_ips: document.getElementById('conn-ips').value });
   btn.disabled = false; btn.textContent = alt;
-  showMsg('conn-result', r.ok ? 'Connector eingerichtet' + (r.rechte ? ' · ' + r.rechte.text : '') : 'fehlgeschlagen', !!r.ok);
-  const pre = document.getElementById('conn-output');
-  pre.textContent = r.output || r.error || ''; pre.style.display = pre.textContent ? '' : 'none';
+  psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet' + (r.rechte ? ' · ' + r.rechte.text : ''));
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function rechteMessen(btn) {

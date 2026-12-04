@@ -13,6 +13,7 @@ Ausgenommen: `data-fortsetzung` (Einfügefeld nach einem Login, erscheint erst a
 (eigenständiger Block mit eigener Ordnung — der Let's-Encrypt-Block, zählt als EIN Primärknopf).
 """
 import re
+from pathlib import Path
 from html.parser import HTMLParser
 
 import pytest
@@ -734,3 +735,16 @@ def test_schritt5_listet_geraete_und_beschriftet_jedes_feld(client):  # noqa: F8
         assert f'<label for="{feld}"' in schritt, feld
     assert "oninput=\"meldungWeg('lern-result')\"" in schritt and "oninput=\"meldungWeg('neu-result')\"" in schritt
     assert "btn-sm" not in schritt
+
+
+def test_smarthost_hinweis_nennt_die_form_der_einrichtung(client):  # noqa: F811
+    """Der Hilfetext zur Smarthost-Adresse beschreibt die Form, die die Einrichtung einträgt
+    (Erstdomäne: firma.onmicrosoft.com → firma.mail.protection.outlook.com), nicht nur die MX-Form."""
+    import setup_wizard
+    quelle = Path(setup_wizard.__file__).read_text(encoding="utf-8")
+    assert 'initial.replace(".onmicrosoft.com", ".mail.protection.outlook.com")' in quelle
+    _anmelden(client)
+    hinweis = client.get("/einstellungen").text.split('id="smarthost-hinweis"', 1)[1].split("</span>", 1)[0]
+    assert "<code>firma.onmicrosoft.com</code>" in hinweis
+    assert "<code>firma.mail.protection.outlook.com</code>" in hinweis
+    assert "<code>firma-de.mail.protection.outlook.com</code>" in hinweis
