@@ -89,13 +89,13 @@ nav a.nav-planned:hover { background: none; }
      *
      * `touch-action: pan-x` — der Browser entscheidet beim Ansetzen des
      *   Fingers, welche Achse die Geste bedient. Ein leicht schräger Wisch
-     *   wurde als senkrecht gewertet und rollte die Seite. Mit `pan-x` ist auf
+     *   gilt sonst als senkrecht und rollt die Seite. Mit `pan-x` ist auf
      *   diesem Streifen nur die waagerechte Achse zugelassen; die Geste bleibt
      *   damit vorhersagbar, statt vom Winkel der ersten Pixel abzuhängen.
      *
-     * `overscroll-behavior: contain` — am Ende der Leiste reichte der Browser
-     *   das Rollen an die Seite weiter (Scroll-Chaining). Genau das erzeugte
-     *   den Ruck nach unten, wenn man über den letzten Reiter hinauswischt.
+     * `overscroll-behavior: contain` — am Ende der Leiste reicht der Browser
+     *   das Rollen sonst an die Seite weiter (Scroll-Chaining). Das erzeugt
+     *   einen Ruck nach unten, wenn man über den letzten Reiter hinauswischt.
      *   `contain` hält es in der Leiste und unterbindet nebenbei
      *   Pull-to-refresh, das an dieser Stelle nur stört. */
     touch-action: pan-x;
@@ -103,9 +103,9 @@ nav a.nav-planned:hover { background: none; }
 
     /* ⚠️ OHNE DIESE ZWEI ZEILEN ROLLT DIE GANZE SEITE MIT.
      *
-     * Symptom ohne sie: Auf dem iPhone lässt sich die Seite weit über den
-     * rechten Rand hinaus rollen, rechts steht Leere, und die Reiterleiste
-     * wandert MIT der Seite, statt in sich zu rollen.
+     * Ohne sie ließe sich die Seite auf dem iPhone weit über den rechten
+     * Rand hinaus rollen, rechts stünde Leere, und die Reiterleiste wanderte
+     * MIT der Seite, statt in sich zu rollen.
      *
      * Ein Flex-Container hat `min-width: auto`, und das bedeutet: mindestens so
      * breit wie sein Inhalt. Acht Reiter brauchen rund 920px. Diese Mindestbreite
@@ -125,9 +125,8 @@ nav a.nav-planned:hover { background: none; }
 
 /* ⚠️ EINE ROLLBARE LEISTE, DER MAN DAS ROLLEN NICHT ANSIEHT, IST EINE SACKGASSE
  *
- * Auf dem Desktop (Windows/Edge) wird der letzte Reiter sonst rechts
- * abgeschnitten: Die Leiste braucht mit acht Reitern 1095px, sichtbar sind
- * 912px; mit sieben Reitern fehlen bereits 50px.
+ * Auf dem Desktop würde der letzte Reiter sonst rechts abgeschnitten,
+ * sobald die Reiter zusammen breiter sind als der sichtbare Bereich.
  *
  * Die Rollleiste ist absichtlich versteckt (oben), damit die Leiste auf dem
  * Telefon sauber aussieht — dort wischt man. Auf dem Desktop gibt es diese
@@ -224,9 +223,9 @@ nav a.nav-planned:hover { background: none; }
      * (393px → 3 Zeilen, 320px → 4), und die Unterreiter nehmen mehr Platz
      * ein als der Inhalt darunter.
      *
-     * Die Grundregel weiter oben kann das bereits (overflow-x, nowrap,
-     * -webkit-overflow-scrolling, versteckter Scrollbalken) — sie wurde hier
-     * nur überschrieben. Es genügt also, die Überschreibung wegzulassen.
+     * Die Grundregel weiter oben leistet das bereits (overflow-x, nowrap,
+     * -webkit-overflow-scrolling, versteckter Scrollbalken); hier wird sie
+     * deshalb nicht überschrieben.
      *
      * Ein `flex-shrink: 0` auf den Einträgen ist unnötig: Die automatische
      * Mindestbreite von Flex-Kindern (`min-width: auto`) verhindert das
@@ -261,26 +260,26 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
 
 /* Seiten, die Daten NEBENEINANDER zeigen, duerfen breiter werden.
  *
- * 960px waren fuer alles die Grenze. Die Postfachtabelle braucht mit ihren
- * zehn Spalten rund 1020px — sie lief damit auf JEDEM Desktop waagerecht
- * ueber, unabhaengig von der Bildschirmbreite, und im Baukasten blieben fuer
- * Bausteinliste und Vorschau nebeneinander zu wenig Platz.
+ * Die Grundbreite ist 960px. Die Postfachtabelle braucht mit ihren zehn
+ * Spalten rund 1020px — mit der Grundbreite liefe sie auf JEDEM Desktop
+ * waagerecht ueber, unabhaengig von der Bildschirmbreite, und im Baukasten
+ * bliebe fuer Bausteinliste und Vorschau nebeneinander zu wenig Platz.
  *
  * Bewusst NICHT global angehoben: Fliesstext ueber 1400px Zeilenlaenge ist
  * kaum noch zu lesen — das Auge findet den Zeilenanfang nicht wieder.
  * Deshalb setzt jede Seite selbst `{% block main_klasse %}weit{% endblock %}`.
  *
- * Erst ab 1100px, damit auf schmalen Geraeten alles bleibt, wie es war. */
+ * Erst ab 1100px, damit schmale Geraete bei der Grundbreite bleiben. */
 @media (min-width: 1100px) {
     main.weit { max-width: 1600px; }
 }
 
 /* Breite Tabelle mit eigenem Rollbereich.
  *
- * Die Tabelle bekommt einen eigenen Ausschnitt in Fensterhoehe. Das loest ein
- * konkretes Aergernis — der waagerechte Rollbalken sass unter der LETZTEN
- * Zeile. Bei einer langen Postfachliste musste man erst ganz nach unten rollen,
- * um ihn ueberhaupt zu erreichen; ohne Wischgeste gab es keinen anderen Weg.
+ * Die Tabelle bekommt einen eigenen Ausschnitt in Fensterhoehe. Ohne ihn
+ * saesse der waagerechte Rollbalken unter der LETZTEN Zeile: Bei einer langen
+ * Postfachliste muesste man erst ganz nach unten rollen, um ihn ueberhaupt zu
+ * erreichen; ohne Wischgeste gaebe es keinen anderen Weg.
  * Im eigenen Ausschnitt sitzt er immer am unteren Rand des Sichtbaren.
  *
  * Die Kopfzeile bleibt dabei stehen — bei zehn Spalten ist eine Ankreuzung
@@ -325,7 +324,7 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
          * Seitenanfangs. Der Ausschnitt ragt dann unten aus dem Bild, und genau
          * dort sitzt der waagerechte Rollbalken: man muss die SEITE rollen, um
          * ihn zu erreichen, und nimmt dabei die feste Kopfzeile mit nach oben
-         * heraus (etwa bei 900x700: Unterkante bei 821 statt 700).
+         * heraus.
          *
          * In CSS ist der Abstand nicht auszudruecken — er haengt davon ab, was
          * ueber der Tabelle steht (Reiter, Fair-Use-Hinweis, Filterzeile).
@@ -334,9 +333,8 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
          *
          * Bewusst OHNE `min-height`: eine Untergrenze schiebt die Unterkante in
          * niedrigen Fenstern wieder aus dem Bild — und damit den waagerechten
-         * Rollbalken ausser Reichweite, also genau das zurueck, was behoben
-         * werden sollte. Zu wenig Platz behandelt das Skript stattdessen als
-         * Fall fuer das alte Verhalten. */
+         * Rollbalken ausser Reichweite. Zu wenig Platz behandelt das Skript
+         * stattdessen als Fall fuer das einfache Verhalten. */
         overflow: auto;
     }
     .tabellen-rollbereich thead th {
@@ -351,9 +349,9 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
      * Postfachtabelle, die keinen eigenen Kopfhintergrund hat.
      *
      * Eine `.config-table` hat einen (`#f1f5f9`), und die Regel oben ist
-     * spezifischer (0,1,2 gegen 0,1,1) — der graue Kopf verschwand dadurch,
-     * sobald die Tabelle in einem Rollbereich steht. Hier wird er
-     * zurueckgeholt, statt eine der beiden Regeln aufzuweichen. */
+     * spezifischer (0,1,2 gegen 0,1,1) — ohne diese Regel verschwaende der
+     * graue Kopf, sobald die Tabelle in einem Rollbereich steht. Sie setzt ihn
+     * wieder, ohne eine der beiden Regeln aufzuweichen. */
     .tabellen-rollbereich .config-table thead th { background: #f1f5f9; }
 }
 
@@ -378,8 +376,8 @@ main { max-width: 960px; margin: 32px auto; padding: 0 24px; overflow-x: clip; }
 /* Baukasten: die Vorschau bleibt beim Rollen stehen.
  *
  * Eine Bausteinliste wird schnell laenger als ein Bildschirm — vor allem, wenn
- * ein Kasten seine Kinder zeigt. Die Vorschau stand dann oben und war beim
- * Arbeiten nicht mehr zu sehen, obwohl gerade sie den Sinn der Sache ausmacht.
+ * ein Kasten seine Kinder zeigt. Ohne Kleben stuende die Vorschau dann oben
+ * und waere beim Arbeiten nicht mehr zu sehen.
  *
  * `top` haelt Abstand zur Kopfzeile, `max-height` sorgt dafuer, dass eine lange
  * Signatur die Vorschau nicht ueber den Bildschirmrand hinausschiebt — sie
@@ -582,7 +580,7 @@ input[type="email"], input[type="text"], input[type="url"] {
     max-width: 100%;
 }
 input:focus { outline: none; border-color: #0078d4; }
-/* Platzhalter sichtbar blasser als ein eingetragener Wert: „z. B. 203.0.113.10“ las sich
+/* Platzhalter sichtbar blasser als ein eingetragener Wert: „z. B. 203.0.113.10“ läse sich
    sonst wie ausgefüllt. #94a3b8 (gedämpft) trägt hell wie dunkel — im Dunkelmodus steht der
    Feldtext auf #e2e8f0. opacity:1, weil Firefox Platzhalter sonst zusätzlich abschwächt. */
 input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
@@ -605,8 +603,8 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
 .btn.primary { background: #0078d4; color: #fff; }
 .btn.primary:hover { background: #106ebe; }
 /* Grauer Knopf: aktiv mit Rand, gesperrt durchsichtig mit gestricheltem Rand.
-   Nur über die Deckkraft (opacity .45) blieb Hellgrau hellgrau — ein aktiver und
-   ein gesperrter „Speichern“ sahen fast gleich aus. Rand als inset-Schatten bzw.
+   Allein über die Deckkraft (opacity .45) bliebe Hellgrau hellgrau — ein aktiver
+   und ein gesperrter „Speichern“ sähen fast gleich aus. Rand als inset-Schatten bzw.
    outline, damit sich die Knopfgröße nicht ändert. */
 .btn.secondary { background: #e5e7eb; color: #1f2937; box-shadow: inset 0 0 0 1px #9ca3af; }
 .btn.secondary:hover { background: #d1d5db; }
@@ -738,22 +736,21 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
  * Elternteils ist — auch die Kontrollkaestchen in `.settings-control`. Und die
  * ist `flex-direction: column`: Dort würde aus der 200px-Basis eine HOEHE.
  *
- * Mit `min-width` statt `flex` fiele das nicht auf: Eine Mindestbreite
- * wirkt in einer Spalte nicht als Hoehe. `flex` macht eine zu weit greifende
- * Regel damit von harmlos zu schaedlich. */
+ * Eine Mindestbreite wirkt in einer Spalte nicht als Hoehe, eine Flex-Basis
+ * schon. Mit `flex` muss der Selektor deshalb genau treffen. */
 /* ── ZWEI FORMEN EINER EINSTELLUNGSZEILE ─────────────────────────────────────
  *
  * Eine Einstellungszeile hat genau ZWEI Formen:
  *
  *   SCHALTER   [x] Beschriftung [Zusatzfeld]
  *              Beginnt mit dem Kaestchen und nimmt die GANZE Zeile. Der Text
- *              steht daneben, nicht in einer Spalte — 18 von 23 Beschriftungen
- *              sind laenger als 34 Zeichen und brachen in einer 200px-Spalte
- *              auf drei bis vier Zeilen um.
+ *              steht daneben, nicht in einer Spalte — Schalterbeschriftungen
+ *              sind meist lang und braechen in einer 200px-Spalte auf drei
+ *              bis vier Zeilen um.
  *
  *   FELD       Beschriftung | Eingabe
  *              Beschriftung in fester Spalte, damit die Eingaben untereinander
- *              fluchten. 81 Zeilen im Bestand haben diese Form.
+ *              fluchten.
  *
  * Ein Erklaertext gehoert UNTER die Zeile (`p.hint`), nicht in die
  * Kontrollspalte. Eine Ueberschrift ist ein `h3`, keine Zeile mit leerer
@@ -774,8 +771,8 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
      * rechts gegenüber den übrigen Zeilen. Ein
      * Flex-Element mit `min-width` und `flex-shrink: 0` schrumpft nicht unter
      * seine INHALTSBREITE — es wächst also mit dem längsten Text, und die
-     * Spalte daneben rutscht mit. Bei 350px reichte der Platz nicht mehr, und
-     * der Inhalt sprang unter die Beschriftung.
+     * Spalte daneben rutscht mit. Bei schmaler Breite reicht der Platz dann
+     * nicht mehr, und der Inhalt springt unter die Beschriftung.
      *
      * Eine feste Basis bricht den Text stattdessen um. Alle Zeilen fluchten
      * damit, unabhängig von der Länge der Beschriftung. */
@@ -786,9 +783,9 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
 /* `flex: 1 1 0` + `min-width: 0` — sonst bricht die Zeile grundlos um.
    Ohne beides bestimmt der laengste Erklaertext dieser Spalte ihre Breite
    (Flex-Basis ist der Inhalt, und der Text umbricht von sich aus nicht).
-   Beschriftung plus diese Breite ueberschritten dann den Rahmen, und
-   `flex-wrap` am Elternteil schob das Eingabefeld unter die Beschriftung —
-   obwohl daneben reichlich Platz war. Betraf sieben Stellen auf drei Seiten.
+   Beschriftung plus diese Breite ueberschreiten dann den Rahmen, und
+   `flex-wrap` am Elternteil schiebt das Eingabefeld unter die Beschriftung —
+   obwohl daneben reichlich Platz ist.
    Unter 600px stellt die Medienabfrage weiter unten ohnehin auf Spalten um. */
 .settings-control {
     display: flex;
@@ -851,7 +848,7 @@ input[type="number"] {
 /* Small button */
 .btn-sm { padding: 4px 10px; font-size: 12px; }
 
-/* Hinweis auf einen Bereich, der gebaut, aber nie im Betrieb erprobt wurde.
+/* Hinweis auf eine Funktion im Vorschaustand (noch ohne Betriebserfahrung).
    Bewusst KEINE Sperre und kein Warndreieck: Wer die Funktion braucht, soll
    sie benutzen koennen — er soll nur wissen, woran er ist. Farben aus der
    freigegebenen Palette (gelb/Warnung), Dark-Mode-Regel in dark-mode.css. */
@@ -886,7 +883,7 @@ input[type="number"] {
     overflow-x: auto;
 }
 /* Fest sichtbare Leisten: Zeilen brechen nicht um, aber Chrome/Edge unter
-   Windows 11 blenden Überlagerungs-Leisten aus, bis man darüberfährt — man sah
+   Windows 11 blenden Überlagerungs-Leisten aus, bis man darüberfährt — man sähe
    nicht, dass eine Zeile weitergeht. Ein eigener ::-webkit-scrollbar-Stil schaltet
    Chromium auf feste Leisten. Der Kasten ist in beiden Farbschemata dunkel. */
 .log-wrap::-webkit-scrollbar { width: 12px; height: 12px; background: #161b22; }
@@ -1200,8 +1197,8 @@ input[type="password"]:focus { outline: none; border-color: #0078d4; }
 }
 
 /* ── Mitlaufende Leiste für offene Änderungen (common.js) ────────────────────
-   Zwischen einem geänderten Feld und seinem Knopf lagen auf einem Telefon bis
-   zu zwei Bildschirmhöhen. Die Leiste holt den Knopf zum Benutzer, ohne den am
+   Zwischen einem geänderten Feld und seinem Knopf können auf einem Telefon bis
+   zu zwei Bildschirmhöhen liegen. Die Leiste holt den Knopf zum Benutzer, ohne den am
    Abschnitt zu ersetzen — dort bleibt die Zuordnung sichtbar. */
 .speicher-leiste {
   position: fixed;

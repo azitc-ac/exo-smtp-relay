@@ -6,15 +6,16 @@ Drucker, Scanner und Anwendungen liefern oft anonym per SMTP bei einem lokalen
 Exchange ab. Wird der abgelöst, müssten alle Geräte umgestellt werden. Ein
 Gateway vor Ort ist ohnehin mit Exchange Online verbunden und übernimmt das.
 
-⚠️ DAS GATEWAY RELAYT HEUTE SCHON — unbeabsichtigt
---------------------------------------------------
+⚠️ WARUM ES GRENZEN BRAUCHT
+---------------------------
 `handler.py` reicht jede Nachricht unverändert weiter, deren Absender nicht in
-`MAILBOX_CONFIG` steht. Der einzige Schutz ist die Quell-IP-Prüfung. Wer dort
-ein Netz einträgt, hat ab diesem Moment ein Relay — ohne Absenderprüfung, ohne
-Zielbeschränkung, ohne dass irgendwo stünde, dass das geschieht.
+`MAILBOX_CONFIG` steht. Ohne die Grenzen dieses Moduls leitete der Listener
+also jede Post weiter, die er annimmt; die einzige Schranke wäre die
+Quell-IP-Prüfung. Ein dort eingetragenes Netz wäre ein Relay ohne
+Absenderprüfung, ohne Zielbeschränkung und ohne Protokoll.
 
-Dieses Modul macht daraus eine bewusste Entscheidung mit Grenzen. Es ist
-deshalb KEIN Zugewinn an Fähigkeit, sondern einer an Kontrolle.
+Dieses Modul macht das Weiterleiten für Geräte zu einer ausdrücklichen
+Einstellung mit Grenzen: Es fügt keine Fähigkeit hinzu, sondern Kontrolle.
 
 DIE DREI GRENZEN
 ----------------
@@ -38,7 +39,7 @@ darin etwas Zulässiges einliefert, einen Eintrag an. Der Bereich darf als Netz
 Danach läuft es weiter; ergänzt werden nur noch Kommentar und Ansprechpartner.
 
 ⚠️ Ein Lernbereich ist **kein** Freibrief. Ausserhalb des Zeitfensters lässt er
-nichts durch — sonst wäre der Unterschied zur alten Netzliste nur ein Name.
+nichts durch — sonst wäre er eine dauerhafte Netzfreigabe ohne Geräteliste.
 
 ⚠️ NUR IM MODUS `smtp`
 ----------------------
@@ -49,14 +50,14 @@ das Gerät gesetzt hat. Die anderen Wege können das nicht:
   `graph`  Graph sendet immer „als" ein Postfach. Ein Drucker hat keines;
            Graph antwortet `ErrorInvalidUser`.
   `imap`   APPEND legt die Nachricht in ein Zielpostfach — für interne Ziele
-           denkbar, für externe nicht, und der Weg ist dafür nie erprobt.
+           denkbar, für externe nicht; als Relay-Weg ist er nicht vorgesehen.
 
 Diese Grenze steht deshalb HIER und nicht nur in der Oberfläche: Wer den Modus
 später umstellt, bekäme sonst ein Relay, das Post annimmt und dann verwirft.
 
 ⚠️ STARTTLS IST FÜR DIESE GERÄTE KEINE PFLICHT
 ----------------------------------------------
-Ein Etikettendrucker von 2011 kann kein STARTTLS. `main._LenientSMTP.
+Ältere Geräte (Etikettendrucker, Scanner) beherrschen oft kein STARTTLS. `main._LenientSMTP.
 connection_made()` nimmt die Pflicht deshalb für jede Adresse zurück, die
 `ist_relay_quelle()` bejaht — und nur für die. Angeboten wird STARTTLS
 weiterhin; ob ein Gerät es nutzt, hält `relay_hosts` je Gerät fest, sonst wäre
@@ -98,8 +99,8 @@ def _lernbereiche() -> list[tuple[int, int, int]]:
         172.16.16.10-172.16.17.20         ein Bereich über Netzgrenzen hinweg
 
     Der Bereich lässt sich nicht als Netz ausdrücken (er beginnt und endet
-    mitten drin), und ihn in mehrere `/nn` zu zerlegen wäre eine Rechnung, die
-    niemand nachvollziehen will. Ein Zahlenpaar beantwortet beide Fälle.
+    mitten drin), und eine Zerlegung in mehrere `/nn` wäre in der Oberfläche
+    schwer nachzuvollziehen. Ein Zahlenpaar beantwortet beide Fälle.
 
     Die Version wird mitgeführt, damit eine IPv6-Adresse nicht rechnerisch in
     einen IPv4-Bereich fallen kann.
@@ -213,10 +214,10 @@ def ist_vorgelagertes_gateway(ip: str) -> bool:
     Teilen sich zwei Gateways eine öffentliche Adresse, nimmt eines die Post
     aus Exchange an und reicht die des anderen Tenants byte-genau weiter. Beim
     zweiten kommt dann JEDE Post von dieser einen Adresse, und sie ist nicht in
-    Microsofts Bereichen. Als gewöhnliches Gerät eingetragen, galten für sie die
+    Microsofts Bereichen. Als gewöhnliches Gerät eingetragen, gälten für sie die
     Relay-Grenzen — und die weisen jede Post mit fremdem Absender ab, also die
     gesamte eingehende Post, die eine Transportregel ans Gateway schickt
-    (signierte Mails von aussen, darunter die Bestätigungsmails der CA).
+    (etwa signierte Post von aussen oder Bestätigungsmails einer CA).
 
     Ein solches Gerät gilt deshalb wie der Exchange-Connector. Dieselben
     Voraussetzungen wie `ist_relay_quelle()`: Relay an, eingetragen, nicht
@@ -275,11 +276,10 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
 
     # ⚠️ Die Ausfallrichtung hängt an den ADRESSEN, nicht an den Domänen.
     #
-    # Der erste Entwurf prüfte `_eigene_domaenen()` auf leer — die Menge ist
-    # aber nie leer, sobald `TENANT_DOMAIN` gesetzt ist (und das ist sie nach
-    # jeder Einrichtung). Die Sicherung wäre damit tot gewesen, und der Test
-    # dazu hätte grün gemeldet, was nie greift. Massgeblich ist die
-    # Postfachliste: Ohne sie lässt sich kein Ziel beurteilen.
+    # `_eigene_domaenen()` ist nie leer, sobald `TENANT_DOMAIN` gesetzt ist
+    # (nach jeder Einrichtung der Fall); eine Prüfung darauf griffe nie.
+    # Massgeblich ist die Postfachliste: Ohne sie lässt sich kein Ziel
+    # beurteilen.
     # ⚠️ Siehe Modulkopf: nur der Smarthost-Weg reicht fremde Absender
     # unveraendert weiter. Die Oberflaeche bietet das Relay deshalb nur im
     # Modus `smtp` an — durchgesetzt wird es hier, weil der Modus danach noch

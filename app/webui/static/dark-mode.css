@@ -167,7 +167,7 @@
 [data-theme="dark"] .step-header     { border-bottom-color: #495166; }
 
 /* ── Info-Box + Dialog-Card ──────────────────────────────────────────────── */
-/* Hinweis auf nicht erprobte Bereiche. Die Farben stehen in style.css als
+/* Hinweis auf Funktionen im Vorschaustand. Die Farben stehen in style.css als
    Klasse, nicht inline; diese Regel stellt sie im Dunkelmodus um. */
 [data-theme="dark"] .preview-hinweis {
   background: #1a1200 !important;
@@ -426,9 +426,9 @@
 [data-theme="dark"] .feld-gruppe > summary:hover { color: #bae6fd; }
 
 /* #auto-topup-msg wird per JS in einen String gerendert (siehe
-   settings_connect.html) und trägt deshalb keine Klasse. Bis die Stelle auf
-   class="msg" umgestellt ist, bleibt die ID-Regel als Ergänzung stehen —
-   sie färbt nur den Text, weil das Feld dort bewusst schmal bleibt. */
+   settings_connect.html) und trägt deshalb keine Klasse; die ID-Regel
+   ergänzt sie. Sie färbt nur den Text, weil das Feld dort bewusst schmal
+   bleibt. */
 #auto-topup-msg[data-state="ok"]  { color: #166534; }
 #auto-topup-msg[data-state="err"] { color: #dc2626; }
 [data-theme="dark"] #auto-topup-msg[data-state="ok"]  { color: #4ade80; }
@@ -624,10 +624,9 @@
 
    Die gesperrt-Kennzeichnung läuft über ein data-Attribut aus demselben Grund:
    Die Zeile entsteht in JS. */
-/* Werte NICHT selbst gewählt, sondern von #cert-katalog-stoerung übernommen —
-   demselben Fall (gelber Hinweiskasten, per JS eingeblendet). Ein eigener
-   Farbton hätte hier zwei Kästen gleicher Bedeutung verschieden aussehen
-   lassen, und niemand hätte je nachgesehen, warum. */
+/* Dieselben Werte wie #cert-katalog-stoerung — derselbe Fall (gelber
+   Hinweiskasten, per JS eingeblendet). Kästen gleicher Bedeutung sehen
+   damit gleich aus. */
 [data-theme="dark"] #lern-aktiv {
     background: #1a1200 !important;
     border-color: #92400e !important;
@@ -641,7 +640,7 @@
 /* ── Bypass-Wächter ─────────────────────────────────────────────
    #watchdog-token-box ist derselbe Fall wie #lern-aktiv: gelber Hinweiskasten,
    per JS eingeblendet → der [style*="#fffbeb"]-Selektor greift nach der
-   Neuserialisierung nicht mehr. Werte von dort übernommen. */
+   Neuserialisierung nicht mehr. Dieselben Werte wie dort. */
 [data-theme="dark"] #watchdog-token-box {
     background: #1a1200 !important;
     border-color: #92400e !important;

@@ -21,9 +21,9 @@ log = logging.getLogger(__name__)
 def _acme_proxy() -> str | None:
     """
     Optional residential-proxy URL for ACME/CA traffic only (settings ACME_HTTP_PROXY).
-    Some CAs (confirmed: CASTLE) reject finalize() when the request originates from a
-    datacenter IP (Azure and other cloud ASNs) — reproduced with a 500 FileNotFoundError,
-    identical across different datacenter networks. A residential IP avoids it.
+    Some CAs (observed with CASTLE) reject finalize() with a 500 FileNotFoundError when
+    the request originates from a datacenter IP (Azure and other cloud ASNs), independent
+    of the datacenter network. A residential IP avoids it.
     """
     return (settings_store.get("ACME_HTTP_PROXY") or "").strip() or None
 

@@ -1,10 +1,9 @@
 /* common.js — gemeinsame Frontend-Helfer.
  *
- * Warum es das gibt: es existierten elf handgeschriebene HTML-Escaper mit elf
- * verschiedenen Namen (_esc, escHtml, _escH, _escT, _escAttr, escC, escR,
- * escP, esc …). Zwei davon waren binnen einer Sitzung ReferenceErrors, weil der
- * Name an der Aufrufstelle nicht zum Namen an der Definition passte. Ein
- * gemeinsamer Name kann nicht falsch geschrieben werden, ohne sofort aufzufallen.
+ * Ein Helfer je Zweck (Maskieren, Abrufe, Meldungen, Speichern) statt eigener
+ * Varianten je Seite. Ein gemeinsamer Name kann nicht falsch geschrieben
+ * werden, ohne sofort aufzufallen; seitenlokale Namen führen dagegen erst an
+ * der Aufrufstelle zu einem ReferenceError, wenn sie nicht zur Definition passen.
  */
 
 /* HTML-Text maskieren. Für alles, was per innerHTML/Template-String in die Seite
@@ -26,7 +25,7 @@ function escAttr(s) {
 }
 
 /* Kurzmeldung an einem Element: Text + Zustand + einblenden.
- * Ersetzt die diversen _autoMsg/_showMsg-Varianten.
+ * Der gemeinsame Weg für Kurzmeldungen aller Seiten.
  *
  * Der Zustand geht als data-state hinaus und NIE als style.color/background:
  * Der Browser normalisiert JS-gesetzte Inline-Styles zu rgb(), und die Dark-Mode-Attribut-Selektoren [style*="…#hex"] greifen dann
@@ -209,7 +208,6 @@ function laeuftZeigen(el, text) {
   if (text !== undefined) el.textContent = text;
 }
 
-/* Betrag in Cent als Euro-Text. War in mehreren Vorlagen einzeln nachgebaut. */
 /* Neues Fenster IM KLICK öffnen — EIN Weg für jedes Fenster der Oberfläche.
  * Nach einem `await` gilt der Klick nicht mehr als Nutzergeste, und der Browser
  * blockiert das Fenster je nach Einstellung stumm (Safari immer). Deshalb zuerst
@@ -267,10 +265,9 @@ function eur(cents) {
 
 /* ── Markdown ────────────────────────────────────────────────────────────────
  * Kleiner Wandler für die Texte, die als Markdown vorliegen: Rechtstexte,
- * CA-Bedingungen, Changelog-Einträge. Lag als `_mdToHtml` lokal in
- * settings_connect.html — mit der Folge, dass die Changelog-Anzeige in der
- * Update-Sektion den Text ROH ausgab: sichtbare `**`, Backticks und
- * Tabellenstriche. Ein zweiter Wandler wäre die falsche Antwort gewesen.
+ * CA-Bedingungen, Changelog-Einträge. EIN Wandler für alle Anzeigen: Eine
+ * Anzeige ohne ihn gäbe den Text ROH aus, mit sichtbaren `**`, Backticks und
+ * Tabellenstrichen.
  *
  * Bewusst klein gehalten: Überschriften, Listen, Tabellen, Trennlinien, fett,
  * kursiv, Code, Verweise. Kein vollständiges Markdown — was hier ankommt,
@@ -361,7 +358,7 @@ function _mdToHtml(md) {
  *
  *     catch (e) { el.textContent = 'Netzwerkfehler' + ursache(e, 'certTerms'); }
  *
- * Ist keine Ursache zu ermitteln, bleibt es beim bisherigen Satz — ein
+ * Ist keine Ursache zu ermitteln, bleibt der Satz ohne Anhang — ein
  * angehängtes „(undefined)" hilft niemandem.
  */
 function ursache(e, ort) {
@@ -562,10 +559,9 @@ function initHintClamps(root) {
  * Nicht zu verwechseln mit Hinweisen, die auf den IntersectionObserver warten
  * (`data-clamp-wait`) — die bekommen ihren Schalter, sobald man hinscrollt.
  *
- * Der Beobachter bleibt trotzdem, weil die Lücke echt ist und nur zufällig leer — der
- * nächste lange nachgerenderte Text fiele sonst durch, und man suchte wieder
- * von vorn. Entprellt, weil beim Nachladen viele Änderungen kurz hintereinander
- * kommen.
+ * Der Beobachter erfasst deshalb jeden später eingefügten Erklärtext, auch
+ * auf Seiten, die heute keinen nachladen. Entprellt, weil beim Nachladen viele
+ * Änderungen kurz hintereinander kommen.
  */
 /* Neubewertung eines schon bewerteten Hinweises (Breite oder Text geändert).
  *
@@ -619,8 +615,8 @@ window.addEventListener('resize', function () {
 // dann stünde die Seite mit gefülltem Feld und leerer Fläche da.
 //
 // Bewusst allgemein: dieselbe Regel gilt für Postfach, Signatur, Banner und
-// Disclaimer. Vier Kopien derselben drei Zeilen wären genau die Streuung, die
-// hier schon einmal auseinanderlief.
+// Disclaimer — eine Fassung statt vier Kopien, damit die Regel überall gleich
+// bleibt.
 // Der LEERE Wert wird mitgemerkt, nicht gelöscht: „— keine —" ist eine
 // Entscheidung und keine fehlende Angabe. Wer den Banner bewusst weglässt,
 // soll ihn beim nächsten Öffnen nicht wieder vorgesetzt bekommen.
@@ -708,9 +704,8 @@ function _speicherWert(el) {
 
 // ── Container-Modus für speicherWache ───────────────────────────────────────
 //
-// Vier Speichern-Knöpfe liessen sich nicht überwachen, weil ihre Felder nicht
-// feststehen: Benutzer-Overrides, eigene Variablen und S/MIME-Regeln bestehen
-// aus Zeilen, die zur Laufzeit entstehen und verschwinden; die Key-Vault-Wahl
+// Manche Speichern-Knöpfe haben keine feste Feldliste: Benutzer-Overrides,
+// eigene Variablen und S/MIME-Regeln bestehen aus Zeilen, die zur Laufzeit entstehen und verschwinden; die Key-Vault-Wahl
 // ist eine Radiogruppe ohne id.
 //
 // `data-wache-container="#id"` überwacht stattdessen alles, was in einem
@@ -751,7 +746,7 @@ function speicherWache(knopf, felder, options) {
   // Ein gesetzter Bereich darf die Feldliste nicht verdrängen: Nicht alles
   // Überwachte steht beieinander — beim Signatur-Baukasten etwa nicht: Die Bausteine liegen in der linken Spalte, der Betreff einer
   // Nachricht an Postfachinhaber darüber im Kopf. Den Bereich weiter zu fassen
-  // wäre der falsche Ausweg; dann läge die Postfachauswahl der Vorschau
+  // hilft nicht; dann läge die Postfachauswahl der Vorschau
   // mit darin und jeder Wechsel dort meldete eine ungespeicherte Änderung.
   const els = (felder || [])
     .map(f => (typeof f === 'string' ? document.getElementById(f) : f))
@@ -767,7 +762,7 @@ function speicherWache(knopf, felder, options) {
   let hinweis = opt.hinweisId ? document.getElementById(opt.hinweisId) : null;
   if (!hinweis) {
     hinweis = document.createElement('span');
-    // Am ENDE der Knopfzeile, nicht direkt hinter dem Knopf: Dort schob das
+    // Am ENDE der Knopfzeile, nicht direkt hinter dem Knopf: Dort schöbe das
     // Ein- und Ausblenden von „✓ gespeichert“ nachfolgende Knöpfe und
     // Ergebnisse seitlich hin und her.
     const zeile = btn.closest('.actions');
@@ -788,9 +783,9 @@ function speicherWache(knopf, felder, options) {
   // Die Seite erscheint noch fertig gerendert und nimmt danach keinen Klick
   // mehr an — auch das Hauptmenü nicht, denn das hängt am selben Thread.
   //
-  // Beim Signatur-Baukasten war das der Fall (Knopf in `#baukasten-felder`),
-  // bei den älteren Container-Wachen zufällig nicht — dort steht der Knopf
-  // ausserhalb der Tabelle. Auf diesen Zufall darf sich nichts verlassen.
+  // Beim Signatur-Baukasten liegt der Knopf im Bereich (`#baukasten-felder`),
+  // bei anderen Container-Wachen ausserhalb der Tabelle. Die Wache muss
+  // beide Anordnungen tragen.
   //
   // `beobachter.disconnect()` vor der Änderung und `observe()` danach:
   // Mutationen, die aus dem Zeichnen selbst stammen, kommen damit gar nicht
@@ -909,8 +904,8 @@ function _speicherLeiste() {
  * allein ließe bei maskierten Feldern in einem eingeklappten Abschnitt
  * nicht erkennen, WAS sich geändert hat (etwa durch Passwort-Autofill).
  * Der Name (bevorzugt `data-wache-label`, sonst die Überschrift des Abschnitts)
- * macht die Leiste zur Sprungmarke. Ohne auffindbaren Namen bleibt der bisherige
- * Text — kein Rückschritt. */
+ * macht die Leiste zur Sprungmarke. Ohne auffindbaren Namen bleibt der
+ * allgemeine Text. */
 function _wacheLabel(btn) {
   if (btn.dataset && btn.dataset.wacheLabel) return btn.dataset.wacheLabel.trim();
   var sec = btn.closest && btn.closest('.settings-card, .card, .wizard-step, section, fieldset');
@@ -969,8 +964,8 @@ window.addEventListener('beforeunload', (e) => {
 
 /* Deklarative Einrichtung: `<button id="x" data-wache="feld1,feld2">`
  *
- * Siebzehn Knöpfe von Hand zu verdrahten (id suchen, Felderliste pflegen,
- * beim Laden registrieren, Ergebnis zurückmelden) ist vier Gelegenheiten je
+ * Jeden Knopf von Hand zu verdrahten (id suchen, Felderliste pflegen,
+ * beim Laden registrieren, Ergebnis zurückmelden) bietet vier Gelegenheiten je
  * Knopf, etwas zu vergessen — und eine vergessene Wache sieht aus wie eine,
  * die nichts zu melden hat. Deshalb steht die Zuordnung dort, wo sie hingehört:
  * am Knopf.

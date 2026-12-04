@@ -8,8 +8,8 @@ Mail-Metadaten) brauchen 600, ihre Verzeichnisse 700 — beim ersten Schreiben,
 bei jedem späteren Speichern und beim Wiederherstellen aus einer Sicherung.
 Ein gemeinsamer Baustein stellt das an jeder Stelle gleich sicher.
 
-ZWEI FALLEN, DIE HIER EIN FÜR ALLE MAL GELÖST SIND
---------------------------------------------------
+ZWEI FALLEN, DIE HIER BEHANDELT WERDEN
+--------------------------------------
 1. `rename()` übernimmt die Rechte der QUELLdatei. Wer atomar über eine
    Temp-Datei schreibt und danach das Ziel chmodet, verliert die Rechte beim
    nächsten Speichern. Deshalb: chmod auf der TEMP-Datei, vor dem replace.
@@ -151,8 +151,8 @@ def harden_file(path: Path | str) -> bool:
 def harden_tree(root: Path | str, globs: tuple[str, ...] = SECRET_GLOBS) -> dict:
     """Bestandsdaten nachträglich härten — beim Start aufzurufen.
 
-    Ohne diesen Schritt bliebe jede bereits ausgelieferte Installation auf den
-    alten 644-Rechten stehen: neue Schreibvorgänge wären korrekt, die
+    Ohne diesen Schritt blieben vorhandene Dateien mit zu offenen Rechten
+    (etwa 644) so stehen: neue Schreibvorgänge wären korrekt, die
     vorhandenen Schlüssel aber weiter lesbar. Idempotent und still, wenn nichts
     zu tun ist.
     """
@@ -162,7 +162,7 @@ def harden_tree(root: Path | str, globs: tuple[str, ...] = SECRET_GLOBS) -> dict
     if sys.platform == "win32":
         # NTFS kennt keine Unix-Modi: st_mode meldet immer "offen", chmod aendert nichts. Den Schutz
         # liefern die ACLs auf data\ (install.ps1: nur SYSTEM und Administratoren). Ohne diese
-        # Abkuerzung warnte der Dienst bei jedem Start umsonst.
+        # Abkuerzung meldete der Dienst bei jedem Start zu offene Rechte, die keine sind.
         return {"files": 0, "dirs": 0}
     changed_files = 0
     # Elternverzeichnis JEDER gefundenen Geheimnisdatei, nicht nur der geänderten.
@@ -230,17 +230,13 @@ def audit_tree(root: Path | str, globs: tuple[str, ...] = SECRET_GLOBS) -> list[
 def safe_join(base: Path | str, relative: str) -> Path | None:
     """Zielpfad innerhalb von `base` auflösen — oder None, wenn er ausbricht.
 
-    Für das Auspacken von Archiven (Backup-Wiederherstellung, Zip-Slip). Beide
-    Anwendungen prüften bisher mit
+    Für das Auspacken von Archiven (Backup-Wiederherstellung, Zip-Slip).
+    `is_relative_to()` vergleicht Pfadbestandteile statt Zeichen. Ein
+    Präfixvergleich auf Zeichenketten
         str(target).startswith(str(base.resolve()))
-    Das ist ein PRÄFIXVERGLEICH AUF ZEICHENKETTEN und lässt Geschwisterpfade
-    durch, die zufällig denselben Anfang haben:
+    ließe Geschwisterpfade durch, die zufällig denselben Anfang haben:
         (/app/data / "../data-evil/x").resolve() == /app/data-evil/x
         startswith("/app/data") -> True, obwohl ausserhalb.
-    In der jetzigen Verzeichnisaufteilung war das nicht ausnutzbar (unter
-    /app/ beginnt kein sicherheitsrelevanter Pfad mit "data"), aber es ist die
-    falsche Prüfung — und sie stand wortgleich in beiden Anwendungen.
-    `is_relative_to()` vergleicht Pfadbestandteile statt Zeichen.
     """
     base_r = Path(base).resolve()
     target = (base_r / relative).resolve()
