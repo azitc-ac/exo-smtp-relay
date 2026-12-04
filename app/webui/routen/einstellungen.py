@@ -249,6 +249,14 @@ def _le_zustand() -> dict:
             if p else None}
 
 
+@router.get("/api/tls/erneuerung")
+async def api_tls_erneuerung(user: str = Depends(_require_admin)):
+    """Statuskasten der Erneuerung nach „Speichern“ — dieselbe Entscheidung wie beim Seitenaufbau."""
+    import erneuerung
+    art, text = erneuerung.anzeige(erneuerung.zustand())
+    return JSONResponse({"ok": True, "art": art, "text": text})
+
+
 def _le_angaben(daten: dict) -> tuple[str, str]:
     domain = (daten.get("domain") or settings_store.get("LE_DOMAIN")
               or settings_store.get("PUBLIC_HOSTNAME") or "").strip().lower()

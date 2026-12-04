@@ -1,5 +1,27 @@
 # Changelog — EXO SMTP Relay
 
+## 0.2.80-beta — 2026-12-04 — Azure DNS erprobt, Statuszeilen sofort aktuell, ein Datumsformat
+
+- **Geändert: Azure DNS ist erprobt.** Die Auswahl nennt es nicht mehr „vorbereitet“. Neben dem Provider
+  steht ein Link auf die Anleitung „Azure DNS vorbereiten“ (`docs/azure-dns.md`). Das Feld „Tenant-ID“
+  sagt jetzt, welcher Tenant gemeint ist: der Tenant der Azure-Subscription mit der DNS-Zone, nicht
+  zwingend der Microsoft-365-Tenant des Relays. Es ist nichts zu tun.
+- **Geändert: Eine Reihenfolge für Let's Encrypt** an allen Stellen: erst „DNS-Provider testen“, dann
+  ausstellen. Jeder Ausstellweg speichert vorher selbst, auch HTTP-01 und DNS-01 von Hand.
+- **Behoben: Nach dem Ausstellen stand neben der Erfolgsmeldung noch „Kein Zertifikat“.** Die
+  Statuszeilen zeigen das neue Zertifikat sofort. Der Kasten zur Erneuerung folgt sofort dem
+  „Speichern“; bisher blieb er bis zum Neuladen grün, auch nach dem Wechsel auf Provider „keiner“.
+- **Geändert: Der Hinweis beim Wechsel auf HTTPS verdeckt nichts mehr.** Er steht als Band unter der
+  Kopfleiste, und die Seite rückt um seine Höhe nach unten. Seine zwei Teile heißen „Wechsel auf
+  HTTPS, Teil 1 von 2“ und „Teil 2 von 2“.
+- **Geändert: Datumsangaben überall als TT.MM.JJJJ**, auch „gültig bis“ der Zertifikate.
+- **Geändert: Schritt 3 nennt neben jedem Recht die Beschriftung aus Microsofts Zustimmungsdialog** und
+  erklärt die drei Standardeinträge, die Microsoft bei jeder Anmeldung dazusetzt.
+- **Geändert: Testmail ohne echtes Gerät** — Schritt 6 und die README sagen, wie: in Schritt 5 die
+  Adresse `192.0.2.10` von Hand eintragen.
+- **Geändert: Kopieren-Knöpfe melden sich immer.** Antwortet die Zwischenablage nicht, markiert der
+  Knopf den Text nach zwei Sekunden, statt stumm zu bleiben.
+
 ## 0.2.79-beta — 2026-12-03 — Erneuerungsanzeige mit Grund und Frist, HELO mit eigenem Hostnamen, breitere Protokollseite
 
 - **Behoben: „Automatisch erneuern“ blieb nach der Wahl eines DNS-Providers leer**, und „Speichern“

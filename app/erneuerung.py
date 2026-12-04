@@ -25,6 +25,16 @@ def _domain() -> str:
     return (settings_store.get("LE_DOMAIN") or settings_store.get("PUBLIC_HOSTNAME") or "").strip().lower()
 
 
+def datum(text) -> str:
+    """ISO-Zeitpunkt (``2027-03-03T…``) → ``03.03.2027``. EIN Datumsformat für die Oberfläche;
+    Unlesbares bleibt, wie es ist."""
+    roh = str(text or "").strip()
+    try:
+        return _dt.date.fromisoformat(roh[:10]).strftime("%d.%m.%Y")
+    except ValueError:
+        return roh[:10]
+
+
 def zustand(st: dict | None = None) -> dict:
     """→ {automatisch, weg, grund, tun, ablauf, frist, tage_vorher, letzter_fehler}
 
@@ -34,11 +44,12 @@ def zustand(st: dict | None = None) -> dict:
     st = tls_cert.info() if st is None else st
     n = int(settings_store.get("LE_RENEW_DAYS") or 14)
     # Datum TT.MM.JJJJ
+    ablauf = frist = datum(st.get("not_after"))
     try:
         tag = _dt.date.fromisoformat((st.get("not_after") or "")[:10])
-        ablauf, frist = tag.strftime("%d.%m.%Y"), (tag - _dt.timedelta(days=n)).strftime("%d.%m.%Y")
+        frist = (tag - _dt.timedelta(days=n)).strftime("%d.%m.%Y")
     except ValueError:
-        ablauf = frist = (st.get("not_after") or "")[:10]
+        pass
     erg = {"automatisch": False, "weg": "", "grund": "", "tun": "", "ablauf": ablauf,
            "frist": frist, "tage_vorher": n, "letzter_fehler": ""}
 

@@ -60,6 +60,8 @@ def ortszeit(wert) -> str:
 
 
 templates.env.filters["ortszeit"] = ortszeit
+# Datum ohne Uhrzeit (TT.MM.JJJJ), dieselbe Funktion wie im Statuskasten der Erneuerung.
+templates.env.filters["datum"] = __import__("erneuerung").datum
 templates.env.globals["zeitzone"] = lambda: settings_store.get("LOG_TIMEZONE") or "UTC"
 
 

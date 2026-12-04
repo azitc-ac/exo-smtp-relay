@@ -354,9 +354,7 @@ function _aktKopieren(btn) {
     ta.value = _aktDialogText; document.body.appendChild(ta); ta.select();
     try { document.execCommand('copy'); fertig(); } catch (e) {} finally { ta.remove(); }
   };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(_aktDialogText).then(fertig).catch(ersatz);
-  } else { ersatz(); }
+  zwischenablage(_aktDialogText).then(fertig).catch(ersatz);
 }
 
 {#- Verfolgen nur, solange die Zielfassung noch NICHT läuft: Nach dem Tausch schreibt der Tauscher

@@ -837,14 +837,18 @@ def test_katalog_im_paket():
 
 
 def test_azure_anleitung_verlinkt_gespiegelt_und_passt_zu_den_feldern():
-    """Die Anleitung für Azure DNS liegt im Katalog-Ordner (das Gateway übernimmt ihn unverändert), steht in der Spiegelliste, die README verlinkt sie, und sie nennt jedes
+    """Die Anleitung für Azure DNS liegt unter docs/, steht in der Spiegelliste, die README verlinkt sie, und sie nennt jedes
     Feld des Providers mit seinem Titel aus FELDER — in derselben Reihenfolge."""
     import re as _re
     from dns_provider.azure import AzureProvider
     wurzel = Path(__file__).resolve().parent.parent
-    anleitung = (wurzel / "app/dns_provider/AZURE-DNS.md").read_text(encoding="utf-8")
-    assert "(app/dns_provider/AZURE-DNS.md)" in (wurzel / "README.md").read_text(encoding="utf-8")
-    assert '"app/dns_provider/AZURE-DNS.md"' in (wurzel / "tools/driftcheck.py").read_text(encoding="utf-8")
+    anleitung = (wurzel / "docs/azure-dns.md").read_text(encoding="utf-8")
+    assert "(docs/azure-dns.md)" in (wurzel / "README.md").read_text(encoding="utf-8")
+    assert '"docs/azure-dns.md"' in (wurzel / "tools/driftcheck.py").read_text(encoding="utf-8")
+    # Die Anleitung liegt bei den Unterlagen (docs/) und richtet sich nur an den Betreiber.
+    assert not (wurzel / "app/dns_provider/AZURE-DNS.md").exists()
+    for intern in ("LIESMICH", "Katalog", "übernommen"):
+        assert intern not in anleitung, intern
     zeilen = _re.findall(r"^\| \*\*(.+?)\*\* \|", anleitung, _re.M)
     assert zeilen == [f.titel for f in AzureProvider.FELDER], zeilen
     assert "ungeprüft" in anleitung       # managed ist nicht erprobt
@@ -858,7 +862,7 @@ def test_oberflaeche_verlinkt_die_azure_anleitung(client):  # noqa: F811
     seite = client.get("/einstellungen").text
     block = seite.split('id="dns01-felder-azure"', 1)[1].split('class="dns01-felder"', 1)[0]
     assert 'id="dns01-azure-vorbereitung"' in block
-    assert 'href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md"' in block
+    assert 'href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md"' in block
     assert 'id="dns01-azure-vorbereitung"' not in seite.split('id="dns01-felder-ionos"', 1)[1].split('class="dns01-felder"', 1)[0]
 
 
@@ -879,4 +883,15 @@ def test_azure_ist_erprobt_und_nirgends_mehr_vorbereitet(client):  # noqa: F811
     abschnitt = readme.split("**Azure DNS** (`azure`", 1)[1][:200]
     assert "vorbereitet" not in abschnitt and "erprobt am 03.12.2026" in abschnitt
     assert "managed" in abschnitt and "ungeprüft" in abschnitt
-    assert "ungeprüft" in (wurzel / "app/dns_provider/AZURE-DNS.md").read_text(encoding="utf-8")
+    assert "ungeprüft" in (wurzel / "docs/azure-dns.md").read_text(encoding="utf-8")
+
+
+def test_azure_tenant_sagt_welcher_tenant_gemeint_ist():
+    """„Tenant-ID“ bei Azure DNS ist der Tenant der Subscription mit der Zone — nicht zwingend der
+    Microsoft-365-Tenant des Relays. Oberfläche (Feldhinweis) und Anleitung sagen das."""
+    from dns_provider.azure import AzureProvider
+    tenant = next(f for f in AzureProvider.FELDER if f.schluessel == "tenant")
+    assert "DNS-Zone" in tenant.hinweis and "Microsoft-365-Tenant" in tenant.hinweis, tenant.hinweis
+    anleitung = (Path(__file__).resolve().parent.parent / "docs/azure-dns.md").read_text(encoding="utf-8")
+    zeile = next(z for z in anleitung.splitlines() if z.startswith("| **Tenant-ID**"))
+    assert "DNS-Zone" in zeile and "Microsoft-365-Tenant" in zeile, zeile

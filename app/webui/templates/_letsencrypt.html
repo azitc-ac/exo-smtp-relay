@@ -57,7 +57,7 @@
       {%- if p.name == 'azure' %}
       {#- Ohne App-Registrierung in Azure kommt man hier nicht weiter — deshalb der Hinweis vor den Feldern. -#}
       <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Vorbereitung in Azure nötig (App-Registrierung,
-        Geheimnis, Rolle nur auf die Zone) — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/app/dns_provider/AZURE-DNS.md" target="_blank" rel="noopener">Anleitung</a>.</p>
+        Geheimnis, Rolle nur auf die Zone) — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Anleitung</a>.</p>
       {%- endif %}
       {% for f in p.felder %}
       <div class="settings-row">
@@ -109,7 +109,7 @@
   <div id="le-teil-dns01-aktion" {% if le.methode != 'dns01' %}style="display:none"{% endif %}>
   <div id="dns01-auto" {% if not le.provider %}style="display:none"{% endif %}>
     <h4 style="margin:14px 0 4px;font-size:13px">DNS-01 über den DNS-Provider</h4>
-    <p class="hint" style="margin-top:0">Erst „DNS-Provider testen“, dann ausstellen — gespeichert wird dabei automatisch. Dauert meist ein bis drei Minuten.</p>
+    <p class="hint" style="margin-top:0" data-le-ablauf>Erst „DNS-Provider testen“, dann ausstellen. Gespeichert wird beim Ausstellen von selbst. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
       <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Über den Provider erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
@@ -151,17 +151,32 @@ async function speichern(knopfId, ids) {
   });
   const r = await postJSON('/api/einstellungen', daten);
   wacheFertig(knopfId, r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  if (r.ok) erneuerungAktualisieren();
+}
+// Statuskasten „Wird … automatisch erneuert“ / „NICHT automatisch“ gleich nach dem Speichern neu —
+// sonst bleibt er grün, obwohl gerade Provider „keiner“ gespeichert wurde.
+async function erneuerungAktualisieren() {
+  const felder = document.querySelectorAll('[data-erneuerung]');
+  if (!felder.length) return;
+  const z = await getJSON('/api/tls/erneuerung');
+  if (!z.ok) return;
+  felder.forEach(function (el) {
+    el.textContent = z.text;
+    const kasten = el.closest('.alert');
+    if (kasten) { kasten.classList.remove('success', 'warn'); kasten.classList.add(z.art); }
+  });
 }
 function leFertig(box, r) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
   if (r.probe) {   // Staging-Probe: nichts installiert, das bisherige Zertifikat bleibt — kein Neuladen
     showAlert(box, 'success', 'Probe erfolgreich: Testzertifikat (Staging) für <code>' + esc((r.hostnames || []).join(', '))
-      + '</code> geholt, gültig bis ' + esc((r.not_after || '').slice(0, 10))
+      + '</code> geholt, gültig bis ' + esc(datumDe(r.not_after))
       + ' — <b>nicht installiert</b>, das bisherige Zertifikat bleibt in Betrieb.');
     return;
   }
   const kopf = 'Zertifikat für <code>' + esc((r.hostnames || []).join(', ')) + '</code> übernommen, gültig bis '
-    + esc((r.not_after || '').slice(0, 10));
+    + esc(datumDe(r.not_after));
+  tlsStatusSetzen(r);   // Statuszeilen der Seite gleich mit, nicht erst nach dem Neuladen
   if (r.umschalten) {   // erstes Zertifikat: das Relay startet von selbst neu und läuft danach über HTTPS
     showAlert(box, 'success', kopf + ' — das Relay startet neu und wechselt auf HTTPS.');
     tlsWechseln(r.umschalten.ziel, function (h) { showAlert(box, 'success', kopf + '. ' + h); });
@@ -208,14 +223,26 @@ async function dns01Testen(btn) {
   showMsg('dns01-test-result', r.ok ? ('Verbunden — ' + r.zonen.length + ' Zone(n): ' + r.zonen.join(', '))
                                     : (r.error || 'Fehler'), !!r.ok);
 }
-async function dns01Auto(btn) {
-  const alt = btn.textContent;
+// Jeder Ausstellweg speichert vorher die Felder dieses Blocks — EIN Ablauf an allen Stellen:
+// Felder ausfüllen, bei DNS-Provider „DNS-Provider testen“, dann ausstellen. Ohne das liefe die
+// Erneuerung mit einer anderen Methode als der, mit der eben ausgestellt wurde.
+async function leVorherSpeichern(btn, alt) {
   btn.disabled = true; btn.textContent = 'speichert …';
   const daten = {};
-  LE_FELDER.forEach(function (id) { daten[id] = wert(id); });
+  LE_FELDER.forEach(function (id) {
+    const el = document.getElementById(id);
+    if (el && el.type === 'checkbox' && el.disabled) return;   // wie speichern()
+    daten[id] = wert(id);
+  });
   const g = await postJSON('/api/einstellungen', daten);
-  if (!g.ok) { btn.disabled = false; btn.textContent = alt; showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return; }
+  if (!g.ok) { btn.disabled = false; btn.textContent = alt; showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return false; }
   wacheFertig('le-btn', true);
+  erneuerungAktualisieren();
+  return true;
+}
+async function dns01Auto(btn) {
+  const alt = btn.textContent;
+  if (!await leVorherSpeichern(btn, alt)) return;
   btn.textContent = 'TXT-Record, DNS, Let\'s Encrypt (einige Minuten) …';
   const r = await postJSON('/api/tls/dns01/auto', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
                                                     staging: document.getElementById('dns01-auto-staging').checked });
@@ -224,13 +251,16 @@ async function dns01Auto(btn) {
 }
 async function leHttp(btn) {
   const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'läuft (bis zu zwei Minuten) …';
+  if (!await leVorherSpeichern(btn, alt)) return;
+  btn.textContent = 'läuft (bis zu zwei Minuten) …';
   const r = await postJSON('/api/letsencrypt', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL') });
   btn.disabled = false; btn.textContent = alt;
   leFertig(document.getElementById('le-result'), r);
 }
 async function dns01Start(btn) {
-  btn.disabled = true;
+  const alt = btn.textContent;
+  if (!await leVorherSpeichern(btn, alt)) return;
+  btn.textContent = alt;
   const r = await postJSON('/api/tls/dns01/start', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
                                                      staging: document.getElementById('dns01-staging').checked });
   btn.disabled = false;

@@ -710,7 +710,11 @@ def test_rechte_des_admin_logins_stehen_vor_dem_knopf(client):  # noqa: F811
     for scope in pkce.BOOTSTRAP_SCOPES:
         recht = scope.rsplit("/", 1)[-1]
         assert pkce.BOOTSTRAP_ZWECK.get(recht), f"kein Zweck für {recht}"
-        assert f"<code>{recht}</code> — " in block, recht
+        assert pkce.BOOTSTRAP_DIALOG.get(recht), f"keine Dialog-Beschriftung für {recht}"
+        assert f"<code>{recht}</code> (im Dialog: „{pkce.BOOTSTRAP_DIALOG[recht]}“) — " in block, recht
+    standard = seite.split('id="login-standardrechte"', 1)[1].split("</p>", 1)[0]
+    for t in pkce.DIALOG_STANDARD:
+        assert f"„{t}“" in standard, t
     assert seite.index('id="login-rechte"') < seite.index('id="login-block"') + 4000
 
 

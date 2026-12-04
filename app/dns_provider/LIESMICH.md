@@ -7,6 +7,8 @@ Der Katalog (`*.py` in diesem Ordner) hängt nicht von der übrigen Anwendung ab
 | `KATALOG_VERSION` | Fassung + SHA-256 je `*.py` (LF-normalisiert) |
 | `FASSUNGEN` | Register: jede je veröffentlichte Fassung mit Fingerabdruck, nur anhängen |
 
+Zum Katalog gehört die Anleitung `docs/azure-dns.md` (Azure DNS vorbereiten).
+
 ## Nach einer Änderung an einer `*.py`
 
 1. Fassung hochzählen (SemVer: Fehlerbehebung `1.0.x`, neuer Provider/neue

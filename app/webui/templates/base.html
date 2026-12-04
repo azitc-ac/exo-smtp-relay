@@ -9,6 +9,37 @@
     <!-- Gemeinsame Helfer (esc, showMsg, postJSON). -->
     <script src="/static/common.js?v={{ version }}"></script>
     <script>
+      // ISO-Zeitpunkt → TT.MM.JJJJ — wie der Jinja-Filter „datum“ (erneuerung.datum). EIN Datumsformat.
+      function datumDe(iso) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+        return m ? m[3] + '.' + m[2] + '.' + m[1] : String(iso || '');
+      }
+      // Text in die Zwischenablage — EIN Weg für alle Kopieren-Knöpfe. Antwortet sie nicht (offene
+      // Berechtigungsabfrage) oder fehlt sie (ohne HTTPS), wird das nach 2 s ein Fehler, damit der Knopf
+      // nie stumm bleibt und der Aufrufer auf Markieren ausweichen kann.
+      function zwischenablage(text) {
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return Promise.reject(new Error('keine Zwischenablage'));
+        return Promise.race([navigator.clipboard.writeText(text), new Promise(function (_, nein) {
+          setTimeout(function () { nein(new Error('Zwischenablage antwortet nicht')); }, 2000); })]);
+      }
+      // Nach einem neuen TLS-Zertifikat (PFX oder Let's Encrypt): alle Statuszeilen der Seite sofort
+      // auf den neuen Stand, nicht erst nach dem Neuladen — sonst steht neben der Erfolgsmeldung
+      // noch „Noch kein TLS-Zertifikat“. d = Antwort der Zertifikats-Route (tls_cert.info()).
+      function tlsStatusSetzen(d) {
+        const namen = esc((d.hostnames || []).join(', ')), bis = esc(datumDe(d.not_after));
+        document.querySelectorAll('[data-tls-status]').forEach(function (el) {
+          el.innerHTML = 'Zertifikat <code>' + namen + '</code> · gültig bis ' + bis + ' · Aussteller: '
+            + esc(d.aussteller_anzeige || d.aussteller_name || d.aussteller || '');
+          el.removeAttribute('data-state');
+        });
+        const le = document.getElementById('le-status');
+        if (le && d.lets_encrypt) {
+          le.className = 'alert success';
+          le.innerHTML = 'Ausgestellt von Let\'s Encrypt für <code>' + namen + '</code>, gültig bis ' + bis + '.';
+        }
+      }
+    </script>
+    <script>
       (function(){
         var t=localStorage.getItem('exo-theme')||(window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
         document.documentElement.setAttribute('data-theme',t);
@@ -169,27 +200,34 @@
       ziel = String(ziel || '').replace(/\/$/, '');
       const T = window.TLS_TEST || {};
       const start = Date.now();
-      // Nur „offline“ oben rechts sagt eine Minute lang zu wenig. Deshalb ein fester Hinweis unter der
-      // Kopfleiste (sichtbar, egal wohin gerollt ist): was gerade passiert, in zwei Schritten, mit
-      // Laufanzeige — bewusst OHNE Sekundenzähler.
+      // Festes Band unter der Kopfleiste, sichtbar auch beim Rollen: was gerade passiert, in zwei
+      // Teilen, mit Laufanzeige, ohne Sekundenzähler. Die Seite rückt um seine Höhe nach unten, das
+      // Band verdeckt also keine Inhalte.
       let hinweis = document.getElementById('tls-wechsel-hinweis');
+      const polsterVorher = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
       if (!hinweis) {
         hinweis = document.createElement('div');
         hinweis.id = 'tls-wechsel-hinweis';
-        hinweis.className = 'alert warn';
         hinweis.setAttribute('role', 'status');
         const navUnten = document.querySelector('nav') ? Math.ceil(document.querySelector('nav').getBoundingClientRect().bottom) : 0;
-        hinweis.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:' + (navUnten + 8)
-          + 'px;z-index:1000;max-width:min(640px,calc(100vw - 32px));box-shadow:0 4px 16px rgba(0,0,0,.18);margin:0';
+        hinweis.style.cssText = 'position:fixed;left:0;right:0;top:' + navUnten + 'px;z-index:99;'
+          + 'background:#fffbeb;border-bottom:2px solid #fcd34d;color:#92400e;padding:9px 16px;font-size:13px';
         document.body.appendChild(hinweis);
       }
+      function polstern() {
+        const h = hinweis.getBoundingClientRect().height;
+        const neu = (Number(hinweis.dataset.polster) || polsterVorher) + h;
+        if (!hinweis.dataset.polster) hinweis.dataset.polster = String(polsterVorher);
+        document.body.style.paddingTop = neu + 'px';   // alles rückt um die Höhe des Bands nach unten
+      }
       function anzeigen(schritt) {
-        const h = '<strong>' + (schritt === 1 ? 'Schritt 1 von 2: Der Dienst beendet sich' : 'Schritt 2 von 2: Der Dienst startet mit HTTPS')
+        const h = '<strong>' + (schritt === 1 ? 'Wechsel auf HTTPS, Teil 1 von 2: Der Dienst beendet sich' : 'Wechsel auf HTTPS, Teil 2 von 2: Der Dienst startet neu')
           + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach wechselt die Seite von selbst auf <code>'
           + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal. Dort meldest du dich einmal neu an — '
           + 'die Anmeldung gilt nur für die bisherige Adresse.';   // Neuanmeldung vorher ankündigen
         hinweis.innerHTML = h;
         laeuftZeigen(hinweis.querySelector('strong'));
+        polstern();
         zeigen(h);
       }
       anzeigen(1);

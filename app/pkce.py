@@ -48,10 +48,24 @@ BOOTSTRAP_ZWECK = {
 }
 
 
-def bootstrap_rechte() -> list[tuple[str, str]]:
-    """(Recht, Zweck) je angefragtem Scope, in der Reihenfolge der Anfrage."""
+# So beschriftet Microsofts Zustimmungsdialog („Angeforderte Berechtigungen“) jedes Recht — damit der
+# Admin die Liste in Schritt 3 Zeile für Zeile mit dem Dialog vergleichen kann. Microsoft zeigt die
+# Beschriftungen selbst gemischt deutsch/englisch; hier wörtlich (Stand des Dialogs: 03.12.2026).
+BOOTSTRAP_DIALOG = {
+    "Application.ReadWrite.All": "Read and write applications",
+    "AppRoleAssignment.ReadWrite.All": "Manage app permission grants and app role assignments",
+    "Directory.Read.All": "Verzeichnisdaten lesen",
+    "RoleManagement.ReadWrite.Directory": "Read and write directory RBAC settings",
+}
+# Diese drei setzt Microsoft bei jeder Anmeldung selbst dazu (nicht angefragt, s. u. zu offline_access).
+DIALOG_STANDARD = ("Zugriff auf Daten beibehalten, für die Sie Zugriff erteilt haben",
+                   "Ihre E-Mail-Adresse anzeigen", "Unter Ihrem Namen anmelden")
+
+
+def bootstrap_rechte() -> list[tuple[str, str, str]]:
+    """(Recht, Beschriftung im Microsoft-Dialog, Zweck) je angefragtem Scope, in der Reihenfolge der Anfrage."""
     namen = [s.rsplit("/", 1)[-1] for s in BOOTSTRAP_SCOPES]
-    return [(n, BOOTSTRAP_ZWECK.get(n, "")) for n in namen]
+    return [(n, BOOTSTRAP_DIALOG.get(n, ""), BOOTSTRAP_ZWECK.get(n, "")) for n in namen]
 # Kein `offline_access`: Das Relay nutzt nur das Zugriffstoken
 # (exchange_code → access_token, Admin-Token befristet im Speicher, rechte._admin) und
 # nie ein Refresh-Token. Der Scope erscheint im Zustimmungsdialog als „Maintain access to

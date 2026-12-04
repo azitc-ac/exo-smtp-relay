@@ -271,7 +271,8 @@ def _alten_austragen(objekt_id: str) -> dict:
                     tzinfo=_dt.timezone.utc)
             except ValueError:
                 seit = _dt.datetime.now(_dt.timezone.utc) - AUSTRAGEN_FRIST
-            text = f"alter Schlüssel noch eingetragen (gültig bis {alt.get('bis', '?')[:10]}): {exc}"
+            import erneuerung
+            text = f"alter Schlüssel noch eingetragen (gültig bis {erneuerung.datum(alt.get('bis')) or '?'}): {exc}"
             if _dt.datetime.now(_dt.timezone.utc) - seit < AUSTRAGEN_FRIST:
                 log.info("Auth-Zertifikat: %s — nächster Versuch in einer Stunde", text)
                 return {"ok": True, "aktion": "austragen ausstehend", "text": text}

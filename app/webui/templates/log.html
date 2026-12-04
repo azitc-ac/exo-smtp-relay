@@ -240,8 +240,9 @@ async function kopiereProtokoll(btn, quelle) {
     btn.dataset.meldet = '1';
     if (!text.trim()) { btn.textContent = 'nichts da'; }
     else {
+        btn.textContent = 'kopiere …';   // sofort sichtbar, auch wenn die Zwischenablage zögert
         try {
-            await navigator.clipboard.writeText(text);
+            await zwischenablage(text);   // base.html: nach 2 s ohne Antwort ein Fehler → markieren
             btn.textContent = nurMarkierung ? 'Markierung kopiert ✓' : 'kopiert ✓';
             if (nurMarkierung) _merk = {text: '', quelle: null, zeit: 0};
         } catch (e) {

@@ -111,7 +111,7 @@
   <h3 style="margin-top:20px">Auth-Zertifikat</h3>
   <div id="auth-info" style="font-size:13px;margin-bottom:10px">
     {% if auth.vorhanden and not auth.fehler %}
-      Vorhanden — Thumbprint <code>{{ auth.thumbprint }}</code>, gültig bis {{ auth.not_after[:10] }}.
+      Vorhanden — Thumbprint <code>{{ auth.thumbprint }}</code>, gültig bis {{ auth.not_after|datum }}.
     {% elif auth.fehler %}
       <span data-state="err">Datei vorhanden, aber unlesbar: {{ auth.fehler }}</span>
     {% else %}
@@ -202,7 +202,7 @@
     Let's Encrypt oder PFX-Import, auch von einer internen CA; selbstsignierte nimmt das Relay nicht an.</p>
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
-      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after[:10] }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
+      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
       {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
       <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
       {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}

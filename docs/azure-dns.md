@@ -1,7 +1,6 @@
 # Azure DNS vorbereiten (Let's Encrypt über DNS-01)
 
-Gilt für **EXO SMTP Relay** und **EXO Signature Gateway** gleich. Die Datei gehört zum
-DNS-Provider-Katalog und wird wie er unverändert ins Gateway übernommen (siehe `LIESMICH.md`).
+Gilt für **EXO SMTP Relay** und **EXO Signature Gateway** gleich.
 
 Bei IONOS genügt der API-Schlüssel. Bei Azure DNS braucht das Relay bzw. das Gateway eine **eigene
 App-Registrierung mit Schreibrecht nur auf die DNS-Zone**. Das ist einmalig und dauert etwa 10 Minuten.
@@ -19,9 +18,12 @@ Unter Let's Encrypt → DNS-Provider „Azure DNS“, in dieser Reihenfolge:
 | **Ressourcengruppe** | Ressourcengruppe der DNS-Zone. Leer = das Relay sucht die Zone in allen Zonen der Subscription; das geht auch, wenn die App nur auf die Zone berechtigt ist. |
 | **Zone** | z. B. `example.com`. Leer = aus dem Namen des Zertifikats ermittelt. |
 | **Anmeldung** | `app` |
-| **Tenant-ID** | Microsoft Entra ID → Übersicht (*Overview*) → Mandanten-ID (*Tenant ID*) |
+| **Tenant-ID** | Der Tenant, in dem die **Azure-Subscription mit der DNS-Zone** und die App aus Schritt 2 liegen: Microsoft Entra ID → Übersicht (*Overview*) → Mandanten-ID (*Tenant ID*). Das kann ein anderer sein als der Microsoft-365-Tenant, an den das Relay die Post zustellt. |
 | **Client-ID der App** | App-Registrierung → Übersicht → Anwendungs-ID (Client-ID) (*Application (client) ID*) |
 | **Client-Geheimnis** | App-Registrierung → Zertifikate & Geheimnisse (*Certificates & secrets*). Wird **nur einmal** angezeigt. |
+
+Darunter steht noch **Warten auf DNS (s)**. So lange wartet das Relay, bis der TXT-Record auf allen
+autoritativen Nameservern steht. Die Vorgabe passt für Azure DNS, du musst nichts ändern.
 
 ## Schritte im Portal
 
@@ -45,7 +47,8 @@ Unter Let's Encrypt → DNS-Provider „Azure DNS“, in dieser Reihenfolge:
 
    Die Rolle **nicht** auf dem Abonnement oder der Ressourcengruppe vergeben, nur auf der Zone.
 5. **Eintragen.** Die Werte aus der Tabelle oben im Relay bzw. Gateway unter DNS-Provider
-   „Azure DNS“ eintragen, speichern, dann „DNS-Provider testen“.
+   „Azure DNS“ eintragen, dann „DNS-Provider testen“, dann „Zertifikat über DNS-01 ausstellen“.
+   Gespeichert wird beim Ausstellen von selbst.
 
 ## Empfehlung: eigene Unterzone
 
@@ -55,6 +58,14 @@ Wer kein Schreibrecht auf die Hauptzone vergeben will, legt eine Unterzone an (z
 - die Rolle aus Schritt 4 nur auf die Unterzone vergeben.
 
 Der Name des Relays lautet dann z. B. `relay.mail.example.com`.
+
+**Namen mit Blick auf Exchange Online wählen.** Exchange Online ordnet eine eingehende Verbindung
+zuerst dem Tenant zu, dessen On-Premises-Connector auf den Zertifikatsnamen passt, auch über eine
+Wildcard wie `*.example.com`. Gibt es in einem **anderen** Tenant (Tochterfirma, Migration,
+Test-Tenant) schon einen Zertifikats-Connector für den Namensraum, in dem dein Name liegt, dann
+landet die Post dort und nicht in deinem Tenant. Wähle in dem Fall einen Namen außerhalb dieses
+Namensraums, oder sorge dafür, dass der dortige Connector keine Wildcard verwendet. Welcher
+Connector gegriffen hat, zeigt im Message Trace das Empfangsereignis unter `InboundConnectorData`.
 
 ## Dasselbe per Azure CLI
 

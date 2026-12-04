@@ -44,7 +44,9 @@ class AzureProvider(DnsProvider):
         Feld("zone", "Zone", pflicht=False, hinweis="leer = aus dem Namen ermitteln"),
         Feld("auth", "Anmeldung", auswahl=("app", "managed"),
              hinweis="app = App-Registrierung mit Geheimnis, managed = verwaltete Identität (Azure-VM)"),
-        Feld("tenant", "Tenant-ID", pflicht=False),
+        Feld("tenant", "Tenant-ID", pflicht=False,
+             hinweis="Tenant der Azure-Subscription mit der DNS-Zone; kann ein anderer sein als der "
+                     "Microsoft-365-Tenant des Relays"),
         Feld("client_id", "Client-ID der App", pflicht=False,
              hinweis="bei managed optional: benutzerzugewiesene Identität"),
         Feld("client_secret", "Client-Geheimnis", geheim=True, pflicht=False),

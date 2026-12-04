@@ -20,7 +20,10 @@
   {% endif %}
   {% endif %}
   {% if not tm.geraete %}
-  <p class="hint" style="margin:0">Erst ein Gerät freigeben (<a href="/relay">Relay</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft.</p>
+  <p class="hint" style="margin:0" id="testmail-ohne-geraet">Erst ein Gerät freigeben (<a href="/relay">Relay</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft.
+    Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die Adresse <code>192.0.2.10</code> ein. Der Bereich ist für Beispiele
+    reserviert, kein Gerät sendet von dort. Die Testmail schickt das Relay selbst; der Eintrag liefert nur die Regeln.
+    Nach dem Test kannst du ihn wieder löschen.</p>
   {% else %}
   <div class="settings-row">
     <label for="testmail-von">Absender</label>

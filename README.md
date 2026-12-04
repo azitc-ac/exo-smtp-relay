@@ -83,12 +83,13 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
   - Der Inbound-Connector erkennt dein Relay am TLS-Zertifikat
   - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → TLS, siehe
     [Let's Encrypt](#lets-encrypt-http-01-und-dns-01): HTTP-01 mit certbot, Linux/Docker; DNS-01
-    über die DNS-API von IONOS mit automatischer Erneuerung oder von Hand, auch unter Windows)
+    über die DNS-API von IONOS oder Azure DNS mit automatischer Erneuerung oder von Hand, auch unter Windows)
     bzw. als PFX importiert — **oder** IP-basiert (feste Adresse nötig). Ein neues Zertifikat nutzt
     der Listener ohne Neustart; ohne Zertifikat gibt es kein STARTTLS (selbstsignierte Zertifikate
     gibt es seit 0.2.67 nicht mehr).
   - Braucht ausgehenden **Port 25** (blockiert in vielen Netzen)
-  - Den Connector richtet der Einrichtungsassistent automatisch ein (Schritt 4)
+  - Den Connector legt der Einrichtungsassistent selbst an (Schritt 4). Er nutzt dafür intern
+    PowerShell mit dem Modul ExchangeOnlineManagement; du tippst nichts
 
 **submit** — Port 587 + Authentifizierung
   - Für Standorte **ohne ausgehenden Port 25**
@@ -100,6 +101,23 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
 Der Inbound-Connector ist **in beiden Modi nötig** — er sagt Exchange, welche Adressen vom Relay kommen dürfen.
 Willst du ihn selbst einrichten, nutze `app/scripts/setup_relay_connector.ps1`; das Skript läuft auf jedem
 Windows-Rechner mit PowerShell 5.1 und dem Modul ExchangeOnlineManagement.
+
+#### Zertifikatsname: nicht im Namensraum eines anderen Tenants
+
+Exchange Online ordnet eine eingehende Verbindung **zuerst** dem Tenant zu, dessen
+On-Premises-Connector auf den Namen im Zertifikat des Absenders passt. Das gilt auch für Wildcards wie
+`*.example.com`. Erst danach greifen die Connectoren des Empfänger-Tenants.
+
+Liegt der Zertifikatsname deines Relays in einem Namensraum, für den in einem **anderen** Tenant
+schon ein Zertifikats-Connector existiert, dann landet die Post dort und nicht in deinem Tenant. Typisch
+ist ein Hybrid-Connector mit Wildcard. Der andere Tenant leitet die Post dann mit seinen Regeln,
+seinem Journaling und seinem Ruf weiter, und dein Connector greift nicht. Das betrifft vor allem
+Umgebungen mit mehreren Tenants, etwa Tochterfirmen, Migrationen oder Test-Tenants.
+
+- Wähle für das Relay einen Namen, der in keinen solchen Namensraum fällt, **oder** sorge dafür,
+  dass der Zertifikats-Connector des anderen Tenants keine Wildcard verwendet.
+- Prüfen kannst du das im **Message Trace**: Im Empfangsereignis (Receive) zeigt
+  `InboundConnectorData`, welcher Connector gegriffen hat.
 
 Ohne App-Registrierung geht es auch: Trag die Postfachadressen von Hand unter
 *Einstellungen → Adressquelle* ein. Ihre Domänen gelten dann als deine eigenen.
@@ -454,10 +472,14 @@ sichtbarem Zustand:
    hoch, erkennt Tenant und Smarthost und holt die Postfachliste. Der Login läuft
    über Microsofts Graph-CLI-App (Copy-Paste der Adresse); dabei erkennt der
    Dienst seine kleine Login-App (Public Client) oder legt sie an.
-4. **Inbound-Connector** — Zertifikat- oder IP-Variante, per PowerShell.
+4. **Inbound-Connector** — Zertifikat- oder IP-Variante. Den Connector legt der Assistent selbst an,
+   per Klick (intern über PowerShell); du tippst nichts.
 5. **Geräte** — starte den Lernmodus und löse an jedem Gerät einen Testversand
    aus, oder trag die Geräte von Hand ein.
-6. **Abschluss** — danach führt dich die Startseite zum Dashboard.
+6. **Abschluss** — eine **Testmail** prüft den ganzen Weg bis Exchange Online. Sie wird mit den Regeln
+   eines freigegebenen Geräts geprüft. Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die
+   Adresse `192.0.2.10` ein (für Beispiele reserviert, kein Gerät sendet von dort) und lösch den
+   Eintrag nach dem Test wieder. Danach führt dich die Startseite zum Dashboard.
 
 Alles, was der Assistent setzt, änderst du später unter *Einstellungen*. Ohne
 Entra-Login geht es auch: App-ID, Tenant und Zertifikat von Hand, oder ganz ohne
@@ -489,8 +511,8 @@ Ausstellen UND automatische Erneuerung (`LE_AUTO_RENEW`, `LE_RENEW_DAYS` Tage vo
    *Create New Key*, eine Bezeichnung vergeben.
 2. **Öffentliches Präfix** und **Geheimnis** kopieren. IONOS zeigt das Geheimnis nur einmal.
 3. Im Relay: Methode *DNS-01*, Provider *IONOS*, Präfix in `DNS01_IONOS_PREFIX`, Geheimnis in
-   `DNS01_IONOS_SECRET`. *Speichern* → *DNS-Provider testen* (liest nur die Zonen) →
-   *Zertifikat über DNS-01 ausstellen*. Mit *Testumgebung* zuerst gegen Let's Encrypt
+   `DNS01_IONOS_SECRET`. *DNS-Provider testen* (liest nur die Zonen) → *Zertifikat über DNS-01
+   ausstellen*; gespeichert wird beim Ausstellen von selbst. Mit *Testumgebung* zuerst gegen Let's Encrypt
    Staging üben (zählt nicht für den Connector).
 
 Der Schlüssel gilt für alle Zonen des IONOS-Kontos. IONOS erlaubt 1200 API-Anfragen je
@@ -502,7 +524,7 @@ Anmeldung `DNS01_AZURE_AUTH` = `app` (`DNS01_AZURE_TENANT`, `DNS01_AZURE_CLIENT_
 `DNS01_AZURE_CLIENT_SECRET`) oder `managed` (verwaltete Identität einer Azure-VM). Die
 Identität braucht die Rolle *DNS-Zonenmitwirkender* (*DNS Zone Contributor*), nur auf der Zone.
 **Vorbereitung in Azure** (App-Registrierung, Geheimnis, Rolle; Portal oder Azure CLI, etwa
-10 Minuten): [Azure DNS vorbereiten](app/dns_provider/AZURE-DNS.md).
+10 Minuten): [Azure DNS vorbereiten](docs/azure-dns.md).
 
 **Geheimnisse** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`) liegen wie alle
 Zugangsdaten in `data/settings.json` (600, unter Windows nur SYSTEM und Administratoren).

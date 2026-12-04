@@ -578,3 +578,19 @@ def test_protokoll_kopieren_nimmt_den_eigenen_kasten(anlage):
       document.getElementById('btnKopierenSuche').click();
       setTimeout(() => fertig({kopiert, knopf: document.getElementById('btnKopierenSuche').textContent}), 200); })""")
     assert m == {"kopiert": "TREFFER-ZEILE", "knopf": "kopiert ✓"}, m
+
+
+def test_protokoll_kopieren_meldet_sich_auch_ohne_antwort_der_zwischenablage(anlage):
+    """Antwortet die Zwischenablage nie (offene Berechtigungsabfrage), zeigt der Knopf trotzdem sofort
+    eine Rückmeldung und markiert nach kurzer Zeit den Text — er bleibt nicht stumm."""
+    m = _messen("/log", 1280, "document.readyState === 'complete'", """() => new Promise(fertig => {
+      Object.defineProperty(navigator, 'clipboard', {value: {writeText: () => new Promise(() => {})}});
+      document.getElementById('searchResults').style.display = '';
+      document.getElementById('searchPre').textContent = 'TREFFER-ZEILE';
+      const b = document.getElementById('btnKopierenSuche');
+      b.click();
+      const sofort = b.textContent;
+      setTimeout(() => fertig({sofort, spaeter: b.textContent,
+                               markiert: String(window.getSelection())}), 2300); })""")
+    assert m["sofort"] != "Treffer kopieren", m
+    assert m["spaeter"] == "markiert — jetzt kopieren" and m["markiert"] == "TREFFER-ZEILE", m

@@ -286,7 +286,9 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
                       headers={"content-type": r.headers.get("content-type", "text/html")})
     lage = """() => { const h = document.getElementById('tls-wechsel-hinweis'); if (!h) return null;
       const r = h.getBoundingClientRect(), n = document.querySelector('nav').getBoundingClientRect();
+      const f = document.getElementById('LE_EMAIL').getBoundingClientRect();
       return {text: h.textContent, oben: r.top, unten: r.bottom, nav: n.bottom, hoehe: innerHeight,
+              feld: f.top, feld_hoehe: f.height,
               fest: getComputedStyle(h).position, laeuft: !!h.querySelector('[data-laeuft]')}; }"""
     try:
         with sync_api.sync_playwright() as p:
@@ -298,7 +300,10 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
             seite.add_init_script("window.TLS_TEST = {erst: 200, takt: 100, danach: 60000, frist: 60000};")
             seite.route("http://testserver/**", weiter)
             seite.goto("http://testserver/einstellungen")
-            seite.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
+            # Gerollt, ein Eingabefeld direkt unter der Kopfleiste: Das Band darf es nicht verdecken.
+            seite.evaluate("""() => { const f = document.getElementById('LE_EMAIL'),
+                n = document.querySelector('nav').getBoundingClientRect().bottom;
+                window.scrollBy(0, f.getBoundingClientRect().top - n - 4); }""")
             seite.evaluate("r => leFertig(document.getElementById('le-result'), r)",
                            {**_ANTWORT, "umschalten": {"ziel": ZIEL}})
             seite.wait_for_timeout(500)
@@ -312,7 +317,8 @@ def test_browser_zeigt_waehrend_des_neustarts_einen_festen_hinweis(client, monke
     assert frueh and spaet, "kein Hinweis während des Neustarts"
     for m in (frueh, spaet):
         assert m["fest"] == "fixed" and m["oben"] >= m["nav"] and m["unten"] <= m["hoehe"] and m["laeuft"], m
+        assert m["feld_hoehe"] > 0 and m["feld"] >= m["unten"], ("Band verdeckt das Eingabefeld", m)
         for teil in ("bitte warten", "etwa eine Minute", "relay.firma.de:8443", "offline"):
             assert teil in m["text"], (teil, m["text"])
-    assert "Schritt 1 von 2" in frueh["text"] and "Schritt 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])
+    assert "Teil 1 von 2" in frueh["text"] and "Teil 2 von 2" in spaet["text"], (frueh["text"], spaet["text"])
     assert "Dort meldest du dich einmal neu an" in spaet["text"], spaet["text"]

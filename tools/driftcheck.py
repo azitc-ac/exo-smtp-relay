@@ -46,7 +46,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/dns_provider/KATALOG_VERSION", "DNS-01-Katalog: Fassung und Manifest"),
     ("app/dns_provider/FASSUNGEN", "DNS-01-Katalog: Register der Fassungen"),
     ("app/dns_provider/LIESMICH.md", "DNS-01-Katalog: Ablauf für Änderungen"),
-    ("app/dns_provider/AZURE-DNS.md", "DNS-01-Katalog: Anleitung Azure DNS vorbereiten"),
+    ("docs/azure-dns.md", "DNS-01-Katalog: Anleitung Azure DNS vorbereiten"),
 ]
 
 # Mögliche Orte des Vergleichsbaums.
