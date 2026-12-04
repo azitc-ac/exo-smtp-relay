@@ -1,5 +1,80 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.0 — 2026-12-04 — Stable: Let's Encrypt über DNS, automatisch HTTPS, Testmail, überarbeitete Einrichtung
+
+Erste stabile Fassung seit **0.2.56**. Einzelheiten stehen in den Abschnitten weiter unten.
+
+**Zu tun beim Update**
+
+Update per Knopf unter *Aktualisierung*, mit `install.ps1` bzw.
+`docker compose pull && docker compose up -d`. Zu tun: nur in diesen Fällen etwas.
+
+- **Kein selbstsigniertes Zertifikat mehr.** Lief dein Relay bisher mit dem selbstsignierten
+  Zertifikat, entfernt die neue Fassung es beim ersten Start. Die Oberfläche ist danach unter
+  `http://` erreichbar (der Startmenü-Link folgt), Lesezeichen mit `https://` gehen nicht mehr,
+  und Geräte liefern ohne STARTTLS ein, bis ein Zertifikat da ist. Stell unter *Einstellungen →
+  TLS* ein Zertifikat aus (Let's Encrypt) oder importiere ein PFX einer internen CA; danach
+  wechselt das Relay selbst auf HTTPS.
+- **Mehrere Relays im selben Tenant:** Jedes Relay hat jetzt eine eigene App-Registrierung und
+  einen eigenen Inbound-Connector mit dem Hostnamen im Namen. Auf jedem Relay einmal
+  *Einrichtung → Schritt 3* („Erneut anmelden“) und *Schritt 4* („Connector nachziehen“)
+  ausführen. Danach die alte App „EXO SMTP Relay“ und den alten Connector „EXO SMTP Relay -
+  Inbound“ im Tenant löschen, sobald kein Relay sie mehr benutzt.
+- **Rückweg über Port 587 mit Konto:** Exchange lehnt eine Mail ab, wenn das Konto kein
+  „Senden als“ für die Absenderadresse hat. Prüfe „Senden als“ für jede Geräteadresse am Konto.
+- **Update per Knopf von 0.2.56 aus:** Die Seite kann nach dem Tausch auf „Dienst startet
+  neu …“ stehen bleiben. Das Update ist trotzdem durch; lade die Seite neu.
+- **Testzertifikat (Staging) in Betrieb?** Unter *Einstellungen → TLS → Let's
+  Encrypt* neu ausstellen oder die nächste Erneuerung abwarten; sie holt immer ein echtes.
+
+**Was sich ändert**
+
+- **Neu: Let's-Encrypt-Zertifikat automatisch über DNS (DNS-01).** Du wählst einen DNS-Provider
+  (IONOS oder Azure DNS) und hinterlegst den Zugang; das Relay stellt das Zertifikat selbst aus
+  und erneuert es, ohne dass Port 80 offen sein muss. Damit gehen auch Wildcards und mehrere Namen.
+  Für Azure DNS gibt es die Anleitung `docs/azure-dns.md`.
+- **Neu: Nach dem ersten Zertifikat wechselt das Relay selbst auf HTTPS.** Es startet neu, der
+  Browser folgt auf die neue Adresse, auch unter Docker auf dem Port, über den du die Oberfläche
+  aufrufst. Die alte `http://`-Adresse leitet danach weiter. Ein erneuertes Zertifikat übernimmt
+  die Oberfläche ohne Neustart.
+- **Neu: Zertifikat in der Einrichtung.** Schritt 2 prüft den Hostnamen im DNS und stellt danach
+  das Zertifikat aus: Let's Encrypt (empfohlen) oder ein eigenes PFX einer internen CA. Der
+  Schritt ist erst mit Zertifikat erledigt.
+- **Neu: Testmail.** In Schritt 6 der Einrichtung bzw. unter *Einstellungen → Rückweg* schickt
+  das Relay eine Testmail wie von einem deiner Geräte und zeigt die Antwort von Exchange samt
+  Message-ID für die Nachrichtenablaufverfolgung. Ohne echtes Gerät: in Schritt 5 die Adresse
+  `192.0.2.10` eintragen.
+- **Neu: Antwort von Exchange im Protokoll** zu jeder zugestellten Mail, mit dessen interner
+  Kennung.
+- **Neu: Anzeige der Erneuerung.** Grün mit dem nächsten Termin, sonst gelb mit Grund und Frist;
+  schlug die letzte Erneuerung fehl, steht der Fehler dort.
+- **Neu: Eintrag unter „Einstellungen → Apps“ (Windows)** zum Deinstallieren.
+- **Neu: Fußzeile** mit Version, Lizenz, Impressum und Datenschutz. Die Oberfläche lädt nichts
+  von außen nach.
+- **Geändert: Einfachere Anmeldung bei Microsoft (Schritt 3).** „Jetzt anmelden“, dann die
+  Adresse aus dem Anmeldefenster einfügen; es geht von selbst weiter. Der Schritt nennt vorher
+  jedes Recht mit Microsofts Beschriftung. Er fragt `Directory.Read.All` statt
+  `Directory.ReadWrite.All` und nicht mehr `offline_access`.
+- **Geändert: Verständliche Fehler beim Connector.** Ein kurzer Netzfehler wird einmal
+  wiederholt; bleibt er, steht ein Satz mit Ursache und nächstem Schritt da, die Ausgabe von
+  PowerShell ist aufklappbar.
+- **Geändert: Das Relay meldet sich bei Exchange Online mit seinem Hostnamen**, nicht mit dem
+  internen Rechnernamen. Die SMTP-Begrüßung nennt keine Software und Fassung mehr.
+- **Geändert: Klare Antwort an nicht freigegebene Geräte:** sofort „554 5.7.1“ statt einer
+  STARTTLS-Forderung.
+- **Geändert: Aktualisieren mit Fortschritt und Abschlussdialog**, der nur einmal erscheint.
+- **Geändert: Staging ist nur noch eine Probe** und ersetzt das laufende Zertifikat nicht.
+- **Geändert: Texte der Oberfläche durchgesehen,** Zeitangaben in der eingestellten Zeitzone,
+  Datumsangaben als TT.MM.JJJJ.
+- **Behoben: Unter Linux füllte PowerShell das Journal** mit dem Quelltext des Exchange-Moduls.
+- **Behoben: Postfachliste und Connector unter systemd** scheiterten am Heimatverzeichnis des
+  Dienstkontos.
+- **Behoben: „Too many open files“ unter Debian 13 (Python 3.13).**
+- **Behoben: Deinstallation unter Windows** ließ Reste zurück oder brach im Installationsordner ab.
+
+**Unterstützt:** Windows Server 2025, Linux mit systemd, Docker, Offline-Installation unter
+Windows; Knopf-Update direkt ab 0.2.42.
+
 ## 0.2.82-beta — 2026-12-04 — HTTPS-Wechsel unter Docker auf dem richtigen Port
 
 - **Behoben: Unter Docker sprang die Seite beim Wechsel auf HTTPS auf den falschen Port.** Ziel war
