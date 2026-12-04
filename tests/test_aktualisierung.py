@@ -1260,7 +1260,7 @@ def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
     main = (WURZEL / "app" / "main.py").read_text(encoding="utf-8")
     assert "threading.Timer(_akt.NACHBEREITUNG_VERZOEGERUNG_S, _nachbereitung)" in main
     assert aktualisierung.NACHBEREITUNG_VERZOEGERUNG_S >= ut.STABIL_S + 60
-    alt = subprocess.run(["git", "-C", str(WURZEL), "show", "ed5f3e3:windows/service.py"],
+    alt = subprocess.run(["git", "-C", str(WURZEL), "show", "7b0dca1:windows/service.py"],
                          capture_output=True, text=True, encoding="utf-8")
     if alt.returncode != 0:
         pytest.skip("Stand 0.2.54 nicht im Repository (flacher Checkout)")

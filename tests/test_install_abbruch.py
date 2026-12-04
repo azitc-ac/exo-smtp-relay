@@ -181,7 +181,7 @@ def test_ablauf_nach_dem_stopp_ist_abgesichert():
 
 def test_gegenprobe_ablauf_0245_faellt_durch():
     """Trennscharf: derselbe Prüfer auf den Hauptteil einer früheren Fassung meldet alle vier Verstösse."""
-    alt = subprocess.run(["git", "-C", str(WURZEL), "show", "4d78c34:windows/install.ps1"],
+    alt = subprocess.run(["git", "-C", str(WURZEL), "show", "04fb53b:windows/install.ps1"],
                          capture_output=True, text=True, encoding="utf-8")
     if alt.returncode != 0:
         pytest.skip("Stand 0.2.45 nicht im Repository (flacher Checkout)")
