@@ -16,6 +16,8 @@
 - **Behoben: Auf der Seite Relay standen die Beschriftungen „Bereich“ und „Minuten“ versetzt.** Das
   Feld für den Handeintrag hat jetzt wie in der Einrichtung je eine Beschriftung für IP und Name.
 
+Es ist nichts zu tun.
+
 ## 0.2.80-beta — 2026-12-04 — Azure DNS erprobt, Statuszeilen sofort aktuell, ein Datumsformat
 
 - **Geändert: Azure DNS ist erprobt.** Die Auswahl nennt es nicht mehr „vorbereitet“. Neben dem Provider
