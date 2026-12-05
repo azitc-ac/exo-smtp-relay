@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.7-beta — 2026-12-05 — Keine doppelte Zustellung, auch nach einem Neustart
+
+- **Geändert: Das Relay merkt sich Teilzustellungen jetzt in `data/`** (24 Stunden). Scheitert bei einer
+  Mail an interne und externe Empfänger der Weg zu Exchange Online, bekommen die externen Empfänger die
+  Mail bei der Wiederholung auch dann nicht doppelt, wenn der Relay-Dienst zwischendurch neu startet.
+
+Es ist nichts zu tun.
+
 ## 0.3.6-beta — 2026-12-05 — Direktversand: keine doppelte Zustellung bei Teilausfall
 
 - **Geändert: Mail an interne und externe Empfänger zugleich (Direktversand, nur Docker).** Das Relay

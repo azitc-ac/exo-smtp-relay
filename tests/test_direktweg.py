@@ -365,6 +365,39 @@ def test_exchange_scheitert_wiederholung_nicht_doppelt_an_postfix(reihenfolge):
     assert wege["direkt"] == [["kunde@example.net"], ["kunde@example.net"]]
 
 
+def test_gedaechtnis_uebersteht_einen_neustart(reihenfolge):
+    """Startet das Relay zwischen Teilausfall und Wiederholung neu, gilt das Gedächtnis weiter:
+    es liegt in data/ (600). Der direkte Empfänger bekommt die Mail nicht doppelt."""
+    import os
+    wege, lauf, folge, kaputt = reihenfolge
+    kaputt.add("exo")
+    assert lauf(GEMISCHT).startswith("451")
+    datei = direktweg._uebergeben_pfad()
+    assert datei.exists() and (os.name == "nt" or (datei.stat().st_mode & 0o777) == 0o600)
+    direktweg._uebergeben = None                # Neustart: Speicher leer, nur die Datei bleibt
+    assert lauf(GEMISCHT).startswith("250")
+    assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
+
+
+def test_gedaechtnis_vergisst_nach_24_stunden(reihenfolge, monkeypatch):
+    """Ältere Einträge gelten nicht mehr: Nach 24 h ist dieselbe Nachricht eine neue Einlieferung."""
+    import time as _time
+    wege, lauf, folge, kaputt = reihenfolge
+    kaputt.add("exo")
+    assert lauf(GEMISCHT).startswith("451")
+    jetzt = _time.time()
+    monkeypatch.setattr(direktweg.time, "time", lambda: jetzt + direktweg.UEBERGEBEN_HALTEN_S + 1)
+    direktweg._uebergeben = None
+    assert lauf(GEMISCHT).startswith("250")
+    assert wege["direkt"] == [["kunde@example.net"], ["kunde@example.net"]]
+
+
+def test_gedaechtnis_unlesbar_beginnt_leer(reihenfolge):
+    direktweg._uebergeben_pfad().write_text("kein json", encoding="utf-8")
+    direktweg._uebergeben = None
+    assert direktweg.schon_uebergeben("x") == frozenset()
+
+
 def test_anderer_inhalt_ist_keine_wiederholung(reihenfolge):
     import handler
     wege, lauf, _folge, kaputt = reihenfolge

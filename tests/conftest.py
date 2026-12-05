@@ -112,11 +112,13 @@ DNS_ECHT = dns_pruefung.pruefen
 
 
 @pytest.fixture(autouse=True)
-def _direktweg_gedaechtnis_frisch(monkeypatch):
-    """direktweg merkt sich prozessweit, wer bei einem Teilausfall schon an Postfix übergeben
-    wurde. Ohne Zurücksetzen übersprünge ein späterer Test mit derselben Nachricht den Postfix."""
+def _direktweg_gedaechtnis_frisch(monkeypatch, tmp_path):
+    """direktweg merkt sich, wer bei einem Teilausfall schon an Postfix übergeben wurde (Speicher
+    und data/). Ohne Zurücksetzen übersprünge ein späterer Test mit derselben Nachricht den Postfix;
+    die Datei liegt je Test im tmp_path, nie im echten Datenverzeichnis."""
     import direktweg
     monkeypatch.setattr(direktweg, "_uebergeben", {})
+    monkeypatch.setattr(direktweg, "_uebergeben_pfad", lambda: tmp_path / direktweg.UEBERGEBEN_DATEI)
 
 
 @pytest.fixture(autouse=True)

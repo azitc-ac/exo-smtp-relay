@@ -140,12 +140,47 @@ def aufteilen(empfaenger: list[str]) -> tuple[list[str], list[str]]:
 # Der Handler übergibt zuerst an Postfix, dann an Exchange Online. Scheitert Exchange, antwortet
 # er 451 — das Gerät wiederholt die GANZE Nachricht. Ohne Gedächtnis bekämen die direkten
 # Empfänger sie dann ein zweites Mal. Schlüssel ist die Nachricht, wie das Gerät sie schickt
-# (Absender, Empfänger, Inhalt); nur im Speicher — nach einem Neustart des Relays ist eine
-# doppelte Zustellung an die direkten Empfänger möglich.
+# (Absender, Empfänger, Inhalt). Das Gedächtnis liegt in data/ (600) und übersteht einen Neustart
+# des Relays; Einträge verfallen nach 24 h. Geschrieben wird nur bei einem Teilausfall.
 UEBERGEBEN_HALTEN_S = 24 * 3600
 UEBERGEBEN_MAX = 1000
-_uebergeben: dict[str, tuple[float, frozenset[str]]] = {}
+UEBERGEBEN_DATEI = "direktversand_uebergeben.json"
+_uebergeben: dict[str, tuple[float, frozenset[str]]] | None = None
 _uebergeben_lock = threading.Lock()
+
+
+def _uebergeben_pfad():
+    from pathlib import Path
+    import config
+    return Path(config.DATA_DIR) / UEBERGEBEN_DATEI
+
+
+def _uebergeben_laden() -> dict[str, tuple[float, frozenset[str]]]:
+    """Gedächtnis aus data/ (einmal je Prozess); abgelaufene oder unlesbare Einträge entfallen."""
+    global _uebergeben
+    if _uebergeben is None:
+        import json
+        _uebergeben = {}
+        try:
+            roh = json.loads(_uebergeben_pfad().read_text(encoding="utf-8"))
+            jetzt = time.time()
+            for k, (t, empf) in roh.items():
+                if jetzt - float(t) <= UEBERGEBEN_HALTEN_S:
+                    _uebergeben[str(k)] = (float(t), frozenset(str(e) for e in empf))
+        except FileNotFoundError:
+            pass
+        except Exception as exc:                      # beschädigt: lieber leer als gar nicht
+            log.warning("Direktversand: Gedächtnis %s unlesbar (%s) — neu begonnen",
+                        UEBERGEBEN_DATEI, type(exc).__name__)
+    return _uebergeben
+
+
+def _uebergeben_sichern() -> None:
+    import secure_io
+    try:
+        secure_io.write_secret_json(_uebergeben_pfad(), {k: [t, sorted(e)] for k, (t, e) in (_uebergeben or {}).items()})
+    except OSError as exc:
+        log.warning("Direktversand: Gedächtnis nicht gesichert (%s) — gilt nur bis zum Neustart", exc)
 
 
 def nachricht_schluessel(mail_from: str, rcpt_tos: list[str], raw: bytes) -> str:
@@ -157,24 +192,32 @@ def nachricht_schluessel(mail_from: str, rcpt_tos: list[str], raw: bytes) -> str
 
 
 def schon_uebergeben(schluessel: str) -> frozenset[str]:
-    jetzt = time.monotonic()
+    jetzt = time.time()
     with _uebergeben_lock:
-        for k in [k for k, (t, _) in _uebergeben.items() if jetzt - t > UEBERGEBEN_HALTEN_S]:
-            del _uebergeben[k]
-        return _uebergeben.get(schluessel, (0.0, frozenset()))[1]
+        g = _uebergeben_laden()
+        alt = [k for k, (t, _) in g.items() if jetzt - t > UEBERGEBEN_HALTEN_S]
+        for k in alt:
+            del g[k]
+        if alt:
+            _uebergeben_sichern()
+        return g.get(schluessel, (0.0, frozenset()))[1]
 
 
 def uebergeben_merken(schluessel: str, empfaenger: list[str]) -> None:
     with _uebergeben_lock:
-        if len(_uebergeben) >= UEBERGEBEN_MAX:
-            del _uebergeben[min(_uebergeben, key=lambda k: _uebergeben[k][0])]
-        alt = _uebergeben.get(schluessel, (0.0, frozenset()))[1]
-        _uebergeben[schluessel] = (time.monotonic(), alt | frozenset(empfaenger))
+        g = _uebergeben_laden()
+        if len(g) >= UEBERGEBEN_MAX:
+            del g[min(g, key=lambda k: g[k][0])]
+        alt = g.get(schluessel, (0.0, frozenset()))[1]
+        g[schluessel] = (time.time(), alt | frozenset(empfaenger))
+        _uebergeben_sichern()
 
 
 def uebergeben_vergessen(schluessel: str) -> None:
     with _uebergeben_lock:
-        _uebergeben.pop(schluessel, None)
+        g = _uebergeben_laden()
+        if g.pop(schluessel, None) is not None:
+            _uebergeben_sichern()
 
 
 def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
