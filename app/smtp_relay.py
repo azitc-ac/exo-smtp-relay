@@ -35,7 +35,7 @@ und genau das weiss beim Ablösen eines gewachsenen Exchange niemand. Der
 Lernmodus schaltet deshalb einen Bereich **befristet** frei
 (`SMTP_RELAY_LERN_BIS`, höchstens zwei Stunden) und legt für jedes Gerät, das
 darin etwas Zulässiges einliefert, einen Eintrag an. Der Bereich darf als Netz
-(`192.168.1.0/24`) oder als Spanne (`172.16.16.10-172.16.17.20`) stehen.
+(`192.0.2.0/24`) oder als Spanne (`198.51.100.10-198.51.100.20`) stehen.
 Danach läuft es weiter; ergänzt werden nur noch Kommentar und Ansprechpartner.
 
 ⚠️ Ein Lernbereich ist **kein** Freibrief. Ausserhalb des Zeitfensters lässt er
@@ -95,8 +95,8 @@ def _lernbereiche() -> list[tuple[int, int, int]]:
 
     Zwei Schreibweisen sind zugelassen, weil beide im Alltag vorkommen:
 
-        192.168.1.0/24                    ein Netz
-        172.16.16.10-172.16.17.20         ein Bereich über Netzgrenzen hinweg
+        192.0.2.0/24                      ein Netz
+        198.51.100.10-198.51.100.20       ein Bereich, auch über Netzgrenzen hinweg
 
     Der Bereich lässt sich nicht als Netz ausdrücken (er beginnt und endet
     mitten drin), und eine Zerlegung in mehrere `/nn` wäre in der Oberfläche

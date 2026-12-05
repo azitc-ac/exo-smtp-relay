@@ -103,9 +103,9 @@ def _oeffnen() -> sqlite3.Connection:
         zuletzt   TEXT NOT NULL DEFAULT '',
         anzahl    INTEGER NOT NULL DEFAULT 0
     )""")
-    # Nachrüstung für Datenbanken aus v1.8.4-Vorstufen. `ALTER TABLE ADD
-    # COLUMN` ist in SQLite billig und idempotent zu machen — die Alternative
-    # (Tabelle neu bauen) verlöre die Einträge, die gerade erst entstanden sind.
+    # Fehlende Spalten älterer Datenbanken nachrüsten. `ALTER TABLE ADD
+    # COLUMN` ist in SQLite billig und idempotent zu machen; die Tabelle neu
+    # zu bauen verlöre vorhandene Einträge.
     vorhanden = {z["name"] for z in c.execute("PRAGMA table_info(hosts)")}
     if "gesperrt" not in vorhanden:
         c.execute("ALTER TABLE hosts ADD COLUMN gesperrt INTEGER NOT NULL DEFAULT 0")
