@@ -102,6 +102,8 @@
 [data-theme="dark"] .btn.secondary:disabled:hover { background: transparent; color: #64748b; box-shadow: none; outline-color: #495166; }
 [data-theme="dark"] .btn.danger           { background: #7f1d1d; color: #fca5a5; }
 [data-theme="dark"] .btn.danger:hover     { background: #991b1b; }
+[data-theme="dark"] input[type="file"]::file-selector-button       { background: #394159; color: #e2e8f0; box-shadow: inset 0 0 0 1px #64748b; }
+[data-theme="dark"] input[type="file"]::file-selector-button:hover { background: #495166; }
 [data-theme="dark"] .btn-sm.secondary     { background: #394159; color: #e2e8f0; }
 [data-theme="dark"] .btn-toggle           { background: #394159; border-color: #495166; color: #94a3b8; }
 [data-theme="dark"] .btn-toggle.active    { background: #2563eb; border-color: #2563eb; color: #fff; }

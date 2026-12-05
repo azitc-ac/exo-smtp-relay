@@ -8,6 +8,12 @@ body {
     padding-top: 48px;
 }
 
+/* Bedienelemente erben die Schrift der Seite. Der Browser gibt <button>,
+   <input>, <select> und <textarea> sonst eine eigene (Chromium: Arial), und ein
+   Knopf stünde in anderer Schrift neben einem Link im Knopf-Gewand (<a class="btn">),
+   der die Seitenschrift erbt. Größen setzen die Klassen. */
+button, input, select, textarea { font-family: inherit; }
+
 /* Nav */
 nav {
     background: #0078d4;
@@ -614,6 +620,17 @@ input::placeholder, textarea::placeholder { color: #94a3b8; opacity: 1; }
 }
 .btn.danger { background: #dc2626; color: #fff; }
 .btn.danger:hover { background: #b91c1c; }
+
+/* Dateiauswahl: Der Knopf des Browsers sieht aus wie ein kleiner grauer Knopf
+   (secondary btn-sm), der Dateiname steht daneben. Dunkelmodus: dark-mode.css. */
+input[type="file"] { font-size: 13px; }
+input[type="file"]::file-selector-button {
+    font: inherit; font-size: 12px; font-weight: 500;
+    padding: 4px 10px; margin-right: 10px;
+    border: none; border-radius: 6px; cursor: pointer;
+    background: #e5e7eb; color: #1f2937; box-shadow: inset 0 0 0 1px #9ca3af;
+}
+input[type="file"]::file-selector-button:hover { background: #d1d5db; }
 
 /* Dialog-Card (Modal-Inhalt) */
 .dlg-card {
