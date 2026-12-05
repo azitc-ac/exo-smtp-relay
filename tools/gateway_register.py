@@ -11,11 +11,11 @@
 # Maßgeblich für das Format ist der Kopf dieser Datei.
 REGISTER = {
     # ── offen ──
-    "app/domain_routing.py": {"status": "offen", "grund": "Domain-Routing: im Relay nicht enthalten, braucht Teile, die es nur im Gateway gibt"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "Zertifikatsausstellung als Hintergrundauftrag: im Relay nicht enthalten"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     # ── portiert (eigene Relay-Fassung) ──
+    "app/domain_routing.py": {"status": "portiert", "ziel": "app/direktweg.py", "grund": "Entscheidung je Empfänger über den gespiegelten routing_kern.py; Relay-Nähte in direktweg.aufteilen, Ziele nur exo und direkt"},
     "compose:mta":           {"status": "portiert", "ziel": "docker-compose.yml", "grund": "Postfix-Dienst mit Spool, nur Docker-Variante"},
     "app/smtp_acl.py":       {"status": "portiert", "ziel": "app/smtp_acl.py", "grund": "eigene Fassung: Netze der Geräte als Vorfilter, im Zweifel verweigern"},
     "app/handler.py":        {"status": "portiert", "ziel": "app/handler.py", "grund": "Relay-eigener Handler; Relay-Zweig (Geräteliste, STARTTLS-Lockerung) von Hand nachziehen"},

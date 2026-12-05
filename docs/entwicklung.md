@@ -15,7 +15,7 @@ Nichts kommt von allein. Drei Werkzeuge halten dir die Kopien gleich:
 
 | Werkzeug | Was es tut |
 |---|---|
-| `tools/driftcheck.py` | **Meldet** dir Abweichungen der zehn gespiegelten Dateien (SHA-256), wenn das Gateway daneben liegt (`../EXO-Signature-Gateway`). Läuft in der Testsuite mit. |
+| `tools/driftcheck.py` | **Meldet** dir Abweichungen der gespiegelten Dateien (Liste `MIRRORED`, SHA-256), wenn die Quelle des Schwesterprodukts daneben liegt. Läuft in der Testsuite mit. |
 | `tools/spiegel_holen.py` | **Zeigt** dir je abweichender Datei den letzten Gateway-Commit und **übernimmt** sie mit `--uebernehmen`. Kopiert nur Gateway → Relay; ist die Datei im Relay neuer, sagt es dir das und lässt sie stehen. |
 | `.github/workflows/spiegel.yml` | **Nächtlich**: checkt das öffentliche Gateway aus, vergleicht, und öffnet dir bei Abweichung einen Pull Request mit den aktualisierten Kopien samt Testergebnis. Kein Secret nötig. |
 

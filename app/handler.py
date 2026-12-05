@@ -177,28 +177,38 @@ class RelayHandler:
                  peer_ip, sender, recipients, subject[:80], tls)
         inhalt = _received_header(peer_ip, tls) + raw
         # Direktversand (direktweg.py, nur Docker): externe Empfänger über den eigenen Postfix,
-        # alle anderen wie bisher über Exchange Online. Exchange zuerst — der entfernte Weg
-        # scheitert eher; die Übergabe an Postfix im selben Rechner kaum.
+        # alle anderen über Exchange Online. Postfix ZUERST: Die Übergabe im selben Rechner
+        # scheitert kaum, und scheitert sie, ist noch nichts zugestellt — 451, das Gerät
+        # wiederholt, niemand bekommt doppelt. Scheitert danach Exchange, ist der direkte Teil
+        # schon unterwegs: 451, damit der Exchange-Teil nicht verloren geht, und die schon
+        # übergebenen Empfänger gemerkt — die Wiederholung geht nur noch an die übrigen.
         import direktweg
-        direkt, ueber_exo = direktweg.aufteilen(recipients)
+        schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
+        erledigt = direktweg.schon_uebergeben(schluessel)
+        direkt, ueber_exo = direktweg.aufteilen([r for r in recipients if r not in erledigt])
+        if erledigt:
+            log.info("Wiederholung: %s schon an den Direktversand übergeben, nicht noch einmal",
+                     sorted(erledigt))
         teile = []
-        weg = "Rückweg zu Exchange"
+        weg = "Direktversand"
         try:
             # smtplib blockiert — nicht auf der Ereignisschleife des Listeners.
+            if direkt:
+                teile.append(await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {})
+                direktweg.uebergeben_merken(schluessel, direkt)
+            weg = "Rückweg zu Exchange"
             if ueber_exo:
                 teile.append(await asyncio.to_thread(smarthost.send, sender, ueber_exo, inhalt) or {})
-            if direkt:
-                weg = "Direktversand"
-                teile.append(await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {})
         except Exception as exc:                              # noqa: BLE001
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:
                 testmail.merken(test, False, fehler=f"{weg}: {exc}"[:400])
-            # 4xx: Das Gerät soll es erneut versuchen. Die Post ist NICHT
+            # 4xx: Das Gerät soll es erneut versuchen. Die Post ist NICHT (ganz)
             # angenommen — lieber ein Wiederversuch als ein stiller Verlust.
             if weg == "Direktversand":
                 return "451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen"
             return "451 4.4.1 Zustellung an Exchange Online fehlgeschlagen, bitte erneut versuchen"
+        direktweg.uebergeben_vergessen(schluessel)
         zustellung = {k: " · ".join(z.get(k, "") for z in teile if z.get(k)) for k in ("ziel", "antwort")}
 
         if test:

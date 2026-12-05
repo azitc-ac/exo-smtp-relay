@@ -139,6 +139,11 @@ DEFAULTS: dict = {
     "DIREKT_SMARTHOST_USER": "",
     "DIREKT_SMARTHOST_PW": "",
     "DIREKT_AUSSEN_IP": "",            # öffentliche Ausgangsadresse — nur für die DNS-Prüfung (SPF/PTR)
+
+    # Mail-Routing (routing_kern.py, Anschluss direktweg.aufteilen). Ziele im Relay: "exo" und
+    # "direkt". Noch ohne eigene Oberfläche — /api/einstellungen nimmt beide nicht an.
+    "DOMAIN_ROUTES": {},               # {"example.com": "exo" | "direkt"} — Vorrang vor EXTERN_ROUTE
+    "EXTERN_ROUTE": "direkt",          # externe Empfänger: direkt, sobald der Direktversand bereit ist
 }
 
 def _dns01_felder() -> tuple[dict, set]:

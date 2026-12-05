@@ -9,7 +9,10 @@ Rot, sobald
   * der HELO-Name nicht der Hostname des Relays ist (Postfix-Konfiguration und Übergabe) oder
     einer Änderung des Hostnamens nicht folgt,
   * die Weiche Smarthost/direkt anders entscheidet als die Route für externe Empfänger
-    (Domäne des Tenants → Exchange, unbekannte Postfachliste → Exchange).
+    (Domäne des Tenants → Exchange, unbekannte Postfachliste → Exchange),
+  * der Handler nicht zuerst an Postfix und dann an Exchange übergibt, bei einem Teilausfall
+    nicht 451 antwortet oder die Wiederholung den direkten Empfängern ein zweites Mal zustellt,
+  * /api/einstellungen die Schlüssel des Mail-Routings annimmt (noch ohne Oberfläche).
 """
 import asyncio
 import json
@@ -255,7 +258,7 @@ def handler_lage(lage, monkeypatch, tmp_path):
     import relay_hosts
     import smarthost
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
-    relay_hosts.speichern("10.1.5.30", kommentar="Kopierer", extern=True)
+    relay_hosts.speichern("192.0.2.30", kommentar="Kopierer", extern=True)
     lage["SMTP_QUELL_NETZE"] = ["10.1.5.0/24"]
     wege = {"exo": [], "direkt": []}
     monkeypatch.setattr(smarthost, "send",
@@ -265,7 +268,7 @@ def handler_lage(lage, monkeypatch, tmp_path):
     monkeypatch.setattr(mail_audit, "log_event", lambda **kw: None)
 
     class _S:
-        peer, ssl = ("10.1.5.30", 5000), None
+        peer, ssl = ("192.0.2.30", 5000), None
 
     class _U:
         def __init__(self, empf):
@@ -297,6 +300,117 @@ def test_handler_direktversand_fehlschlag_wird_wiederversuch(handler_lage, monke
     monkeypatch.setattr(direktweg, "senden", _kaputt)
     antwort = lauf(["kunde@example.net"])
     assert antwort.startswith("451") and "Direktversand" in antwort
+
+
+# ── Reihenfolge und Teilausfall: zuerst Postfix, dann Exchange Online ────────
+
+@pytest.fixture
+def reihenfolge(handler_lage, monkeypatch):
+    """Wie handler_lage, schreibt zusätzlich die Reihenfolge der Wege mit; `kaputt` lässt einen
+    Weg beim nächsten Aufruf scheitern."""
+    import smarthost
+    wege, lauf = handler_lage
+    folge, kaputt = [], set()
+
+    def _weg(name, liste, antwort):
+        def senden(f, r, c):
+            folge.append(name)
+            if name in kaputt:
+                kaputt.discard(name)
+                raise ConnectionError(f"{name} nicht erreichbar")
+            liste.append(r)
+            return {"ziel": name, "antwort": antwort}
+        return senden
+    monkeypatch.setattr(smarthost, "send", _weg("exo", wege["exo"], "250 a"))
+    monkeypatch.setattr(direktweg, "senden", _weg("direkt", wege["direkt"], "250 b"))
+    return wege, lauf, folge, kaputt
+
+
+GEMISCHT = ["chefin@firma.at", "kunde@example.net"]
+
+
+def test_postfix_vor_exchange(reihenfolge):
+    wege, lauf, folge, _ = reihenfolge
+    assert lauf(GEMISCHT).startswith("250")
+    assert folge == ["direkt", "exo"]
+    assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
+
+
+def test_postfix_scheitert_nichts_zugestellt_wiederholung_vollstaendig(reihenfolge):
+    """Scheitert Postfix (zuerst), ist noch niemand beliefert: 451, Exchange wird gar nicht erst
+    gefragt, die Wiederholung stellt jedem genau einmal zu."""
+    wege, lauf, folge, kaputt = reihenfolge
+    kaputt.add("direkt")
+    antwort = lauf(GEMISCHT)
+    assert antwort.startswith("451") and "Direktversand" in antwort
+    assert folge == ["direkt"] and wege == {"exo": [], "direkt": []}
+    assert lauf(GEMISCHT).startswith("250")
+    assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
+
+
+def test_exchange_scheitert_wiederholung_nicht_doppelt_an_postfix(reihenfolge):
+    """Scheitert Exchange nach Postfix: 451 (sonst ginge der Exchange-Teil verloren). Die
+    Wiederholung des Geräts geht nur noch an Exchange — der direkte Empfänger bekommt die Mail
+    nicht ein zweites Mal."""
+    wege, lauf, folge, kaputt = reihenfolge
+    kaputt.add("exo")
+    antwort = lauf(GEMISCHT)
+    assert antwort.startswith("451") and "Exchange Online" in antwort
+    assert folge == ["direkt", "exo"] and wege["direkt"] == [["kunde@example.net"]]
+    assert lauf(GEMISCHT).startswith("250")
+    assert folge == ["direkt", "exo", "exo"]
+    assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
+    # Danach vergessen: Dieselbe Nachricht noch einmal ist eine neue Einlieferung.
+    assert lauf(GEMISCHT).startswith("250")
+    assert wege["direkt"] == [["kunde@example.net"], ["kunde@example.net"]]
+
+
+def test_anderer_inhalt_ist_keine_wiederholung(reihenfolge):
+    import handler
+    wege, lauf, _folge, kaputt = reihenfolge
+    kaputt.add("exo")
+    assert lauf(GEMISCHT).startswith("451")
+
+    class _S:
+        peer, ssl = ("192.0.2.30", 5000), None
+
+    class _U:
+        mail_from, rcpt_tos = "scanner@firma.at", list(GEMISCHT)
+        content = b"Subject: Scan 2\r\n\r\nAnderes.\r\n"
+    assert asyncio.run(handler.RelayHandler().handle_DATA(None, _S(), _U())).startswith("250")
+    assert wege["direkt"] == [["kunde@example.net"], ["kunde@example.net"]]
+
+
+def test_teilausfall_mit_postfix_stub(postfix, handler_lage, monkeypatch):
+    """Wie oben, aber über die echte SMTP-Übergabe an einen nachgestellten Postfix."""
+    import smarthost
+    _wege, lauf = handler_lage
+    monkeypatch.setattr(direktweg, "senden", _ECHT_SENDEN)
+    exo = {"fehler": True, "an": []}
+
+    def _exo(f, r, c):
+        if exo["fehler"]:
+            raise ConnectionError("Exchange nicht erreichbar")
+        exo["an"].append(r)
+        return {"ziel": "exo", "antwort": "250 a"}
+    monkeypatch.setattr(smarthost, "send", _exo)
+    assert lauf(GEMISCHT).startswith("451")
+    exo["fehler"] = False
+    assert lauf(GEMISCHT).startswith("250")
+    assert [an for _v, an, _i in postfix.mails] == [["kunde@example.net"]]
+    assert exo["an"] == [["chefin@firma.at"]]
+
+
+_ECHT_SENDEN = direktweg.senden
+
+
+def test_allgemeine_schnittstelle_nimmt_routing_schluessel_nicht(client, lage):
+    """Mail-Routing hat noch keinen Abschnitt in der Oberfläche — kein Schalter ohne Gegenstück."""
+    for daten in ({"EXTERN_ROUTE": ""}, {"DOMAIN_ROUTES": {"example.net": "exo"}},
+                  {"EXTERN_ROUTE": "", "LOG_LEVEL": "INFO"}):
+        r = client.post("/api/einstellungen", json=daten)
+        assert r.status_code == 400 and "Mail-Routing" in r.json()["error"], daten
+    assert lage["EXTERN_ROUTE"] == "direkt" and lage["DOMAIN_ROUTES"] == {}
 
 
 # ── Jede Einstellung ist in der Oberfläche setzbar und wird gespeichert ─────

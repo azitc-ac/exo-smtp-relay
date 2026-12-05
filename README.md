@@ -462,6 +462,11 @@ den Schlüssel (abgelegt in `data/dkim/`, nur für den Dienst lesbar) und zeigt 
 `<selektor>._domainkey.<domäne>`. Den veröffentlichst du beim DNS-Anbieter und prüfst ihn dann mit
 „DNS prüfen“. Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus. Unter Windows und systemd
 gibt es weder Direktversand noch DKIM.
+Geht eine Mail an interne und externe Empfänger, übergibt das Relay zuerst den externen Teil an
+Postfix, dann den internen an Exchange Online. Ist Exchange Online in dem Moment nicht erreichbar,
+antwortet es dem Gerät `451` (bitte wiederholen); die Wiederholung geht nur noch an die internen
+Empfänger, die externen bekommen die Mail nicht doppelt. Das gilt, solange der Relay-Dienst
+zwischendurch nicht neu startet.
 
 ---
 

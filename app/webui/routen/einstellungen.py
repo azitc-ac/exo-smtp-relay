@@ -80,6 +80,13 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         # Nur über /api/dkim/*: Eine Domäne ohne Schlüsseldatei ließe jede Mail scheitern zu signieren.
         return JSONResponse({"ok": False, "error": "DKIM bitte im eigenen Abschnitt verwalten (DKIM_DOMAINS)"},
                             status_code=400)
+    import direktweg
+    routing = sorted(k for k in uebernommen if k in direktweg.ROUTING_SCHLUESSEL)
+    if routing:
+        # Mail-Routing hat noch keinen eigenen Abschnitt; Vorgabe: externe Empfänger direkt,
+        # sobald der Direktversand bereit ist (direktweg.aufteilen).
+        return JSONResponse({"ok": False, "error": "Mail-Routing ist hier nicht einstellbar ("
+                             + ", ".join(routing) + ")"}, status_code=400)
     if "SMTP_QUELL_NETZE" in uebernommen:
         import smtp_acl
         try:
@@ -93,7 +100,6 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         except ValueError as exc:
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     settings_store.update(uebernommen)
-    import direktweg
     direktweg.nach_aenderung(uebernommen)                     # Hostname = HELO des Direktversands
     if "ADRESSEN_ZUSAETZLICH" in uebernommen:
         exo_mailboxes.invalidate()

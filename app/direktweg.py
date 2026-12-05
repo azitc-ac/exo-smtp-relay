@@ -10,12 +10,16 @@ Regeln des Relays für den Direktversand:
   * HELO ist der Hostname des Relays (PUBLIC_HOSTNAME, Einstellungen → Relay). Ohne Hostname ist
     der Direktversand gesperrt — kein Rückfall auf localhost.localdomain. `DIREKT_HELO` steht
     deshalb im Relay fest auf leer (settings_store.FIXED_KEYS).
-  * Welche Post direkt geht (`aufteilen`): mit der Route für externe Empfänger
-    auf `direkt` (domain_routing.route_fuer_extern) — Empfänger außerhalb der Domänen des
-    Tenants gehen direkt, alle anderen über Exchange Online. Ist die Postfachliste unbekannt,
-    gilt niemand als extern. Ist der Direktversand an, aber gesperrt (kein Docker, kein
-    Hostname), bleibt die Post auf dem Weg über Exchange Online, statt in der Warteschlange von
-    Postfix liegen zu bleiben (wie domain_routing.route_fuer: ungültiges Ziel → Exchange).
+  * Welche Post direkt geht (`aufteilen`), entscheidet der gespiegelte routing_kern
+    (DOMAIN_ROUTES, EXTERN_ROUTE; Vorgabe: externe Empfänger `direkt`). Ziele im Relay sind nur
+    `exo` und `direkt`. Empfänger außerhalb der Domänen des Tenants gehen direkt, alle anderen
+    über Exchange Online; eine Domänen-Route `exo` hat Vorrang. Ist die Postfachliste unbekannt,
+    gilt niemand als extern. Ist der Direktversand aus, oder an, aber gesperrt (kein Docker,
+    kein Hostname), ist das Ziel `direkt` ungültig und die Post bleibt auf dem Weg über
+    Exchange Online, statt in der Warteschlange von Postfix liegen zu bleiben.
+  * Teilausfall (`handler.py`): zuerst an Postfix, dann an Exchange Online. Scheitert Exchange
+    danach, merkt sich `uebergeben_merken` die schon an Postfix übergebenen Empfänger; die
+    Wiederholung des Geräts geht nur noch an die übrigen.
 
 Naht zum gespiegelten Modul: Es holt seinen HELO-Namen an genau einer Stelle,
 `direktversand._helo()` — in der Quelle über `aussenadresse` mit Rückfall auf localhost.localdomain.
@@ -26,7 +30,10 @@ Das Relay hat kein `aussenadresse` und will keinen Rückfall; beim Import dieses
 """
 from __future__ import annotations
 
+import hashlib
 import logging
+import threading
+import time
 from datetime import datetime, timezone
 
 import nur_docker
@@ -67,36 +74,107 @@ def bereit() -> bool:
     return direktversand.aktiv() and not sperre()
 
 
-def ist_extern(adresse: str) -> bool:
-    """Liegt der Empfänger außerhalb des Tenants? Maßgeblich ist die Domäne, nicht die einzelne
-    Adresse — eine Adresse der eigenen Domäne, die es nicht gibt, bleibt bei Exchange (das dann den Unzustellbarkeitsbericht
-    schreibt), statt über den MX als Post von außen zurückzukommen. Ohne Postfachliste gilt
-    niemand als extern."""
+# Einstellungen des Mail-Routings (routing_kern). Noch ohne eigenen Abschnitt in der Oberfläche —
+# /api/einstellungen nimmt sie deshalb nicht an (sonst ein Schalter ohne Gegenstück).
+ROUTING_SCHLUESSEL = frozenset({"DOMAIN_ROUTES", "EXTERN_ROUTE"})
+
+
+def _intern_pruefer():
+    """Naht `intern` für routing_kern: True/False, None = Postfachliste unbekannt (gilt als
+    intern). Maßgeblich ist die Domäne, nicht die einzelne Adresse — eine Adresse der eigenen
+    Domäne, die es nicht gibt, bleibt bei Exchange (das dann den Unzustellbarkeitsbericht
+    schreibt), statt über den MX als Post von außen zurückzukommen. Postfachliste und Domänen
+    werden je Aufteilung einmal gelesen, erst wenn ein Empfänger danach fragt."""
     import exo_mailboxes
     import smtp_relay
-    a = (adresse or "").strip().lower()
-    if "@" not in a:
-        return False
-    bekannt = exo_mailboxes.known_addresses()
-    if not bekannt or smtp_relay.ist_intern(a, bekannt):
-        return False
-    return a.rsplit("@", 1)[-1] not in smtp_relay._eigene_domaenen()
+    stand: dict = {}
+
+    def intern(adresse: str) -> bool | None:
+        a = (adresse or "").strip().lower()
+        if "@" not in a:
+            return True
+        if "bekannt" not in stand:
+            stand["bekannt"] = exo_mailboxes.known_addresses()
+        if not stand["bekannt"]:
+            return None
+        if smtp_relay.ist_intern(a, stand["bekannt"]):
+            return True
+        if "eigen" not in stand:
+            stand["eigen"] = smtp_relay._eigene_domaenen()
+        return a.rsplit("@", 1)[-1] in stand["eigen"]
+    return intern
+
+
+def ist_extern(adresse: str) -> bool:
+    """Liegt der Empfänger sicher außerhalb des Tenants? (Unbekannt zählt als intern.)"""
+    return _intern_pruefer()(adresse) is False
 
 
 def aufteilen(empfaenger: list[str]) -> tuple[list[str], list[str]]:
-    """→ (direkt, über Exchange Online), Reihenfolge bleibt erhalten."""
+    """→ (direkt, über Exchange Online), Reihenfolge bleibt erhalten.
+
+    Dünne Hülle um routing_kern.gruppiere: gültig sind `exo` und — nur wenn der Direktversand
+    bereit ist — `direkt`; vor_ort gibt es im Relay nicht (kein Ziel mit Postfächern)."""
+    import routing_kern
     if not empfaenger:
         return [], []
-    if not direktversand.aktiv():
-        return [], list(empfaenger)
-    grund = sperre()
-    if grund:
-        if any(ist_extern(r) for r in empfaenger):
+    ist_bereit = bereit()
+    intern = _intern_pruefer()
+
+    def gueltig(ziel: str) -> bool:
+        return ziel == routing_kern.EXO or (ziel == routing_kern.DIREKT and ist_bereit)
+
+    gruppen = routing_kern.gruppiere(list(empfaenger), gueltig, intern)
+    direkt = gruppen.get(routing_kern.DIREKT, [])
+    if not ist_bereit and direktversand.aktiv():
+        # Eingeschaltet, aber gesperrt: Wäre etwas direkt gegangen? Dann sagen, warum nicht.
+        ohne_sperre = routing_kern.gruppiere(
+            list(empfaenger), lambda z: z in (routing_kern.EXO, routing_kern.DIREKT), intern)
+        if ohne_sperre.get(routing_kern.DIREKT):
             log.warning("Direktversand eingeschaltet, aber gesperrt (%s) — Post geht über "
-                        "Exchange Online", grund)
-        return [], list(empfaenger)
-    direkt = [r for r in empfaenger if ist_extern(r)]
-    return direkt, [r for r in empfaenger if r not in direkt]
+                        "Exchange Online", sperre())
+    return list(direkt), [r for r in empfaenger if r not in direkt]
+
+
+# ── Teilausfall: schon an Postfix übergebene Empfänger ───────────────────────
+# Der Handler übergibt zuerst an Postfix, dann an Exchange Online. Scheitert Exchange, antwortet
+# er 451 — das Gerät wiederholt die GANZE Nachricht. Ohne Gedächtnis bekämen die direkten
+# Empfänger sie dann ein zweites Mal. Schlüssel ist die Nachricht, wie das Gerät sie schickt
+# (Absender, Empfänger, Inhalt); nur im Speicher — nach einem Neustart des Relays ist eine
+# doppelte Zustellung an die direkten Empfänger möglich.
+UEBERGEBEN_HALTEN_S = 24 * 3600
+UEBERGEBEN_MAX = 1000
+_uebergeben: dict[str, tuple[float, frozenset[str]]] = {}
+_uebergeben_lock = threading.Lock()
+
+
+def nachricht_schluessel(mail_from: str, rcpt_tos: list[str], raw: bytes) -> str:
+    h = hashlib.sha256()
+    for teil in (mail_from or "", "\0".join(sorted(r.lower() for r in rcpt_tos))):
+        h.update(teil.encode("utf-8", "surrogateescape") + b"\0")
+    h.update(raw)
+    return h.hexdigest()
+
+
+def schon_uebergeben(schluessel: str) -> frozenset[str]:
+    jetzt = time.monotonic()
+    with _uebergeben_lock:
+        for k in [k for k, (t, _) in _uebergeben.items() if jetzt - t > UEBERGEBEN_HALTEN_S]:
+            del _uebergeben[k]
+        return _uebergeben.get(schluessel, (0.0, frozenset()))[1]
+
+
+def uebergeben_merken(schluessel: str, empfaenger: list[str]) -> None:
+    with _uebergeben_lock:
+        if len(_uebergeben) >= UEBERGEBEN_MAX:
+            del _uebergeben[min(_uebergeben, key=lambda k: _uebergeben[k][0])]
+        alt = _uebergeben.get(schluessel, (0.0, frozenset()))[1]
+        _uebergeben[schluessel] = (time.monotonic(), alt | frozenset(empfaenger))
+
+
+def uebergeben_vergessen(schluessel: str) -> None:
+    with _uebergeben_lock:
+        _uebergeben.pop(schluessel, None)
 
 
 def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:

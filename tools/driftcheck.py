@@ -38,6 +38,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/loop_detector.py", "Schleifen erkennen"),
     ("app/dkim_signatur.py", "DKIM-Signatur ausgehender Mails"),
     ("app/direktversand.py", "Direktversand über den eigenen Postfix (nur Docker-Variante)"),
+    ("app/routing_kern.py", "Ziel je Empfänger aus DOMAIN_ROUTES und EXTERN_ROUTE (Anschluss direktweg.aufteilen)"),
     ("mta/Dockerfile", "Postfix-Container des Direktversands (nur Docker-Variante)"),
     ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),

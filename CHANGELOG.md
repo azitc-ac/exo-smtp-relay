@@ -1,5 +1,15 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.6-beta — 2026-12-05 — Direktversand: keine doppelte Zustellung bei Teilausfall
+
+- **Geändert: Mail an interne und externe Empfänger zugleich (Direktversand, nur Docker).** Das Relay
+  übergibt zuerst den externen Teil an Postfix und dann den internen an Exchange Online. Ist Exchange
+  Online dabei nicht erreichbar, antwortet es dem Gerät mit 451. Die Wiederholung geht nur noch an die
+  internen Empfänger; die externen bekommen die Mail nicht doppelt, solange der Dienst dazwischen
+  nicht neu startet.
+
+Es ist nichts zu tun.
+
 ## 0.3.5-beta — 2026-12-05 — Einstellungen: Beschriftung über dem Feld
 
 - **Geändert: In den Einstellungen steht die Beschriftung über dem Feld**, auf jeder Bildschirmbreite.

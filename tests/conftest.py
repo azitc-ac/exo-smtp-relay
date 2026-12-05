@@ -60,6 +60,8 @@ def einstellungen(monkeypatch):
         "ADRESSEN_ZUSAETZLICH": [],
     }
     import settings_store
+    for k in ("DOMAIN_ROUTES", "EXTERN_ROUTE"):         # Mail-Routing: wie ab Werk
+        werte[k] = settings_store.DEFAULTS[k]
     monkeypatch.setattr(settings_store, "get", lambda k, *a, **kw: werte.get(k))
     monkeypatch.setattr(settings_store, "update", lambda patch: werte.update(patch))
     return werte
@@ -107,6 +109,14 @@ import dns_pruefung  # noqa: E402
 
 # Die echte Prüfung — Tests der DNS-Prüfung holen sie sich zurück (test_tls_ohne_selbstsigniert).
 DNS_ECHT = dns_pruefung.pruefen
+
+
+@pytest.fixture(autouse=True)
+def _direktweg_gedaechtnis_frisch(monkeypatch):
+    """direktweg merkt sich prozessweit, wer bei einem Teilausfall schon an Postfix übergeben
+    wurde. Ohne Zurücksetzen übersprünge ein späterer Test mit derselben Nachricht den Postfix."""
+    import direktweg
+    monkeypatch.setattr(direktweg, "_uebergeben", {})
 
 
 @pytest.fixture(autouse=True)
