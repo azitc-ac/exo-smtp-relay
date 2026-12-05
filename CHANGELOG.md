@@ -335,8 +335,8 @@ Es ist nichts zu tun.
   schließt sich. Es ist nichts zu tun.
 - **Geändert: „Banner“ statt „Band“** für die Hinweise oben auf der Seite. Es ist nichts zu tun.
 - **Geändert: Hostname (Einrichtung, Schritt 2) klarer erklärt.** Einen öffentlichen DNS-Eintrag
-  braucht nur Let's Encrypt über HTTP-01 — nur dabei wird das Relay von außen angesprochen. Es ist
-  nichts zu tun.
+  braucht nur Let's Encrypt über HTTP-01 — nur dabei wird das Relay von außen angesprochen.
+  Es ist nichts zu tun.
 - **Behoben: Text neben Knöpfen stand oben statt mittig.** Etwa das Ergebnis von „Verbindung testen“
   (DNS-01) oder „Fenster zeigt eine Fehlerseite?“ neben „Jetzt anmelden“ — jetzt überall vertikal
   zentriert. Es ist nichts zu tun.
@@ -383,8 +383,8 @@ Es ist nichts zu tun.
 - **Geändert: Kein selbstsigniertes Zertifikat mehr.** Ohne Zertifikat läuft die Oberfläche über
   HTTP (`http://localhost:8443`) und SMTP ohne STARTTLS; mit einem Zertifikat von Let's Encrypt
   oder als PFX-Import über HTTPS. Selbstsignierte Zertifikate brachten Warnseiten und wechselten
-  beim nächsten Update-Neustart unangekündigt gegen das neue. **Zu tun bei einer bestehenden
-  Installation mit selbstsigniertem Zertifikat:** Es wird beim ersten Start entfernt — die
+  beim nächsten Update-Neustart unangekündigt gegen das neue. Bei einer bestehenden
+  Installation mit selbstsigniertem Zertifikat wird es beim ersten Start entfernt — die
   Oberfläche ist danach unter `http://` erreichbar (der Startmenü-Link folgt), Lesezeichen mit
   `https://` gehen nicht mehr, und Geräte liefern ohne STARTTLS ein, bis ein Zertifikat da ist.
   Ein PFX mit selbstsigniertem Zertifikat wird abgewiesen; Zertifikate einer internen CA gehen.
@@ -411,6 +411,9 @@ Es ist nichts zu tun.
 - **Behoben: Stand-Tabelle unter Aktualisierung.** Beschriftung und Wert standen nicht auf einer
   Höhe, „Installationsart“ rutschte unter die Beschriftung.
 
+Zu tun: Lief dein Relay mit selbstsigniertem Zertifikat, richte ein Zertifikat von Let's Encrypt
+oder per PFX-Import ein; bis dahin läuft die Oberfläche über `http://` und SMTP ohne STARTTLS.
+
 ## 0.2.66-beta — 2026-12-01 — Entra-Anmeldung vereinfacht, Deinstallation aus dem Installationsordner
 
 - **Geändert: Entra-Anmeldung im Assistenten vereinfacht.** In Schritt 3 klickst du nur noch
@@ -418,9 +421,9 @@ Es ist nichts zu tun.
   Login-App des Relays wird dabei erkannt, sonst angelegt. Das gilt auch, wenn eine früher
   eingetragene Login-App im Tenant nicht mehr existiert.
 - **Entfernt: Feld für eine fremde Login-App** (z. B. die des Gateways) in Schritt 3 und der
-  zusätzliche Link „per Localhost (Copy-Paste)“; der Knopf geht diesen Weg selbst. Zu tun:
-  nichts — eine bereits eingetragene Login-App wird weiter für die Rechte-Logins benutzt,
-  solange es sie im Tenant gibt.
+  zusätzliche Link „per Localhost (Copy-Paste)“; der Knopf geht diesen Weg selbst.
+  Es ist nichts zu tun. Eine bereits eingetragene Login-App wird weiter für die Rechte-Logins
+  benutzt, solange es sie im Tenant gibt.
 - **Behoben: Deinstallation aus dem Installationsordner heraus.** `.\uninstall.ps1 -RemoveData`,
   in `C:\ProgramData\exo-smtp-relay\windows` aufgerufen, entfernte Dienst, Startmenü-Eintrag und
   Firewall-Regeln und brach dann rot ab („Cannot remove the item … because it is in use“). Jetzt
@@ -457,19 +460,19 @@ Es ist nichts zu tun.
   - Sie verlangt keinen Neustart.
   - Die Oberfläche meldet „Probe erfolgreich … nicht installiert“.
 - **Geändert: Erneuerung holt immer Produktion.** Liegt noch ein Staging-Zertifikat aus einer
-  älteren Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Zu tun: nichts. Wer ein
+  älteren Fassung, ersetzt die nächste Erneuerung es durch ein echtes. Es ist nichts zu tun. Wer ein
   Staging-Zertifikat in Betrieb hat, stellt unter Einstellungen → Let's Encrypt neu aus oder
   wartet die Erneuerung ab.
 - **Geändert: Härtung beim Start nennt die Datei.** Das Relay zieht beim Start die Rechte der
   Geheimnisdateien auf 600 (Ordner 700) nach. Im Protokoll stand bisher nur die Anzahl. Jetzt
   steht jede korrigierte Datei und jeder korrigierte Ordner mit ihrem Pfad relativ zum
-  Datenverzeichnis darin (INFO, ohne Inhalt). Zu tun: nichts.
+  Datenverzeichnis darin (INFO, ohne Inhalt). Es ist nichts zu tun.
 
 ## 0.2.63-beta — 2026-11-27 — Datenbankverbindungen werden geschlossen (Python 3.13, Debian 13)
 
 - **Behoben: Offene Datenbankverbindungen.** Unter Debian 13 (Python 3.13) konnte das Relay an
   „Too many open files“ scheitern, weil es Datenbankverbindungen offen ließ. Betrifft die
-  Installation per systemd. Zu tun: nichts.
+  Installation per systemd. Es ist nichts zu tun.
 
 ## 0.2.62-beta — 2026-11-27 — Testmail über den echten Weg, klare Abweisung nicht freigegebener Geräte
 
@@ -495,7 +498,7 @@ Es ist nichts zu tun.
   Schritt 5 bzw. Relay → Geräte eintragen“, ohne STARTTLS zu verlangen. Angenommen wird nach wie
   vor nur von freigegebenen Geräten; bei allen anderen schützte die STARTTLS-Pflicht nur eine
   Sitzung, die ohnehin abgewiesen wurde. Unter *Relay* erscheinen solche Versuche wie bisher mit Absender
-  und Empfänger. Zu tun: nichts.
+  und Empfänger. Es ist nichts zu tun.
 
 ## 0.2.61-beta — 2026-11-27 — Einrichtung: nächster Schritt am Kartenende, Ergebnisse bleiben stehen
 
@@ -525,14 +528,14 @@ Es ist nichts zu tun.
   Einstellungen, Relay und Let's Encrypt.
 - **Entfernt: `offline_access` bei der Anmeldung.** Das Relay benutzt nur das Zugriffstoken, nie
   ein Refresh-Token; der Scope erschien im Dialog als „Maintain access to data you have given it
-  access to“. Zu tun: nichts — eine bereits erteilte Zustimmung bleibt gültig, es wird nur
+  access to“. Es ist nichts zu tun. Eine bereits erteilte Zustimmung bleibt gültig, es wird nur
   weniger angefordert.
 - **Behoben: Login endete auf „DNS_PROBE_FINISHED_NXDOMAIN“.** Sobald der öffentliche Hostname an
   der Login-App eingetragen war, nahm das Relay ihn als Rückadresse für jede Anmeldung — auch wenn
   der Browser die Oberfläche über eine andere Adresse aufrief und den Namen nicht auflösen konnte.
   Jetzt gilt die Adresse, über die du die Oberfläche gerade aufrufst; ist sie an der Login-App
   nicht eingetragen, läuft die Anmeldung über localhost mit Einfügen. Neben jedem Anmeldeknopf
-  steht zusätzlich „Fenster zeigt eine Fehlerseite? Adresse hier einfügen“. Zu tun: nichts.
+  steht zusätzlich „Fenster zeigt eine Fehlerseite? Adresse hier einfügen“. Es ist nichts zu tun.
 - **Behoben: Hilfetexte zu Hostname und TLS korrigiert.** Der Hostname muss nur für Let's Encrypt
   über HTTP-01 von außen erreichbar sein.
 
@@ -558,6 +561,8 @@ Es ist nichts zu tun.
   JavaScript.
 - **Behoben: Log-Seite** stand nach einem Neustart auf „Verbinde…“. Jetzt lädt sie sich selbst neu.
 
+Es ist nichts zu tun.
+
 ## 0.2.59-beta — 2026-11-27 — Dateidatum in den Paketen, Hinweis zur localhost-Fehlerseite
 
 - **Geändert: Einrichtung, erster Login:** Die Anleitung für die `localhost`-Fehlerseite steht
@@ -568,12 +573,16 @@ Es ist nichts zu tun.
 - **Geändert: Dateidatum in den Paketen.** Die Dateien in den Paketen tragen das Datum der Fassung
   statt 01.01.2020.
 
+Es ist nichts zu tun.
+
 ## 0.2.58-beta — 2026-11-27 — Fußzeile
 
 - **Neu: Fußzeile auf jeder Seite** der Oberfläche (auch Anmeldung und Rückmeldeseite der
   Einrichtung): Logo und Name des Anbieters, Produkt und laufende Version, Links zu
   Produktseite, GitHub, Blog, Lizenz (Apache-2.0), Impressum und Datenschutz. Das Logo wird lokal
   ausgeliefert, das Relay lädt nichts von außen nach (auch offline vollständig).
+
+Es ist nichts zu tun.
 
 ## 0.2.57-beta — 2026-11-27 — Let's Encrypt DNS-01 über die DNS-API (IONOS; Azure DNS vorbereitet)
 
@@ -602,13 +611,18 @@ Es ist nichts zu tun.
   Protokoll, Status und API-Antworten enthalten sie nie, auch wenn die API den Schlüssel in ihrer
   Fehlermeldung wiederholt.
 
+Es ist nichts zu tun.
+
 ## 0.2.56 — 2026-11-26 — Stable: Korrekturen 0.2.43-beta bis 0.2.56-beta, Lieferkette, Offline-Paket, robuster Installer und Updater
 
 Erste stabile Fassung seit **0.2.42**. Fasst 0.2.43-beta bis 0.2.56-beta zusammen — Einzelheiten in
 deren Abschnitten unten. **0.2.52-beta nicht verwenden** (nur als Abbild erschienen) — auf 0.2.53-beta
 oder neuer aktualisieren.
 
-**Upgrade-Hinweise**
+**Zu tun beim Update**
+
+Zu tun: nur unter Windows ohne nachgeladene Wurzelzertifikate (einmal `windows\install.ps1`) und
+unter Docker mit eigenem `entrypoint:` bzw. `user:` etwas; das Übrige zieht das Update selbst nach.
 
 - **Windows ohne nachgeladene Wurzelzertifikate** (frischer Server, auf dem nie ein Browser GitHub
   aufgerufen hat): Die alte Fassung scheitert bei „Aktualisierung prüfen“ mit
@@ -686,6 +700,8 @@ Wrapper-Neustart ansteht oder `install.ps1` läuft — funktional ohne Folgen.
 - Bleibt bestehen und ist so gewollt: Nimmt ein ALTER Updater zurück, stellt er die alte Unit
   ohne `ExecStartPre` wieder her — das ist die alte Fassung; die nächste neue bereitet wieder nach.
 
+Es ist nichts zu tun.
+
 ## 0.2.55-beta — 2026-11-25 — Offene Rücknahme: Nachholen überall, robustes Schreiben, BOM
 
 Korrekturen gegenüber 0.2.54-beta.
@@ -739,6 +755,8 @@ Korrekturen gegenüber 0.2.54-beta.
   Release-Fassung ab, bleibt sie, und der Status meldet es. Drop-ins unter
   `*.service.d` bleiben immer unberührt.
 
+Es ist nichts zu tun.
+
 ## 0.2.54-beta — 2026-11-25 — Updater: Rücknahme nur des eigenen Tauschs, ehrlich und wiederholbar
 
 Korrekturen gegenüber 0.2.53-beta.
@@ -771,32 +789,31 @@ Korrekturen gegenüber 0.2.53-beta.
 - systemd: Die offene Rücknahme holt der nächste Auftrag nach (Knopf) bzw. ein Aufruf von
   `update_tausch.py ablauf` ohne Auftrag.
 
+Es ist nichts zu tun.
+
 ## 0.2.53-beta — 2026-11-25 — 0.2.52-beta nicht verwenden, Dienststart mit Wiederholung
 
-**0.2.52-beta nicht verwenden** — auf 0.2.53-beta oder neuer aktualisieren.
+**Zu tun:** 0.2.52-beta nicht verwenden — auf 0.2.53-beta oder neuer aktualisieren.
 
 - **`install.ps1` startet den Dienst bis zu dreimal** (10 s Pause) und meldet
   jeden Fehlschlag mit dem SCM-Ereignis und dem Ende von `service.log`; erst wenn alle Versuche
   scheitern, bricht der Lauf ab (Rücknahme). Ob die Fassung trägt, entscheidet weiter das
   Lebenszeichen. Gilt auch für den Start nach einer Rücknahme.
 
+
 ## 0.2.52-beta — 2026-11-25 — Rücknahme bei gleicher Fassung
 
-- **Dieselbe Fassung noch einmal installiert, die neue wirft:** Der Installer meldete
-  „app\: 41 fehlende Datei(en) aus der Sicherung ergaenzt“ und „Vorige Fassung zurueckgeholt“ —
-  tatsächlich blieb ein Gemisch (anderer Inhalt in `app\`, 6 statt 5 Dateien in `windows\`), die
-  Sicherung war weg, nichts lauschte. Ursache: Die Rücknahme hielt „Marke am Platz = Fassung im
-  Merker“ für die alte Fassung und ergänzte nur; bei gleicher Fassung trägt das Neue dieselbe
-  Marke. Jetzt tragen `.relay-fassung` UND der Merker eine **Lauf-ID** (GUID je
-  `install.ps1`-Lauf). Trägt der Teil am Platz die Lauf-ID aus dem Merker, ist er der NEUE Stand
-  dieses Laufs: immer beiseite und die Sicherung vollständig zurück. Ergänzt wird nur bei Resten
-  früherer Läufe bzw. Fassungen.
+- **Behoben: Rücknahme, wenn dieselbe Fassung noch einmal installiert wird und die neue nicht
+  startet.** Bisher blieb ein Gemisch aus alter und neuer Fassung zurück. Jetzt legt die Rücknahme
+  den neuen Stand dieses Laufs immer ganz beiseite und holt die Sicherung vollständig zurück.
 - **Updater nicht betroffen:** Gleiche Fassungen tauscht er nicht, und seine Rücknahme legt das
   Neue immer ganz beiseite und holt das Alte ganz zurück.
 - **Außerdem (Windows-Installer):** `install.ps1` verschiebt Ordner nur noch atomar und nie auf
   ein vorhandenes Ziel; Reste früherer Läufe (`*.relay-sperrtest`, `*.relay-verworfen`) führt es zu
   Beginn selbst zurück. Ließ sich die gesicherte Fassung nicht zurückholen, bleibt die neue am
   Platz und die Rücknahme meldet „UNVOLLSTAENDIG“; ein leerer Ordner gilt nie als Sicherung.
+
+Zu tun: 0.2.52-beta nicht verwenden, sondern auf 0.2.53-beta oder neuer aktualisieren.
 
 ## 0.2.49-beta — 2026-11-25 — Rücknahme: hash-lose Vorfassung, Sperre während des Lebenszeichens
 
@@ -817,6 +834,8 @@ Korrekturen gegenüber 0.2.48-beta:
      ohne die Sicherung anzufassen. Bisher hielt er die neue `windows\` für „am Platz“ und
      löschte die Sicherung der alten. Jeder kopierte Ordnerteil trägt `.relay-fassung`; die
      Rücknahme meldet, wenn am Platz ein Teil einer anderen Fassung liegt.
+
+Es ist nichts zu tun.
 
 ## 0.2.48-beta — 2026-11-25 — Stable-Kandidat: Rücknahme des Windows-Installers korrigiert
 
@@ -844,6 +863,8 @@ Korrekturen gegenüber 0.2.48-beta:
   3.11–3.13; der Dienst startet auch mit Python ohne PATH-Eintrag. `-WebPort` behält die
   Einschränkungen der Firewall-Regel. Das selbstsignierte Zertifikat entsteht auch bei
   Rechnernamen über 64 Zeichen.
+
+Es ist nichts zu tun.
 
 ## 0.2.47-beta — 2026-11-25 — Lieferkette gehärtet, Windows-Offline-Paket
 
@@ -874,6 +895,8 @@ den Inhalt, meldet „Offline-Installation“ und installiert ohne Internet (`pi
 Eine offline installierte Instanz lädt beim Update das Offline-Paket und installiert dessen
 Wheels ohne PyPI; Lebenszeichen, Rückfall und `data\` wie gehabt. Anzeige unter
 *Aktualisierung → Installationsart*. Einzige Online-Komponente bleibt Exchange Online selbst. Ein Linux-Offline-Archiv folgt später.
+
+Es ist nichts zu tun.
 
 ## 0.2.44-beta — 2026-11-24 — Kennwortstand, service.log in UTF-8, Upgrade behält Dienst-Umgebung und Firewall
 
@@ -906,7 +929,7 @@ Wheels ohne PyPI; Lebenszeichen, Rückfall und `data\` wie gehabt. Anzeige unter
   `-WebPort` wird die bisherige Web-Regel umgestellt, sodass genau eine
   übrig bleibt. Die Erstinstallation legt die Regeln wie bisher an.
 
-**Zu tun:** nichts. Die UTF-8-Ausgabe greift nach einem Knopf-Update erst mit
+Es ist nichts zu tun. Die UTF-8-Ausgabe greift nach einem Knopf-Update erst mit
 dem nächsten Neustart des Dienstes (der laufende Wrapper bleibt bis dahin der
 alte); ältere Zeilen in service.log bleiben in der alten Codierung.
 
@@ -930,14 +953,16 @@ alte); ältere Zeilen in service.log bleiben in der alten Codierung.
   bei `exo-smtp-relay.local`. Bestehende Zertifikate bleiben, bis du sie unter
   *Einstellungen → TLS-Zertifikat des Listeners* neu erzeugst.
 
-**Zu tun:** nichts. Windows: Wer den Link ohne Zertifikatswarnung will, erzeugt
+Es ist nichts zu tun. Windows: Wer den Link ohne Zertifikatswarnung will, erzeugt
 das selbstsignierte Zertifikat einmal neu (*Einstellungen → TLS-Zertifikat des Listeners*).
+
 ## 0.2.42 — 2026-11-24 — Release-Schlüssel eingebaut
 
 - **Updates per Knopf werden jetzt eingespielt:** Das Relay prüft jedes Release gegen
   zwei eingebaute öffentliche Prüfschlüssel (Haupt- und Reserveschlüssel).
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
+
 ## 0.2.40 — 2026-11-24 — Aktualisierung aus fertigen Releases
 
 - **Download:** Windows-ZIP und Linux-Archiv (beide mit `LICENSE.md` und
@@ -963,6 +988,7 @@ das selbstsignierte Zertifikat einmal neu (*Einstellungen → TLS-Zertifikat des
 **Zu tun:** Windows: einmal `windows\install.ps1` aus diesem Paket ausführen
 (neuer Dienst-Wrapper). Linux: `exo-smtp-relay-update.path` einrichten (Kopf
 von `linux/exo-smtp-relay-update.service`). Docker: nichts.
+
 ## 0.2.39 — 2026-11-24 — Lizenz: Apache License 2.0
 
 - Das Relay steht ab dieser Fassung unter der Apache License 2.0 und ist damit
@@ -975,7 +1001,8 @@ von `linux/exo-smtp-relay-update.service`). Docker: nichts.
 - Container-Abbild und Windows-Installation enthalten jetzt `LICENSE.md` und
   `NOTICE` (Apache-2.0, Abschnitt 4).
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
+
 ## 0.2.38 — 2026-11-24 — TLS-Zertifikat von Let's Encrypt
 
 - **Einstellungen → TLS-Zertifikat → Let's Encrypt**, zwei Wege:
@@ -1018,13 +1045,12 @@ von `linux/exo-smtp-relay-update.service`). Docker: nichts.
   nach einem Neustart des Dienstes an. Jetzt prüft er vor jeder neuen
   Verbindung, ob sich Zertifikat oder Schlüssel auf der Platte geändert
   haben, und lädt sie dann neu. Passt das Paar (noch) nicht zusammen, bleibt
-  das bisherige — STARTTLS fällt nie aus. Voraussetzung für die automatische
-  Erneuerung mit Let's Encrypt (nächster Schritt).
+  das bisherige — STARTTLS fällt nie aus.
 - Der Rückweg zu Exchange las das Zertifikat schon bisher bei jedem Versand.
   Nur die Weboberfläche braucht für ein neues Zertifikat weiter einen
   Neustart; die Hinweise sagen das jetzt so.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.36 — 2026-11-24 — Backup: Datenbanken auch bei laufendem Dienst unter Windows
 
@@ -1034,7 +1060,7 @@ von `linux/exo-smtp-relay-update.service`). Docker: nichts.
   Verbindungen in die alte Datei weiter. Jetzt ersetzt SQLite den Inhalt der
   bestehenden Datenbank (Backup-Schnittstelle), Rechte und ACL bleiben.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.35 — 2026-11-24 — Backup und Wiederherstellung, optional mit Passwort
 
@@ -1055,7 +1081,7 @@ von `linux/exo-smtp-relay-update.service`). Docker: nichts.
 - Ein Backup des Signature Gateway wird abgelehnt.
 - Die Einrichtung weist in Schritt 1 auf den Umzugsweg hin.
 
-**Zu tun:** nichts. Für einen Umzug: Backup auf dem alten Relay ziehen,
+Es ist nichts zu tun. Für einen Umzug: Backup auf dem alten Relay ziehen,
 auf dem neuen Schritt 1 der Einrichtung abschließen, Backup einspielen,
 Dienst neu starten. Danach gilt das Kennwort des alten Relays.
 
@@ -1073,7 +1099,7 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
 - Die Anmeldeseite zeigt keinen Betriebszustand mehr; bisher stand dort das
   Band des Lernmodus.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.33 — 2026-11-24 — Connector am Zertifikat nur mit CA-Zertifikat
 
@@ -1083,7 +1109,7 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
   das Relay nicht erkennt: Microsoft verlangt dafür ein CA-signiertes Zertifikat,
   dessen Subject oder SAN eine akzeptierte Domäne enthält.
 
-**Zu tun:** nichts. Ein bestehender Connector bleibt unverändert.
+Es ist nichts zu tun. Ein bestehender Connector bleibt unverändert.
 
 ## 0.2.32 — 2026-11-24 — SMTP-Antworten nur in ASCII
 
@@ -1094,7 +1120,7 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
   temporär nicht verfügbar“ u. a.) als UTF-8 an; manche Geräte und Outlook
   zeigen das verstümmelt an.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.31 — 2026-11-24 — Postfachliste: „abgelaufen“ auch kurz nach dem Systemstart
 
@@ -1105,7 +1131,7 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
   Handeinträge) nicht, und ein von der Platte geladener Stand wurde nicht
   sofort nachgeladen.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.30 — 2026-11-24 — Protokollstufe wirkt sofort
 
@@ -1115,7 +1141,7 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
   der Umgebungsvariable `LOG_LEVEL`; die Einstellung erreichte nur den
   Webserver und erst nach einem Neustart.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.29 — 2026-11-24 — Keine Seite in einen Suchindex
 
@@ -1124,13 +1150,13 @@ Dienst neu starten. Danach gilt das Kennwort des alten Relays.
   `robots.txt`-Sperre: Eine gesperrte Adresse ruft ein Suchdienst nicht mehr
   ab und sieht das `noindex` nie.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.28 — 2026-11-24 — Pakete mit bekannten Lücken angehoben
 
 - `cryptography` 50.0.0, `certifi` 2026.10.18,
-  `PyJWT` 2.15.0, `urllib3` 2.8.0. `pip-audit` meldete gegen den alten Stand
-  22 bekannte Lücken in diesen vier Paketen, gegen den neuen keine.
+  `PyJWT` 2.15.0, `urllib3` 2.8.0. Der alte Stand hatte 22 bekannte Lücken in
+  diesen vier Paketen, der neue keine.
 
 **Zu tun:** Relay aktualisieren (neue Paketstände im Container bzw. in der
 Windows-Installation).
@@ -1144,7 +1170,7 @@ Windows-Installation).
   Organisation und Zertifikatspfad ungeschützt im Skript; ein Apostroph im Relay-Namen brach die
   Connector-Prüfung.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.26 — 2026-11-24 — Sitzungen enden beim Kennwortwechsel
 
@@ -1154,7 +1180,7 @@ Windows-Installation).
   Sitzung ihre vollen 8 Stunden weiter. Wer das Kennwort ändert, bleibt selbst
   angemeldet (neues Merkmal mit der Antwort).
 
-**Zu tun:** nichts. Nach dem Update muss sich jeder einmal neu anmelden, weil
+Es ist nichts zu tun. Nach dem Update muss sich jeder einmal neu anmelden, weil
 ältere Merkmale noch keine Kennung tragen.
 
 ## 0.2.25 — 2026-11-24 — Mit dem Auslieferungs-Kennwort nur Kennwort ändern
@@ -1180,7 +1206,7 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   Ziel ungeprüft aus der Adresszeile in `location.href`, und eine schon
   angemeldete Sitzung wurde ungeprüft weitergeleitet.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.23 — 2026-11-21 — Lange Hinweise behalten den Schalter „mehr“
 
@@ -1188,7 +1214,7 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   Text erst nach dem Seitenaufbau gesetzt wird, bekommt bei Überlauf jetzt
   seinen Schalter „mehr“, statt ohne ihn gekürzt zu werden.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.20 — 2026-11-16 — Neu angelegte Datenverzeichnisse mit Rechten 700
 
@@ -1196,7 +1222,7 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   bekommen jetzt 700 statt der Systemvorgabe; schon vorhandene bleiben
   unverändert.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.19 — 2026-11-11 — Abgebrochenes TLS: genauer Grund im Protokoll
 
@@ -1206,13 +1232,13 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   unbekannt) oder „unsuitable certificate purpose“ (falscher
   Verwendungszweck). Bisher stand dort nur „SSLCertVerificationError“.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.13 — 2026-10-21 — Online-Punkt in der Kopfleiste eingefärbt
 
 - Der Online-Punkt in der Kopfleiste zeigt seinen Zustand jetzt farbig an.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.11 — 2026-10-21 — Anmeldefenster öffnet sich zuverlässig
 
@@ -1223,7 +1249,7 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   Hinweis. Jetzt öffnet es sich im Klick selbst und kommt nach vorn. Blockiert
   der Browser es trotzdem, steht das in der Meldung.
 
-**Zu tun:** nichts.
+Es ist nichts zu tun.
 
 ## 0.2.10 — 2026-10-13 — Dashboard und Geräteseite: nichts mehr abgeschnitten
 
@@ -1237,6 +1263,8 @@ Kennwort in der Einrichtung (Schritt 1) setzen.
   Kennzahlschrift und brach in einer Sechstel-Kachel dreizeilig um. Der Anteil
   steht jetzt in der Beschriftung („davon mit TLS (78 %)“), die Kennzahl allein
   darüber.
+
+Es ist nichts zu tun.
 
 ## 0.2.9 — 2026-10-11 — Alte Geräte bekommen wirklich TLS 1.0/1.1 und statisches RSA
 
@@ -1278,8 +1306,7 @@ einliefern sollen. Sonst ändert sich nichts.
   Änderungen am Connector holst du das Admin-Recht unter *Einrichtung → Rechte der
   App* kurz zurück.
 - **Exchange übernimmt das Herabstufen verzögert.** Die Entra-Rolle ist sofort
-  weg, Exchange liess die App aber noch über drei Stunden schreiben (in einer
-  stündlichen Messung: nach 202 Minuten noch Admin, nach 263 Minuten Leser); eine
+  weg, Exchange liess die App aber noch über drei Stunden schreiben; eine
   Frist nennt Microsoft nicht. Der Dienst misst deshalb nach dem Herabstufen stündlich
   nach und zeigt unter *Rechte der App*, ob Exchange es übernommen hat und nach
   wie vielen Minuten. *Rechte jetzt messen* prüft den Stand sofort.
@@ -1296,7 +1323,7 @@ einliefern sollen. Sonst ändert sich nichts.
 - **Betrieb ganz ohne App-Registrierung** ist im README beschrieben: Postfach-
   adressen bzw. `@domäne`-Einträge von Hand, Connector per PowerShell.
 
-**Zu tun bei einer bestehenden Installation:** Melde dich unter *Einrichtung*
+**Zu tun:** Bei einer bestehenden Installation meldest du dich unter *Einrichtung*
 in Schritt 3 einmal neu an. Das ersetzt den Zehn-Jahres-Schlüssel durch einen
 mit einem Jahr Laufzeit und kennzeichnet die App als eigene. Danach unter
 *Rechte der App* auf *Jetzt auf Lesen herabstufen*. Ohne diese Schritte bleibt
@@ -1312,11 +1339,15 @@ alles wie bisher.
   nur, wo sie ausdrücklich eingetragen ist; die abgefragte Postfachliste bleibt
   adressgenau.
 
+Es ist nichts zu tun.
+
 ## 0.2.6 — 2026-10-06 — Scanner-Abbrüche wirklich leiser
 
 - Abgebrochene TLS-Handshakes fremder Rechner (meist Port-Scanner) erscheinen jetzt
   wie vorgesehen als einzeilige INFO-Meldung statt als ERROR mit Traceback.
   Echte Fehler bleiben ERROR.
+
+Es ist nichts zu tun.
 
 ## 0.2.5 — 2026-10-05 — Verwaltung auf eigener Seite „SMTP-Relay", Dashboard zeigt die Auswertung
 
@@ -1334,6 +1365,8 @@ alles wie bisher.
 - Windows-Installer: Umlaute in Meldungen ersetzt, damit Windows PowerShell 5.1 sie
   korrekt anzeigt.
 
+Es ist nichts zu tun.
+
 ## 0.2.0 — 2026-09-05 — Einrichtungsassistent und Dashboard
 
 - **Einrichtung** in sechs Schritten: Passwort, Hostname
@@ -1349,6 +1382,8 @@ alles wie bisher.
   Das Mail-Protokoll hält dafür je Einlieferung fest, ob sie verschlüsselt kam
   und ob ein Ziel ausserhalb lag.
 - Vier Seiten: Dashboard, Einrichtung, Einstellungen, Protokolle.
+
+Es ist nichts zu tun.
 
 ## 0.1.0 — 2026-09-04
 
@@ -1367,3 +1402,5 @@ Erste Fassung: das SMTP-Relay für Geräte als eigenständiger, schlanker Dienst
   Adressvariante) über `scripts/setup_relay_connector.ps1`, PowerShell 5.1 und 7.
 - **Verpackung**: Docker (amd64/arm64), systemd-Unit, Windows-Dienst mit
   `windows/install.ps1`.
+
+Es ist nichts zu tun.
