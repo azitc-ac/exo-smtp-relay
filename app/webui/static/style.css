@@ -564,6 +564,9 @@ input[data-invalid="1"], select[data-invalid="1"], textarea[data-invalid="1"] {
  * oben und unten — aufgeklappt wieder mit. */
 .hint[data-clamp="zu"] code { padding-top: 0; padding-bottom: 0; }
 .hint-toggle {
+    align-self: flex-start;
+    display: block;
+    text-align: left;
     background: none;
     border: none;
     padding: 0;
@@ -768,84 +771,70 @@ input[type="file"]::file-selector-button:hover { background: #d1d5db; }
 .portal-logo-preview { background: #fff; }
 .settings-row {
     display: flex;
-    align-items: flex-start;
-    gap: 12px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
     margin-bottom: 14px;
-    flex-wrap: wrap;
 }
-/* ⚠️ DIREKTES Kind (`>`), nicht irgendein Nachfahre.
+/* ── AUFBAU EINER EINSTELLUNGSZEILE ──────────────────────────────────────────
  *
- * Ohne den Kindkombinator trifft die Regel JEDES Label, das erstes Kind seines
- * Elternteils ist — auch die Kontrollkaestchen in `.settings-control`. Und die
- * ist `flex-direction: column`: Dort würde aus der 200px-Basis eine HOEHE.
+ * Die Beschriftung steht ÜBER dem Feld, auf jeder Breite. Eine Spalte links
+ * zwänge lange Beschriftungen in Umbrüche und liesse rechts Fläche leer.
  *
- * Eine Mindestbreite wirkt in einer Spalte nicht als Hoehe, eine Flex-Basis
- * schon. Mit `flex` muss der Selektor deshalb genau treffen. */
-/* ── ZWEI FORMEN EINER EINSTELLUNGSZEILE ─────────────────────────────────────
+ *   SCHALTER   [x] Beschriftung [kurzer Zusatz]
+ *              Beginnt mit `label.checkbox-label`; der Text steht neben dem
+ *              Kästchen. Ein Zusatzfeld folgt darunter.
  *
- * Eine Einstellungszeile hat genau ZWEI Formen:
+ *   FELD       Beschriftung
+ *              Eingabe (meist in `.settings-control`)
  *
- *   SCHALTER   [x] Beschriftung [Zusatzfeld]
- *              Beginnt mit dem Kaestchen und nimmt die GANZE Zeile. Der Text
- *              steht daneben, nicht in einer Spalte — Schalterbeschriftungen
- *              sind meist lang und braechen in einer 200px-Spalte auf drei
- *              bis vier Zeilen um.
+ * Erklärtexte (`.hint`) laufen über die volle Breite der Karte; begrenzt wird
+ * nur das Eingabefeld selbst. Ein Erklaertext gehoert UNTER die Zeile oder in
+ * die `.settings-control`, eine Ueberschrift ist ein `h3`.
  *
- *   FELD       Beschriftung | Eingabe
- *              Beschriftung in fester Spalte, damit die Eingaben untereinander
- *              fluchten.
- *
- * Ein Erklaertext gehoert UNTER die Zeile (`p.hint`), nicht in die
- * Kontrollspalte. Eine Ueberschrift ist ein `h3`, keine Zeile mit leerer
- * Gegenseite. */
-.settings-row > label.checkbox-label:first-child,
-.settings-row > label.checkbox-label:first-child ~ * {
-    /* Der Schalter braucht kein Spaltenkorsett: `flex: 1 1 auto` laesst ihm die
-     * Zeile, `min-width: 0` erlaubt den Umbruch INNERHALB des Textes statt am
-     * Rand der Spalte. */
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
+ * ⚠️ Nur DIREKTE Kinder (`>`): `.settings-control` enthält selbst Labels, die
+ * nicht als Zeilenbeschriftung gelten dürfen. */
 .settings-row > label:first-child {
-    /* ⚠️ `flex: 0 0 200px` statt `min-width` + `flex-shrink: 0`.
-     *
-     * Eine lange Beschriftung versetzt sonst die Kästchen daneben nach
-     * rechts gegenüber den übrigen Zeilen. Ein
-     * Flex-Element mit `min-width` und `flex-shrink: 0` schrumpft nicht unter
-     * seine INHALTSBREITE — es wächst also mit dem längsten Text, und die
-     * Spalte daneben rutscht mit. Bei schmaler Breite reicht der Platz dann
-     * nicht mehr, und der Inhalt springt unter die Beschriftung.
-     *
-     * Eine feste Basis bricht den Text stattdessen um. Alle Zeilen fluchten
-     * damit, unabhängig von der Länge der Beschriftung. */
-    flex: 0 0 200px;
+    flex: 0 0 auto;
     font-weight: 500;
-    padding-top: 6px;
+    padding-top: 0;
 }
-/* `flex: 1 1 0` + `min-width: 0` — sonst bricht die Zeile grundlos um.
-   Ohne beides bestimmt der laengste Erklaertext dieser Spalte ihre Breite
-   (Flex-Basis ist der Inhalt, und der Text umbricht von sich aus nicht).
-   Beschriftung plus diese Breite ueberschreiten dann den Rahmen, und
-   `flex-wrap` am Elternteil schiebt das Eingabefeld unter die Beschriftung —
-   obwohl daneben reichlich Platz ist.
-   Unter 600px stellt die Medienabfrage weiter unten ohnehin auf Spalten um. */
+.settings-row > label.checkbox-label:first-child {
+    font-weight: 400;
+}
+/* Die Kontrollspalte nimmt die ganze Zeile; Erklärtexte darin damit auch. */
 .settings-control {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    flex: 1 1 0;
     min-width: 0;
 }
-/* Eine Flex-SPALTE dehnt jedes Kind auf die volle Breite (align-items:
-   stretch). Fuer Erklaertexte und Textfelder gewollt — ein Speichern-Knopf oder
-   eine Auswahl ueber 650px Breite nicht (Firewall-Feld, Log-Level, Zeitzone).
-   Sie nehmen ihre eigene Breite, hoechstens die der Spalte. */
-.settings-control > .btn,
-.settings-control > select {
-    align-self: flex-start;
-    max-width: 100%;
+/* Begrenzt wird das Feld, nicht die Zeile: eine Auswahl oder ein Textfeld über
+ * die ganze Karte wäre unlesbar breit. */
+.settings-row > input:not([type=checkbox]):not([type=radio]),
+.settings-row > select,
+.settings-row > textarea,
+.settings-control > input:not([type=checkbox]):not([type=radio]),
+.settings-control > select,
+.settings-control > textarea {
+    max-width: min(560px, 100%);
 }
+/* Eine Flex-SPALTE dehnt jedes Kind auf die volle Breite (align-items:
+   stretch). Fuer Erklaertexte gewollt — ein Knopf, eine Auswahl oder der
+   „mehr“-Schalter nicht: sie stehen links mit ihrer eigenen Breite.
+   ⚠️ Hier KEIN max-width für select: Diese Regel steht nach der Feldgrenze
+   und hätte sie mit 100 % aufgehoben. */
+.settings-control > .btn,
+.settings-control > select,
+.settings-row > .btn,
+.settings-row > select,
+.settings-control > .hint-toggle,
+.settings-row > .hint-toggle,
+.settings-row > .pw-wrap {
+    align-self: flex-start;
+}
+.settings-control > .btn,
+.settings-row > .btn { max-width: 100%; }
 .checkbox-label {
     display: flex !important;
     align-items: center;
@@ -907,15 +896,6 @@ input[type="number"] {
 }
 .preview-hinweis a { color: #b45309; }
 
-@media (max-width: 600px) {
-    .settings-row { flex-direction: column; }
-    /* ⚠️ `flex-basis` gilt auf der HAUPTACHSE. Sobald die Zeile hier auf
-       Spalten umstellt, wäre die 200px-Basis aus der Grundregel eine HÖHE —
-       jede Beschriftung bekäme einen 200px hohen Kasten unter sich. `flex: 0 0 auto` nimmt die
-       Basis zurück und behält „nicht wachsen, nicht schrumpfen". */
-    .settings-row > label:first-child { flex: 0 0 auto; padding-top: 0; }
-}
-
 /* ── Log viewer ────────────────────────────────────────────────────────────── */
 .log-wrap {
     background: #0d1117;
@@ -942,6 +922,11 @@ input[type="number"] {
     margin: 0;
     white-space: pre;
     min-height: 100%;
+}
+/* Auf dem Telefon brechen lange Zeilen um: seitliches Rollen in einem
+   300 px hohen Kasten ist dort kaum zu bedienen. */
+@media (max-width: 600px) {
+    .log-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 .log-pre .log-error    { color: #ff7b72; }
 .log-pre .log-critical { color: #ff7b72; font-weight: 700; }

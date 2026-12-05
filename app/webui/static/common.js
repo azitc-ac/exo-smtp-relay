@@ -502,6 +502,9 @@ function _hintSchalterAnlegen(p) {
   schalter.type = 'button';
   schalter.className = 'hint-toggle';
   schalter.textContent = 'mehr';
+  // Unter seinem Text: ein eingerückter Erklärtext (etwa unter einem Kästchen)
+  // nimmt seinen Schalter mit.
+  schalter.style.marginLeft = getComputedStyle(p).marginLeft;
   schalter.addEventListener('click', function () {
     var zu = p.dataset.clamp === 'zu';
     p.dataset.clamp = zu ? 'auf' : 'zu';
@@ -888,7 +891,7 @@ function _speicherLeiste() {
   el.className = 'speicher-leiste';
   el.hidden = true;
   el.innerHTML = '<span class="speicher-leiste-text"></span>' +
-                 '<button type="button" class="btn primary btn-sm">Speichern</button>';
+                 '<button type="button" class="btn primary">Speichern</button>';
   el.querySelector('button').addEventListener('click', function () {
     // Der Reihe nach: Jeder Knopf meldet sein Ergebnis selbst über seine Wache.
     _speicherKnoepfe.filter(function (b) { return b && !b.disabled; })
@@ -1104,7 +1107,7 @@ function caBedingungenZeigen(betreff, caLabel, termsUrl, docs, knopfText) {
         <h3 style="margin:0 0 12px;font-size:16px">Bedingungen der Zertifizierungsstelle</h3>
         <p style="font-size:13px;color:#374151;margin:0 0 14px">
           Für <strong>${esc(betreff)}</strong> wird ein S/MIME-Zertifikat über
-          <strong>${esc(caLabel)}</strong> beantragt. Als Zertifikatnehmer müssen Sie
+          <strong>${esc(caLabel)}</strong> beantragt. Als Zertifikatnehmer musst du
           den Bedingungen der Zertifizierungsstelle zustimmen.
         </p>
         <p style="margin:0 0 10px">

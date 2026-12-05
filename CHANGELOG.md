@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.5-beta — 2026-12-05 — Einstellungen: Beschriftung über dem Feld
+
+- **Geändert: In den Einstellungen steht die Beschriftung über dem Feld**, auf jeder Bildschirmbreite.
+  Erklärtexte nutzen die volle Breite der Karte, Felder sind höchstens 560 px breit, Knöpfe stehen
+  links. Lange Protokollzeilen brechen auf schmalen Bildschirmen um.
+
+Es ist nichts zu tun.
+
 ## 0.3.4-beta — 2026-12-05 — DKIM-Schlüssel in der Oberfläche
 
 - **Neu: DKIM-Schlüssel unter Einstellungen → DKIM-Schlüssel (nur Docker-Variante).** Du fügst eine
