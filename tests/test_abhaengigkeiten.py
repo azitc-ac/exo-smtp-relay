@@ -94,8 +94,9 @@ _INSTALLATIONEN = {
 
 def _installationszeilen():
     for pfad in sorted(WURZEL.rglob("*")):
-        # .claude (lokale Arbeitskopien des Werkzeugs) und node_modules werden nie ausgeliefert.
-        if not pfad.is_file() or {".git", "__pycache__", ".claude", "node_modules"} & set(pfad.parts) \
+        # Versteckte Verzeichnisse (außer .github) und node_modules werden nie ausgeliefert.
+        if not pfad.is_file() or {"__pycache__", "node_modules"} & set(pfad.parts) \
+                or any(t.startswith(".") and t != ".github" for t in pfad.relative_to(WURZEL).parts[:-1]) \
                 or pfad.suffix not in ("", ".ps1", ".yml", ".md", ".service", ".sh", ".py") \
                 or pfad.name == "CHANGELOG.md" or "tests" in pfad.parts:
             continue
