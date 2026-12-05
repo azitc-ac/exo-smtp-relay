@@ -1,12 +1,13 @@
 # Azure DNS vorbereiten (Let's Encrypt über DNS-01)
 
-Gilt für **EXO SMTP Relay** und **EXO Signature Gateway** gleich.
+Gilt für **EXO SMTP Relay** und **EXO Signature Gateway**. Das Einrichten per Knopf gibt es nur im
+EXO SMTP Relay; im EXO Signature Gateway gilt der Weg von Hand (Anmeldung `app` bzw. `managed`).
 
 Bei IONOS genügt der API-Schlüssel. Bei Azure DNS braucht die Anwendung eine **eigene
-App-Registrierung mit Schreibrecht nur auf die DNS-Zone**. Die legt sie selbst an (empfohlen), oder
-du legst sie im Portal von Hand an (etwa 10 Minuten).
+App-Registrierung mit Schreibrecht nur auf die DNS-Zone**. Das EXO SMTP Relay legt sie selbst an
+(empfohlen), oder du legst sie im Portal von Hand an (etwa 10 Minuten).
 
-## Empfohlen: selbst einrichten lassen
+## Empfohlen im EXO SMTP Relay: selbst einrichten lassen
 
 Unter Let's Encrypt → DNS-Provider „Azure DNS“ auf **Azure DNS einrichten** klicken:
 
@@ -158,7 +159,7 @@ benutzerzugewiesenen Identität gehört deren Client-ID in „Client-ID der App�
 - 05.12.2026, die Einzelschritte von „selbst einrichten“ von Hand gegen einen Azure-DNS-Tenant: eine
   Anmeldung für Azure Resource Manager und Microsoft Graph, App mit Zertifikat und Dienstprinzipal
   angelegt, Rolle nur auf die Zone (Elternzone 403), Anmeldung der App mit Zertifikat, TXT
-  schreiben/löschen, Zertifikat per `addKey` angehängt und per `removeKey` entfernt. Der Ablauf als
-  Ganzes über den Knopf und eine Zone in einem anderen Tenant als die Post sind noch ungeprüft.
+  schreiben/löschen, Zertifikat per `addKey` angehängt und per `removeKey` entfernt. Ungeprüft sind
+  der Ablauf über den Knopf als Ganzes und eine DNS-Zone in einem anderen Tenant als Exchange Online.
 - Deutsche Beschriftungen nach Microsoft Learn (de-de, 03.12.2026). „DNS-Zonenmitwirkender“ steht dort
   in maschineller Übersetzung; weicht das Portal ab, gilt der englische Name.
