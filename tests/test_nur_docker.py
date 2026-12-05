@@ -81,8 +81,10 @@ def test_pruefen_je_betriebsart(monkeypatch, art, gesperrt):
         nur_docker.pruefen()
 
 
-@pytest.mark.parametrize("art,status", [("windows", 400), ("systemd", 400), ("docker", 200)])
-def test_einstellungen_nur_im_container(monkeypatch, art, status):
+@pytest.mark.parametrize("art,meldung", [("windows", "Docker-Variante"), ("systemd", "Docker-Variante"),
+                                         ("docker", "eigenen Abschnitt")])
+def test_einstellungen_nur_im_container(monkeypatch, art, meldung):
+    """Außerhalb von Docker gesperrt; im Container nur über /api/dkim/* (dort entsteht der Schlüssel)."""
     from fastapi.testclient import TestClient
     import settings_store
     from webui.app import app
@@ -94,8 +96,7 @@ def test_einstellungen_nur_im_container(monkeypatch, art, status):
     try:
         r = TestClient(app, base_url="https://testserver").post(
             "/api/einstellungen", json={"DKIM_DOMAINS": {"firma.at": "s1"}})
-        assert r.status_code == status
-        if status == 400:
-            assert "Docker-Variante" in r.json()["error"] and "DKIM_DOMAINS" not in gespeichert
+        assert r.status_code == 400
+        assert meldung in r.json()["error"] and "DKIM_DOMAINS" not in gespeichert
     finally:
         app.dependency_overrides.pop(_require_admin, None)

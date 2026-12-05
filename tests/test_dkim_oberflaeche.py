@@ -1,0 +1,316 @@
+"""DKIM-Schlüssel in der Oberfläche (Einstellungen → DKIM-Schlüssel, /api/dkim/*).
+
+Rot, sobald
+  * Erzeugen Schlüsseldatei (600) und Selektor nicht ablegt oder der TXT-Wert nicht zum
+    öffentlichen Teil des abgelegten Schlüssels passt,
+  * „DNS prüfen“ passend, fehlend und abweichend nicht unterscheidet,
+  * Karte oder Schnittstelle außerhalb von Docker benutzbar sind,
+  * der private Schlüssel in einer Antwort, im HTML oder im Protokoll auftaucht,
+  * eine DKIM-Einstellung keinen Punkt in der Karte oder keine Vorgabe hat,
+  * ein Schlüsselwechsel still passiert oder den alten Selektor behält.
+"""
+import base64
+import json
+import logging
+import os
+import re
+from pathlib import Path
+
+import pytest
+
+import direktversand
+import direktweg
+import nur_docker
+
+WURZEL = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def lage(einstellungen, monkeypatch, tmp_path):
+    """Docker, Schlüssel unter tmp_path, öffentliches DNS als Wörterbuch (`lage.dns`)."""
+    import config
+    monkeypatch.setenv("RELAY_BETRIEBSART", "docker")
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    einstellungen.update({"DKIM_DOMAINS": {}, "DIREKT_AUSSEN_IP": ""})
+    dns = {}
+    monkeypatch.setattr(direktversand, "_txt", lambda name: list(dns.get(name, [])))
+    einstellungen["__dns"] = dns
+    return einstellungen
+
+
+@pytest.fixture
+def client(lage):
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    try:
+        yield TestClient(app, base_url="https://testserver")
+    finally:
+        app.dependency_overrides.pop(_check_auth, None)
+
+
+def _schluesseldatei(tmp_path, domain, selektor) -> Path:
+    return tmp_path / "dkim" / f"{domain}.{selektor}.pem"
+
+
+def _oeffentlich(pem: bytes) -> str:
+    from cryptography.hazmat.primitives import serialization
+    k = serialization.load_pem_private_key(pem, password=None)
+    return base64.b64encode(k.public_key().public_bytes(
+        serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)).decode()
+
+
+def _karte(html: str) -> str:
+    return html.split('id="dkim"', 1)[1].split("<!-- ──", 1)[0]
+
+
+# ── Erzeugen und TXT-Wert ────────────────────────────────────────────────────
+
+def test_erzeugen_legt_schluessel_und_selektor_ab(client, lage, tmp_path):
+    r = client.post("/api/dkim/erzeugen", json={"domain": "Example.com", "selektor": "s1"})
+    assert r.status_code == 200, r.text
+    assert lage["DKIM_DOMAINS"] == {"example.com": "s1"}
+    datei = _schluesseldatei(tmp_path, "example.com", "s1")
+    assert datei.read_bytes().startswith(b"-----BEGIN PRIVATE KEY-----")
+    if os.name == "posix":
+        assert datei.stat().st_mode & 0o777 == 0o600
+        assert (tmp_path / "dkim").stat().st_mode & 0o777 == 0o700
+
+
+def test_ohne_selektor_gilt_die_vorgabe(client, lage):
+    r = client.post("/api/dkim/erzeugen", json={"domain": "contoso.com"})
+    assert r.status_code == 200, r.text
+    assert re.fullmatch(r"gw\d{6}", lage["DKIM_DOMAINS"]["contoso.com"])
+
+
+def test_txt_wert_passt_zum_oeffentlichen_schluessel(client, lage, tmp_path):
+    eintrag = client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"}).json()["eintrag"]
+    pem = _schluesseldatei(tmp_path, "firma.at", "s1").read_bytes()
+    assert eintrag["name"] == "s1._domainkey.firma.at"
+    assert eintrag["wert"] == "v=DKIM1; k=rsa; p=" + _oeffentlich(pem)
+    liste = client.get("/api/dkim").json()["domaenen"]
+    assert liste == [{"domain": "firma.at", "selektor": "s1", "name": eintrag["name"], "wert": eintrag["wert"]}]
+
+
+def test_zweites_erzeugen_ohne_neu_wird_abgelehnt(client, lage, tmp_path):
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    vorher = _schluesseldatei(tmp_path, "firma.at", "s1").read_bytes()
+    r = client.post("/api/dkim/erzeugen", json={"domain": "firma.at"})
+    assert r.status_code == 400 and "Neu erzeugen" in r.json()["error"]
+    assert _schluesseldatei(tmp_path, "firma.at", "s1").read_bytes() == vorher
+
+
+def test_neu_erzeugen_wechselt_schluessel_und_selektor(client, lage, tmp_path):
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    alt = _schluesseldatei(tmp_path, "firma.at", "s1")
+    alter_wert = "v=DKIM1; k=rsa; p=" + _oeffentlich(alt.read_bytes())
+    r = client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True})
+    assert r.status_code == 200, r.text
+    neu = r.json()["eintrag"]
+    assert neu["selektor"] != "s1" and lage["DKIM_DOMAINS"] == {"firma.at": neu["selektor"]}
+    assert not alt.exists(), "der alte Schlüssel bleibt nicht liegen"
+    assert neu["wert"] != alter_wert
+    assert neu["wert"] == "v=DKIM1; k=rsa; p=" + _oeffentlich(
+        _schluesseldatei(tmp_path, "firma.at", neu["selektor"]).read_bytes())
+
+
+def test_neuer_selektor_unterscheidet_sich_immer():
+    for alt in ("", "s1", direktweg._neuer_selektor(""), direktweg._neuer_selektor(direktweg._neuer_selektor(""))):
+        assert direktweg._neuer_selektor(alt) != alt
+
+
+def test_fehlende_schluesseldatei_wird_mit_ihrem_selektor_neu_erzeugt(client, lage, tmp_path):
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    _schluesseldatei(tmp_path, "firma.at", "s1").unlink()
+    assert client.get("/api/dkim").json()["domaenen"][0]["fehlt"] is True
+    r = client.post("/api/dkim/erzeugen", json={"domain": "firma.at"})
+    assert r.status_code == 200 and r.json()["eintrag"]["selektor"] == "s1"
+    assert _schluesseldatei(tmp_path, "firma.at", "s1").is_file()
+
+
+def test_entfernen_loescht_eintrag_und_datei(client, lage, tmp_path):
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    assert client.post("/api/dkim/entfernen", json={"domain": "firma.at"}).json()["ok"] is True
+    assert lage["DKIM_DOMAINS"] == {} and not _schluesseldatei(tmp_path, "firma.at", "s1").exists()
+    assert client.post("/api/dkim/entfernen", json={"domain": "firma.at"}).status_code == 404
+
+
+# ── DNS prüfen (DNS als Wörterbuch) ─────────────────────────────────────────
+
+@pytest.mark.parametrize("veroeffentlicht,zustand", [
+    ("richtig", "passt"),
+    ("richtig_mit_leerzeichen", "passt"),          # lange TXT-Werte stehen oft in Stücken mit Leerzeichen
+    (None, "fehlt"),
+    ("fremd", "abweichend"),
+])
+def test_dns_pruefen(client, lage, veroeffentlicht, zustand):
+    eintrag = client.post("/api/dkim/erzeugen", json={"domain": "example.com", "selektor": "s1"}).json()["eintrag"]
+    p = eintrag["wert"].split("p=", 1)[1]
+    werte = {"richtig": eintrag["wert"],
+             "richtig_mit_leerzeichen": "v=DKIM1; k=rsa; p=" + p[:100] + " " + p[100:],
+             "fremd": "v=DKIM1; k=rsa; p=" + base64.b64encode(b"x" * 270).decode()}
+    if veroeffentlicht:
+        lage["__dns"][eintrag["name"]] = [werte[veroeffentlicht]]
+    r = client.get("/api/dkim/pruefen", params={"domain": "example.com"}).json()
+    assert r["ok"] is True and r["zustand"] == zustand, r
+    assert r["name"] == "s1._domainkey.example.com"
+
+
+def test_dns_pruefen_ohne_schluessel(client, lage):
+    r = client.get("/api/dkim/pruefen", params={"domain": "example.com"}).json()
+    assert r["zustand"] == "kein_schluessel"
+
+
+# ── Nur Docker ───────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("art", ["windows", "systemd"])
+def test_ohne_docker_karte_und_schnittstelle_gesperrt(client, lage, monkeypatch, tmp_path, art):
+    monkeypatch.setenv("RELAY_BETRIEBSART", art)
+    karte = _karte(client.get("/einstellungen").text)
+    assert nur_docker.MELDUNG in karte and 'id="dkim-sperre"' in karte
+    feld = karte.split('<fieldset id="dkim-felder"', 1)[1].split(">", 1)[0]
+    assert "disabled" in feld, "Karte muss außerhalb von Docker gesperrt sein"
+    for antwort in (client.get("/api/dkim"),
+                    client.post("/api/dkim/erzeugen", json={"domain": "example.com"}),
+                    client.post("/api/dkim/entfernen", json={"domain": "example.com"}),
+                    client.get("/api/dkim/pruefen", params={"domain": "example.com"})):
+        assert antwort.status_code == 400 and antwort.json()["error"] == nur_docker.MELDUNG
+    assert lage["DKIM_DOMAINS"] == {} and not (tmp_path / "dkim").exists()
+    for aufruf in (direktweg.dkim_liste, lambda: direktweg.dkim_erzeugen("example.com"),
+                   lambda: direktweg.dkim_entfernen("example.com"), lambda: direktweg.dkim_pruefen("example.com")):
+        with pytest.raises(nur_docker.NurDocker):
+            aufruf()
+
+
+def test_in_docker_ist_die_karte_offen(client, lage):
+    karte = _karte(client.get("/einstellungen").text)
+    feld = karte.split('<fieldset id="dkim-felder"', 1)[1].split(">", 1)[0]
+    assert "disabled" not in feld and 'id="dkim-sperre"' not in karte
+
+
+def test_allgemeine_schnittstelle_nimmt_dkim_domaenen_nicht(client, lage):
+    """Sonst stünde eine Domäne ohne Schlüsseldatei in der Liste — jede Mail scheiterte beim Signieren."""
+    r = client.post("/api/einstellungen", json={"DKIM_DOMAINS": {"example.com": "s1"}})
+    assert r.status_code == 400 and lage["DKIM_DOMAINS"] == {}
+
+
+# ── Der private Schlüssel bleibt im Schlüsselordner ─────────────────────────
+
+def test_privater_schluessel_nie_in_antwort_html_oder_protokoll(client, lage, tmp_path, caplog):
+    caplog.set_level(logging.DEBUG)
+    texte = [client.post("/api/dkim/erzeugen", json={"domain": "example.com", "selektor": "s1"}).text]
+    alt = _schluesseldatei(tmp_path, "example.com", "s1").read_bytes()
+    texte += [client.get("/api/dkim").text, client.get("/einstellungen").text,
+              client.get("/api/dkim/pruefen", params={"domain": "example.com"}).text]
+    r = client.post("/api/dkim/erzeugen", json={"domain": "example.com", "neu": True})
+    texte.append(r.text)
+    neu = _schluesseldatei(tmp_path, "example.com", r.json()["eintrag"]["selektor"]).read_bytes()
+    texte += [client.get("/api/dkim").text, client.get("/einstellungen").text, caplog.text]
+    for pem in (alt, neu):
+        # Zeilen aus der Mitte des PEM: Sie stehen in keinem öffentlichen Wert.
+        zeilen = pem.decode().strip().splitlines()[1:-1]
+        marken = zeilen[2:-2:5]
+        assert len(marken) >= 3
+        for i, t in enumerate(texte):
+            assert "PRIVATE KEY" not in t, i
+            for m in marken:
+                assert m not in t, (i, m)
+
+
+# ── Jede Einstellung hat einen Punkt in der Karte und eine Vorgabe ───────────
+
+def test_jede_dkim_einstellung_hat_feld_und_vorgabe(client, lage):
+    import dkim_signatur
+    import settings_store
+    quelle = Path(dkim_signatur.__file__).read_text(encoding="utf-8")
+    gelesen = set(re.findall(r'settings_store\.(?:get|update)\(\{?"(DKIM_\w+)"', quelle))
+    vorgaben = {k for k in settings_store.DEFAULTS if k.startswith("DKIM_")}
+    assert gelesen, "dkim_signatur liest keine DKIM-Einstellung? Muster prüfen"
+    assert gelesen <= vorgaben, f"ohne Vorgabe: {gelesen - vorgaben}"
+    karte = _karte(client.get("/einstellungen").text)
+    in_karte = set(re.findall(r'data-einstellung="(\w+)"', karte))
+    assert vorgaben | gelesen == in_karte, f"ohne Punkt in der Karte: {(vorgaben | gelesen) - in_karte}"
+    assert (vorgaben | gelesen) <= {k for k in vorgaben if nur_docker.betrifft(k)}, "DKIM gehört unter die Docker-Sperre"
+
+
+# ── Signieren mit dem erzeugten Schlüssel (dkimpy nur im Docker-Image) ───────
+
+def test_signatur_besteht_gegen_den_angezeigten_txt_wert(client, lage):
+    dkim = pytest.importorskip("dkim", reason="dkimpy gibt es nur im Docker-Image")
+    import dkim_signatur
+    eintrag = client.post("/api/dkim/erzeugen", json={"domain": "example.com", "selektor": "s1"}).json()["eintrag"]
+    mail = (b"From: Buchhaltung <buchhaltung@example.com>\r\nTo: kunde@contoso.com\r\n"
+            b"Subject: Rechnung\r\nDate: Sat, 05 Dec 2026 10:00:00 +0000\r\nMessage-ID: <1@example.com>\r\n\r\nHallo\r\n")
+    signiert, ergebnis = dkim_signatur.signieren(mail)
+    assert ergebnis == "signiert:example.com"
+    dns = {eintrag["name"] + ".": eintrag["wert"].encode()}
+    assert dkim.verify(signiert, dnsfunc=lambda name, timeout=5: dns.get(name.decode(), b""))
+    fremd, ergebnis = dkim_signatur.signieren(mail.replace(b"@example.com>", b"@contoso.com>", 1))
+    assert ergebnis == "ohne_schluessel" and fremd.startswith(b"From:")
+
+
+# ── Im Browser ───────────────────────────────────────────────────────────────
+
+def test_karte_im_browser(client, lage):
+    """Hinzufügen, Zustand aus dem DNS, „DNS prüfen“, Kopieren, Neu erzeugen mit Rückfrage, Entfernen."""
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def weiter(route):
+        anfrage = route.request
+        r = client.request(anfrage.method, anfrage.url.replace("https://testserver", ""),
+                           content=anfrage.post_data_buffer,
+                           headers={"content-type": anfrage.headers.get("content-type", "")})
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:                          # Chromium nicht installiert
+            pytest.skip(f"Chromium fehlt: {exc}")
+        try:
+            kontext = b.new_context(viewport={"width": 1280, "height": 900})
+            kontext.grant_permissions(["clipboard-read", "clipboard-write"], origin="https://testserver")
+            seite = kontext.new_page()
+            seite.route("https://testserver/**", weiter)
+            rueckfragen = []
+
+            def rueckfrage(d):
+                rueckfragen.append(d.message)
+                d.accept()
+            seite.on("dialog", rueckfrage)
+            seite.goto("https://testserver/einstellungen#dkim")
+            seite.wait_for_function("document.querySelector('#dkim-body').textContent.includes('Noch keine Domäne')")
+            ablauf = seite.inner_text("#dkim-ablauf")
+            assert "Schlüssel" in ablauf and "TXT-Eintrag" in ablauf and "DNS prüfen" in ablauf
+
+            seite.fill("#dkim-domain", "example.com")
+            seite.fill("#dkim-selektor", "s1")
+            seite.click("#dkim-hinzu-btn")
+            zeile = '#dkim-body tr[data-domain="example.com"]'
+            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="fehlt"]')
+            assert lage["DKIM_DOMAINS"] == {"example.com": "s1"}
+            assert "Schlüssel vorhanden" in seite.inner_text(zeile)
+            wert = seite.inner_text(zeile + " [data-wert]")
+            assert seite.inner_text(zeile + " [data-name]") == "s1._domainkey.example.com"
+
+            seite.click(zeile + ' button:has-text("Wert kopieren")')
+            seite.wait_for_function("navigator.clipboard.readText().then(t => t.length > 0)")
+            assert seite.evaluate("navigator.clipboard.readText()") == wert
+
+            lage["__dns"]["s1._domainkey.example.com"] = [wert]
+            seite.click(zeile + ' button:has-text("DNS prüfen")')
+            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="passt"]')
+            assert "veröffentlicht und passend" in seite.inner_text(zeile + " [data-dns]")
+
+            seite.click(zeile + ' button:has-text("Neu erzeugen")')
+            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="fehlt"]')
+            assert rueckfragen and "DNS" in rueckfragen[-1]
+            assert lage["DKIM_DOMAINS"]["example.com"] != "s1"
+
+            seite.click(zeile + ' button:has-text("Entfernen")')
+            seite.wait_for_function("document.querySelector('#dkim-body').textContent.includes('Noch keine Domäne')")
+            assert len(rueckfragen) == 2 and lage["DKIM_DOMAINS"] == {}
+        finally:
+            b.close()

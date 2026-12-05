@@ -1,7 +1,7 @@
 """Direktversand im Relay: externe Empfänger über den eigenen Postfix statt über Exchange Online.
 
 `direktversand.py` erzeugt die Postfix-Konfiguration und stellt zu. Dieses Modul
-schließt es ans Relay an und ist der EINZIGE Weg dorthin (nur_docker.ZUGELASSEN, tests/test_nur_docker.py).
+schließt es (und die DKIM-Verwaltung aus `dkim_signatur`) ans Relay an und ist der EINZIGE Weg dorthin (nur_docker.ZUGELASSEN).
 
 Regeln des Relays für den Direktversand:
 
@@ -27,6 +27,7 @@ Das Relay hat kein `aussenadresse` und will keinen Rückfall; beim Import dieses
 from __future__ import annotations
 
 import logging
+from datetime import datetime, timezone
 
 import nur_docker
 import settings_store
@@ -162,6 +163,66 @@ def dns_pruefen(domain: str) -> dict:
     """SPF/DMARC/PTR einer Absenderdomäne mit dem HELO-Namen des Relays (direktversand.dns_pruefen)."""
     nur_docker.pruefen()
     return direktversand.dns_pruefen(domain)
+
+
+# ── DKIM-Schlüssel (Oberfläche: Einstellungen → DKIM) ─────────────────────────
+# Ablage, Selektor und DNS-Wert kommen aus dkim_signatur, die Prüfung aus
+# direktversand.dns_pruefen — dieselben Quellen, mit denen signiert wird. Hier stehen nur die
+# Sperre und der Schlüsselwechsel, den dkim_signatur.schluessel_erzeugen bewusst ablehnt.
+# Private Schlüssel verlassen dkim_signatur nie: Jede Rückgabe hier ist DNS-öffentlich.
+
+def dkim_liste() -> list[dict]:
+    """Domänen mit Selektor, TXT-Name und -Wert; `fehlt`, wenn die Schlüsseldatei fehlt."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    return dkim_signatur.liste()
+
+
+def _neuer_selektor(alt: str) -> str:
+    """Selektor für einen Schlüsselwechsel, verschieden vom bisherigen: Unter einem neuen Namen
+    gibt es keinen zwischengespeicherten alten Eintrag bei den Empfängern."""
+    jetzt = datetime.now(timezone.utc)
+    monat, tag = "gw" + jetzt.strftime("%Y%m"), "gw" + jetzt.strftime("%Y%m%d")
+    return monat if monat != alt else tag
+
+
+def dkim_erzeugen(domain: str, selektor: str = "", neu: bool = False) -> dict:
+    """Schlüssel erzeugen. Neue Domäne: mit dem angegebenen Selektor (leer = Vorgabe).
+    Domäne ohne Schlüsseldatei: mit ihrem bisherigen Selektor. Domäne mit Schlüssel: nur mit
+    `neu`, dann unter einem neuen Selektor — der alte DNS-Eintrag passt danach nicht mehr.
+    → der DNS-Eintrag (dkim_signatur.dns_eintrag), ohne privaten Schlüssel."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    domain = (domain or "").strip().lower().lstrip("@").rstrip(".")
+    bisher = (settings_store.get("DKIM_DOMAINS") or {}).get(domain)
+    if bisher is None:
+        return dkim_signatur.schluessel_erzeugen(domain, selektor)
+    vorhanden = dkim_signatur.dns_eintrag(domain) is not None
+    if vorhanden and not neu:
+        raise ValueError(f"Für {domain} gibt es schon einen Schlüssel. „Neu erzeugen“ ersetzt ihn.")
+    selektor = _neuer_selektor(bisher) if vorhanden else (selektor or bisher or "")
+    dkim_signatur.entfernen(domain)
+    return dkim_signatur.schluessel_erzeugen(domain, selektor)
+
+
+def dkim_entfernen(domain: str) -> bool:
+    """Domäne aus der Signatur nehmen und ihre Schlüsseldateien löschen."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    return dkim_signatur.entfernen(domain)
+
+
+def dkim_pruefen(domain: str) -> dict:
+    """Steht der TXT-Eintrag im öffentlichen DNS, und passt er zum eigenen Schlüssel?
+    `zustand`: passt | fehlt (kein TXT unter dem Namen) | abweichend | kein_schluessel."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    domain = (domain or "").strip().lower()
+    if dkim_signatur.dns_eintrag(domain) is None:
+        return {"domain": domain, "zustand": "kein_schluessel", "name": "", "gefunden": []}
+    dk = direktversand.dns_pruefen(domain)["dkim"]
+    zustand = "passt" if dk["passt"] else ("abweichend" if dk["gefunden"] else "fehlt")
+    return {"domain": domain, "zustand": zustand, "name": dk["name"], "gefunden": dk["gefunden"]}
 
 
 def zustand() -> dict:

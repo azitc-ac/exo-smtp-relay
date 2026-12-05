@@ -454,6 +454,15 @@ beim Start den Besitz auf `appuser` (uid 1000), bevor er den Dienst als
 Liegt `./data` auf einem Speicher, auf dem root nicht umschreiben darf (z. B.
 NFS mit `root_squash`), setze den Besitz selbst: `sudo chown -R 1000:1000 data`.
 
+**Direktversand und DKIM (nur Docker):** Post an Empfänger außerhalb deines Tenants kann das
+Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Direktversand).
+Damit Empfänger sie annehmen, signiert es jede Mail per DKIM mit dem Schlüssel der Domäne im
+`From:`-Kopf. Unter Einstellungen → DKIM-Schlüssel fügst du die Domäne hinzu; das Relay erzeugt
+den Schlüssel (abgelegt in `data/dkim/`, nur für den Dienst lesbar) und zeigt den TXT-Eintrag
+`<selektor>._domainkey.<domäne>`. Den veröffentlichst du beim DNS-Anbieter und prüfst ihn dann mit
+„DNS prüfen“. Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus. Unter Windows und systemd
+gibt es weder Direktversand noch DKIM.
+
 ---
 
 ## Einrichtung — wenige Klicks

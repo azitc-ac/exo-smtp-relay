@@ -1,5 +1,20 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.4-beta — 2026-12-05 — DKIM-Schlüssel in der Oberfläche
+
+- **Neu: DKIM-Schlüssel unter Einstellungen → DKIM-Schlüssel (nur Docker-Variante).** Du fügst eine
+  Absenderdomäne hinzu, das Relay erzeugt den Schlüssel und zeigt den TXT-Eintrag
+  (`<selektor>._domainkey.<domäne>`) zum Kopieren. „DNS prüfen“ sagt, ob der veröffentlichte Eintrag
+  zum Schlüssel passt, fehlt oder abweicht. „Neu erzeugen“ wechselt Schlüssel und Selektor; danach
+  muss der neue Eintrag ins DNS. Unter Windows und systemd ist die Karte sichtbar, aber gesperrt.
+- **Geändert: DKIM-Domänen lassen sich nur noch in dieser Karte ändern**, nicht mehr über die
+  allgemeine Einstellungs-Schnittstelle — so steht keine Domäne ohne Schlüssel in der Liste.
+- **Geändert:** Beispiele in der Oberfläche nutzen reservierte Domänen und Adressen.
+
+**Zu tun:** Nur wenn du den Direktversand nutzt — für jede Absenderdomäne einen Schlüssel erzeugen,
+den TXT-Eintrag beim DNS-Anbieter veröffentlichen und „DNS prüfen“. Ohne Schlüssel geht Post dieser
+Domäne unsigniert hinaus.
+
 ## 0.3.3-beta — 2026-12-05 — Azure DNS selbst einrichten
 
 - **Neu: „Azure DNS einrichten“.** Unter Let's Encrypt mit DNS-Provider „Azure DNS“ meldest du dich

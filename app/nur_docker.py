@@ -21,7 +21,8 @@ SCHLUESSEL_PRAEFIXE = ("DIREKT_",)
 SCHLUESSEL = frozenset({"DKIM_DOMAINS"})
 
 # Relay-Module (nicht gespiegelt), die dkim_signatur/direktversand importieren dürfen — jedes
-# davon muss nur_docker.pruefen() rufen. direktweg ist der einzige Anschluss des Direktversands.
+# davon muss nur_docker.pruefen() rufen. direktweg ist der einzige Anschluss des Direktversands
+# und der DKIM-Verwaltung.
 ZUGELASSEN: frozenset[str] = frozenset({"direktweg"})
 GESPERRTE_MODULE = frozenset({"dkim_signatur", "direktversand", "direktversand_probe"})
 # Importnamen der Pakete aus app/requirements-docker.lock (dkimpy, pyspf, dnspython).

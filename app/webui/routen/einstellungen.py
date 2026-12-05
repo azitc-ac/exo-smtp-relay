@@ -76,6 +76,10 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         # Konfiguration für Postfix — hier gingen alle drei verloren.
         return JSONResponse({"ok": False, "error": "Direktversand bitte im eigenen Abschnitt speichern ("
                              + ", ".join(direkt) + ")"}, status_code=400)
+    if "DKIM_DOMAINS" in uebernommen:
+        # Nur über /api/dkim/*: Eine Domäne ohne Schlüsseldatei ließe jede Mail scheitern zu signieren.
+        return JSONResponse({"ok": False, "error": "DKIM bitte im eigenen Abschnitt verwalten (DKIM_DOMAINS)"},
+                            status_code=400)
     if "SMTP_QUELL_NETZE" in uebernommen:
         import smtp_acl
         try:
@@ -164,6 +168,63 @@ async def api_direkt_dns_pruefung(domain: str = "", user: str = Depends(_require
         return JSONResponse({"ok": False, "error": "Bitte eine Absenderdomäne angeben."}, status_code=400)
     import direktweg
     return JSONResponse({"ok": True, **await asyncio.to_thread(direktweg.dns_pruefen, domain.strip())})
+
+
+# ── DKIM-Schlüssel (nur Docker, direktweg.py) ────────────────────────────────
+# Antworten enthalten nur, was ohnehin im DNS steht (Selektor, TXT-Name und -Wert) — nie den
+# privaten Schlüssel; ins Protokoll kommen Domäne, Selektor und wer es war.
+
+@router.get("/api/dkim")
+async def api_dkim_liste(user: str = Depends(_require_admin)):
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse({"ok": True, "domaenen": direktweg.dkim_liste()})
+
+
+@router.post("/api/dkim/erzeugen")
+async def api_dkim_erzeugen(request: Request, user: str = Depends(_require_admin)):
+    """Domäne hinzufügen und Schlüssel erzeugen; mit `neu` einen vorhandenen ersetzen."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    daten = daten if isinstance(daten, dict) else {}
+    try:
+        eintrag = await asyncio.to_thread(direktweg.dkim_erzeugen, str(daten.get("domain") or ""),
+                                          str(daten.get("selektor") or ""), bool(daten.get("neu")))
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    log.info("DKIM-Schlüssel für %s (Selektor %s) durch %s erzeugt",
+             eintrag.get("domain"), eintrag.get("selektor"), user)
+    return JSONResponse({"ok": True, "eintrag": eintrag})
+
+
+@router.post("/api/dkim/entfernen")
+async def api_dkim_entfernen(request: Request, user: str = Depends(_require_admin)):
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    domain = str((daten if isinstance(daten, dict) else {}).get("domain") or "")
+    weg = direktweg.dkim_entfernen(domain)
+    if weg:
+        log.info("DKIM für %s durch %s entfernt", domain, user)
+    return JSONResponse({"ok": weg} if weg else {"ok": False, "error": "Diese Domäne steht nicht in der Liste."},
+                        status_code=200 if weg else 404)
+
+
+@router.get("/api/dkim/pruefen")
+async def api_dkim_pruefen(domain: str = "", user: str = Depends(_require_admin)):
+    """TXT-Eintrag im öffentlichen DNS gegen den eigenen Schlüssel: passt, fehlt, abweichend."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse({"ok": True, **await asyncio.to_thread(direktweg.dkim_pruefen, domain)})
 
 
 # ── Adressquelle ─────────────────────────────────────────────────────────────

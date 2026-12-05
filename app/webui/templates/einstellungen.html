@@ -78,7 +78,7 @@
     <div class="settings-row">
       <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
       <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma.mail.protection.outlook.com" style="width:320px">
-      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus <code>firma.onmicrosoft.com</code> wird <code>firma.mail.protection.outlook.com</code>. Ebenso geht der MX-Eintrag einer eigenen Domäne bei Exchange Online, Form <code>firma-de.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen).</span>
+      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Ebenso geht der MX-Eintrag einer eigenen Domäne bei Exchange Online, für contoso.com also <code>contoso-com.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen).</span>
     </div>
     <div class="settings-row">
       <label for="EXO_PORT">Smarthost-Port</label>
@@ -187,6 +187,45 @@
     <strong>SPF-Eintrag</strong> und möglichst einen <strong>PTR</strong>, der zum HELO-Namen passt.
     In Azure, AWS und ähnlichen Clouds ist Port 25 ausgehend meist gesperrt — dort nur über einen Smarthost.
   </p>
+</div>
+
+<!-- ── DKIM-Schlüssel (nur Docker) ───────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="dkim">
+  <h2 style="margin-top:0">DKIM-Schlüssel</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
+    Beim Direktversand signiert das Relay jede Mail mit dem Schlüssel der Domäne im
+    <code>From:</code>-Kopf. Empfänger prüfen die Signatur gegen den TXT-Eintrag im DNS.
+  </p>
+  {% if not direkt.docker %}
+  <div class="alert warn" id="dkim-sperre" style="margin:0 0 12px">{{ direkt.sperre }}</div>
+  {% endif %}
+  <fieldset id="dkim-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
+    <ol class="hint" id="dkim-ablauf" style="margin:0 0 12px;padding-left:18px;max-width:720px">
+      <li>Domäne hinzufügen — das Relay erzeugt dabei den Schlüssel.</li>
+      <li>Den angezeigten TXT-Eintrag beim DNS-Anbieter der Domäne veröffentlichen.</li>
+      <li>„DNS prüfen“. Signiert wird nur, wenn Schlüssel und Domäne passen; ohne Schlüssel geht
+        Post dieser Domäne unsigniert hinaus.</li>
+    </ol>
+    <div class="tabellen-rollbereich">
+      <table class="config-table" style="min-width:640px">
+        <thead>
+          <tr><th>Domäne und Selektor</th><th>Zustand</th><th>TXT-Eintrag</th><th></th></tr>
+        </thead>
+        <tbody id="dkim-body" data-einstellung="DKIM_DOMAINS">
+          <tr><td colspan="4" class="hint">{% if direkt.docker %}Wird geladen …{% else %}—{% endif %}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="settings-row" style="margin-top:14px">
+      <label for="dkim-domain">DKIM-Domäne</label>
+      <input type="text" id="dkim-domain" placeholder="z. B. example.com" style="width:220px" autocomplete="off"
+             autocapitalize="none" spellcheck="false">
+      <input type="text" id="dkim-selektor" aria-label="Selektor (leer = Vorgabe)" placeholder="Selektor (leer = Vorgabe)"
+             style="width:180px;margin-left:8px" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <button class="btn secondary btn-sm" id="dkim-hinzu-btn" onclick="dkimHinzufuegen(this)">Domäne hinzufügen</button>
+    </div>
+    <div id="dkim-result" style="font-size:12px;margin:6px 0 0"></div>
+  </fieldset>
 </div>
 
 <!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
@@ -469,6 +508,105 @@ async function direktStatusLaden() {
   box.textContent = text;
 }
 document.addEventListener('DOMContentLoaded', direktStatusLaden);
+// ── DKIM ──
+const DKIM_ZUSTAND = {
+  passt: '✓ veröffentlicht und passend',
+  fehlt: '✗ im DNS nicht gefunden',
+  abweichend: '✗ im DNS, aber abweichend — den Wert unten neu veröffentlichen',
+  kein_schluessel: '✗ kein Schlüssel',
+};
+function _dkimZelle(domain, art) {
+  return document.querySelector('#dkim-body tr[data-domain="' + CSS.escape(domain) + '"] [data-' + art + ']');
+}
+function dkimZeichnen(liste) {
+  const tb = document.getElementById('dkim-body');
+  if (!liste.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="hint">Noch keine Domäne — Post geht beim Direktversand unsigniert hinaus.</td></tr>';
+    return;
+  }
+  tb.innerHTML = '';
+  liste.forEach(function (d) {
+    const tr = document.createElement('tr');
+    tr.dataset.domain = d.domain;
+    const js = escAttr(JSON.stringify(d.domain));
+    tr.innerHTML =
+      '<td><code>' + esc(d.domain) + '</code><div class="hint">Selektor <code>' + esc(d.selektor || '—') + '</code></div></td>'
+      + '<td><div>' + (d.fehlt ? '✗ Schlüssel fehlt' : '✓ Schlüssel vorhanden') + '</div>'
+        + '<div data-dns class="hint">' + (d.fehlt ? '' : 'DNS noch nicht geprüft') + '</div></td>'
+      + '<td style="font-size:11px;word-break:break-all;max-width:320px">'
+        + (d.fehlt ? '—'
+           : '<div>Name: <code data-name>' + esc(d.name) + '</code> '
+             + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(d.name)) + ')">Name kopieren</button></div>'
+             + '<div style="margin-top:4px">Wert: <code data-wert>' + esc(d.wert) + '</code> '
+             + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(d.wert)) + ')">Wert kopieren</button></div>')
+      + '</td>'
+      + '<td style="white-space:nowrap">'
+        + (d.fehlt ? '<button class="btn secondary btn-sm" onclick="dkimErzeugen(this, ' + js + ', false)">Schlüssel erzeugen</button> '
+                   : '<button class="btn secondary btn-sm" onclick="dkimErzeugen(this, ' + js + ', true)">Neu erzeugen</button> '
+                     + '<button class="btn secondary btn-sm" onclick="dkimPruefen(this, ' + js + ')">DNS prüfen</button> ')
+        + '<button class="btn danger btn-sm" onclick="dkimEntfernen(this, ' + js + ')">Entfernen</button>'
+      + '</td>';
+    tb.appendChild(tr);
+  });
+}
+async function dkimLaden() {
+  if (document.getElementById('dkim-felder').disabled) return;
+  const r = await getJSON('/api/dkim');
+  if (!r.ok) { showMsg('dkim-result', r.error || 'Liste nicht abrufbar', false); return; }
+  dkimZeichnen(r.domaenen || []);
+  (r.domaenen || []).filter(function (d) { return !d.fehlt; }).forEach(function (d) { _dkimDnsZeigen(d.domain); });
+}
+async function _dkimDnsZeigen(domain) {
+  const zelle = _dkimZelle(domain, 'dns');
+  if (zelle) zelle.textContent = 'DNS wird geprüft …';
+  const r = await getJSON('/api/dkim/pruefen?domain=' + encodeURIComponent(domain));
+  const ziel = _dkimZelle(domain, 'dns');
+  if (!ziel) return r;
+  ziel.textContent = r.ok ? (DKIM_ZUSTAND[r.zustand] || r.zustand) : ('Prüfung fehlgeschlagen: ' + (r.error || 'Fehler'));
+  ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';
+  return r;
+}
+async function dkimPruefen(btn, domain) {
+  await knopfAktion(btn, '', () => _dkimDnsZeigen(domain));
+}
+async function dkimHinzufuegen(btn) {
+  const domain = wert('dkim-domain');
+  if (!domain) { showMsg('dkim-result', 'Bitte eine Domäne angeben.', false); return; }
+  const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/erzeugen', { domain: domain, selektor: wert('dkim-selektor') }));
+  showMsg('dkim-result', r.ok ? 'Schlüssel erzeugt — jetzt den TXT-Eintrag beim DNS-Anbieter veröffentlichen, dann „DNS prüfen“.'
+                              : (r.error || 'nicht erzeugt'), !!r.ok);
+  if (r.ok) {
+    document.getElementById('dkim-domain').value = '';
+    document.getElementById('dkim-selektor').value = '';
+    await dkimLaden();
+  }
+}
+async function dkimErzeugen(btn, domain, neu) {
+  if (neu && !confirm('Neuen Schlüssel für „' + domain + '“ erzeugen? Er bekommt einen neuen Selektor und gilt sofort. '
+                      + 'Bis der neue TXT-Eintrag im DNS steht, fällt die Signatur bei den Empfängern durch.')) return;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/erzeugen', { domain: domain, neu: !!neu }));
+  showMsg('dkim-result', r.ok ? 'Schlüssel erzeugt — den TXT-Eintrag neu veröffentlichen, dann „DNS prüfen“.'
+                              : (r.error || 'nicht erzeugt'), !!r.ok);
+  if (r.ok) await dkimLaden();
+}
+async function dkimEntfernen(btn, domain) {
+  if (!confirm('DKIM für „' + domain + '“ entfernen? Der Schlüssel wird gelöscht; Post dieser Domäne geht danach unsigniert hinaus.')) return;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/entfernen', { domain: domain }));
+  showMsg('dkim-result', r.ok ? 'entfernt' : (r.error || 'nicht entfernt'), !!r.ok);
+  if (r.ok) await dkimLaden();
+}
+function dkimKopieren(btn, text) {
+  const vorher = btn.textContent;
+  zwischenablage(text).then(function () { btn.textContent = 'kopiert ✓'; }).catch(function () {
+    // Ohne Zwischenablage (etwa über HTTP): den Text markieren, der Nutzer kopiert selbst.
+    const code = btn.parentNode.querySelector('code');
+    const bereich = document.createRange();
+    bereich.selectNodeContents(code);
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(bereich);
+    btn.textContent = 'markiert — jetzt kopieren';
+  }).finally(function () { setTimeout(function () { btn.textContent = vorher; }, 2500); });
+}
+document.addEventListener('DOMContentLoaded', dkimLaden);
 async function testen(btn, url, ergebnisId) {
   const r = await knopfAktion(btn, 'läuft …', () => postJSON(url, {}));
   showMsg(ergebnisId, r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);
