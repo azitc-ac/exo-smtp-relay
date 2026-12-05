@@ -11,17 +11,13 @@
 # Maßgeblich für das Format ist der Kopf dieser Datei.
 REGISTER = {
     # ── offen ──
-    "app/direktversand.py":  {"status": "offen", "grund": "Direktversand fehlt im Relay; nur Docker mit mta, HELO = PUBLIC_HOSTNAME, ohne Hostname gesperrt"},
-    "app/dkim_signatur.py":  {"status": "offen", "grund": "DKIM-Signatur fehlt im Relay; spiegelbar, sobald die DEFAULTS übereinstimmen"},
     "app/domain_routing.py": {"status": "offen", "grund": "Domain-Routing fehlt im Relay; hängt im Gateway noch an Gateway-eigenen Teilen"},
-    "app/loop_detector.py":  {"status": "offen", "grund": "Schleifenerkennung fehlt im Relay; spiegelbar"},
-    "app/smtp_proxy.py":     {"status": "offen", "grund": "SMTP-Proxy fehlt im Relay; spiegelbar, Anschluss in handler/main nötig"},
-    "app/smtp_acl.py":       {"status": "offen", "grund": "SMTP-Zugriffsliste fehlt im Relay; im Zweifel verweigern, leere Liste = niemand"},
-    "compose:mta":           {"status": "offen", "grund": "Postfix-Dienst mit Spool fehlt im Relay; nur Docker-Variante"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "Mobil-Abbruch beim POST der Zertifikatsausstellung im Relay nicht abgesichert"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     # ── portiert (eigene Relay-Fassung) ──
+    "compose:mta":           {"status": "portiert", "ziel": "docker-compose.yml", "grund": "Postfix-Dienst mit Spool, nur Docker-Variante"},
+    "app/smtp_acl.py":       {"status": "portiert", "ziel": "app/smtp_acl.py", "grund": "eigene Fassung: Netze der Geräte als Vorfilter, im Zweifel verweigern"},
     "app/handler.py":        {"status": "portiert", "ziel": "app/handler.py", "grund": "Relay-eigener Handler; Relay-Zweig (Geräteliste, STARTTLS-Lockerung) von Hand nachziehen"},
     "app/main.py":           {"status": "portiert", "ziel": "app/main.py", "grund": "Listener; STARTTLS-Lockerung (_LenientSMTP) von Hand nachziehen"},
     "app/reinject.py":       {"status": "portiert", "ziel": "app/smarthost.py", "grund": "Smarthost-Rückweg an EXO; Graph/Notbetrieb nicht"},

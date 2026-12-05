@@ -30,6 +30,8 @@ AUFRUF
     python3 tools/lock_hashes.py schreiben    # Prüfsummen neu eintragen (Netz)
     python3 tools/lock_hashes.py pruefen      # Datei == PyPI-Stand? (Netz, CI)
     python3 tools/lock_hashes.py abdeckung    # je Plattform/Python: fehlt ein Wheel?
+    python3 tools/lock_hashes.py schreiben-docker | pruefen-docker
+        # app/requirements-docker.lock (nur Image; Quellpakete nur für SDIST_ERLAUBT)
     python3 tools/lock_hashes.py anforderungen <ziel> --plattform windows|linux
         # Lock-Datei OHNE Umgebungsmarken für `pip download --platform` (pip wertet
         # Marken gegen den LAUFENDEN Rechner aus, nicht gegen die Zielplattform)
@@ -44,6 +46,11 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 LOCK = WURZEL / "app" / "requirements.lock"
+# Nur Docker-Image (Direktversand): Pakete, die es auf PyPI NUR als Quellpaket gibt.
+# Gebaut werden sie beim Image-Bau in der CI, nie beim Kunden.
+# Ein Quellpaket ist NUR für die hier benannten Namen zulässig.
+LOCK_DOCKER = WURZEL / "app" / "requirements-docker.lock"
+SDIST_ERLAUBT = frozenset({"dkimpy", "pyspf"})
 
 PYTHON = ("311", "312", "313")
 PLATTFORMEN = {
@@ -161,6 +168,18 @@ def dateien(e: dict, laden=_pypi) -> list[tuple[str, str]]:
     return sorted(aus)
 
 
+def dateien_docker(e: dict, laden=_pypi) -> list[tuple[str, str]]:
+    """Docker-Lock: Quellpaket nur für SDIST_ERLAUBT, sonst Wheels (any/manylinux)."""
+    if _norm(e["name"]) in {_norm(n) for n in SDIST_ERLAUBT}:
+        return sorted((f["filename"], f["digests"]["sha256"]) for f in laden(e["name"], e["fassung"])
+                      if f.get("packagetype") == "sdist")
+    return [(n, h) for n, h in dateien(e, laden) if "win_" not in n]
+
+
+def soll_hashes_docker(text: str, laden=_pypi) -> dict[str, list[str]]:
+    return {_norm(e["name"]): sorted({h for _, h in dateien_docker(e, laden)}) for e in eintraege(text)}
+
+
 def soll_hashes(text: str, laden=_pypi) -> dict[str, list[str]]:
     return {_norm(e["name"]): sorted({h for _, h in dateien(e, laden)}) for e in eintraege(text)}
 
@@ -177,6 +196,29 @@ def schreiben() -> int:
     LOCK.write_text(neu_schreiben(text, soll), encoding="utf-8")
     print(f"{LOCK.relative_to(WURZEL)}: {sum(len(h) for h in soll.values())} Prüfsummen "
           f"für {len(soll)} Pakete")
+    return 0
+
+
+def schreiben_docker() -> int:
+    text = LOCK_DOCKER.read_text(encoding="utf-8")
+    soll = soll_hashes_docker(text)
+    leer = [n for n, h in soll.items() if not h]
+    if leer:
+        print("FEHLER: keine Datei für " + ", ".join(leer), file=sys.stderr)
+        return 1
+    LOCK_DOCKER.write_text(neu_schreiben(text, soll), encoding="utf-8")
+    print(f"{LOCK_DOCKER.relative_to(WURZEL)}: {sum(len(h) for h in soll.values())} Prüfsummen")
+    return 0
+
+
+def pruefen_docker() -> int:
+    text = LOCK_DOCKER.read_text(encoding="utf-8")
+    soll = soll_hashes_docker(text)
+    abw = [e["name"] for e in eintraege(text) if sorted(e["hashes"]) != soll[_norm(e["name"])]]
+    if abw:
+        print("ABWEICHUNG im Docker-Lock: " + ", ".join(abw) + " → schreiben-docker", file=sys.stderr)
+        return 1
+    print(f"OK: Prüfsummen in {LOCK_DOCKER.name} entsprechen PyPI")
     return 0
 
 
@@ -240,6 +282,10 @@ if __name__ == "__main__":
         sys.exit(schreiben())
     if a[:1] == ["pruefen"]:
         sys.exit(pruefen())
+    if a[:1] == ["schreiben-docker"]:
+        sys.exit(schreiben_docker())
+    if a[:1] == ["pruefen-docker"]:
+        sys.exit(pruefen_docker())
     if a[:1] == ["abdeckung"]:
         sys.exit(abdeckung())
     if len(a) == 4 and a[0] == "anforderungen" and a[2] == "--plattform":

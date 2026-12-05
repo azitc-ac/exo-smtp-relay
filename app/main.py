@@ -48,7 +48,7 @@ def smtp_ascii(text: str) -> str:
 
 
 class _LenientSMTP(_BaseSMTP):
-    """aiosmtpd.SMTP mit drei Anpassungen.
+    """aiosmtpd.SMTP mit vier Anpassungen.
 
     1. `connection_made`: STARTTLS bleibt angeboten, wird aber für ein
        freigegebenes Relay-Gerät nicht VERLANGT — ein Etikettendrucker von 2011
@@ -59,6 +59,8 @@ class _LenientSMTP(_BaseSMTP):
     2. `smtp_MAIL`: unbekannte MAIL-FROM-Parameter werden übergangen statt mit
        555 abgewiesen. Manche Geräte senden `AUTH=<>` oder Ähnliches mit.
     3. `push`: Antwortzeilen nur in ASCII.
+    4. PROXY-Protokoll: Hinter einer Weiche zählt die echte Absenderadresse
+       aus dem PROXY-Kopf, nicht die der Weiche (siehe connection_made).
     """
 
     async def push(self, status):
@@ -72,7 +74,30 @@ class _LenientSMTP(_BaseSMTP):
         await super().push(status)
 
     def connection_made(self, transport) -> None:
+        """PROXY-Protokoll (smtp_proxy.py): Kommt die Verbindung
+        von einer eingetragenen Weiche/Firewall, verlangt aiosmtpd vor dem Gruß den Vorspann mit
+        der Ursprungsadresse (`_proxy_timeout` je Verbindung, nicht für den ganzen Listener —
+        sonst scheiterte jedes Gerät, das direkt einliefert). `handler.handle_PROXY` setzt
+        `session.peer` auf die Ursprungsadresse; die Geräteliste sieht so das Gerät, nicht die
+        Weiche (z. B. ein SNI-Switch vor mehreren Mailservern an einer öffentlichen Adresse).
+
+        ⚠️ Nach STARTTLS ruft aiosmtpd diese Methode ERNEUT auf und legt eine NEUE Sitzung an —
+        mit der Adresse des Proxys. Die Ursprungsadresse hängt deshalb an der Verbindung
+        (`_echte_quelle`), nicht an der Sitzung."""
+        starttls_wechsel = getattr(self, "_original_transport", None) is not None
+        if not starttls_wechsel:
+            self._echte_quelle = None
+            try:
+                ip_roh = (transport.get_extra_info("peername") or ("",))[0]
+                import smtp_proxy
+                self._proxy_timeout = (smtp_proxy.WARTEZEIT_S
+                                       if smtp_proxy.ist_proxy(ip_roh) else None)
+            except Exception as exc:     # noqa: BLE001
+                log.warning("SMTP: PROXY-Prüfung fehlgeschlagen: %s", exc)
+                self._proxy_timeout = None
         super().connection_made(transport)
+        if starttls_wechsel and getattr(self, "_echte_quelle", None):
+            self.session.peer = self._echte_quelle
         if not self.require_starttls:
             return                       # ohne Zertifikat gibt es keine Pflicht
         try:
@@ -94,6 +119,24 @@ class _LenientSMTP(_BaseSMTP):
                 self.require_starttls = False
         except Exception as exc:         # noqa: BLE001
             log.warning("SMTP: Relay-Prüfung für %s fehlgeschlagen: %s", ip, exc)
+
+    def connection_lost(self, error):
+        """Endet eine Verbindung einer eingetragenen Weiche ohne gültigen PROXY-Vorspann, steht
+        das mit Abhilfe im Protokoll — der Absender sieht sonst nur
+        „Connection closed by remote host“."""
+        try:
+            if (getattr(self, "_proxy_timeout", None) is not None
+                    and getattr(self, "_original_transport", None) is None
+                    and not getattr(self, "_echte_quelle", None)):
+                import smtp_proxy
+                ip = ((self.session.peer if self.session else None) or ("?",))[0]
+                log.warning("SMTP: Verbindung von %s ohne gültigen PROXY-Vorspann beendet — die "
+                            "Adresse ist als vorgeschaltete Weiche eingetragen (%s), sendet aber "
+                            "kein PROXY-Protokoll. Abhilfe: Eintrag leeren oder PROXY an der "
+                            "Weiche einschalten.", ip, smtp_proxy.SCHLUESSEL)
+        except Exception as exc:         # noqa: BLE001
+            log.warning("SMTP: PROXY-Auswertung beim Verbindungsende fehlgeschlagen: %s", exc)
+        super().connection_lost(error)
 
     @syntax('MAIL FROM: <address>', extended=' [SP <mail-parameters>]')
     async def smtp_MAIL(self, arg):
@@ -475,6 +518,15 @@ def main() -> None:
 
     import relay_hosts
     relay_hosts.aufraeumen()
+    import smtp_acl                                            # einmalig: Bestand → erlaubte Netze,
+    smtp_acl.vorbelegen()                                      # damit ein Update niemanden aussperrt
+    import nur_docker
+    if nur_docker.aktiv():                                     # Postfix-Container: Konfiguration ablegen,
+        try:                                                   # auch ausgeschaltet („nichts hinauslassen“)
+            import direktweg
+            direktweg.schreiben()
+        except Exception as exc:                               # noqa: BLE001
+            log.error("Direktversand: Konfiguration für Postfix nicht geschrieben: %s", exc)
 
     threading.Thread(target=_run_webui, name="webui", daemon=True).start()
     log.info("Web-UI auf Port %d gestartet", config.WEBUI_PORT)

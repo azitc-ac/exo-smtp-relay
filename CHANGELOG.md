@@ -1,5 +1,24 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.2-beta — 2026-12-05 — Direktversand (Docker), erlaubte Netze für Port 25, Betrieb hinter einer Weiche
+
+- **Neu: Erlaubte Netze für Port 25.** Unter Einstellungen → Relay legst du fest, aus welchen
+  Netzen überhaupt jemand einliefern darf; das Gerät muss zusätzlich in der Geräteliste stehen.
+  Leer heißt: niemand. Adressen von außerhalb werden abgewiesen, ohne die Liste der abgewiesenen
+  Geräte zu füllen. **Zu tun:** Beim ersten Start übernimmt das Relay die Adressen deiner Geräte
+  und die Lern-Netze — prüfe die Liste danach und trage dein LAN ein (z. B. 192.0.2.0/24).
+- **Neu: Betrieb hinter einer Weiche oder Firewall (PROXY-Protokoll).** Schreibt sie die
+  Absenderadresse um, trägst du ihre Adresse unter Einstellungen → Relay ein; die Geräteliste
+  sieht dann das echte Gerät. Es ist nichts zu tun, solange du keine Weiche nutzt.
+- **Neu: Direktversand (nur Docker-Variante).** Post an Empfänger außerhalb deines Tenants kann
+  das Relay selbst zustellen, per MX oder über einen Smarthost; Post an deine eigenen Domänen geht
+  weiter über Exchange Online. Einstellungen → Direktversand, dort auch „Port 25 prüfen“ und die
+  DNS-Prüfung (SPF, DMARC, PTR). Zugestellt wird über den mitgelieferten Postfix-Container; er meldet
+  sich mit dem Hostnamen des Relays, ohne Hostname bleibt der Direktversand gesperrt. Unter Windows
+  und systemd ist der Abschnitt sichtbar, aber gesperrt. Es ist nichts zu tun, solange du ihn
+  nicht einschaltest. **Zu tun beim Einschalten:** die Ausgangsadresse in den SPF-Eintrag jeder
+  Absenderdomäne aufnehmen.
+
 ## 0.3.1-beta — 2026-12-05 — Knöpfe zeigen, dass sie arbeiten
 
 - **Geändert: Knöpfe, die etwas beim Relay auslösen, sind während der Arbeit gesperrt und zeigen einen

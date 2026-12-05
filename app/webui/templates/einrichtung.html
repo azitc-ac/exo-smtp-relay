@@ -462,7 +462,8 @@
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:240px">
         <label for="lern-bereiche" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Bereich</label>
-        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.168.1.0/24" oninput="meldungWeg('lern-result')">
+        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.0.2.0/24" oninput="meldungWeg('lern-result')"
+               value="{{ e.netz_vorschlag }}">
       </div>
       <div>
         <label for="lern-minuten" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Minuten</label>
@@ -471,6 +472,10 @@
       <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
     <div id="lern-result" style="display:none;margin-top:10px"></div>
+    <p class="hint" id="quell-netze-hinweis" style="margin-top:10px">Erlaubte Netze für Port 25:
+      {% if e.quell_netze %}<code>{{ e.quell_netze|join(', ') }}</code>{% else %}<strong>noch keine — niemand darf einliefern</strong>{% endif %}.
+      Der Lernbereich und von Hand eingetragene Geräte kommen automatisch dazu; ändern unter
+      <a href="/einstellungen#relay">Einstellungen → Relay</a>.</p>
     <div data-alternative style="margin-top:14px">
       <p class="hint" style="margin:0 0 6px">Oder ein Gerät von Hand eintragen:</p>
       <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -678,11 +683,12 @@ async function lernStarten(btn) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
     ? (r.eingetragen - r.verstanden) + ' Angabe(n) nicht verstanden — erwartet <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.'
-    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.');
+    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.'
+      + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }
 async function geraetHinzufuegen(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() }));
-  showMsg('neu-result', r.ok ? 'eingetragen' : (r.error || 'Fehler'), !!r.ok);
+  showMsg('neu-result', r.ok ? ('eingetragen' + ((r.netze_ergaenzt || []).length ? ' — erlaubte Netze ergänzt: ' + r.netze_ergaenzt.join(', ') : '')) : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 async function abschliessen(btn) {

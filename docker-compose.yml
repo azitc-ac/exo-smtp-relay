@@ -27,3 +27,18 @@ services:
       WEBUI_USERNAME: ${WEBUI_USERNAME:-admin}
       WEBUI_PASSWORD: ${WEBUI_PASSWORD:-admin}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+  # Postfix für den Direktversand (nur in der Docker-Variante).
+  # Untätig, solange der Direktversand aus ist (default_transport = error), und ohne Port nach
+  # außen; das Relay schreibt seine Konfiguration nach data/mta. mta/ steht in tools/driftcheck.py.
+  mta:
+    build: ./mta
+    image: exo-smtp-relay-mta:latest
+    container_name: exo-smtp-relay-mta
+    restart: unless-stopped
+    volumes:
+      - ./data/mta:/gw
+      - mta-spool:/var/spool/postfix
+
+volumes:
+  mta-spool:

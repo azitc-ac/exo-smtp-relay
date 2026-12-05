@@ -26,6 +26,36 @@
     <button class="btn primary" id="relay-btn" data-wache="SMTP_RELAY_ENABLED,GATEWAY_NAME,PUBLIC_HOSTNAME"
             onclick="speichern('relay-btn', ['SMTP_RELAY_ENABLED','GATEWAY_NAME','PUBLIC_HOSTNAME'])">Speichern</button>
   </div>
+  <div class="settings-row" style="margin-top:14px">
+    <label for="quell-netze">Erlaubte Netze</label>
+    <input type="text" id="quell-netze" placeholder="z. B. 192.0.2.0/24" style="width:260px"
+           value="{{ (s.SMTP_QUELL_NETZE or []) | join(', ') }}">
+    <button class="btn secondary btn-sm" id="quell-netze-btn" data-wache="quell-netze" data-wache-label="Erlaubte Netze"
+            onclick="quellNetzeSpeichern()">Speichern</button>
+    <span id="quell-netze-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+  <p class="hint" style="margin:0 0 4px;max-width:720px">
+    Nur aus diesen Netzen darf überhaupt jemand an Port 25 einliefern — zusätzlich muss das Gerät
+    in der Geräteliste stehen. <strong>Leer = niemand.</strong> Üblich ist das eigene LAN, z. B.
+    192.0.2.0/24. Andere Adressen werden mit 554 abgewiesen, ohne in der Liste der
+    abgewiesenen Geräte zu erscheinen.
+  </p>
+  <div class="settings-row" style="margin-top:14px">
+    <label for="proxy-quellen">Vorgeschaltete Weiche (PROXY-Protokoll)</label>
+    <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
+           value="{{ (s.SMTP_PROXY_QUELLEN or []) | join(', ') }}">
+    <button class="btn secondary btn-sm" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Weiche"
+            onclick="proxyQuellenSpeichern()">Speichern</button>
+    <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+  <p class="hint" style="margin:0 0 4px;max-width:720px">
+    Läuft das Relay hinter einer Weiche oder Firewall, die bei Port 25 die Absenderadresse auf
+    ihre eigene umschreibt, sieht die Geräteliste nur diese Adresse. Unterstützt sie das
+    PROXY-Protokoll (v1 oder v2), trage hier ihre Adresse ein und schalte es dort ein; das Relay
+    prüft dann die mitgelieferte Ursprungsadresse. Von hier eingetragenen Adressen muss der
+    Vorspann kommen, sonst wird die Verbindung geschlossen. Geräte, die direkt einliefern, sind
+    nicht betroffen. Leer = aus.
+  </p>
 </div>
 
 <!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
@@ -82,6 +112,81 @@
     <h3 style="margin:0 0 6px">Testmail</h3>
     {% include "_testmail.html" %}
   </div>
+</div>
+
+<!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="direkt">
+  <h2 style="margin-top:0">Direktversand</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
+    Das Relay kann Post an <strong>Empfänger außerhalb deines Tenants</strong> selbst zustellen —
+    über den eigenen Postfix direkt an den Mailserver des Empfängers oder über einen Smarthost,
+    ohne den Umweg über Exchange Online und dessen Sendegrenzen. Post an Empfänger deiner eigenen
+    Domänen geht weiter über Exchange Online.
+  </p>
+  {% if direkt.sperre %}
+  <div class="alert warn" id="direkt-sperre" style="margin:0 0 12px">{{ direkt.sperre }}{% if direkt.docker %} <a href="#relay">Zum Hostnamen</a>{% endif %}</div>
+  {% endif %}
+  <fieldset id="direkt-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
+    <div class="hint" id="direkt-status" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    <div class="settings-row">
+      <label for="direkt-aktiv">Selbst zustellen</label>
+      <input type="checkbox" id="direkt-aktiv" {% if direkt.aktiv %}checked{% endif %}
+             {% if direkt.sperre and not direkt.aktiv %}disabled{% endif %}>
+      <span class="hint">Einschalten verlangt den Hostnamen des Relays{% if direkt.modus != 'smarthost' %} und offenen Port 25 ausgehend{% endif %}.</span>
+    </div>
+    <div class="settings-row">
+      <label for="direkt-modus">Betriebsart</label>
+      <select id="direkt-modus" onchange="direktModusZeigen()">
+        <option value="mx" {% if direkt.modus != 'smarthost' %}selected{% endif %}>Selbst per MX zustellen</option>
+        <option value="smarthost" {% if direkt.modus == 'smarthost' %}selected{% endif %}>Über einen Smarthost</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <label>HELO-Name</label>
+      <code class="wert" id="direkt-helo">{{ direkt.helo or '—' }}</code>
+      <span class="hint">Der Hostname des Relays (oben unter Relay). Er sollte zum PTR der Ausgangsadresse passen.</span>
+    </div>
+    <div class="settings-row">
+      <label for="direkt-ip">Ausgangsadresse</label>
+      <input type="text" id="direkt-ip" value="{{ direkt.aussen_ip }}" placeholder="z. B. 203.0.113.10" style="width:200px" autocomplete="off">
+      <span class="hint">Öffentliche IPv4-Adresse, mit der Postfix ins Internet geht — für die DNS-Prüfung unten.</span>
+    </div>
+    <div id="direkt-smarthost" {% if direkt.modus != 'smarthost' %}style="display:none"{% endif %}>
+      <div class="settings-row">
+        <label for="direkt-sh-host">Smarthost des Direktversands</label>
+        <input type="text" id="direkt-sh-host" value="{{ direkt.smarthost }}" placeholder="z. B. smtp.example.net" style="width:260px" autocomplete="off">
+        <input type="number" id="direkt-sh-port" aria-label="Port des Smarthosts" value="{{ direkt.smarthost_port or 587 }}" min="1" max="65535" style="width:90px;margin-left:8px">
+      </div>
+      <div class="settings-row">
+        <label for="direkt-sh-user">Login am Smarthost</label>
+        <input type="text" id="direkt-sh-user" value="{{ direkt.smarthost_user }}" placeholder="optional" style="width:260px" autocomplete="off">
+      </div>
+      <div class="settings-row">
+        <label for="direkt-sh-pw">Passwort am Smarthost</label>
+        <input type="password" id="direkt-sh-pw" placeholder="{{ '•••• gesetzt' if direkt.hat_passwort else '—' }}" style="width:260px" autocomplete="new-password">
+        <span class="hint">Leer = unverändert. Zum Smarthost geht Postfix immer verschlüsselt.</span>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="direkt-btn" data-wache-label="Direktversand"
+              data-wache="direkt-aktiv,direkt-modus,direkt-ip,direkt-sh-host,direkt-sh-port,direkt-sh-user,direkt-sh-pw"
+              onclick="direktSpeichern()">Speichern</button>
+      <button class="btn secondary" onclick="port25Pruefen(this)">Port 25 prüfen</button>
+      <span id="direkt-result" style="font-size:12px;margin-left:8px"></span>
+    </div>
+    <div class="settings-row" style="margin-top:14px">
+      <label for="direkt-domain">Absenderdomäne</label>
+      <input type="text" id="direkt-domain" value="{{ s.TENANT_DOMAIN if s.TENANT_DOMAIN and not s.TENANT_DOMAIN.endswith('.onmicrosoft.com') else '' }}"
+             placeholder="z. B. example.com" style="width:260px" autocomplete="off">
+      <button class="btn secondary btn-sm" onclick="direktDnsPruefen(this)">DNS prüfen</button>
+    </div>
+    <div id="direkt-dns" style="font-size:13px;margin:6px 0 0"></div>
+  </fieldset>
+  <p class="hint" style="margin:12px 0 0;max-width:720px">
+    Damit Empfänger die Post annehmen, braucht jede Absenderdomäne die Ausgangsadresse im
+    <strong>SPF-Eintrag</strong> und möglichst einen <strong>PTR</strong>, der zum HELO-Namen passt.
+    In Azure, AWS und ähnlichen Clouds ist Port 25 ausgehend meist gesperrt — dort nur über einen Smarthost.
+  </p>
 </div>
 
 <!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
@@ -279,6 +384,20 @@ function modusZeigen() {
   document.getElementById('teil-smarthost').style.display = submit ? 'none' : '';
   document.getElementById('teil-submit').style.display = submit ? '' : 'none';
 }
+async function quellNetzeSpeichern() {
+  const knopf = klickKnopf();   // vor der Rückfrage merken: gilt nur bis zum ersten Warten
+  const werte = wert('quell-netze').split(/[\s,]+/).filter(Boolean);
+  if (!werte.length && !confirm('Ohne erlaubte Netze darf niemand mehr einliefern. Wirklich leeren?')) return;
+  const r = await knopfAktion(knopf, '', () => postJSON('/api/einstellungen', {SMTP_QUELL_NETZE: werte}));
+  wacheFertig('quell-netze-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  showMsg('quell-netze-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
+}
+async function proxyQuellenSpeichern() {
+  const werte = wert('proxy-quellen').split(/[\s,]+/).filter(Boolean);
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', {SMTP_PROXY_QUELLEN: werte}));
+  wacheFertig('proxy-quellen-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  showMsg('proxy-quellen-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert — nur IP-Adressen oder Netze wie 192.0.2.1 oder 192.0.2.0/24'), !!r.ok);
+}
 async function rueckwegSpeichern() {
   const daten = {
     EXO_SUBMIT_MODE: document.getElementById('modus-submit').checked ? 'submit' : 'smarthost',
@@ -290,6 +409,66 @@ async function rueckwegSpeichern() {
   const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', daten));
   wacheFertig('rueckweg-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
 }
+function direktModusZeigen() {
+  document.getElementById('direkt-smarthost').style.display =
+    document.getElementById('direkt-modus').value === 'smarthost' ? '' : 'none';
+}
+async function direktSpeichern() {
+  const knopf = klickKnopf();   // vor der Rückfrage merken: gilt nur bis zum ersten Warten
+  const daten = {
+    aktiv: document.getElementById('direkt-aktiv').checked,
+    modus: document.getElementById('direkt-modus').value,
+    aussen_ip: wert('direkt-ip'),
+    smarthost: wert('direkt-sh-host'),
+    smarthost_port: parseInt(wert('direkt-sh-port'), 10) || 587,
+    smarthost_user: wert('direkt-sh-user'),
+    smarthost_passwort: document.getElementById('direkt-sh-pw').value || '',
+  };
+  const r = await knopfAktion(knopf, '', () => postJSON('/api/direkt/einstellungen', daten));
+  wacheFertig('direkt-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  showMsg('direkt-result', r.ok ? 'gespeichert — Postfix übernimmt es in wenigen Sekunden' : (r.error || 'nicht gespeichert'), !!r.ok);
+  if (r.ok) document.getElementById('direkt-sh-pw').value = '';
+}
+async function port25Pruefen(btn) {
+  const r = await knopfAktion(btn, 'prüft …', () => postJSON('/api/direkt/port25-test', {}));
+  showMsg('direkt-result', r.ok ? 'Port 25 ausgehend offen — ' + r.host + ' antwortet: ' + r.antwort
+                                : 'Port 25 ausgehend gesperrt oder keine Gegenstelle erreichbar: ' + (r.error || 'Fehler'), !!r.ok);
+}
+function _dnsZeile(ok, text) {
+  return '<div>' + (ok === true ? '✓ ' : ok === false ? '✗ ' : '? ') + esc(text) + '</div>';
+}
+async function direktDnsPruefen(btn) {
+  const ziel = document.getElementById('direkt-dns');
+  const r = await knopfAktion(btn, '', () => getJSON('/api/direkt/dns-pruefung?domain=' + encodeURIComponent(wert('direkt-domain'))));
+  if (!r.ok) { ziel.innerHTML = _dnsZeile(false, r.error || 'Prüfung fehlgeschlagen'); return; }
+  const spf = r.spf || {}, dm = r.dmarc || {}, p = r.ptr || {};
+  ziel.innerHTML =
+    _dnsZeile(spf.erlaubt, 'SPF: ' + (spf.eintrag || 'kein Eintrag')
+      + (spf.ip ? ' — für ' + spf.ip + ': ' + (spf.ergebnis || '?') : ' — Ausgangsadresse oben eintragen'))
+    + (spf.soll ? '<div class="hint">Benötigter SPF-Eintrag (ersetzt den bestehenden, kein zweiter): <code>' + esc(spf.soll) + '</code></div>' : '')
+    + _dnsZeile(dm.ergebnis === 'ok' ? true : dm.ergebnis === 'none' ? null : false,
+                'DMARC: ' + (dm.ergebnis === 'ok' ? 'p=' + dm.politik : dm.ergebnis === 'none' ? 'keine Richtlinie' : dm.ergebnis))
+    + (p.ip ? _dnsZeile(!!(p.vorwaerts && p.helo_passt), 'PTR ' + p.ip + ' → ' + (p.name || p.fehler || '—')
+              + (p.vorwaerts ? '' : ' (zeigt nicht zurück)') + (p.helo_passt ? '' : ' — HELO „' + (p.helo || '—') + '“ passt nicht')) : '');
+}
+async function direktStatusLaden() {
+  const box = document.getElementById('direkt-status');
+  if (!box || document.getElementById('direkt-felder').disabled) return;
+  const st = await getJSON('/api/direkt/status');
+  if (!st.ok) { box.textContent = st.error || 'Zustand nicht abrufbar'; return; }
+  const b = st.bericht;
+  let text = st.erreichbar ? '✓ Postfix-Container erreichbar'
+                           : '✗ Postfix-Container nicht erreichbar — „docker compose up -d“ im Verzeichnis des Relays startet ihn mit.';
+  if (b) {
+    const h = b.heute || {};
+    text += ' · seit Mitternacht (UTC): ' + (h.gesendet || 0) + ' zugestellt, ' + (h.zurueckgestellt || 0)
+      + ' zurückgestellt, ' + (h.abgewiesen || 0) + ' abgewiesen · Warteschlange ' + (b.warteschlange || 0);
+  } else if (st.erreichbar) {
+    text += ' · noch kein Zustandsbericht';
+  }
+  box.textContent = text;
+}
+document.addEventListener('DOMContentLoaded', direktStatusLaden);
 async function testen(btn, url, ergebnisId) {
   const r = await knopfAktion(btn, 'läuft …', () => postJSON(url, {}));
   showMsg(ergebnisId, r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);

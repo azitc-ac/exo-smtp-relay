@@ -33,6 +33,13 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/login_drossel.py", "Backoff nach Fehlversuchen"),
     ("app/acme_client.py", "ACME-v2-Client (Let's Encrypt für das TLS-Zertifikat)"),
     ("app/tls_stand.py", "welches TLS-Zertifikat die Oberfläche bedient, Neustart nötig?"),
+    # Direktversand, DKIM, PROXY-Protokoll, Schleifenerkennung
+    ("app/smtp_proxy.py", "PROXY-Protokoll hinter der Weiche (Geräteliste sieht die echte IP)"),
+    ("app/loop_detector.py", "Schleifen erkennen"),
+    ("app/dkim_signatur.py", "DKIM-Signatur ausgehender Mails"),
+    ("app/direktversand.py", "Direktversand über den eigenen Postfix (nur Docker-Variante)"),
+    ("mta/Dockerfile", "Postfix-Container des Direktversands (nur Docker-Variante)"),
+    ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),
     ("app/webui/static/style.css", "Stylesheet"),
     ("app/webui/static/dark-mode.css", "Dunkelmodus"),

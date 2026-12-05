@@ -54,6 +54,14 @@ RUN pwsh -NoProfile -NonInteractive -Command \
 # Nur Wheels, nur mit den Prüfsummen aus der Lock-Datei (tools/lock_hashes.py).
 COPY app/requirements.txt app/requirements.lock ./
 RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r requirements.lock
+# Nur im Image (Direktversand/DKIM): dkimpy und pyspf gibt es nur als Quellpaket. Sie
+# werden HIER beim Image-Bau gebaut, nie beim Kunden. Erst setuptools (Wheel, Prüfsumme), dann ohne
+# Bau-Isolation — sonst holte pip setuptools für die Bau-Umgebung ungeprüft nach.
+COPY app/requirements-docker.lock ./
+RUN grep -A1 '^setuptools==' requirements-docker.lock > /tmp/bau.lock \
+    && pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/bau.lock \
+    && pip install --no-cache-dir --require-hashes --no-build-isolation -r requirements-docker.lock \
+    && rm /tmp/bau.lock
 
 # ── Anwendung ────────────────────────────────────────────────────────────────
 COPY app/ .

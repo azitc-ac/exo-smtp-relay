@@ -74,11 +74,17 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
                             status_code=400)
     felder = {k: daten[k] for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")
               if k in daten}
+    neu_angelegt = relay_hosts.host(ip) is None
     relay_hosts.speichern(ip, **felder)
     relay_hosts.vergiss_abweisung(ip)
+    # Nur ein NEU freigegebenes Gerät nimmt seine Adresse in die erlaubten Netze auf — Kommentar
+    # oder Sperre eines bestehenden ändern die Netze nicht (der Betreiber kann sie bewusst enger
+    # gefasst haben).
+    import smtp_acl
+    netze_neu = smtp_acl.ergaenzen([ip]) if neu_angelegt and not felder.get("gesperrt") else []
     log.info("SMTP-Relay: Gerät %s durch %s gespeichert (%s)", ip, user,
              ", ".join(felder) or "nur angelegt")
-    return JSONResponse({"ok": True, "geraet": relay_hosts.host(ip)})
+    return JSONResponse({"ok": True, "geraet": relay_hosts.host(ip), "netze_ergaenzt": netze_neu})
 
 
 @router.post("/api/relay/geraet/loeschen")
@@ -113,12 +119,15 @@ async def api_relay_lernmodus(request: Request, user: str = Depends(_require_adm
         "SMTP_RELAY_EXTERN_VORGABE": bool(daten.get("extern_vorgabe")),
         "SMTP_RELAY_LERN_BIS": (datetime.now(timezone.utc) + timedelta(minutes=minuten)).isoformat(),
     })
+    import smtp_acl
+    netze_neu = smtp_acl.ergaenzen(bereiche)                  # sonst läuft der Lernmodus am Vorfilter auf
     zustand = _zustand()
     verstanden = len(smtp_relay._lernbereiche())
     log.info("SMTP-Relay: Lernmodus durch %s gestartet, %d Minuten, %d von %d Bereichen verstanden",
              user, minuten, verstanden, len(bereiche))
     return JSONResponse({"ok": True, "lernmodus": zustand,
-                         "verstanden": verstanden, "eingetragen": len(bereiche)})
+                         "verstanden": verstanden, "eingetragen": len(bereiche),
+                         "netze_ergaenzt": netze_neu})
 
 
 @router.post("/api/relay/abweisungen/leeren")

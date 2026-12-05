@@ -83,6 +83,8 @@ def zustand() -> dict:
         "connector_lauf": s.get("EXO_CONNECTOR_LAUF") or {},
         "lern_rest_min": _lern_rest_min(),
         "lern_netze": s.get("SMTP_RELAY_LERN_NETZE") or [],
+        "quell_netze": s.get("SMTP_QUELL_NETZE") or [],
+        "netz_vorschlag": _netz_vorschlag(),
         "geraete": len(geraete),
         # Liste im Schritt selbst — nicht nur „1 Gerät“, sondern mit Namen.
         "geraete_liste": [{"ip": g["ip"], "name": g.get("kommentar") or g.get("dns") or "",
@@ -114,6 +116,15 @@ async def api_setup_status(user: str = Depends(_require_admin)):
 
 # ── Schritt 2: Hostname ──────────────────────────────────────────────────────
 
+def _netz_vorschlag() -> str:
+    """Lokales Subnetz als Vorschlag für Schritt 5 (smtp_acl: erlaubte Netze, im Zweifel verweigern)."""
+    try:
+        import smtp_acl
+        return smtp_acl.vorschlag()
+    except Exception:                                         # noqa: BLE001
+        return ""
+
+
 @router.post("/api/setup/hostname")
 async def api_setup_hostname(request: Request, user: str = Depends(_require_admin)):
     daten = await request.json()
@@ -122,6 +133,8 @@ async def api_setup_hostname(request: Request, user: str = Depends(_require_admi
         return JSONResponse({"ok": False, "error": "Bitte einen Hostnamen wie relay.firma.de angeben."},
                             status_code=400)
     settings_store.update({"PUBLIC_HOSTNAME": hostname})
+    import direktweg
+    direktweg.nach_aenderung({"PUBLIC_HOSTNAME"})            # HELO des Direktversands folgt dem Namen
     # Sofort prüfen, ob der Name im eigenen Netz auf diesen Server auflöst: erst der
     # DNS-Eintrag, dann das Zertifikat.
     dns = await asyncio.to_thread(dns_pruefung.pruefen, hostname, frisch=True)

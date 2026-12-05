@@ -56,6 +56,9 @@ def listener(monkeypatch, tmp_path):
         "SMTP_RELAY_LERN_NETZE": [],
         "SMTP_RELAY_LERN_BIS": "",
         "TENANT_DOMAIN": "firma.onmicrosoft.com",
+        # Vorfilter smtp_acl offen: Hier wird die GERÄTELISTE geprüft. Den Vorfilter
+        # prüft tests/test_smtp_acl_relay.py.
+        "SMTP_QUELL_NETZE": ["0.0.0.0/0", "::/0"],
     }
     import settings_store
     monkeypatch.setattr(settings_store, "get", lambda k, *a, **kw: werte.get(k))

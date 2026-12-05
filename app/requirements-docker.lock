@@ -1,0 +1,17 @@
+# Nur für das Docker-Image (Direktversand und DKIM gibt es nur in der Docker-Variante).
+# Fassungen fest, mit Hashes.
+#
+# dkimpy und pyspf gibt es auf PyPI nur als Quellpaket. Sie werden beim Image-Bau (CI) gebaut,
+# nie beim Kunden; die Prüfsummen gelten dem Quellpaket (tools/lock_hashes.py schreiben-docker,
+# SDIST_ERLAUBT). Windows/systemd installieren NUR app/requirements.lock (reine Wheels).
+#
+# setuptools: Bau-Backend der beiden Quellpakete. Gebaut wird mit --no-build-isolation, sonst
+# lüde pip setuptools für die Bau-Umgebung OHNE Prüfsumme nach (--require-hashes greift dort nicht).
+dkimpy==1.1.8 \
+    --hash=sha256:b5f60fb47bbf5d8d762f134bcea0c388eba6b498342a682a21f1686545094b77
+dnspython==2.9.2 \
+    --hash=sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8
+pyspf==2.0.14 \
+    --hash=sha256:57a7ef01bda090173aafb6af0106251686ed73f03db4e911fcd34c57fc347186
+setuptools==80.9.0 \
+    --hash=sha256:062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922

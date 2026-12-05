@@ -28,6 +28,7 @@ import mail_trace
 import relay_hosts
 import settings_store
 import smarthost
+import smtp_acl
 import smtp_relay
 import testmail
 
@@ -63,6 +64,25 @@ def abweisung_geraet(ip: str) -> str:
 
 
 class RelayHandler:
+    async def handle_PROXY(self, server, session, envelope, proxy_data):
+        """PROXY-Vorspann einer eingetragenen Weiche (smtp_proxy.py).
+
+        Nur gerufen, wenn der Listener den Vorspann verlangt hat — also nur für Verbindungen von
+        eingetragenen Adressen. Ab hier gilt für die ganze Sitzung die Ursprungsadresse:
+        Geräteliste, Zähler und Protokoll sehen das Gerät, nicht die Weiche. False schließt die
+        Verbindung (aiosmtpd), etwa beim v2-Befehl LOCAL ohne Ursprungsadresse."""
+        import smtp_proxy
+        ueber = (session.peer or ("",))[0]
+        quelle = smtp_proxy.echte_quelle(proxy_data)
+        if quelle is None:
+            log.warning("SMTP: PROXY-Vorspann von %s ohne verwertbare Ursprungsadresse "
+                        "— Verbindung geschlossen", ueber)
+            return False
+        session.peer = quelle
+        server._echte_quelle = quelle       # überlebt STARTTLS (main._LenientSMTP)
+        log.info("SMTP: Verbindung über Weiche %s, Ursprung %s", ueber, quelle[0])
+        return True
+
     async def handle_RCPT(self, server, session, envelope, address, rcpt_options):
         """Nicht freigegebene Geräte schon hier abweisen, mit klarem Grund — ohne STARTTLS-
         Pflicht (main._LenientSMTP): Vor DATA wird nichts angenommen, und es gibt keine
@@ -72,6 +92,13 @@ class RelayHandler:
             peer_ip = (session.peer or ("",))[0]
         except Exception:                                     # noqa: BLE001
             peer_ip = ""
+        if not smtp_acl.erlaubt(peer_ip):
+            # Vorfilter vor der Geräteliste (Netze der Geräte, im Zweifel nein). NICHT in die
+            # Abweisungsliste: Scanner aus dem Internet sollen sie nicht füllen.
+            if not getattr(session, "netz_abweisung_gemerkt", False):
+                session.netz_abweisung_gemerkt = True
+                log.info("SMTP: %s abgewiesen — Netz nicht zugelassen", peer_ip or "?")
+            return smtp_acl.abweisung(peer_ip)
         if peer_ip and peer_ip not in testmail.eigene_quellen() and not smtp_relay.ist_relay_quelle(peer_ip):
             if not getattr(session, "relay_abweisung_gemerkt", False):
                 session.relay_abweisung_gemerkt = True
@@ -149,16 +176,30 @@ class RelayHandler:
         log.info("Eingang: von %s from=%s to=%s subject=%r tls=%s",
                  peer_ip, sender, recipients, subject[:80], tls)
         inhalt = _received_header(peer_ip, tls) + raw
+        # Direktversand (direktweg.py, nur Docker): externe Empfänger über den eigenen Postfix,
+        # alle anderen wie bisher über Exchange Online. Exchange zuerst — der entfernte Weg
+        # scheitert eher; die Übergabe an Postfix im selben Rechner kaum.
+        import direktweg
+        direkt, ueber_exo = direktweg.aufteilen(recipients)
+        teile = []
+        weg = "Rückweg zu Exchange"
         try:
             # smtplib blockiert — nicht auf der Ereignisschleife des Listeners.
-            zustellung = await asyncio.to_thread(smarthost.send, sender, recipients, inhalt) or {}
+            if ueber_exo:
+                teile.append(await asyncio.to_thread(smarthost.send, sender, ueber_exo, inhalt) or {})
+            if direkt:
+                weg = "Direktversand"
+                teile.append(await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {})
         except Exception as exc:                              # noqa: BLE001
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:
-                testmail.merken(test, False, fehler=f"Rückweg zu Exchange: {exc}"[:400])
+                testmail.merken(test, False, fehler=f"{weg}: {exc}"[:400])
             # 4xx: Das Gerät soll es erneut versuchen. Die Post ist NICHT
             # angenommen — lieber ein Wiederversuch als ein stiller Verlust.
+            if weg == "Direktversand":
+                return "451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen"
             return "451 4.4.1 Zustellung an Exchange Online fehlgeschlagen, bitte erneut versuchen"
+        zustellung = {k: " · ".join(z.get(k, "") for z in teile if z.get(k)) for k in ("ziel", "antwort")}
 
         if test:
             # Keine Gerätezähler: Die Testmail kam nicht vom Gerät, sie galt nur seinen Regeln.

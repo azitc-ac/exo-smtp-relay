@@ -38,7 +38,8 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "le": _le_zustand(),
                  "exo": exo_mailboxes.zustand(),
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
-                 "smtp_port": config.SMTP_PORT, "tm": testmail.zustand()})
+                 "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(),
+                 "direkt": _direkt_zustand()})
 
 
 @router.post("/api/einstellungen")
@@ -64,7 +65,32 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         import dns_provider
         if (uebernommen["DNS01_PROVIDER"] or "") not in ("", *dns_provider.PROVIDER):
             return JSONResponse({"ok": False, "error": "Unbekannter DNS-Provider."}, status_code=400)
+    import nur_docker
+    gesperrt = sorted(k for k in uebernommen if nur_docker.betrifft(k))
+    if gesperrt and not nur_docker.aktiv():
+        return JSONResponse({"ok": False, "error": nur_docker.MELDUNG + " (" + ", ".join(gesperrt) + ")"},
+                            status_code=400)
+    direkt = sorted(k for k in uebernommen if k.startswith("DIREKT_"))
+    if direkt:
+        # Nur über /api/direkt/einstellungen: dort Hostname-Sperre, Port-25-Test und die
+        # Konfiguration für Postfix — hier gingen alle drei verloren.
+        return JSONResponse({"ok": False, "error": "Direktversand bitte im eigenen Abschnitt speichern ("
+                             + ", ".join(direkt) + ")"}, status_code=400)
+    if "SMTP_QUELL_NETZE" in uebernommen:
+        import smtp_acl
+        try:
+            uebernommen["SMTP_QUELL_NETZE"] = smtp_acl.normalisieren(uebernommen["SMTP_QUELL_NETZE"])
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    if "SMTP_PROXY_QUELLEN" in uebernommen:
+        import smtp_proxy
+        try:
+            uebernommen["SMTP_PROXY_QUELLEN"] = smtp_proxy.normalisieren(uebernommen["SMTP_PROXY_QUELLEN"])
+        except ValueError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     settings_store.update(uebernommen)
+    import direktweg
+    direktweg.nach_aenderung(uebernommen)                     # Hostname = HELO des Direktversands
     if "ADRESSEN_ZUSAETZLICH" in uebernommen:
         exo_mailboxes.invalidate()
     if "LOG_LEVEL" in uebernommen:
@@ -72,6 +98,72 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         log_manager.stufe_anwenden()    # wirkt sofort, nicht erst nach dem Neustart
     log.info("Einstellungen durch %s geändert: %s", user, ", ".join(sorted(uebernommen)))
     return JSONResponse({"ok": True, "verworfen": verworfen})
+
+
+# ── Direktversand (nur Docker, direktweg.py) ─────────────────────────────────
+
+def _direkt_zustand() -> dict:
+    import direktweg
+    return direktweg.zustand()
+
+
+def _direkt_gesperrt() -> JSONResponse | None:
+    import nur_docker
+    if not nur_docker.aktiv():
+        return JSONResponse({"ok": False, "error": nur_docker.MELDUNG}, status_code=400)
+    return None
+
+
+@router.post("/api/direkt/einstellungen")
+async def api_direkt_einstellungen(request: Request, user: str = Depends(_require_admin)):
+    """Schalter, Betriebsart, Smarthost und Ausgangsadresse des Direktversands. Einschalten per
+    MX verlangt einen bestandenen Port-25-Test, Einschalten überhaupt den Hostnamen des Relays
+    (direktweg.speichern) — blockierend, daher im Thread."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    try:
+        await asyncio.to_thread(direktweg.speichern, daten if isinstance(daten, dict) else {})
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    e = direktweg.zustand()
+    log.info("Direktversand durch %s gespeichert: aktiv=%s modus=%s", user, e.get("aktiv"), e.get("modus"))
+    return JSONResponse({"ok": True, "direkt": e})
+
+
+@router.post("/api/direkt/port25-test")
+async def api_direkt_port25_test(user: str = Depends(_require_admin)):
+    """Ist ausgehender Port 25 offen? Nur Verbindung und Begrüßung, keine Mail."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse(await asyncio.to_thread(direktweg.port25_test))
+
+
+@router.get("/api/direkt/status")
+async def api_direkt_status(user: str = Depends(_require_admin)):
+    """Postfix-Container erreichbar? Was meldet er (Zähler, Warteschlange, letzte Fehler)?"""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse({"ok": True, **await asyncio.to_thread(direktweg.status)})
+
+
+@router.get("/api/direkt/dns-pruefung")
+async def api_direkt_dns_pruefung(domain: str = "", user: str = Depends(_require_admin)):
+    """Was ein Empfänger über die Absenderdomäne sieht: SPF für die Ausgangsadresse, DMARC, PTR
+    und ob er zum HELO-Namen passt. Liest nur öffentliches DNS."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    if not domain.strip():
+        return JSONResponse({"ok": False, "error": "Bitte eine Absenderdomäne angeben."}, status_code=400)
+    import direktweg
+    return JSONResponse({"ok": True, **await asyncio.to_thread(direktweg.dns_pruefen, domain.strip())})
 
 
 # ── Adressquelle ─────────────────────────────────────────────────────────────

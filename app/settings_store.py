@@ -111,6 +111,28 @@ DEFAULTS: dict = {
     "SMTP_RELAY_LERN_NETZE": [],
     "SMTP_RELAY_LERN_BIS": "",
     "SMTP_RELAY_EXTERN_VORGABE": False,
+
+    # ── Schlüssel der gespiegelten Module (Direktversand, DKIM, PROXY, Schleifen, Netze) ──
+    # Geprüft von tests/test_defaults_gespiegelt.py: jeder Schlüssel, den eine Datei aus
+    # tools/driftcheck.py MIRRORED liest, steht hier — sonst verwürfe nur_bekannte() ihn still.
+    "SMTP_PROXY_QUELLEN": [],          # smtp_proxy: Adressen der Weiche, die PROXY sprechen darf
+    "SMTP_QUELL_NETZE": [],            # smtp_acl (Relay-Fassung): erlaubte Netze der Geräte; leer = niemand
+    "SMTP_QUELL_NETZE_VORBELEGT": False,  # intern: Bestand einmalig übernommen (smtp_acl.vorbelegen)
+    "LOOP_HEADER": "X-Relay-Applied",  # loop_detector — EIGENE Markierung, nicht X-Sig-Applied:
+                                       # Transportregeln, die auf X-Sig-Applied prüfen, sollen
+                                       # Relay-Post wie jede andere behandeln
+    "DKIM_DOMAINS": {},                # dkim_signatur: {"example.com": "selektor"}
+
+    # Direktversand über den eigenen Postfix (direktversand.py, Anschluss direktweg.py; nur Docker).
+    # Oberfläche: Einstellungen → Direktversand (/api/direkt/einstellungen).
+    "DIREKT_ENABLED": False,
+    "DIREKT_MODUS": "mx",              # "mx" = selbst per MX zustellen · "smarthost" = über DIREKT_SMARTHOST
+    "DIREKT_HELO": "",                 # fest leer: HELO ist PUBLIC_HOSTNAME (FIXED_KEYS, direktweg.py)
+    "DIREKT_SMARTHOST": "",
+    "DIREKT_SMARTHOST_PORT": 587,
+    "DIREKT_SMARTHOST_USER": "",
+    "DIREKT_SMARTHOST_PW": "",
+    "DIREKT_AUSSEN_IP": "",            # öffentliche Ausgangsadresse — nur für die DNS-Prüfung (SPF/PTR)
 }
 
 def _dns01_felder() -> tuple[dict, set]:
@@ -136,10 +158,13 @@ SECRET_KEYS = frozenset({
     "SESSION_SECRET",
     "SUBMIT_PASSWORD",
     "SUBMIT_CLIENT_SECRET",
+    "DIREKT_SMARTHOST_PW",
 } | _DNS01_GEHEIM)
 
 # Schlüssel, die nie über die Oberfläche geändert werden dürfen.
-FIXED_KEYS = frozenset({"REINJECT_MODE"})
+FIXED_KEYS = frozenset({"REINJECT_MODE",
+                        "LOOP_HEADER",    # eigene Markierung des Relays, nie X-Sig-Applied
+                        "DIREKT_HELO"})   # HELO ist der Hostname des Relays, ohne ihn gesperrt
 
 MASK = "••••••••"
 
@@ -165,7 +190,8 @@ def init(env_seed: dict | None = None) -> None:
                         log.warning("Einstellungen aus Sicherung %s geladen", bak)
                     except Exception as bak_exc:              # noqa: BLE001
                         log.error("Sicherung ebenfalls unlesbar: %s — Vorgaben", bak_exc)
-        merged["REINJECT_MODE"] = "smtp"                      # fest, siehe Modulkopf
+        for k in FIXED_KEYS:                                  # fest: immer die Vorgabe,
+            merged[k] = DEFAULTS[k]                           # auch gegen eine alte Datei
         _data = merged
         log.info("Einstellungen geladen (Datei vorhanden: %s)", SETTINGS_FILE.exists())
 
