@@ -454,8 +454,15 @@ beim Start den Besitz auf `appuser` (uid 1000), bevor er den Dienst als
 Liegt `./data` auf einem Speicher, auf dem root nicht umschreiben darf (z. B.
 NFS mit `root_squash`), setze den Besitz selbst: `sudo chown -R 1000:1000 data`.
 
-**Direktversand und DKIM (nur Docker):** Post an Empfänger außerhalb deines Tenants kann das
+**Direktversand, Mail-Routing und DKIM (nur Docker, Vorschau):** Diese Funktionen sind neu und können sich in kommenden
+Fassungen noch ändern; die Oberfläche kennzeichnet sie mit *PREVIEW*. Prüfe sie vor dem Einsatz mit
+eigenen Testmails. Ab Werk ist der
+Direktversand aus, und alle Post geht wie bisher über Exchange Online.
+Post an Empfänger außerhalb deines Tenants kann das
 Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Direktversand).
+Welche Post diesen Weg nimmt, legst du unter Einstellungen → Mail-Routing fest: externe Empfänger
+selbst zustellen (Vorgabe) oder über Exchange Online, dazu Ausnahmen je Empfängerdomäne. Post an
+die eigenen Domänen des Tenants geht immer über Exchange Online.
 Damit Empfänger sie annehmen, signiert es jede Mail per DKIM mit dem Schlüssel der Domäne im
 `From:`-Kopf. Unter Einstellungen → DKIM-Schlüssel fügst du die Domäne hinzu; das Relay erzeugt
 den Schlüssel (abgelegt in `data/dkim/`, nur für den Dienst lesbar) und zeigt den TXT-Eintrag

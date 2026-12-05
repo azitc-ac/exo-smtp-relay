@@ -74,9 +74,44 @@ def bereit() -> bool:
     return direktversand.aktiv() and not sperre()
 
 
-# Einstellungen des Mail-Routings (routing_kern). Noch ohne eigenen Abschnitt in der Oberfläche —
-# /api/einstellungen nimmt sie deshalb nicht an (sonst ein Schalter ohne Gegenstück).
+# Einstellungen des Mail-Routings (routing_kern). Gesetzt werden sie nur über den eigenen Abschnitt
+# (Einstellungen → Mail-Routing, /api/routing/*); /api/einstellungen nimmt sie nicht an, weil dort
+# die Prüfung der Ziele und der eigenen Domänen fehlte.
 ROUTING_SCHLUESSEL = frozenset({"DOMAIN_ROUTES", "EXTERN_ROUTE"})
+
+
+def _waehlbar(ziel: str) -> bool:
+    """Naht `waehlbar` für routing_kern: Im Relay gibt es nur Exchange Online und den Direktversand."""
+    import routing_kern
+    return ziel in (routing_kern.EXO, routing_kern.DIREKT)
+
+
+def routing_zustand() -> dict:
+    """Für die Karte: Ziel der externen Empfänger, Domänenausnahmen, ob der Direktversand läuft."""
+    import routing_kern
+    return {"extern": routing_kern.extern_ziel() or routing_kern.EXO,
+            "routen": [{"domain": d, "ziel": z} for d, z in sorted(routing_kern.routen().items())],
+            "bereit": bereit(), "sperre": sperre(), "aktiv": direktversand.aktiv()}
+
+
+def route_setzen(domain: str, ziel: str) -> None:
+    """Domänenausnahme setzen (`exo` oder `direkt`) oder mit leerem Ziel entfernen. Eine eigene
+    Domäne des Tenants darf nicht `direkt` gehen — die Post nähme sonst den Weg über das Internet
+    zurück zum eigenen Exchange."""
+    import routing_kern
+    import smtp_relay
+    d = (domain or "").strip().lower().lstrip("@")
+    if (ziel or "").strip().lower() == routing_kern.DIREKT and d in smtp_relay._eigene_domaenen():
+        raise ValueError(f"{d} ist eine Domäne deines Tenants — Post dorthin geht immer über Exchange Online")
+    routing_kern.setze_route(d, ziel, _waehlbar)
+
+
+def extern_route_setzen(ziel: str) -> None:
+    """Ziel für externe Empfänger: `direkt` oder `exo`."""
+    import routing_kern
+    if (ziel or "").strip().lower() not in (routing_kern.EXO, routing_kern.DIREKT):
+        raise ValueError("Ziel muss exo oder direkt sein")
+    routing_kern.setze_extern_route(ziel, _waehlbar)
 
 
 def _intern_pruefer():

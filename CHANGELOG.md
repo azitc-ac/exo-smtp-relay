@@ -1,5 +1,16 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.8-beta — 2026-12-05 — Mail-Routing in der Oberfläche
+
+- **Neu: Einstellungen → Mail-Routing (nur Docker).** Hier legst du fest, ob Post an externe Empfänger
+  selbst zugestellt wird (Vorgabe) oder über Exchange Online geht. Dazu kommen Ausnahmen je
+  Empfängerdomäne, etwa eine einzelne Domäne über Exchange Online. Post an die eigenen Domänen des
+  Tenants geht immer über Exchange Online; eine solche Ausnahme auf „Selbst zustellen“ weist das Relay ab.
+- **Geändert: Direktversand, Mail-Routing und DKIM sind als Vorschau (PREVIEW) gekennzeichnet.** Sie
+  können sich in kommenden Fassungen noch ändern. Ab Werk ist der Direktversand aus.
+
+Es ist nichts zu tun.
+
 ## 0.3.7-beta — 2026-12-05 — Keine doppelte Zustellung, auch nach einem Neustart
 
 - **Geändert: Das Relay merkt sich Teilzustellungen jetzt in `data/`** (24 Stunden). Scheitert bei einer

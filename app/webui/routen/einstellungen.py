@@ -83,9 +83,8 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     import direktweg
     routing = sorted(k for k in uebernommen if k in direktweg.ROUTING_SCHLUESSEL)
     if routing:
-        # Mail-Routing hat noch keinen eigenen Abschnitt; Vorgabe: externe Empfänger direkt,
-        # sobald der Direktversand bereit ist (direktweg.aufteilen).
-        return JSONResponse({"ok": False, "error": "Mail-Routing ist hier nicht einstellbar ("
+        # Nur über /api/routing/*: dort Prüfung der Ziele und der eigenen Domänen.
+        return JSONResponse({"ok": False, "error": "Mail-Routing bitte im eigenen Abschnitt einstellen ("
                              + ", ".join(routing) + ")"}, status_code=400)
     if "SMTP_QUELL_NETZE" in uebernommen:
         import smtp_acl
@@ -231,6 +230,53 @@ async def api_dkim_pruefen(domain: str = "", user: str = Depends(_require_admin)
         return gesperrt
     import direktweg
     return JSONResponse({"ok": True, **await asyncio.to_thread(direktweg.dkim_pruefen, domain)})
+
+
+# ── Mail-Routing (nur Docker, direktweg.py → routing_kern) ───────────────────
+
+@router.get("/api/routing")
+async def api_routing(user: str = Depends(_require_admin)):
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse({"ok": True, **direktweg.routing_zustand()})
+
+
+@router.post("/api/routing/extern")
+async def api_routing_extern(request: Request, user: str = Depends(_require_admin)):
+    """Ziel für Empfänger außerhalb des Tenants: `direkt` oder `exo`."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    ziel = str((daten if isinstance(daten, dict) else {}).get("ziel") or "")
+    try:
+        direktweg.extern_route_setzen(ziel)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    log.info("Route für externe Empfänger → %s durch %s gesetzt", ziel.strip().lower(), user)
+    return JSONResponse({"ok": True, **direktweg.routing_zustand()})
+
+
+@router.post("/api/routing/route")
+async def api_routing_route(request: Request, user: str = Depends(_require_admin)):
+    """Domänenausnahme setzen (`exo`/`direkt`); leeres Ziel entfernt sie."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    daten = daten if isinstance(daten, dict) else {}
+    domain, ziel = str(daten.get("domain") or ""), str(daten.get("ziel") or "")
+    try:
+        await asyncio.to_thread(direktweg.route_setzen, domain, ziel)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    log.info("Domänen-Route %s → %s durch %s gesetzt", domain.strip().lower(),
+             ziel.strip().lower() or "—", user)
+    return JSONResponse({"ok": True, **direktweg.routing_zustand()})
 
 
 # ── Adressquelle ─────────────────────────────────────────────────────────────

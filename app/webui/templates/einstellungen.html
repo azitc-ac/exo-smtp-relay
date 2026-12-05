@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% import "_pfx.html" as pfx %}
 {% block content %}
+{# Kennzeichen für Funktionen im Vorschau-Stand. #}
+{% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Fassungen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
 <h1>Einstellungen</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Alles, was der Assistent unter <a href="/einrichtung">Einrichtung</a> automatisch setzt, änderst du hier von Hand.</p>
 
@@ -116,7 +118,7 @@
 
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
-  <h2 style="margin-top:0">Direktversand</h2>
+  <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Das Relay kann Post an <strong>Empfänger außerhalb deines Tenants</strong> selbst zustellen —
     über den eigenen Postfix direkt an den Mailserver des Empfängers oder über einen Smarthost,
@@ -189,9 +191,58 @@
   </p>
 </div>
 
+<!-- ── Mail-Routing (nur Docker) ─────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="routing">
+  <h2 style="margin-top:0">Mail-Routing{{ vorschau }}</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
+    Welcher Weg Post an <strong>Empfänger außerhalb deines Tenants</strong> nimmt: selbst zugestellt
+    (Direktversand oben) oder über Exchange Online. Post an Empfänger deiner eigenen Domänen geht
+    immer über Exchange Online. Ist nicht bekannt, ob ein Empfänger zum Tenant gehört (Postfachliste
+    fehlt), geht die Post über Exchange Online.
+  </p>
+  {% if not direkt.docker %}
+  <div class="alert warn" id="routing-sperre" style="margin:0 0 12px">{{ direkt.sperre }}</div>
+  {% endif %}
+  <fieldset id="routing-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
+    <div class="hint" id="routing-stand" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    <div class="settings-row">
+      <label for="routing-extern">Externe Empfänger</label>
+      <select id="routing-extern" data-einstellung="EXTERN_ROUTE">
+        <option value="direkt">Selbst zustellen (Direktversand)</option>
+        <option value="exo">Über Exchange Online</option>
+      </select>
+      <button class="btn secondary btn-sm" id="routing-extern-btn" onclick="routingExternSpeichern(this)">Speichern</button>
+    </div>
+    <h3 style="font-size:14px;margin:18px 0 6px">Ausnahmen nach Empfängerdomäne</h3>
+    <p class="hint" style="margin:0 0 8px;max-width:720px">
+      Eine Ausnahme gilt vor der Regel für externe Empfänger. So schickst du eine einzelne Domäne
+      über Exchange Online, während alle übrigen externen Empfänger selbst zugestellt werden — oder umgekehrt.
+    </p>
+    <div class="tabellen-rollbereich">
+      <table class="config-table" style="min-width:420px">
+        <thead><tr><th>Empfängerdomäne</th><th>Weg</th><th></th></tr></thead>
+        <tbody id="routing-body" data-einstellung="DOMAIN_ROUTES">
+          <tr><td colspan="3" class="hint">{% if direkt.docker %}Wird geladen …{% else %}—{% endif %}</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="settings-row" style="margin-top:14px">
+      <label for="routing-domain">Empfängerdomäne</label>
+      <input type="text" id="routing-domain" placeholder="z. B. example.com" style="width:220px" autocomplete="off"
+             autocapitalize="none" spellcheck="false">
+      <select id="routing-ziel" aria-label="Weg für diese Domäne" style="margin-left:8px">
+        <option value="exo">Über Exchange Online</option>
+        <option value="direkt">Selbst zustellen</option>
+      </select>
+      <button class="btn secondary btn-sm" id="routing-hinzu-btn" onclick="routingHinzufuegen(this)">Ausnahme speichern</button>
+    </div>
+    <div id="routing-result" style="font-size:12px;margin:6px 0 0"></div>
+  </fieldset>
+</div>
+
 <!-- ── DKIM-Schlüssel (nur Docker) ───────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="dkim">
-  <h2 style="margin-top:0">DKIM-Schlüssel</h2>
+  <h2 style="margin-top:0">DKIM-Schlüssel{{ vorschau }}</h2>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Beim Direktversand signiert das Relay jede Mail mit dem Schlüssel der Domäne im
     <code>From:</code>-Kopf. Empfänger prüfen die Signatur gegen den TXT-Eintrag im DNS.
@@ -508,6 +559,55 @@ async function direktStatusLaden() {
   box.textContent = text;
 }
 document.addEventListener('DOMContentLoaded', direktStatusLaden);
+// ── Mail-Routing ──
+const ROUTING_WEG = { exo: 'Über Exchange Online', direkt: 'Selbst zustellen' };
+function routingZeichnen(r) {
+  const sel = document.getElementById('routing-extern');
+  if (document.activeElement !== sel) sel.value = r.extern === 'direkt' ? 'direkt' : 'exo';
+  document.getElementById('routing-stand').textContent = r.bereit
+    ? '✓ Direktversand läuft — die Regeln unten gelten.'
+    : (r.aktiv ? '✗ Direktversand eingeschaltet, aber gesperrt: ' + (r.sperre || '')
+               : 'Direktversand ist aus — bis er läuft, geht alle Post über Exchange Online. Die Regeln gelten, sobald er eingeschaltet ist.');
+  const tb = document.getElementById('routing-body');
+  const liste = r.routen || [];
+  if (!liste.length) {
+    tb.innerHTML = '<tr><td colspan="3" class="hint">Keine Ausnahmen — es gilt die Regel für externe Empfänger.</td></tr>';
+    return;
+  }
+  tb.innerHTML = '';
+  liste.forEach(function (e) {
+    const tr = document.createElement('tr');
+    tr.dataset.domain = e.domain;
+    tr.innerHTML = '<td><code>' + esc(e.domain) + '</code></td>'
+      + '<td data-weg="' + escAttr(e.ziel) + '">' + esc(ROUTING_WEG[e.ziel] || (e.ziel + ' (unbekannt — geht über Exchange Online)')) + '</td>'
+      + '<td><button class="btn danger btn-sm" onclick="routingEntfernen(this, ' + escAttr(JSON.stringify(e.domain)) + ')">Entfernen</button></td>';
+    tb.appendChild(tr);
+  });
+}
+async function routingLaden() {
+  if (document.getElementById('routing-felder').disabled) return;
+  const r = await getJSON('/api/routing');
+  if (!r.ok) { showMsg('routing-result', r.error || 'Routing nicht abrufbar', false); return; }
+  routingZeichnen(r);
+}
+document.addEventListener('DOMContentLoaded', routingLaden);
+async function routingExternSpeichern(btn) {
+  const r = await knopfAktion(btn, '', () => postJSON('/api/routing/extern', { ziel: document.getElementById('routing-extern').value }));
+  showMsg('routing-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
+  if (r.ok) routingZeichnen(r);
+}
+async function routingHinzufuegen(btn) {
+  const domain = wert('routing-domain');
+  if (!domain) { showMsg('routing-result', 'Bitte eine Domäne angeben.', false); return; }
+  const r = await knopfAktion(btn, '', () => postJSON('/api/routing/route', { domain: domain, ziel: document.getElementById('routing-ziel').value }));
+  showMsg('routing-result', r.ok ? 'Ausnahme gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
+  if (r.ok) { document.getElementById('routing-domain').value = ''; routingZeichnen(r); }
+}
+async function routingEntfernen(btn, domain) {
+  const r = await knopfAktion(btn, '', () => postJSON('/api/routing/route', { domain: domain, ziel: '' }));
+  showMsg('routing-result', r.ok ? 'entfernt' : (r.error || 'nicht entfernt'), !!r.ok);
+  if (r.ok) routingZeichnen(r);
+}
 // ── DKIM ──
 const DKIM_ZUSTAND = {
   passt: '✓ veröffentlicht und passend',
