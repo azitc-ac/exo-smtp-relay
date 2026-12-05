@@ -183,7 +183,9 @@ def test_einrichten_speichert_genau_die_erwarteten_felder(ms, monkeypatch):
     import azure_dns_app
     import settings_store
     from dns_provider.azure import pem_laden
-    settings_store.update({"DNS01_AZURE_CLIENT_SECRET": "altes-geheimnis", "DNS01_AZURE_AUTH": "app"})
+    # LE_METHODE ausdrücklich anders: unter Windows ist dns01 schon voreingestellt.
+    settings_store.update({"DNS01_AZURE_CLIENT_SECRET": "altes-geheimnis", "DNS01_AZURE_AUTH": "app",
+                           "LE_METHODE": "http01"})
     vorgang = _angemeldet(ms)
     z = azure_dns_app.zonen(vorgang)
     assert z["vorschlag"] == ZONE_ID, "Vorschlag = die Zone, in der relay.example.com liegt"
