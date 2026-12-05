@@ -1,5 +1,15 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.1-beta — 2026-12-05 — Knöpfe zeigen, dass sie arbeiten
+
+- **Geändert: Knöpfe, die etwas beim Relay auslösen, sind während der Arbeit gesperrt und zeigen einen
+  drehenden Pfeil.** Das gilt auf allen Seiten, z. B. für Speichern, Testen, Anmelden, Connector und
+  Zertifikat. Ein zweiter Klick löst nichts doppelt aus.
+- **Geändert: Knöpfe und Eingabefelder stehen in der Schrift der Seite.** „Datei auswählen“ beim
+  PFX-Import sieht aus wie ein kleiner grauer Knopf, auch im dunklen Modus.
+
+Es ist nichts zu tun.
+
 ## 0.3.0 — 2026-12-04 — Stable: Let's Encrypt über DNS, automatisch HTTPS, Testmail, überarbeitete Einrichtung
 
 Erste stabile Fassung seit **0.2.56**. Einzelheiten stehen in den Abschnitten weiter unten.

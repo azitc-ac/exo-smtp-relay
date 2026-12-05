@@ -233,7 +233,7 @@ OHNE_BLEIBEND = {
     "dns01Testen": "Prüfung der Zugangsdaten ohne Zustandsänderung",
     "leMethodeZeigen": "schaltet nur die Anzeige um (onchange)",
     "dns01ProviderZeigen": "schaltet nur die Anzeige um (onchange)",
-    "postJSON": "„Erneut durchgehen“ — das Ergebnis ist die neu geladene Einrichtung selbst",
+    "knopfAktion": "„Erneut durchgehen“ — das Ergebnis ist die neu geladene Einrichtung selbst",
     "pasteZeigen": "blendet nur das Einfügefeld ein (Notweg)",
 }
 

@@ -307,9 +307,8 @@
     <script>
     async function tlsNeustart(btn) {
       const text = document.getElementById('tls-neustart-text');
-      btn.disabled = true;
-      const r = await postJSON('/api/tls/neustart', {});
-      if (!r.ok) { btn.disabled = false; text.textContent = r.error || 'Neustart nicht angestoßen.'; return; }
+      const r = await knopfAktion(btn, '', () => postJSON('/api/tls/neustart', {}), {gesperrtLassen: true});
+      if (!r.ok) { text.textContent = r.error || 'Neustart nicht angestoßen.'; return; }
       btn.style.display = 'none';
       tlsWechseln(r.ziel || btn.dataset.ziel, function (h) { text.innerHTML = h; });
     }

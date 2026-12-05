@@ -69,21 +69,18 @@ async function pfxHochladen(id) {
   const box = document.getElementById(id + '-result');
   if (!datei) { showAlert(box, 'error', 'Bitte zuerst die PFX-Datei wählen.'); return; }
   const btn = document.getElementById(id + '-btn');
-  btn.disabled = true;
   const pw = document.getElementById(id + '-pw').value;
   if (kasten.dataset.art === 'auth') {
-    const d = await pfxSenden('/api/auth-cert/import', datei, { passwort: pw }, box);
-    btn.disabled = false;
+    const d = await knopfAktion(btn, '', () => pfxSenden('/api/auth-cert/import', datei, { passwort: pw }, box));
     if (!d) return;
     showAlert(box, 'success', 'Importiert — Thumbprint <code>' + esc(d.thumbprint) + '</code>.');
     setTimeout(function () { location.reload(); }, 1500);
     return;
   }
   const ueb = document.getElementById(id + '-uebergehen');
-  const d = await pfxSenden('/api/tls/import', datei, {
+  const d = await knopfAktion(btn, '', () => pfxSenden('/api/tls/import', datei, {
     passwort: pw, hostname: kasten.dataset.hostname || '', uebergehen: ueb && ueb.checked ? '1' : '',
-  }, box);
-  btn.disabled = false;
+  }, box));
   if (!d) return;
   // Statuszeile sofort auf den neuen Stand — nicht erst nach dem Neuladen.
   const namen = esc((d.hostnames || []).join(', ')), bis = esc(datumDe(d.not_after));

@@ -94,7 +94,8 @@ _INSTALLATIONEN = {
 
 def _installationszeilen():
     for pfad in sorted(WURZEL.rglob("*")):
-        if not pfad.is_file() or ".git" in pfad.parts or "__pycache__" in pfad.parts \
+        # .claude (lokale Arbeitskopien des Werkzeugs) und node_modules werden nie ausgeliefert.
+        if not pfad.is_file() or {".git", "__pycache__", ".claude", "node_modules"} & set(pfad.parts) \
                 or pfad.suffix not in ("", ".ps1", ".yml", ".md", ".service", ".sh", ".py") \
                 or pfad.name == "CHANGELOG.md" or "tests" in pfad.parts:
             continue

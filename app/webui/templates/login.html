@@ -43,10 +43,13 @@ async function localLogin() {
   var p = document.getElementById('local-pw').value;
   var errEl = document.getElementById('local-error');
   errEl.style.display = 'none';
-  var resp = await fetch('/auth/local', {
-    method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({username: u, password: p}),
-  });
+  // Nach Erfolg bleibt der Knopf gesperrt, bis die Weiterleitung greift. Mit Enter im Feld: kein Knopf.
+  var resp = await knopfAktion(klickKnopf(), '', function () {
+    return fetch('/auth/local', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({username: u, password: p}),
+    });
+  }, {gesperrtLassen: true});
   if (resp.ok) {
     window.location.href = ANMELDE_ZIEL;
   } else {

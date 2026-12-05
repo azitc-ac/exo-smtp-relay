@@ -38,7 +38,7 @@
 {% if e.setup_complete %}
 <div class="alert success" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
   <span>Die Einrichtung ist abgeschlossen. Zum <a href="/">Dashboard</a>.</span>
-  <button class="btn secondary btn-sm" style="margin-left:auto" onclick="postJSON('/api/setup/reopen',{}).then(function(){location.reload();})">Erneut durchgehen</button>
+  <button class="btn secondary btn-sm" style="margin-left:auto" onclick="knopfAktion(klickKnopf(), '', function(){return postJSON('/api/setup/reopen',{});}, {gesperrtLassen: true}).then(function(){location.reload();})">Erneut durchgehen</button>
 </div>
 {% endif %}
 
@@ -320,7 +320,7 @@
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
       <summary style="cursor:pointer;font-size:13px;color:#64748b">{% if e.connector_created %}Connector, Postfachliste, Rechte und Auth-Zertifikat der App{% else %}Postfachliste, Rechte und Auth-Zertifikat der App{% endif %}</summary>
-      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg | ortszeit }}){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a>.</p>
+      <p class="hint" style="margin-top:8px">Postfachliste: {{ e.exo.postfaecher }} Postfächer{% if e.exo.letzter_erfolg %} (Stand {{ e.exo.letzter_erfolg | ortszeit }}){% endif %}{% if e.exo.letzter_fehler %} — <span data-state="err">{{ e.exo.letzter_fehler }}</span>{% endif %}. Der Dienst holt sie stündlich; <a href="#" onclick="abfragen(this);return false;">jetzt abrufen</a><span id="abfragen-laeuft" hidden></span>.</p>
 
       {% if e.connector_created %}
       <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="conn-nachziehen">
@@ -511,10 +511,8 @@
 
 <script>
 async function passwortSetzen(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value,
-                                             repeat: document.getElementById('pw-neu2').value });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value,
+                                                                         repeat: document.getElementById('pw-neu2').value }));
   showMsg('pw-result', r.ok ? 'gesetzt' : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
@@ -525,7 +523,8 @@ function dnsZeigen(dns) {
   box.style.display = 'block';
 }
 async function hostnameSpeichern() {
-  const r = await postJSON('/api/setup/hostname', { hostname: document.getElementById('hostname').value });
+  // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/setup/hostname', { hostname: document.getElementById('hostname').value }));
   wacheFertig('hostname-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
   if (!r.ok) return;
   dnsZeigen(r.dns);
@@ -542,9 +541,7 @@ async function hostnameSpeichern() {
   if (r.dns.ok) setTimeout(function () { location.reload(); }, 1500);
 }
 async function dnsPruefen(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/setup/dns-pruefen', {});
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/setup/dns-pruefen', {}));
   if (!r.ok) { showAlert(document.getElementById('dns-status'), 'error', esc(r.error || 'Fehler')); return; }
   dnsZeigen(r.dns);
   if (r.dns.ok && !document.getElementById('step-2').dataset.dnsOk) setTimeout(function () { location.reload(); }, 1500);
@@ -558,18 +555,17 @@ window.addEventListener('message', function (ev) {
 // Lesen kann sie es nicht (fremder Ursprung), schließen darf sie es.
 let ANMELDEFENSTER = null;
 async function anmelden(btn, pasteId, zweck) {
-  btn.disabled = true;
   const q = [];
   if (zweck) q.push('zweck=' + encodeURIComponent(zweck));
   // Fenster im Klick öffnen (common.js): Nach dem await blockiert der Browser es sonst.
+  // knopfAktion ruft anmeldeFenster ohne await davor auf — das Fenster öffnet noch im Klick.
   let paste = false;
-  const r = await anmeldeFenster(async function () {
+  const r = await knopfAktion(btn, '', () => anmeldeFenster(async function () {
     const d = await getJSON('/auth/start' + (q.length ? '?' + q.join('&') : ''));
     if (!d.ok) throw new Error(errText(d));
     paste = !!d.paste;
     return d.auth_url;
-  }, 'exo-relay-login', 'links');   // links am Rand: Anleitung und Feld bleiben sichtbar
-  btn.disabled = false;
+  }, 'exo-relay-login', 'links'));   // links am Rand: Anleitung und Feld bleiben sichtbar
   if (!r.ok) { alert('Anmeldung konnte nicht gestartet werden: ' + r.fehler); return; }
   ANMELDEFENSTER = r.fenster || null;
   if (paste) pasteZeigen(pasteId, true);
@@ -611,6 +607,7 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 async function einfuegen(pasteId) {
+  const geklickt = klickKnopf();   // null, wenn das Einfügen selbst den Ablauf startet
   const box = document.getElementById(pasteId + '-result');
   const url = (document.getElementById(pasteId + '-url').value || '').trim();
   if (!url) { showAlert(box, 'error', 'Bitte die Adresse einfügen.'); return; }
@@ -625,7 +622,8 @@ async function einfuegen(pasteId) {
   const rechte = pasteId === 'paste-rechte';
   showAlert(box, 'warn', rechte ? 'Anmeldung wird übernommen …'
                                 : 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
-  const r = await postJSON('/api/setup/auth-paste', { url: url });
+  // Erst nach knopfAktion beschriften: Sie stellt am Ende die alte Beschriftung wieder her.
+  const r = await knopfAktion(geklickt, '', () => postJSON('/api/setup/auth-paste', { url: url }));
   if (!r.ok) { fehler(esc(errText(r))); return; }
   if (ANMELDEFENSTER) { try { ANMELDEFENSTER.close(); } catch (e) { /* schon zu */ } ANMELDEFENSTER = null; }
   if (rechte && r.rechte) {
@@ -638,43 +636,33 @@ async function einfuegen(pasteId) {
   setTimeout(function () { location.reload(); }, 1500);
 }
 async function exoPruefen(btn) {
-  const alt = btn.textContent; btn.disabled = true; btn.textContent = 'prüft (bis zu einer Minute) …';
-  const r = await postJSON('/api/setup/exo-check', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'prüft (bis zu einer Minute) …', () => postJSON('/api/setup/exo-check', {}));
   showMsg('exo-result', r.text || errText(r), !!r.ok);
 }
 async function connectorEinrichten(btn) {
-  const alt = btn.textContent; btn.disabled = true; btn.textContent = 'läuft (bis zu einer Minute) …';
-  const r = await postJSON('/api/setup/connector', { sender_ips: document.getElementById('conn-ips').value });
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …', () => postJSON('/api/setup/connector', { sender_ips: document.getElementById('conn-ips').value }));
   psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet' + (r.rechte ? ' · ' + r.rechte.text : ''));
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function rechteMessen(btn) {
-  const alt = btn.textContent; btn.disabled = true; btn.textContent = 'misst (bis zu einer Minute) …';
-  const r = await postJSON('/api/setup/rechte/messen', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'misst (bis zu einer Minute) …', () => postJSON('/api/setup/rechte/messen', {}));
   const stufe = {admin: 'Exchange-Administrator', lesen: 'nur Lesen', keine: 'kein Lesezugriff'}[r.stufe] || 'nicht messbar';
   showMsg('messen-result', stufe + ' — ' + (r.text || errText(r)), r.stufe === 'lesen');
   if (r.stufe === 'lesen') setTimeout(function () { location.reload(); }, 2500);
 }
 async function herabstufen(btn) {
-  const alt = btn.textContent; btn.disabled = true; btn.textContent = 'stuft herab …';
-  const r = await postJSON('/api/setup/rechte/herabstufen', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'stuft herab …', () => postJSON('/api/setup/rechte/herabstufen', {}));
   showMsg(btn.parentNode.querySelector('span[id$="-result"]'), r.text || errText(r), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function schluesselErneuern(btn) {
-  const alt = btn.textContent; btn.disabled = true; btn.textContent = 'erneuert …';
-  const r = await postJSON('/api/auth-cert/erneuern', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'erneuert …', () => postJSON('/api/auth-cert/erneuern', {}));
   showMsg('schluessel-result', r.text || errText(r), r.ok !== false);
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
 async function abfragen(a) {
-  a.textContent = 'ruft ab …';
-  const r = await postJSON('/api/exo/abfragen', {});
+  // Textlink, kein Knopf: Pfeil und „ruft ab …“ in der Anzeige daneben (ein Link als Anzeige verschwände danach).
+  const r = await knopfAktion(null, 'ruft ab …', () => postJSON('/api/exo/abfragen', {}), {anzeige: 'abfragen-laeuft'});
   a.textContent = r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || 'fehlgeschlagen');
   if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
@@ -686,27 +674,22 @@ async function lernStarten(btn) {
   const box = document.getElementById('lern-result');
   const bereiche = (document.getElementById('lern-bereiche').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   if (!bereiche.length) { showAlert(box, 'error', 'Bereich erforderlich.'); return; }
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche, minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15 });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche, minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15 }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
     ? (r.eingetragen - r.verstanden) + ' Angabe(n) nicht verstanden — erwartet <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.'
     : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.');
 }
 async function geraetHinzufuegen(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() }));
   showMsg('neu-result', r.ok ? 'eingetragen' : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 async function abschliessen(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/setup/mark-complete', {});
+  // Nach Erfolg bleibt der Knopf gesperrt, bis die Weiterleitung greift.
+  const r = await knopfAktion(btn, '', () => postJSON('/api/setup/mark-complete', {}), {gesperrtLassen: true});
   showMsg('abschluss-result', r.ok ? 'abgeschlossen' : errText(r), !!r.ok);
   if (r.ok) setTimeout(function () { window.location.href = '/'; }, 800);
-  else btn.disabled = false;
 }
 </script>
 {{ pfx.skript() }}

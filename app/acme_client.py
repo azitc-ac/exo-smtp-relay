@@ -80,7 +80,7 @@ def compute_key_authorization(
                         subject-token bytes FIRST, then API-token bytes
       key-authz       = full_token + "." + jwk_thumbprint
       email-response  = base64url(SHA-256(key-authz))
-    Source: polhenarejos/acme_email certbot_castle/plugins/castle/utils.py
+    Reference: the open-source certbot plugin for CASTLE (acme_email), utils.py
     """
     full_token = b64url(b64url_decode(token_part1) + b64url_decode(token_part2))
     key_authz = f"{full_token}.{jwk_thumbprint(account_key)}"

@@ -286,46 +286,34 @@ async function rueckwegSpeichern() {
     SUBMIT_HOST: wert('SUBMIT_HOST'), SUBMIT_PORT: wert('SUBMIT_PORT'),
     SUBMIT_USER: wert('SUBMIT_USER'), SUBMIT_PASSWORD: wert('SUBMIT_PASSWORD'),
   };
-  const r = await postJSON('/api/einstellungen', daten);
+  // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', daten));
   wacheFertig('rueckweg-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
 }
 async function testen(btn, url, ergebnisId) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'läuft …';
-  const r = await postJSON(url, {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'läuft …', () => postJSON(url, {}));
   showMsg(ergebnisId, r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);
 }
 async function abfragen(btn) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'fragt ab …';
-  const r = await postJSON('/api/exo/abfragen', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'fragt ab …', () => postJSON('/api/exo/abfragen', {}));
   showMsg('adressen-result', r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || r.error || 'Abfrage fehlgeschlagen'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
 async function authErzeugen(btn) {
   if (!confirm('Neues Auth-Zertifikat erzeugen? Das Relay meldet sich danach nur noch mit dem neuen an — bis du dessen öffentlichen Teil in Entra hochgeladen hast, schlägt die Anmeldung bei Exchange fehl. Für die vom Assistenten angelegte App geht es ohne Hochladen: Einrichtung, Schritt 4, „Jetzt erneuern“.')) return;
-  btn.disabled = true;
-  const r = await postJSON('/api/auth-cert/erzeugen', {});
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/auth-cert/erzeugen', {}));
   const box = document.getElementById('auth-result');
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
   showAlert(box, 'success', 'Erzeugt — Thumbprint <code>' + esc(r.thumbprint) + '</code>. Jetzt den öffentlichen Teil herunterladen und in Entra hochladen.');
   setTimeout(function () { location.reload(); }, 2500);
 }
 async function connectorEinrichten(btn) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'läuft (bis zu einer Minute) …';
-  const r = await postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: document.getElementById('conn-ips').value });
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …',
+                              () => postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: document.getElementById('conn-ips').value }));
   psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet');
 }
 async function connectorPruefen(btn) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'prüft …';
-  const r = await getJSON('/api/exo/connector');
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'prüft …', () => getJSON('/api/exo/connector'));
   if (r.ok && r.vorhanden) {
     showMsg('conn-result', 'Connector vorhanden' + (r.connector.Enabled ? '' : ' (deaktiviert)'), !!r.connector.Enabled);
     rohausgabe('conn-output', JSON.stringify(r.connector, null, 2), true);
@@ -334,10 +322,8 @@ async function connectorPruefen(btn) {
   }
 }
 async function passwortAendern(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value,
-                                             repeat: document.getElementById('pw-neu2').value });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/password', { current: document.getElementById('pw-alt').value, new: document.getElementById('pw-neu').value,
+                                                                         repeat: document.getElementById('pw-neu2').value }));
   showMsg('pw-result', r.ok ? 'geändert' : (r.error || 'Fehler'), !!r.ok);
   if (r.ok) { ['pw-alt', 'pw-neu', 'pw-neu2'].forEach(function (i) { document.getElementById(i).value = ''; }); setTimeout(function () { location.reload(); }, 1000); }
 }

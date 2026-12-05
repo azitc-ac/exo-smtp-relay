@@ -77,6 +77,7 @@ function quickSearch(term) {
 }
 
 async function doSearch() {
+  const knopf = klickKnopf();   // Suchen oder Schnellsuche; mit Enter im Feld keiner
   const q    = feldWert('searchInput');
   const from = document.getElementById('searchFrom').value;
   const to   = document.getElementById('searchTo').value;
@@ -88,8 +89,8 @@ async function doSearch() {
   stats.style.display = 'block';
   results.style.display = 'none';
 
-  const data = await getJSON('/api/logs/search?q=' + encodeURIComponent(q)
-    + '&time_from=' + encodeURIComponent(from) + '&time_to=' + encodeURIComponent(to));
+  const data = await knopfAktion(knopf, '', () => getJSON('/api/logs/search?q=' + encodeURIComponent(q)
+    + '&time_from=' + encodeURIComponent(from) + '&time_to=' + encodeURIComponent(to)));
   if (!data.ok) { stats.textContent = 'Fehler bei der Suche: ' + errText(data); return; }
   const lines = data.results || [];
   stats.textContent = lines.length + ' Treffer' + (lines.length === 500 ? ' (Limit erreicht)' : '');

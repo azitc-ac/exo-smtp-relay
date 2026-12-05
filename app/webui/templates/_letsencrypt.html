@@ -149,7 +149,8 @@ async function speichern(knopfId, ids) {
     if (el && el.type === 'checkbox' && el.disabled) return;   // gesperrt = nicht wählbar, nicht „aus“
     daten[id] = wert(id);
   });
-  const r = await postJSON('/api/einstellungen', daten);
+  // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
+  const r = await knopfAktion(knopfId, '', () => postJSON('/api/einstellungen', daten));
   wacheFertig(knopfId, r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
   if (r.ok) erneuerungAktualisieren();
 }
@@ -216,18 +217,15 @@ async function dns01Testen(btn) {
   const eintrag = DNS01_KATALOG.find(function (k) { return k.name === p; });
   const werte = {};
   (eintrag ? eintrag.felder : []).forEach(function (f) { werte[f.id] = wert(f.id); });
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'prüft …';
-  const r = await postJSON('/api/tls/dns01/test', { provider: p, werte: werte });
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'prüft …', () => postJSON('/api/tls/dns01/test', { provider: p, werte: werte }));
   showMsg('dns01-test-result', r.ok ? ('Verbunden — ' + r.zonen.length + ' Zone(n): ' + r.zonen.join(', '))
                                     : (r.error || 'Fehler'), !!r.ok);
 }
 // Jeder Ausstellweg speichert vorher die Felder dieses Blocks — EIN Ablauf an allen Stellen:
 // Felder ausfüllen, bei DNS-Provider „DNS-Provider testen“, dann ausstellen. Ohne das liefe die
 // Erneuerung mit einer anderen Methode als der, mit der eben ausgestellt wurde.
-async function leVorherSpeichern(btn, alt) {
-  btn.disabled = true; btn.textContent = 'speichert …';
+// Läuft innerhalb von knopfAktion des Ausstellknopfs (Arbeitstext „speichert …“).
+async function leVorherSpeichern() {
   const daten = {};
   LE_FELDER.forEach(function (id) {
     const el = document.getElementById(id);
@@ -235,35 +233,37 @@ async function leVorherSpeichern(btn, alt) {
     daten[id] = wert(id);
   });
   const g = await postJSON('/api/einstellungen', daten);
-  if (!g.ok) { btn.disabled = false; btn.textContent = alt; showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return false; }
+  if (!g.ok) { showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return false; }
   wacheFertig('le-btn', true);
   erneuerungAktualisieren();
   return true;
 }
 async function dns01Auto(btn) {
-  const alt = btn.textContent;
-  if (!await leVorherSpeichern(btn, alt)) return;
-  btn.textContent = 'TXT-Record, DNS, Let\'s Encrypt (einige Minuten) …';
-  const r = await postJSON('/api/tls/dns01/auto', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
-                                                    staging: document.getElementById('dns01-auto-staging').checked });
-  btn.disabled = false; btn.textContent = alt;
-  leFertig(document.getElementById('le-result'), r);
+  const r = await knopfAktion(btn, 'speichert …', async (text) => {
+    if (!await leVorherSpeichern()) return null;
+    text('TXT-Record, DNS, Let\'s Encrypt (einige Minuten) …');
+    return postJSON('/api/tls/dns01/auto', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
+                                             staging: document.getElementById('dns01-auto-staging').checked });
+  });
+  if (r) leFertig(document.getElementById('le-result'), r);
 }
 async function leHttp(btn) {
-  const alt = btn.textContent;
-  if (!await leVorherSpeichern(btn, alt)) return;
-  btn.textContent = 'läuft (bis zu zwei Minuten) …';
-  const r = await postJSON('/api/letsencrypt', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL') });
-  btn.disabled = false; btn.textContent = alt;
-  leFertig(document.getElementById('le-result'), r);
+  const r = await knopfAktion(btn, 'speichert …', async (text) => {
+    if (!await leVorherSpeichern()) return null;
+    text('läuft (bis zu zwei Minuten) …');
+    return postJSON('/api/letsencrypt', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL') });
+  });
+  if (r) leFertig(document.getElementById('le-result'), r);
 }
 async function dns01Start(btn) {
   const alt = btn.textContent;
-  if (!await leVorherSpeichern(btn, alt)) return;
-  btn.textContent = alt;
-  const r = await postJSON('/api/tls/dns01/start', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
-                                                     staging: document.getElementById('dns01-staging').checked });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, 'speichert …', async (text) => {
+    if (!await leVorherSpeichern()) return null;
+    text(alt);
+    return postJSON('/api/tls/dns01/start', { domain: wert('LE_DOMAIN'), email: wert('LE_EMAIL'),
+                                              staging: document.getElementById('dns01-staging').checked });
+  });
+  if (!r) return;
   const box = document.getElementById('le-result');
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
   hideAlert(box);
@@ -273,15 +273,11 @@ async function dns01Start(btn) {
   document.getElementById('dns01-start').style.display = 'none';
 }
 async function dns01Fertig(btn) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Let\'s Encrypt prüft …';
-  const r = await postJSON('/api/tls/dns01/finish', {});
-  btn.disabled = false; btn.textContent = alt;
+  const r = await knopfAktion(btn, 'Let\'s Encrypt prüft …', () => postJSON('/api/tls/dns01/finish', {}));
   leFertig(document.getElementById('le-result'), r);
 }
 async function dns01Verwerfen(btn) {
-  btn.disabled = true;
-  await postJSON('/api/tls/dns01/verwerfen', {});
+  await knopfAktion(btn, '', () => postJSON('/api/tls/dns01/verwerfen', {}), {gesperrtLassen: true});
   location.reload();
 }
 </script>

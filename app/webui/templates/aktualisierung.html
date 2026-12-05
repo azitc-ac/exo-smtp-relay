@@ -136,25 +136,24 @@
 
 <script>
 async function einstSpeichern() {
-  const r = await postJSON('/api/einstellungen', {
+  // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', {
     UPDATE_KANAL: document.getElementById('UPDATE_KANAL').value,
     UPDATE_PRUEF_STUNDEN: document.getElementById('UPDATE_PRUEF_STUNDEN').value,
-  });
+  }));
   wacheFertig('update-einst-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
 }
 async function pruefen(btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/aktualisierung/pruefen', {});
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/aktualisierung/pruefen', {}), {gesperrtLassen: true});
   const msg = document.getElementById('pruefen-msg');
   if (!r.ok) { showAlert(msg, 'error', esc(r.error || 'Prüfung fehlgeschlagen')); return; }
   location.reload();
 }
 async function einspielen(btn) {
   if (!confirm('Neue Fassung einspielen? Der Dienst ist dabei kurz nicht erreichbar.')) return;
-  btn.disabled = true;
-  const r = await postJSON('/api/aktualisierung/einspielen', {});
-  if (!r.ok) { btn.disabled = false; showMsg('status', r.error || 'Nicht eingespielt', false); return; }
+  const r = await knopfAktion(btn, '', () => postJSON('/api/aktualisierung/einspielen', {}));
+  if (!r.ok) { showMsg('status', r.error || 'Nicht eingespielt', false); return; }
+  btn.disabled = true;   // Auftrag übergeben: Den Fortschritt zeigt der Lauf-Kasten, der Knopf bleibt gesperrt.
   _aktProtokoll(r.nachholen ? 'Auftrag übergeben — die offene Rücknahme wird nachgeholt'
                             : 'Auftrag übergeben — v' + r.version + ' wird eingespielt');
   statusVerfolgen();

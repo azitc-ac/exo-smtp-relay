@@ -215,26 +215,27 @@ function zeichneLernmodus(l) {
 async function geraeteSpeichern() {
   const zeilen = [...document.querySelectorAll('#geraete-body tr[data-relay-ip]')];
   let fehler = null;
-  for (const tr of zeilen) {
-    const felder = tr.querySelectorAll('input');
-    const r = await postJSON('/api/relay/geraet', { ip: tr.dataset.relayIp,
-      kommentar: felder[0] ? felder[0].value : undefined, extern: felder[1] ? felder[1].checked : undefined });
-    if (!r.ok) { fehler = r.error || 'Fehler beim Speichern'; break; }
-  }
+  // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
+  await knopfAktion(klickKnopf(), '', async () => {
+    for (const tr of zeilen) {
+      const felder = tr.querySelectorAll('input');
+      const r = await postJSON('/api/relay/geraet', { ip: tr.dataset.relayIp,
+        kommentar: felder[0] ? felder[0].value : undefined, extern: felder[1] ? felder[1].checked : undefined });
+      if (!r.ok) { fehler = r.error || 'Fehler beim Speichern'; break; }
+    }
+  });
   wacheFertig('geraete-btn', !fehler, fehler || undefined);
   if (!fehler) laden(false);
 }
 async function sperreUmschalten(ip, sperren, btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/geraet', { ip: ip, gesperrt: sperren });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, gesperrt: sperren }));
   if (!r.ok) { showMsg(btn, r.error || 'Fehler', false); return; }
   laden(false);
 }
 async function geraetLoeschen(ip, btn) {
   if (!confirm('Gerät ' + ip + ' entfernen? Es darf danach nicht mehr einliefern, und seine Zähler gehen verloren.')) return;
-  btn.disabled = true;
-  await postJSON('/api/relay/geraet/loeschen', { ip: ip });
+  // Gesperrt lassen: laden() zeichnet die Zeile ohnehin neu.
+  await knopfAktion(btn, '', () => postJSON('/api/relay/geraet/loeschen', { ip: ip }), {gesperrtLassen: true});
   laden(false);
 }
 async function geraetHinzufuegen(btn) {
@@ -242,42 +243,31 @@ async function geraetHinzufuegen(btn) {
   const kommentar = (document.getElementById('neu-kommentar').value || '').trim();
   const box = document.getElementById('neu-result');
   if (!ip) { showAlert(box, 'error', 'Ohne Adresse geht es nicht.'); return; }
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/geraet', { ip: ip, kommentar: kommentar });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, kommentar: kommentar }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler beim Speichern.')); return; }
   hideAlert(box);
   document.getElementById('neu-ip').value = ''; document.getElementById('neu-kommentar').value = '';
   laden(false);
 }
 async function uebernehmen(ip, btn) {
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/geraet', { ip: ip, kommentar: '' });
-  btn.disabled = false;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, kommentar: '' }));
   if (!r.ok) { showMsg(btn, r.error || 'Fehler', false); return; }
   laden(false);
 }
 async function abweisungenLeeren(btn) {
-  btn.disabled = true;
-  await postJSON('/api/relay/abweisungen/leeren', {});
-  btn.disabled = false;
+  await knopfAktion(btn, '', () => postJSON('/api/relay/abweisungen/leeren', {}));
   laden(false);
 }
 async function namenAufloesen(btn) {
-  const alt = btn.textContent;
-  btn.disabled = true; btn.textContent = 'löst auf …';
-  await laden(true);
-  btn.disabled = false; btn.textContent = alt;
+  await knopfAktion(btn, 'löst auf …', () => laden(true));
 }
 async function lernStarten(btn) {
   const box = document.getElementById('lern-result');
   const bereiche = (document.getElementById('lern-bereiche').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   if (!bereiche.length) { showAlert(box, 'error', 'Bereich erforderlich — bitte angeben.'); return; }
-  btn.disabled = true;
-  const r = await postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche,
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche,
     minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15,
-    extern_vorgabe: document.getElementById('lern-extern').checked });
-  btn.disabled = false;
+    extern_vorgabe: document.getElementById('lern-extern').checked }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   if (r.verstanden < r.eingetragen) {
     showAlert(box, 'warn', (r.eingetragen - r.verstanden) + ' von ' + r.eingetragen + ' Angaben sind weder ein Netz noch eine Spanne und bleiben wirkungslos. Erwartet wird <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.');
@@ -285,8 +275,7 @@ async function lernStarten(btn) {
   setTimeout(function () { location.reload(); }, r.verstanden < r.eingetragen ? 4000 : 800);
 }
 async function lernStoppen(btn) {
-  btn.disabled = true;
-  await postJSON('/api/relay/lernmodus', { start: false });
+  await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: false }), {gesperrtLassen: true});
   location.reload();
 }
 
@@ -294,9 +283,11 @@ laden(false);
 // Regelmässig nachsehen — neu gelernte Geräte und Abweisungen sollen bald erscheinen.
 // ⚠️ Nicht, solange in der Tabelle etwas ungespeichert ist oder getippt wird: Das
 // Neuzeichnen verwürfe halb Getipptes. Ein bedienbarer
-// Speichern-Knopf heisst „ungespeichert" (speicherWache).
+// Speichern-Knopf heisst „ungespeichert" (speicherWache). Während des Speicherns ist er
+// gesperrt (knopfAktion, data-laeuft) — auch dann nicht neu zeichnen.
 setInterval(function () {
-  const offen = !document.getElementById('geraete-btn').disabled;
+  const knopf = document.getElementById('geraete-btn');
+  const offen = !knopf.disabled || 'laeuft' in knopf.dataset;
   const tippt = document.activeElement && document.getElementById('geraete-body').contains(document.activeElement);
   if (!offen && !tippt) laden(false);
 }, 10000);

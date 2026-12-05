@@ -26,10 +26,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4   # für tools/spinnercheck.js
+        with:
+          node-version: "20"
       - name: Abhängigkeiten
         run: |
           pip install --require-hashes --only-binary :all: -r app/requirements.lock
           pip install -r tests/requirements.txt
+          # acorn für tools/spinnercheck.js, Fassung gepinnt in tools/package-lock.json.
+          # Vor den Tests: Ohne node_modules überspringt sich tests/test_spinnercheck.py.
+          (cd tools && npm ci)
       # Browser-Tests (Playwright, echtes Chromium). Ohne Playwright würden die Tests der
       # Aktualisierungsseite und der Layoutbreite stillschweigend übersprungen; der Schritt
       # „Browser-Tests liefen wirklich“ macht das rot. Nur für die Tests, nicht im Abbild.
@@ -44,6 +50,16 @@ jobs:
           if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
             echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
           fi
+      - name: Prüfung der Knöpfe lief wirklich (nicht übersprungen)
+        run: |
+          if grep -E "SKIPPED.*test_spinnercheck" pytest.log; then
+            echo "tests/test_spinnercheck.py übersprungen — node/acorn fehlt"; exit 1
+          fi
+
+      # Knöpfe mit Serveraufruf sperren und zeigen den Pfeil (knopfAktion),
+      # geprüft am Aufrufgraphen; Ausnahmen mit Grund in AUSNAHMEN.
+      - name: Knöpfe mit Abruf über knopfAktion
+        run: node tools/spinnercheck.js app/webui/templates app/webui/static/common.js
 
       # Standardwerkzeuge, Fassungen gepinnt wie
       # alles andere. pip-audit prüft GENAU den Baum, der installiert wird
