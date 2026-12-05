@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Alexander Zarenko / Alexander Zarenko IT Consulting (AZITC)
-# Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 """``python -m dns_provider pruefen`` | ``schreiben <fassung>`` (aus app/ heraus)."""
 import sys
 

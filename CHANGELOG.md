@@ -1,5 +1,20 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.3-beta — 2026-12-05 — Azure DNS selbst einrichten
+
+- **Neu: „Azure DNS einrichten“.** Unter Let's Encrypt mit DNS-Provider „Azure DNS“ meldest du dich
+  einmal bei Microsoft an und wählst die Zone. Das Relay legt eine eigene App mit Zertifikat an (kein
+  Geheimnis), gibt ihr die Rolle „DNS Zone Contributor“ nur auf dieser Zone, trägt die Felder ein und
+  testet. Dafür brauchst du in Entra „Anwendungsentwickler“ und auf der Zone „Besitzer“ oder
+  „Administrator für Benutzerzugriff“; fehlt ein Recht, nennt die Meldung es.
+- **Neu: Das Zertifikat dieser App erneuert das Relay selbst**, 30 Tage vor Ablauf. Statt eines
+  Eingabefelds steht dort, bis wann es gilt. Scheitert die Erneuerung, wird die Anzeige gelb und nennt
+  den Grund.
+- **Geändert: Das Client-Geheimnis steht nur noch bei der Anmeldung `app`.**
+
+Es ist nichts zu tun. Wer Azure DNS schon mit Geheimnis nutzt, kann so bleiben; das Einrichten über
+den Knopf ersetzt diesen Weg, wenn du willst.
+
 ## 0.3.2-beta — 2026-12-05 — Direktversand (Docker), erlaubte Netze für Port 25, Betrieb hinter einer Weiche
 
 - **Neu: Erlaubte Netze für Port 25.** Unter Einstellungen → Relay legst du fest, aus welchen

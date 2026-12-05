@@ -2,7 +2,8 @@
 
 Stündlich: Postfachliste aus Exchange Online nachladen (wenn eingeschaltet),
            TLS-Zertifikat prüfen und über Let's Encrypt erneuern (`_tls_pruefen`,
-           höchstens ein Versuch je Tag), auf neue Fassung prüfen (im
+           höchstens ein Versuch je Tag), Zertifikat der Azure-DNS-App erneuern
+           (`azure_dns_app.taeglich`, ebenfalls höchstens einmal je Tag), auf neue Fassung prüfen (im
            Abstand UPDATE_PRUEF_STUNDEN, aktualisierung.planmaessig_pruefen).
 Täglich:   Mail-Protokoll und Tageszähler der Geräte aufräumen.
 
@@ -33,6 +34,12 @@ def _stuendlich() -> None:
         auth_cert.erneuern()
     except Exception as exc:                                  # noqa: BLE001
         log.error("Erneuerung des Auth-Zertifikats: %s", exc)
+    # Vor dem TLS-Zertifikat: Dessen Erneuerung über Azure DNS braucht die DNS-App.
+    import azure_dns_app
+    try:
+        azure_dns_app.taeglich()
+    except Exception as exc:                                  # noqa: BLE001
+        log.error("Erneuerung des Zertifikats der Azure-DNS-App: %s", exc)
     try:
         _tls_pruefen()
     except Exception as exc:                                  # noqa: BLE001

@@ -1,21 +1,22 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Alexander Zarenko / Alexander Zarenko IT Consulting (AZITC)
-# Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 """DNS-Provider-Katalog für ACME DNS-01 — gemeinsam für Relay und Gateway.
 
 Der Katalog ist in allen Anwendungen inhaltsgleich (Änderungen: LIESMICH.md).
 Deshalb:
 
 * keine Abhängigkeit auf die Anwendung (kein config, settings_store, log der
-  Anwendung) — nur Standardbibliothek und httpx;
+  Anwendung) — nur Standardbibliothek, httpx und cryptography;
 * nur relative Importe innerhalb des Pakets;
 * `KATALOG_VERSION` trägt Fassung und SHA-256 jeder Datei. Ein Test in jeder
   Anwendung vergleicht Manifest und Inhalt; wer eine Datei ändert, schreibt
   das Manifest neu (``python -m dns_provider schreiben`` aus app/) und hebt
   die Fassung an.
 
-Provider: IONOS (erprobt), Azure DNS (erprobt 03.12.2026; Anmeldung managed ungeprüft). Ein neuer Provider ist
-eine Unterklasse von `basis.DnsProvider` plus ein Eintrag in `PROVIDER`.
+Provider: IONOS (erprobt), Azure DNS (erprobt 03.12.2026; Anmeldungen managed und zertifikat ungeprüft). Ein
+neuer Provider ist eine Unterklasse von `basis.DnsProvider` plus ein Eintrag in `PROVIDER`.
+`azure_einrichtung.py` richtet Azure DNS selbst ein (App mit Zertifikat, Rolle nur auf die Zone);
+sie nimmt fertige Tokens entgegen, die Anmeldung des Admins macht die Anwendung.
 """
 from __future__ import annotations
 

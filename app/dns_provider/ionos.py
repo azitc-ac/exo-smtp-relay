@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Alexander Zarenko / Alexander Zarenko IT Consulting (AZITC)
-# Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 # Teil des gemeinsamen DNS-Provider-Katalogs — siehe __init__.py und KATALOG_VERSION.
 """IONOS DNS API (Hosting) — https://api.hosting.ionos.com/dns/v1
 

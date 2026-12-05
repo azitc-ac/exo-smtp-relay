@@ -49,6 +49,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/dns_provider/basis.py", "DNS-01-Katalog: Basisklasse"),
     ("app/dns_provider/ionos.py", "DNS-01-Katalog: IONOS"),
     ("app/dns_provider/azure.py", "DNS-01-Katalog: Azure DNS"),
+    ("app/dns_provider/azure_einrichtung.py", "DNS-01-Katalog: Azure DNS selbst einrichten"),
     ("app/dns_provider/dnsabfrage.py", "DNS-01-Katalog: eigener DNS-Resolver"),
     ("app/dns_provider/KATALOG_VERSION", "DNS-01-Katalog: Fassung und Manifest"),
     ("app/dns_provider/FASSUNGEN", "DNS-01-Katalog: Register der Fassungen"),

@@ -544,12 +544,20 @@ Stunde und Schlüssel.
 **Azure DNS** (`azure`, erprobt am 03.12.2026; die Anmeldung `managed` ist noch ungeprüft):
 `DNS01_AZURE_SUBSCRIPTION`, optional `DNS01_AZURE_RESOURCE_GROUP` und `DNS01_AZURE_ZONE`,
 Anmeldung `DNS01_AZURE_AUTH` = `app` (`DNS01_AZURE_TENANT`, `DNS01_AZURE_CLIENT_ID`,
-`DNS01_AZURE_CLIENT_SECRET`) oder `managed` (verwaltete Identität einer Azure-VM). Die
-Identität braucht die Rolle *DNS-Zonenmitwirkender* (*DNS Zone Contributor*), nur auf der Zone.
-**Vorbereitung in Azure** (App-Registrierung, Geheimnis, Rolle; Portal oder Azure CLI, etwa
+`DNS01_AZURE_CLIENT_SECRET`), `zertifikat` (App mit Zertifikat statt Geheimnis) oder `managed`
+(verwaltete Identität einer Azure-VM). Die Identität braucht die Rolle *DNS-Zonenmitwirkender*
+(*DNS Zone Contributor*), nur auf der Zone.
+**Empfohlen: „Azure DNS einrichten“.** Ein Knopf unter Let's Encrypt: einmal bei Microsoft anmelden,
+Zone wählen. Das Relay legt eine eigene App mit Zertifikat an (kein Geheimnis), gibt ihr die Rolle nur
+auf dieser Zone, trägt die Felder ein (Anmeldung `zertifikat`) und testet. Das Zertifikat der App
+erneuert es 30 Tage vor Ablauf selbst; die Oberfläche zeigt, bis wann es gilt. Nötig sind in Entra
+„Anwendungsentwickler“ und auf der Zone „Besitzer“ oder „Administrator für Benutzerzugriff“. Der Ablauf
+über den Knopf ist noch nicht gegen einen echten Tenant erprobt (die Einzelschritte schon).
+**Alternative von Hand** (App-Registrierung, Geheimnis, Rolle; Portal oder Azure CLI, etwa
 10 Minuten): [Azure DNS vorbereiten](docs/azure-dns.md).
 
-**Geheimnisse** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`) liegen wie alle
+**Geheimnisse** (`DNS01_IONOS_SECRET`, `DNS01_AZURE_CLIENT_SECRET`, der Schlüssel der Azure-DNS-App
+in `DNS01_AZURE_ZERTIFIKAT`) liegen wie alle
 Zugangsdaten in `data/settings.json` (600, unter Windows nur SYSTEM und Administratoren).
 Die Oberfläche zeigt sie nur maskiert. In Protokoll, Status und Antworten erscheinen sie nie.
 

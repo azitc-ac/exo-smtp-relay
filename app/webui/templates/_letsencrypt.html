@@ -3,7 +3,9 @@
     /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik. Braucht im Kontext
     `s` (settings_store.public_view) und `le` (routen/einstellungen._le_zustand). -#}
   {% set ns = namespace(felder=['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY','DNS01_PROVIDER','DNS01_WARTEN_S']) %}
-  {% for p in le.katalog %}{% for f in p.felder %}{% set ns.felder = ns.felder + [f.id] %}{% endfor %}{% endfor %}
+  {#- Felder, die die Einrichtung setzt (von_einrichtung, z. B. das PEM der Azure-DNS-App), haben kein
+      Eingabefeld und gehen nicht in LE_FELDER: „Speichern“ fasst sie nie an. -#}
+  {% for p in le.katalog %}{% for f in p.felder %}{% if not f.von_einrichtung %}{% set ns.felder = ns.felder + [f.id] %}{% endif %}{% endfor %}{% endfor %}
   <div class="settings-row">
     <label for="LE_DOMAIN">Name im Zertifikat</label>
     <input type="text" id="LE_DOMAIN" value="{{ s.LE_DOMAIN }}" placeholder="{{ s.PUBLIC_HOSTNAME or 'relay.example.com' }}" style="width:260px" autocomplete="off">
@@ -55,15 +57,55 @@
     {% for p in le.katalog %}
     <div class="dns01-felder" id="dns01-felder-{{ p.name }}" {% if le.provider != p.name %}style="display:none"{% endif %}>
       {%- if p.name == 'azure' %}
-      {#- Ohne App-Registrierung in Azure kommt man hier nicht weiter — deshalb der Hinweis vor den Feldern. -#}
-      <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Vorbereitung in Azure nötig (App-Registrierung,
-        Geheimnis, Rolle nur auf die Zone) — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Anleitung</a>.</p>
+      {#- Empfohlen: Das Relay richtet den Zugang selbst ein (azure_dns_app.py, routen/azure_dns.py).
+          Der Weg mit App-Registrierung von Hand bleibt als Alternative darunter. -#}
+      <div id="azure-einrichten" style="margin:0 0 10px">
+        <p class="hint" style="margin:0 0 6px"><strong>Empfohlen: „Azure DNS einrichten“.</strong> Du meldest dich einmal bei
+          Microsoft an und wählst die Zone. Das Relay legt eine eigene App mit Zertifikat an (kein Geheimnis), gibt ihr die
+          Rolle „DNS Zone Contributor“ nur auf dieser Zone, trägt die Felder unten ein und testet. Das Zertifikat der App
+          erneuert das Relay vor Ablauf selbst.</p>
+        <p class="hint" style="margin:0 0 6px">Dafür brauchst du in Microsoft Entra die Rolle „Anwendungsentwickler“ oder
+          „Cloudanwendungsadministrator“ und auf der Zone „Besitzer“ oder „Administrator für Benutzerzugriff“.</p>
+        <div class="actions" style="gap:8px">
+          <button class="btn {{ 'secondary' if le.azure_app.eingerichtet else 'primary' }}" id="azure-einrichten-btn" onclick="azureAnmelden(this)">{{ 'Azure DNS erneut einrichten' if le.azure_app.eingerichtet else 'Azure DNS einrichten' }}</button>
+          <a href="#" class="paste-notweg" style="font-size:12px" onclick="azurePasteZeigen();return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
+        </div>
+        <div id="azure-paste" data-fortsetzung style="display:none;margin-top:8px">
+          <div class="alert warn" style="margin:0 0 8px"><strong>Jetzt:</strong> Im Anmeldefenster nach der Anmeldung die
+            Adresse kopieren (<kbd>Strg</kbd>+<kbd>L</kbd>, dann <kbd>Strg</kbd>+<kbd>C</kbd>) und hier einfügen
+            (<kbd>Strg</kbd>+<kbd>V</kbd>) — es geht dann von selbst weiter.</div>
+          <label for="azure-paste-url" style="font-size:12px">Rückadresse aus dem Anmeldefenster</label>
+          <input type="text" id="azure-paste-url" placeholder="http://localhost/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px;margin-top:3px" autocapitalize="off" spellcheck="false" autocomplete="off">
+          <div class="actions" style="margin-top:8px"><button class="btn secondary" id="azure-paste-btn" onclick="azureEinloesen(this)">Weiter</button></div>
+        </div>
+        <div id="azure-zonen" style="display:none;margin-top:8px">
+          <div class="settings-row">
+            <label for="azure-zone">Azure-DNS-Zone</label>
+            <select id="azure-zone" style="max-width:420px"></select>
+            <span class="hint" id="azure-zone-hinweis"></span>
+          </div>
+          <div class="actions"><button class="btn primary" id="azure-einrichten-los" onclick="azureEinrichten(this)">App anlegen, Rolle vergeben und testen</button></div>
+        </div>
+        <div id="azure-meldung" style="display:none;font-size:12px;margin-top:6px"></div>
+        <details id="azure-output-box" style="display:none;margin-top:6px"><summary class="hint" style="cursor:pointer">Antwort von Azure</summary>
+          <pre id="azure-output" class="log-wrap log-pre" style="margin-top:6px;max-height:200px;overflow:auto;font-size:11px"></pre></details>
+      </div>
+      <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Alternative: App-Registrierung von Hand (Geheimnis,
+        Rolle nur auf die Zone) und die Felder unten selbst ausfüllen — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Anleitung</a>.</p>
       {%- endif %}
+      {% set auth_id = 'DNS01_' ~ p.name|upper ~ '_AUTH' %}
       {% for f in p.felder %}
-      <div class="settings-row">
+      {% if f.von_einrichtung %}
+      {#- Nie ein Eingabefeld (der Inhalt ist ein privater Schlüssel): nur die Statuszeile. -#}
+      <div class="settings-row" data-statt-feld="{{ f.id }}" data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="zertifikat" {% if s[auth_id] != 'zertifikat' %}style="display:none"{% endif %}>
+        <label>{{ f.titel }}</label>
+        <span id="azure-app-status" class="wert" style="font-size:12px" {% if le.azure_app.art %}data-state="{{ 'ok' if le.azure_app.art == 'success' else 'err' }}"{% endif %}>{{ le.azure_app.text or 'Noch nicht eingerichtet — „Azure DNS einrichten“ legt App und Zertifikat an.' }}</span>
+      </div>
+      {% else %}
+      <div class="settings-row" {% if f.nur_bei_anmeldung %}data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="{{ f.nur_bei_anmeldung }}" {% if s[auth_id] != f.nur_bei_anmeldung %}style="display:none"{% endif %}{% endif %}>
         <label for="{{ f.id }}">{{ f.titel }}</label>
         {% if f.auswahl %}
-        <select id="{{ f.id }}">{% for a in f.auswahl %}<option {% if s[f.id] == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
+        <select id="{{ f.id }}" onchange="dns01AnmeldungZeigen()">{% for a in f.auswahl %}<option {% if s[f.id] == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
         {% elif f.geheim %}
         <input type="password" id="{{ f.id }}" value="{{ s[f.id] }}" style="width:260px" autocomplete="new-password">
         {% else %}
@@ -71,6 +113,7 @@
         {% endif %}
         {% if f.hinweis or f.geheim %}<span class="hint">{{ f.hinweis }}{% if f.geheim %}{% if f.hinweis %} · {% endif %}gespeichert geschützt in data/, angezeigt nur maskiert{% endif %}</span>{% endif %}
       </div>
+      {% endif %}
       {% endfor %}
     </div>
     {% endfor %}
@@ -212,6 +255,100 @@ function dns01ProviderZeigen() {
   haken.disabled = !erneuerbar;
 }
 const LE_CERTBOT = {{ (le.certbot or false) | tojson }};
+// Felder, die nur zu einer Anmeldung gehören (client_secret nur bei „app“, die Statuszeile des
+// Zertifikats nur bei „zertifikat“): data-nur-bei-anmeldung an der Zeile, Quelle routen/einstellungen.py.
+function dns01AnmeldungZeigen() {
+  document.querySelectorAll('[data-nur-bei-anmeldung]').forEach(function (zeile) {
+    const auswahl = document.getElementById(zeile.dataset.anmeldungFeld);
+    if (auswahl) zeile.style.display = (auswahl.value === zeile.dataset.nurBeiAnmeldung) ? '' : 'none';
+  });
+}
+// ── Azure DNS selbst einrichten (routen/azure_dns.py) ──────────────────────
+// Anmelden (Fenster links, Rückadresse http://localhost) → Adresse einfügen → Zone wählen → einrichten.
+let AZURE_FENSTER = null, AZURE_VORGANG = '';
+function azureMeldung(r, okText) {
+  // Verständlicher Satz sichtbar, die Antwort von Azure nur aufklappbar (wie bei den Connector-Fehlern).
+  psErgebnis(r, 'azure-meldung', 'azure-output', okText);
+}
+function azurePasteZeigen() {
+  document.getElementById('azure-paste').style.display = '';
+  const feld = document.getElementById('azure-paste-url');
+  feld.focus(); feld.scrollIntoView({block: 'center'});
+}
+async function azureAnmelden(btn) {
+  // Fenster im Klick öffnen (common.js): knopfAktion ruft anmeldeFenster ohne await davor auf.
+  const r = await knopfAktion(btn, '', () => anmeldeFenster(async function () {
+    const d = await getJSON('/api/tls/azure/anmelden');
+    if (!d.ok) throw new Error(errText(d));
+    return d.auth_url;
+  }, 'exo-relay-azure', 'links'));
+  if (!r.ok) { showMsg('azure-meldung', 'Anmeldung konnte nicht gestartet werden: ' + r.fehler, false); return; }
+  AZURE_FENSTER = r.fenster || null;
+  document.getElementById('azure-zonen').style.display = 'none';
+  azurePasteZeigen();
+}
+function azureIstRueckadresse(text) {
+  return /[?&]code=[^&\s]+/.test(text) && /[?&]state=[^&\s]+/.test(text);
+}
+async function azureEinloesen(btn) {
+  const url = (document.getElementById('azure-paste-url').value || '').trim();
+  if (!url) { showMsg('azure-meldung', 'Bitte die Adresse aus dem Anmeldefenster einfügen.', false); return; }
+  const r = await knopfAktion(btn || 'azure-paste-btn', 'meldet an und sucht die Zonen …',
+                              () => postJSON('/api/tls/azure/einloesen', { url: url }));
+  if (!r.ok) { azureMeldung(r, ''); return; }
+  if (AZURE_FENSTER) { try { AZURE_FENSTER.close(); } catch (e) { /* schon zu */ } AZURE_FENSTER = null; }
+  AZURE_VORGANG = r.vorgang;
+  const sel = document.getElementById('azure-zone');
+  sel.innerHTML = '';
+  (r.zonen || []).forEach(function (z) {
+    const o = document.createElement('option');
+    o.value = z.id;
+    o.textContent = z.name + ' (Ressourcengruppe ' + z.resourceGroup + ')';
+    if (z.id === r.vorschlag) o.selected = true;
+    sel.appendChild(o);
+  });
+  document.getElementById('azure-zone-hinweis').textContent = r.vorschlag
+    ? 'Vorschlag: die Zone, in der ' + r.hostname + ' liegt.'
+    : (r.hostname ? 'Keine Zone enthält ' + r.hostname + ' — bitte die richtige wählen.' : '');
+  document.getElementById('azure-paste').style.display = 'none';
+  document.getElementById('azure-zonen').style.display = '';
+  showMsg('azure-meldung', 'Angemeldet (Tenant ' + r.tenant + '). Zone wählen, dann einrichten.', true);
+}
+document.addEventListener('DOMContentLoaded', function () {
+  const eingabe = document.getElementById('azure-paste-url');
+  if (!eingabe) return;
+  eingabe.addEventListener('input', function () {
+    if (eingabe.dataset.laeuft || !azureIstRueckadresse(eingabe.value)) return;
+    eingabe.dataset.laeuft = '1';
+    azureEinloesen(null).finally(function () { delete eingabe.dataset.laeuft; });
+  });
+});
+async function azureEinrichten(btn) {
+  const zone = document.getElementById('azure-zone').value;
+  const leOffen = !document.getElementById('le-btn').disabled;   // ungespeicherte Änderungen vorher?
+  const r = await knopfAktion(btn, 'legt App und Rolle an, testet (bis zu drei Minuten) …',
+                              () => postJSON('/api/tls/azure/einrichten', { vorgang: AZURE_VORGANG, zone_id: zone }));
+  if (r.werte) {
+    // Felder auf den gespeicherten Stand — ohne Neuladen, damit andere offene Eingaben bleiben.
+    Object.keys(r.werte).forEach(function (k) {
+      const el = document.getElementById(k);
+      if (el) el.value = r.werte[k] == null ? '' : r.werte[k];
+    });
+    leMethodeZeigen();
+    dns01AnmeldungZeigen();
+    if (!leOffen) wacheNeuMessen('le-btn');
+  }
+  if (r.status) {
+    const st = document.getElementById('azure-app-status');
+    if (st) { st.textContent = r.status.text; st.dataset.state = r.status.art === 'success' ? 'ok' : 'err'; }
+  }
+  if (r.app_id) {
+    document.getElementById('azure-zonen').style.display = 'none';
+    erneuerungAktualisieren();
+  }
+  azureMeldung(r, 'Eingerichtet: App „' + (r.anzeigename || '') + '“, Rolle nur auf der Zone ' + (r.zone || '')
+    + '. Test: ' + (r.test_text || 'verbunden') + '. Jetzt „Zertifikat über DNS-01 ausstellen“.');
+}
 async function dns01Testen(btn) {
   const p = wert('DNS01_PROVIDER');
   const eintrag = DNS01_KATALOG.find(function (k) { return k.name === p; });

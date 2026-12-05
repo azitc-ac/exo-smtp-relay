@@ -227,6 +227,7 @@ BLEIBEND = {
     "dns01Verwerfen": ['id="dns01-start"'],
     "speichern": ['value="{{ s.LE_EMAIL }}"'],
     "testmailSenden": ['id="testmail-ergebnis"'],
+    "azureEinrichten": ['id="azure-app-status"', "{{ le.azure_app.text"],
 }
 OHNE_BLEIBEND = {
     "exoPruefen": "Prüfung ohne Zustandsänderung — die Antwort steht am Knopf bis zum Neuladen",
@@ -235,6 +236,10 @@ OHNE_BLEIBEND = {
     "dns01ProviderZeigen": "schaltet nur die Anzeige um (onchange)",
     "knopfAktion": "„Erneut durchgehen“ — das Ergebnis ist die neu geladene Einrichtung selbst",
     "pasteZeigen": "blendet nur das Einfügefeld ein (Notweg)",
+    "dns01AnmeldungZeigen": "schaltet nur die Anzeige um (onchange)",
+    "azureAnmelden": "öffnet nur das Anmeldefenster; der Zustand ändert sich erst beim Einrichten",
+    "azureEinloesen": "zeigt nur die Zonenauswahl; der Zustand ändert sich erst beim Einrichten",
+    "azurePasteZeigen": "blendet nur das Einfügefeld ein (Notweg)",
 }
 
 
@@ -314,7 +319,13 @@ def test_scopes_der_anmeldung_sind_festgeschrieben():
     _, url = pkce.create_session("http://localhost:1/cb")
     assert "offline_access" not in url
     app_dir = __import__("pathlib").Path(pkce.__file__).parent
+    # Einzige Ausnahme: Azure DNS selbst einrichten holt das Graph-Token per Refresh-Token
+    # (eine Anmeldung, zwei Ressourcen; das Code-Einlösen nimmt nur eine). Die Anmeldung
+    # der Einrichtung (Schritt 3) bleibt ohne.
+    ausnahmen = {app_dir / "azure_dns_app.py"}
     for f in app_dir.rglob("*.py"):
+        if f in ausnahmen:
+            continue
         assert "refresh_token" not in f.read_text(encoding="utf-8"), f"{f}: nutzt doch ein Refresh-Token"
 
 

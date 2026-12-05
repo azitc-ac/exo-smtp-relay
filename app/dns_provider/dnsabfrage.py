@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Alexander Zarenko / Alexander Zarenko IT Consulting (AZITC)
-# Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 # Teil des gemeinsamen DNS-Provider-Katalogs — siehe __init__.py und KATALOG_VERSION.
 """Schlanke DNS-Abfrage gegen die AUTORITATIVEN Nameserver — nur Standardbibliothek.
 

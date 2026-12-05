@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Alexander Zarenko / Alexander Zarenko IT Consulting (AZITC)
-# Herkunft: EXO SMTP Relay (github.com/azitc-ac/exo-smtp-relay), app/dns_provider/.
 # Teil des gemeinsamen DNS-Provider-Katalogs — siehe __init__.py und KATALOG_VERSION.
 """Basisklasse und Fehlerarten des DNS-Provider-Katalogs.
 
@@ -10,7 +9,8 @@ DIESEN Wert wieder entfernen. Fremde TXT-Werte unter demselben Namen (SPF,
 Domänen-Nachweise, ein zweiter ACME-Wert für Wildcard und Apex) bleiben stehen.
 
 Keine Abhängigkeit auf die Anwendung: Werte kommen als Wörterbuch herein, die
-Anwendung legt sie ab und schützt sie. Einzige Fremdbibliothek ist httpx.
+Anwendung legt sie ab und schützt sie. Fremdbibliotheken: nur httpx und
+cryptography (Anmeldung mit Zertifikat).
 
 GEHEIMNISSE: Kein Provider schreibt ein Geheimnis in eine Meldung. Jede
 Ausnahme, die ein Provider wirft, läuft durch `schwaerzen()` — auch wenn ein

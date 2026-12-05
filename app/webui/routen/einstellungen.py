@@ -314,6 +314,13 @@ async def api_tls_import(user: str = Depends(_require_admin), datei: UploadFile 
 # schreiben über tls_cert._schreiben; der Listener lädt das Zertifikat bei der
 # nächsten Verbindung, der Rückweg zu Exchange beim nächsten Versand.
 
+# Felder ohne Eingabefeld: Die Einrichtung setzt sie, die Oberfläche zeigt eine Statuszeile
+# (_letsencrypt.html). Sie gehen auch nicht in LE_FELDER — „Speichern“ fasst sie nie an.
+VON_DER_EINRICHTUNG = {("azure", "zertifikat")}
+# Felder, die nur zu einer Anmeldung gehören: (Provider, Feld) → Wert von <provider>.auth.
+NUR_BEI_ANMELDUNG = {("azure", "client_secret"): "app"}
+
+
 def _katalog() -> list[dict]:
     """Provider-Katalog für die Oberfläche: je Provider die Felder mit ihrem
     Einstellungsnamen (dieselbe Bildung wie settings_store und tls_acme_dns)."""
@@ -321,11 +328,15 @@ def _katalog() -> list[dict]:
     return [{"name": n, "titel": cls.TITEL, "vorbereitet": cls.VORBEREITET,
              "felder": [{"id": tls_acme_dns.feld_schluessel(n, f.schluessel), "titel": f.titel,
                          "geheim": f.geheim, "pflicht": f.pflicht, "hinweis": f.hinweis,
-                         "auswahl": list(f.auswahl)} for f in cls.FELDER]}
+                         "auswahl": list(f.auswahl),
+                         "von_einrichtung": (n, f.schluessel) in VON_DER_EINRICHTUNG,
+                         "nur_bei_anmeldung": NUR_BEI_ANMELDUNG.get((n, f.schluessel), "")}
+                        for f in cls.FELDER]}
             for n, cls in dns_provider.PROVIDER.items()]
 
 
 def _le_zustand() -> dict:
+    import azure_dns_app
     import dns_provider
     import erneuerung
     p = tls_acme_dns.pending() or {}
@@ -337,6 +348,7 @@ def _le_zustand() -> dict:
             "methode": settings_store.get("LE_METHODE") or "http01",
             "provider": settings_store.get("DNS01_PROVIDER") or "",
             "katalog": _katalog(), "katalog_version": dns_provider.__version__,
+            "azure_app": azure_dns_app.zustand(),
             "lauf": settings_store.get("LE_LAUF") or {},
             "lauf_anzeige": le_certbot.lauf_anzeige(settings_store.get("LE_LAUF")),
             "dns01": {k: p.get(k) for k in ("domain", "record_name", "record_value", "staging")}

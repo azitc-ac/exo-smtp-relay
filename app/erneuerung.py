@@ -9,6 +9,10 @@ automatisch = Zertifikat von Let's Encrypt UND Schalter an UND
               (DNS-01 mit DNS-Provider und alle Namen im Zertifikat
                ODER HTTP-01 mit certbot, das das Zertifikat verwaltet oder nach einer
                Wiederherstellung neu ausstellen kann).
+
+Bei Azure DNS mit selbst eingerichteter DNS-App (azure_dns_app.py) hängt die Erneuerung zusätzlich
+an deren Zertifikat: abgelaufen → nicht automatisch; letzter Erneuerungsversuch der DNS-App
+fehlgeschlagen → gelb mit Grund (``dns_app_fehler``).
 """
 from __future__ import annotations
 
@@ -52,7 +56,7 @@ def zustand(st: dict | None = None) -> dict:
     except ValueError:
         pass
     erg = {"automatisch": False, "weg": "", "grund": "", "tun": "", "ablauf": ablauf,
-           "frist": frist, "tage_vorher": n, "letzter_fehler": ""}
+           "frist": frist, "tage_vorher": n, "letzter_fehler": "", "dns_app_fehler": ""}
 
     def nein(grund: str, tun: str) -> dict:
         return {**erg, "grund": grund, "tun": tun}
@@ -76,6 +80,15 @@ def zustand(st: dict | None = None) -> dict:
         if not namen or not set(namen) <= vorhanden:
             return nein("das Zertifikat trägt nicht alle eingetragenen Namen",
                         f"Neu ausstellen, sonst bis {frist} von Hand erneuern.")
+        if settings_store.get("DNS01_PROVIDER") == "azure":
+            import azure_dns_app
+            app = azure_dns_app.zustand()
+            if app["eingerichtet"] and (app["tage_rest"] is None or app["tage_rest"] < 0):
+                return nein("das Zertifikat der Azure-DNS-App ist abgelaufen oder unlesbar",
+                            f"Unter Let's Encrypt „Azure DNS einrichten“ erneut ausführen, sonst bis {frist} "
+                            "von Hand erneuern.")
+            if app["eingerichtet"] and app["art"] == "warn":
+                erg["dns_app_fehler"] = (app["lauf"] or {}).get("text") or app["text"]
         erg["weg"] = "dns01"
     else:
         if not le_certbot.verfuegbar():
@@ -102,6 +115,9 @@ def zustand(st: dict | None = None) -> dict:
 def anzeige(z: dict) -> tuple[str, str]:
     """→ (Art ``success``/``warn``, Text) für den Statuskasten."""
     kopf = f"Zertifikat aktiv, gültig bis {z['ablauf']}."
+    if z["automatisch"] and z.get("dns_app_fehler") and not z["letzter_fehler"]:
+        return "warn", (f"{kopf} Wird {z['tage_vorher']} Tage vor Ablauf automatisch erneuert, aber die "
+                        f"Azure-DNS-App meldet: {z['dns_app_fehler']}")
     if z["automatisch"] and not z["letzter_fehler"]:
         return "success", f"{kopf} Wird {z['tage_vorher']} Tage vor Ablauf automatisch erneuert; hier ist nichts zu tun."
     if z["automatisch"]:

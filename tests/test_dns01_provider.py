@@ -684,6 +684,7 @@ def test_geheimnisse_des_katalogs_sind_secret_keys():
 def test_jede_dns01_einstellung_hat_oberflaeche_und_wird_gespeichert(client):  # noqa: F811
     import re
     import settings_store
+    import tls_acme_dns
     _anmelden(client)
     settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     seite = client.get("/einstellungen").text
@@ -691,7 +692,16 @@ def test_jede_dns01_einstellung_hat_oberflaeche_und_wird_gespeichert(client):  #
     gespeichert = set(json.loads(m.group(1)))
     schluessel = [k for k in settings_store.DEFAULTS if k.startswith("DNS01_")] + ["LE_METHODE"]
     assert len(schluessel) >= 11
+    # Felder, die die Einrichtung setzt (PEM der Azure-DNS-App): Oberflächenpunkt ist die
+    # Statuszeile samt Knopf „Azure DNS einrichten“, nie ein Eingabefeld, nie in LE_FELDER.
+    from webui.routen.einstellungen import VON_DER_EINRICHTUNG
+    von_einrichtung = {tls_acme_dns.feld_schluessel(n, f) for n, f in VON_DER_EINRICHTUNG}
+    assert von_einrichtung == {"DNS01_AZURE_ZERTIFIKAT"}
     for k in schluessel:
+        if k in von_einrichtung:
+            assert f'data-statt-feld="{k}"' in seite and f'id="{k}"' not in seite, k
+            assert k not in gespeichert, f"{k} darf „Speichern“ nicht anfassen"
+            continue
         assert f'id="{k}"' in seite, f"{k} ohne Oberflächenpunkt"
         assert k in gespeichert, f"{k} wird nicht gespeichert"
     assert 'id="dns01-test-btn"' in seite and "DNS-Provider testen" in seite
@@ -810,8 +820,9 @@ def test_katalog_fassungen_wie_in_der_historie():
 
 
 def test_katalog_ohne_relay_interna():
-    """Nur Standardbibliothek, httpx und relative Importe — sonst wandert er nicht ins Gateway."""
-    erlaubt = set(sys.stdlib_module_names) | {"httpx"}
+    """Nur Standardbibliothek, httpx, cryptography (beide Anwendungen haben sie) und relative
+    Importe — sonst wandert er nicht ins Gateway."""
+    erlaubt = set(sys.stdlib_module_names) | {"httpx", "cryptography"}
     for datei in KATALOG.glob("*.py"):
         for knoten in ast.walk(ast.parse(datei.read_text("utf-8"))):
             if isinstance(knoten, ast.Import):
@@ -821,11 +832,11 @@ def test_katalog_ohne_relay_interna():
                 assert knoten.module.split(".")[0] in erlaubt, f"{datei.name}: from {knoten.module}"
 
 
-def test_lizenzkopf_apache_und_herkunft():
+def test_lizenzkopf_apache():
     for datei in KATALOG.glob("*.py"):
         kopf = datei.read_text("utf-8")[:400]
         assert "SPDX-License-Identifier: Apache-2.0" in kopf, datei.name
-        assert "Herkunft: EXO SMTP Relay" in kopf, datei.name
+        assert "Copyright 2026 Alexander Zarenko" in kopf, datei.name
 
 
 def test_katalog_im_paket():

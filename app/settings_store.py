@@ -100,6 +100,12 @@ DEFAULTS: dict = {
     # Die Felder je Provider (DNS01_<PROVIDER>_<FELD>) kommen unten aus dem Katalog.
     "DNS01_PROVIDER": "",
     "DNS01_WARTEN_S": 300,          # so lange auf den TXT-Record bei allen autoritativen NS warten
+    # Azure DNS selbst eingerichtet (azure_dns_app.py): nur die Einrichtung und die Erneuerung im
+    # Tageslauf schreiben sie; angezeigt als Statuszeile an Stelle des PEM-Feldes.
+    "AZURE_DNS_APP_OBJEKT_ID": "",  # Objekt-ID der App (für addKey/removeKey)
+    "AZURE_DNS_APP_KEY_ID": "",     # keyId des aktuellen Zertifikats in Entra
+    "AZURE_DNS_APP_KEY_ALT": {},    # noch zu entfernendes altes Zertifikat {key_id, seit, bis}
+    "AZURE_DNS_APP_LAUF": {},       # letzter Vorgang {zeit, ok, text}
 
     # ── Aktualisierung aus fertigen Releases ─────────────────────────────────
     # Oberfläche: /aktualisierung. Ablauf siehe aktualisierung.py.
