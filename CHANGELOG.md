@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.9-beta — 2026-12-05 — DKIM-Schlüssel ohne Signaturlücke wechseln
+
+- **Geändert: „Neu erzeugen“ in Einstellungen → DKIM (nur Docker).** Das Relay legt den neuen Schlüssel
+  jetzt an, bevor es den alten löscht. Ausgehende Post wird dadurch auch während des Wechsels
+  durchgehend signiert. Den neuen DNS-Eintrag musst du wie bisher veröffentlichen.
+
+Es ist nichts zu tun.
+
 ## 0.3.8-beta — 2026-12-05 — Mail-Routing in der Oberfläche
 
 - **Neu: Einstellungen → Mail-Routing (nur Docker).** Hier legst du fest, ob Post an externe Empfänger

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import direktversand
+import dkim_signatur
 import direktweg
 import nur_docker
 
@@ -115,9 +116,36 @@ def test_neu_erzeugen_wechselt_schluessel_und_selektor(client, lage, tmp_path):
         _schluesseldatei(tmp_path, "firma.at", neu["selektor"]).read_bytes())
 
 
+def test_neu_erzeugen_signiert_ohne_luecke(client, lage, tmp_path, monkeypatch):
+    """Beim Wechsel zeigt DKIM_DOMAINS nie auf eine fehlende Datei, und die Domäne fällt nie
+    aus der Signatur heraus (früher: entfernen + neu erzeugen, dazwischen unsigniert)."""
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    import settings_store
+    echt, staende = settings_store.update, []
+
+    def merken(werte):
+        if "DKIM_DOMAINS" in werte:
+            sel = werte["DKIM_DOMAINS"].get("firma.at")
+            staende.append(bool(sel) and _schluesseldatei(tmp_path, "firma.at", sel).is_file())
+        return echt(werte)
+    monkeypatch.setattr(settings_store, "update", merken)
+    assert client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True}).status_code == 200
+    assert staende and all(staende), staende
+
+
+def test_dkim_logik_kommt_aus_dem_spiegel(lage, monkeypatch):
+    """Wechsel und Prüfung laufen über dkim_signatur (gespiegelt) — keine eigene Fassung im Relay."""
+    dkim_signatur.schluessel_erzeugen("firma.at", "s1")
+    monkeypatch.setattr(dkim_signatur, "schluessel_wechseln", lambda d: {"spiegel": d})
+    monkeypatch.setattr(dkim_signatur, "dkim_pruefen", lambda d: {"spiegel": d})
+    assert direktweg.dkim_erzeugen("firma.at", neu=True) == {"spiegel": "firma.at"}
+    assert direktweg.dkim_pruefen("firma.at") == {"spiegel": "firma.at"}
+    assert not hasattr(direktweg, "_neuer_selektor")
+
+
 def test_neuer_selektor_unterscheidet_sich_immer():
-    for alt in ("", "s1", direktweg._neuer_selektor(""), direktweg._neuer_selektor(direktweg._neuer_selektor(""))):
-        assert direktweg._neuer_selektor(alt) != alt
+    for alt in ("", "s1", dkim_signatur.neuer_selektor(""), dkim_signatur.neuer_selektor(dkim_signatur.neuer_selektor(""))):
+        assert dkim_signatur.neuer_selektor(alt) != alt
 
 
 def test_fehlende_schluesseldatei_wird_mit_ihrem_selektor_neu_erzeugt(client, lage, tmp_path):

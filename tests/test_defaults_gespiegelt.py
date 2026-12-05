@@ -197,14 +197,7 @@ def fehlende_attribute(quelltext: str) -> list[str]:
 # Attribute, die es im Relay nicht gibt, deren Stelle das Relay aber nie erreicht — je mit den
 # Funktionen, die dorthin führen. test_attribut_naht_wird_nie_erreicht prüft, dass keine davon
 # außerhalb der Datei aufgerufen wird.
-ATTR_NAHT: dict[str, dict[str, tuple[str, set[str]]]] = {
-    "app/loop_detector.py": {
-        "config.TENANT_ID": ("nur in marker_wert(): Markierungswert des Gateways; das Relay "
-                             "markiert nicht und ruft keine dieser Funktionen auf",
-                             {"marker_wert", "marker_muster", "is_signed", "mark_as_signed",
-                              "mark_as_signed_bytes"}),
-    },
-}
+ATTR_NAHT: dict[str, dict[str, tuple[str, set[str]]]] = {}
 
 
 @pytest.mark.parametrize("rel", _mirrored())

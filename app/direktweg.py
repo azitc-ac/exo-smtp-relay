@@ -34,7 +34,6 @@ import hashlib
 import logging
 import threading
 import time
-from datetime import datetime, timezone
 
 import nur_docker
 import settings_store
@@ -322,9 +321,8 @@ def dns_pruefen(domain: str) -> dict:
 
 
 # ── DKIM-Schlüssel (Oberfläche: Einstellungen → DKIM) ─────────────────────────
-# Ablage, Selektor und DNS-Wert kommen aus dkim_signatur, die Prüfung aus
-# direktversand.dns_pruefen — dieselben Quellen, mit denen signiert wird. Hier stehen nur die
-# Sperre und der Schlüsselwechsel, den dkim_signatur.schluessel_erzeugen bewusst ablehnt.
+# Ablage, Selektor, DNS-Wert, Wechsel und Prüfung kommen aus dkim_signatur — derselben Quelle,
+# mit der signiert wird. Hier stehen nur die Sperre (nur Docker) und die Rückfrage vor dem Wechsel.
 # Private Schlüssel verlassen dkim_signatur nie: Jede Rückgabe hier ist DNS-öffentlich.
 
 def dkim_liste() -> list[dict]:
@@ -334,18 +332,11 @@ def dkim_liste() -> list[dict]:
     return dkim_signatur.liste()
 
 
-def _neuer_selektor(alt: str) -> str:
-    """Selektor für einen Schlüsselwechsel, verschieden vom bisherigen: Unter einem neuen Namen
-    gibt es keinen zwischengespeicherten alten Eintrag bei den Empfängern."""
-    jetzt = datetime.now(timezone.utc)
-    monat, tag = "gw" + jetzt.strftime("%Y%m"), "gw" + jetzt.strftime("%Y%m%d")
-    return monat if monat != alt else tag
-
-
 def dkim_erzeugen(domain: str, selektor: str = "", neu: bool = False) -> dict:
     """Schlüssel erzeugen. Neue Domäne: mit dem angegebenen Selektor (leer = Vorgabe).
     Domäne ohne Schlüsseldatei: mit ihrem bisherigen Selektor. Domäne mit Schlüssel: nur mit
     `neu`, dann unter einem neuen Selektor — der alte DNS-Eintrag passt danach nicht mehr.
+    Den Wechsel macht dkim_signatur.schluessel_wechseln: neuer Schlüssel zuerst, alter danach.
     → der DNS-Eintrag (dkim_signatur.dns_eintrag), ohne privaten Schlüssel."""
     nur_docker.pruefen()
     import dkim_signatur
@@ -356,9 +347,7 @@ def dkim_erzeugen(domain: str, selektor: str = "", neu: bool = False) -> dict:
     vorhanden = dkim_signatur.dns_eintrag(domain) is not None
     if vorhanden and not neu:
         raise ValueError(f"Für {domain} gibt es schon einen Schlüssel. „Neu erzeugen“ ersetzt ihn.")
-    selektor = _neuer_selektor(bisher) if vorhanden else (selektor or bisher or "")
-    dkim_signatur.entfernen(domain)
-    return dkim_signatur.schluessel_erzeugen(domain, selektor)
+    return dkim_signatur.schluessel_wechseln(domain)
 
 
 def dkim_entfernen(domain: str) -> bool:
@@ -373,12 +362,7 @@ def dkim_pruefen(domain: str) -> dict:
     `zustand`: passt | fehlt (kein TXT unter dem Namen) | abweichend | kein_schluessel."""
     nur_docker.pruefen()
     import dkim_signatur
-    domain = (domain or "").strip().lower()
-    if dkim_signatur.dns_eintrag(domain) is None:
-        return {"domain": domain, "zustand": "kein_schluessel", "name": "", "gefunden": []}
-    dk = direktversand.dns_pruefen(domain)["dkim"]
-    zustand = "passt" if dk["passt"] else ("abweichend" if dk["gefunden"] else "fehlt")
-    return {"domain": domain, "zustand": zustand, "name": dk["name"], "gefunden": dk["gefunden"]}
+    return dkim_signatur.dkim_pruefen(domain)
 
 
 def zustand() -> dict:

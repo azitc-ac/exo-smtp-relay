@@ -25,7 +25,8 @@ def marker_wert() -> str:
     erneut umleiten. Ohne Tenant (frische Anlage, noch keine Regeln): `1`.
     """
     import config
-    return wert_fuer(config.TENANT_ID or settings_store.get("TENANT_ID") or "")
+    # getattr: Nicht jede Anwendung, die dieses Modul nutzt, führt config.TENANT_ID.
+    return wert_fuer(getattr(config, "TENANT_ID", "") or settings_store.get("TENANT_ID") or "")
 
 
 def wert_fuer(tenant: str) -> str:

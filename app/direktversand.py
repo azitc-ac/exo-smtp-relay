@@ -571,14 +571,8 @@ def dns_pruefen(domain: str) -> dict:
     spf_alle = [t for t in _txt(domain) if t.lower().split()[:1] == ["v=spf1"]]
     spf = spf_alle[0] if spf_alle else ""
     spf_urteil = spf_auswerten(domain, ip, helo)
-    soll = dkim_signatur.dns_eintrag(domain)
-    dkim_ist = _txt(soll["name"]) if soll else []
-
-    def _p(wert: str) -> str:
-        teile = dict(x.strip().split("=", 1) for x in wert.split(";") if "=" in x)
-        return teile.get("p", "").replace(" ", "")
-
-    dkim_passt = bool(soll) and any(_p(x) == _p(soll["wert"]) for x in dkim_ist)
+    dk = dkim_signatur.dns_abgleich(domain)
+    dkim_passt = dk["passt"]
     ergebnis = {
         "domain": domain,
         # Mehrere SPF-Einträge sind ein Fehler (RFC 7208 §4.5: permerror) —
@@ -588,10 +582,7 @@ def dns_pruefen(domain: str) -> dict:
                 **spf_urteil,
                 "soll": _spf_empfehlung(spf, ip)
                         if len(spf_alle) <= 1 and spf_urteil["erlaubt"] is not True else ""},
-        "dkim": {"name": soll["name"] if soll else "",
-                 "soll": soll["wert"] if soll else "",
-                 "gefunden": dkim_ist,
-                 "passt": dkim_passt},
+        "dkim": dk,
         "ptr": {"ip": ip, "name": "", "vorwaerts": False, "helo": helo, "helo_passt": False},
         # DMARC greift erst, wenn SPF ODER DKIM für die From-Domäne besteht
         # (Ausrichtung). Beides prüft diese Funktion bereits für genau diese

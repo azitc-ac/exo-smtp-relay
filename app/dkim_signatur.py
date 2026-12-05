@@ -13,7 +13,7 @@ hinterlegt ist. Das ist die Domäne, auf die DMARC die Signatur ausrichtet; eine
 Signatur auf die Umschlag-Absenderdomäne hülfe DMARC nicht, wenn sie abweicht.
 Ohne Schlüssel geht die Mail unsigniert hinaus — mit Warnung im Protokoll.
 
-⚠️ Verwaltung (`schluessel_erzeugen`, `entfernen`) schreibt über
+⚠️ Verwaltung (`schluessel_erzeugen`, `schluessel_wechseln`, `entfernen`) schreibt über
 `settings_store.update()` — NUR aus dem Web-Prozess aufrufen.
 """
 from __future__ import annotations
@@ -102,17 +102,25 @@ def schluessel_erzeugen(domain: str, selektor: str = "") -> dict:
     Signiert wird ab sofort mit diesem Schlüssel. Hat die Domäne schon einen,
     wird abgelehnt: Ein stiller Wechsel signierte sofort mit einem Schlüssel,
     der noch nicht im DNS steht — jede Mail fiele bis dahin durch DKIM.
-    Ein lückenloser Wechsel (zwei Selektoren parallel) ist noch nicht gebaut.
+    Gewechselt wird mit `schluessel_wechseln` (neuer Selektor). Ein lückenloser
+    Wechsel (zwei Selektoren parallel) ist noch nicht gebaut.
     """
-    from cryptography.hazmat.primitives import serialization
-    from cryptography.hazmat.primitives.asymmetric import rsa
     domain = _normalisieren(domain)
     if domain in _domaenen():
         raise ValueError(f"Für {domain} gibt es schon einen Schlüssel. Zum Wechsel "
-                         "erst entfernen — bis der neue Eintrag im DNS steht, "
+                         "schluessel_wechseln — bis der neue Eintrag im DNS steht, "
                          "fällt die Signatur dann durch")
     selektor = (selektor or "").strip().lower() or \
         "gw" + datetime.now(timezone.utc).strftime("%Y%m")
+    return _anlegen(domain, selektor)
+
+
+def _anlegen(domain: str, selektor: str) -> dict:
+    """Schlüssel unter `selektor` schreiben, DANN die Domäne darauf umstellen,
+    DANN die übrigen Schlüsseldateien der Domäne löschen. In dieser Reihenfolge
+    zeigt `DKIM_DOMAINS` zu keinem Zeitpunkt auf eine fehlende Datei."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
     if not _SELEKTOR.match(selektor):
         raise ValueError("Selektor: a–z, 0–9 und -, höchstens 63 Zeichen")
     schluessel = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -120,11 +128,45 @@ def schluessel_erzeugen(domain: str, selektor: str = "") -> dict:
                                    serialization.PrivateFormat.PKCS8,
                                    serialization.NoEncryption())
     secure_io.ensure_dir(schluessel_verzeichnis())
-    secure_io.write_secret_bytes(_schluesselpfad(domain, selektor), pem)
+    ziel = _schluesselpfad(domain, selektor)
+    secure_io.write_secret_bytes(ziel, pem)
     d = dict(_domaenen())
     d[domain] = selektor
     settings_store.update({"DKIM_DOMAINS": d})
+    for alt in schluessel_verzeichnis().glob(f"{domain}.*.pem"):
+        if alt != ziel:
+            try:
+                alt.unlink()
+            except OSError as exc:
+                log.warning("Alter DKIM-Schlüssel %s ließ sich nicht löschen: %s", alt.name, exc)
     return dns_eintrag(domain) or {}
+
+
+def neuer_selektor(alt: str, jetzt: datetime | None = None) -> str:
+    """Selektor für einen Schlüsselwechsel, verschieden vom bisherigen: Unter einem
+    neuen Namen gibt es bei den Empfängern keinen zwischengespeicherten alten Eintrag."""
+    jetzt = jetzt or datetime.now(timezone.utc)
+    monat, tag = "gw" + jetzt.strftime("%Y%m"), "gw" + jetzt.strftime("%Y%m%d")
+    return monat if monat != alt else tag
+
+
+def schluessel_wechseln(domain: str) -> dict:
+    """Neuen Schlüssel für eine Domäne, die schon einen hat.
+
+    Liegt die Schlüsseldatei vor: neuer Schlüssel unter einem NEUEN Selektor
+    (`neuer_selektor`) — der alte DNS-Eintrag passt danach nicht mehr, der
+    neue muss veröffentlicht werden. Fehlt die Datei (z. B. nach einer
+    Wiederherstellung ohne `data/dkim/`): neuer Schlüssel unter dem BISHERIGEN
+    Selektor, denn unter dem steht der Eintrag im DNS schon — er muss nur
+    aktualisiert werden.
+    → der DNS-Eintrag (`dns_eintrag`), ohne privaten Schlüssel.
+    """
+    domain = _normalisieren(domain)
+    bisher = _domaenen().get(domain)
+    if not bisher:
+        raise ValueError(f"Für {domain} gibt es noch keinen Schlüssel")
+    vorhanden = dns_eintrag(domain) is not None
+    return _anlegen(domain, neuer_selektor(bisher) if vorhanden else bisher)
 
 
 def entfernen(domain: str) -> bool:
@@ -142,6 +184,37 @@ def entfernen(domain: str) -> bool:
             log.warning("DKIM-Schlüssel %s ließ sich nicht löschen: %s", p.name, exc)
     return True
 
+
+def _p_wert(wert: str) -> str:
+    """Der `p=`-Teil eines DKIM-Eintrags ohne Leerzeichen — lange TXT-Werte
+    stehen oft in Stücken, die mit Leerzeichen zusammengesetzt werden."""
+    teile = dict(x.strip().split("=", 1) for x in (wert or "").split(";") if "=" in x)
+    return teile.get("p", "").replace(" ", "")
+
+
+def dns_abgleich(domain: str) -> dict:
+    """Soll (aus dem eigenen Schlüssel) gegen das öffentliche DNS.
+    → {name, soll, gefunden, passt}; ohne Schlüssel name/soll leer, passt False.
+
+    Die EINE Vergleichsstelle für `dkim_pruefen` und `direktversand.dns_pruefen`.
+    """
+    import direktversand
+    soll = dns_eintrag(domain)
+    gefunden = direktversand._txt(soll["name"]) if soll else []
+    passt = bool(soll) and any(_p_wert(x) == _p_wert(soll["wert"]) for x in gefunden)
+    return {"name": soll["name"] if soll else "", "soll": soll["wert"] if soll else "",
+            "gefunden": gefunden, "passt": passt}
+
+
+def dkim_pruefen(domain: str) -> dict:
+    """Steht der TXT-Eintrag im öffentlichen DNS, und passt er zum eigenen Schlüssel?
+    `zustand`: passt | fehlt (kein TXT unter dem Namen) | abweichend | kein_schluessel."""
+    domain = (domain or "").strip().lower()
+    if dns_eintrag(domain) is None:
+        return {"domain": domain, "zustand": "kein_schluessel", "name": "", "gefunden": []}
+    dk = dns_abgleich(domain)
+    zustand = "passt" if dk["passt"] else ("abweichend" if dk["gefunden"] else "fehlt")
+    return {"domain": domain, "zustand": zustand, "name": dk["name"], "gefunden": dk["gefunden"]}
 
 def _from_domain(content: bytes) -> str:
     msg = email.message_from_bytes(content)
