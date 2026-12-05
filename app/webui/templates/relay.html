@@ -33,7 +33,7 @@
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:260px">
         <label for="lern-bereiche" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Bereich</label>
-        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.168.1.0/24 oder 172.16.16.10-172.16.17.20">
+        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.0.2.0/24 oder 198.51.100.10-198.51.100.20">
       </div>
       <div>
         <label for="lern-minuten" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Minuten</label>
@@ -85,7 +85,7 @@
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div>
         <label for="neu-ip" style="display:block;font-size:12px;color:#555;margin-bottom:3px">IP-Adresse des Geräts</label>
-        <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7">
+        <input type="text" id="neu-ip" placeholder="z. B. 203.0.113.7">
       </div>
       <div style="flex:1;min-width:160px">
         <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
@@ -270,7 +270,7 @@ async function lernStarten(btn) {
     extern_vorgabe: document.getElementById('lern-extern').checked }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   if (r.verstanden < r.eingetragen) {
-    showAlert(box, 'warn', (r.eingetragen - r.verstanden) + ' von ' + r.eingetragen + ' Angaben sind weder ein Netz noch eine Spanne und bleiben wirkungslos. Erwartet wird <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.');
+    showAlert(box, 'warn', (r.eingetragen - r.verstanden) + ' von ' + r.eingetragen + ' Angaben sind weder ein Netz noch eine Spanne und bleiben wirkungslos. Erwartet wird <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.');
   } else { hideAlert(box); }
   setTimeout(function () { location.reload(); }, r.verstanden < r.eingetragen ? 4000 : 800);
 }

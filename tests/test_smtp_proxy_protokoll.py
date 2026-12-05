@@ -219,6 +219,6 @@ def test_speichern_lehnt_ungueltige_angabe_ab(monkeypatch):
 
 
 def test_einstellung_hat_feld_in_der_oberflaeche():
-    """Kein Knopf ohne Gegenstück: Der Schlüssel ist in der Oberfläche setzbar."""
+    """Jede Einstellung braucht ein Feld: Der Schlüssel ist in der Oberfläche setzbar."""
     html = (WURZEL / "app" / "webui" / "templates" / "einstellungen.html").read_text(encoding="utf-8")
     assert 'id="proxy-quellen"' in html and "SMTP_PROXY_QUELLEN" in html

@@ -55,8 +55,8 @@ auf deinen Ruf. Deshalb gelten drei Grenzen, inhaltsgleich mit dem Gateway:
    Adresse deiner eigenen Domäne ergäbe einen Unzustellbarkeitsbericht nach
    aussen.
 
-**Lernmodus:** Kennst du nicht alle Geräte, gib einen Bereich (`192.168.1.0/24`
-oder `172.16.16.10-172.16.17.20`) für höchstens zwei Stunden frei. Jedes Gerät,
+**Lernmodus:** Kennst du nicht alle Geräte, gib einen Bereich (`192.0.2.0/24`
+oder `198.51.100.10-198.51.100.20`) für höchstens zwei Stunden frei. Jedes Gerät,
 das darin etwas Zulässiges einliefert, landet in deiner Liste. Ausserhalb des
 Zeitfensters lässt der Bereich nichts durch.
 
@@ -95,7 +95,8 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
   - Für Standorte **ohne ausgehenden Port 25**
   - Braucht ein **Dienstkonto** in deinem Tenant (kann auch der Gateway-Account sein)
   - Konto muss SMTP AUTH-berechtigt sein und „Senden als" für die Geräte-Absender haben
-  - Achtung: Exchange schreibt den Absender auf das Dienstkonto um, sofern keine „Senden als"-Rechte
+  - Achtung: Fehlt dem Konto „Senden als" für eine Absenderadresse, lehnt Exchange die Mail ab
+    (`SendAsDenied`); der Absender wird nicht umgeschrieben
   - In der Web-Oberfläche unter *Einstellungen → Rückweg* auf „submit" umschalten
 
 Der Inbound-Connector ist **in beiden Modi nötig** — er sagt Exchange, welche Adressen vom Relay kommen dürfen.
@@ -173,7 +174,7 @@ Schreibrechte.
 Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
 
 1. **Adressen von Hand** (*Einstellungen → Adressquelle*), *Stündlich abrufen*
-   aus. Eine Zeile `@firma.de` je Domäne genügt: Jede Adresse dieser Domäne
+   aus. Eine Zeile `@example.com` je Domäne genügt: Jede Adresse dieser Domäne
    gilt dann als internes Ziel. Gröber als die abgefragte Liste — auch
    Adressen, die es nicht gibt, gelten als intern; Exchange weist sie selbst ab.
    Willst du es genau, trägst du stattdessen die einzelnen Adressen ein.
@@ -185,7 +186,7 @@ Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
    Connect-ExchangeOnline
    New-InboundConnector -Name "EXO SMTP Relay - Inbound" -ConnectorType OnPremises `
        -SenderDomains @("*") -RequireTls $true `
-       -TlsSenderCertificateName "relay.firma.de" -Enabled $true
+       -TlsSenderCertificateName "relay.example.com" -Enabled $true
    ```
 3. Im Assistenten Schritt 3 und 4 überspringen.
 
@@ -466,7 +467,7 @@ sichtbarem Zustand:
    dann gilt wieder `admin` / `admin`, und die Oberfläche verlangt ein neues Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
    eintragen, der Assistent prüft das. Danach das TLS-Zertifikat:
-   - **Empfohlen: Let's Encrypt.** Der Name muss in deiner öffentlichen Domain liegen (z. B. `relay.firma.de`).
+   - **Empfohlen: Let's Encrypt.** Der Name muss in deiner öffentlichen Domain liegen (z. B. `relay.example.com`).
      Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht
      nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.
      Exchange Online erkennt das Relay dann am Zertifikat — ohne feste öffentliche IP — und Browser

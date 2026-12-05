@@ -29,7 +29,7 @@ def _anmeldedaten(wert=STARTWERT):
 
 
 def _kontodaten(wert):
-    return dict(zip(FELDER_KONTO, ("relay@firma.de", wert)))
+    return dict(zip(FELDER_KONTO, ("relay@firma.at", wert)))
 
 
 # `/auth/callback` führt ohne Sitzung nichts aus (siehe einrichtung.py), ist aber
@@ -169,9 +169,9 @@ def test_geheimnisse_werden_maskiert_und_maske_nicht_zurueckgeschrieben(client):
 def test_adressen_von_hand_zaehlen(client):
     import exo_mailboxes
     _anmelden(client)
-    r = client.post("/api/einstellungen", json={"ADRESSEN_ZUSAETZLICH": "a@firma.de, B@Firma.de\nkein-at"})
+    r = client.post("/api/einstellungen", json={"ADRESSEN_ZUSAETZLICH": "a@firma.at, B@Firma.at\nkein-at"})
     assert r.status_code == 200
-    assert exo_mailboxes.known_addresses() == {"a@firma.de", "b@firma.de"}
+    assert exo_mailboxes.known_addresses() == {"a@firma.at", "b@firma.at"}
 
 
 def test_passwort_aendern(client):
@@ -267,7 +267,7 @@ def test_connector_am_zertifikat_nur_mit_ca_zertifikat(client, monkeypatch):
     import settings_store
     import tls_cert
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
     for p in (tls_cert.config.SMTP_TLS_CERT, tls_cert.config.SMTP_TLS_KEY):
         Path(p).unlink(missing_ok=True)
     monkeypatch.setattr(exo_setup, "_voraussetzungen", lambda: (True, ""))
@@ -373,8 +373,8 @@ def test_assistent_bietet_lets_encrypt_als_empfohlenen_weg_auf_denselben_wegen(c
     import settings_store
     import tls_cert
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
-    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"],
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.at"],
                                                    "not_after": "2027-02-01T00:00:00+00:00", "selbstsigniert": True,
                                                    "staging": False, "lets_encrypt": False, "aussteller": "CN=relay"})
     assistent = client.get("/einrichtung").text
@@ -408,9 +408,9 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
     _anmelden(client)
     # Wirklich automatisch: DNS-01 mit Provider (der Schalter allein reicht nicht —
     # erneuerung.zustand; die Fälle ohne Automatik prüft tests/test_erneuerung.py)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "LE_AUTO_RENEW": True,
-                           "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "LE_DOMAIN": "relay.firma.de"})
-    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"],
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "AZURE_APP_CREATED": True, "LE_AUTO_RENEW": True,
+                           "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "LE_DOMAIN": "relay.firma.at"})
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.at"],
                                                    "not_after": "2027-02-01T00:00:00+00:00", "selbstsigniert": False,
                                                    "staging": False, "lets_encrypt": True,
                                                    "aussteller": "CN=R11,O=Let's Encrypt,C=US"})

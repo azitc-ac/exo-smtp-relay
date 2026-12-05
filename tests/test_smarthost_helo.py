@@ -44,7 +44,7 @@ def server(einstellungen, monkeypatch):
     ctl = Controller(m, hostname="127.0.0.1", port=port)   # ohne TLS: STARTTLS scheitert NACH dem EHLO
     ctl.start()
     einstellungen.update({"EXO_SMARTHOST": "127.0.0.1", "EXO_PORT": port, "SUBMIT_HOST": "127.0.0.1",
-                          "SUBMIT_PORT": port, "SUBMIT_USER": "konto@firma.de", "SUBMIT_PASSWORD": "x",
+                          "SUBMIT_PORT": port, "SUBMIT_USER": "konto@firma.at", "SUBMIT_PASSWORD": "x",
                           "PUBLIC_HOSTNAME": NAME})
     monkeypatch.setattr(smarthost, "_acquire_oauth_token", lambda: None)
     try:
@@ -57,7 +57,7 @@ def _alle_wege(smarthost, einstellungen):
     for modus in ("smarthost", "submit"):
         einstellungen.update({"EXO_SUBMIT_MODE": modus})
         with pytest.raises(Exception):
-            smarthost.send("a@firma.de", ["b@firma.de"], b"Subject: x\r\n\r\nx\r\n")
+            smarthost.send("a@firma.at", ["b@firma.at"], b"Subject: x\r\n\r\nx\r\n")
         smarthost.verbindungstest()
 
 

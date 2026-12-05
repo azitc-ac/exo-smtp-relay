@@ -50,11 +50,11 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     monkeypatch.setattr(mail_audit, "DB_PATH", tmp_path / "mail_audit.db")
     mail_audit.init_db()
-    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.de", "scanner@firma.de"})
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at", "scanner@firma.at"})
     monkeypatch.setattr(testmail, "_offen", {})
 
     exo = _Exchange()
@@ -85,12 +85,12 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 def test_testmail_geht_den_ganzen_weg_und_das_ergebnis_bleibt(dienst):
     import mail_audit
     import testmail
-    lauf = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    lauf = testmail.senden("scanner@firma.at", "chefin@firma.at", GERAET)
     assert lauf["ok"], lauf
     assert lauf["antwort"] == "250 " + EXO_ANTWORT, "Antwort von Exchange auf DATA fehlt"
     assert dienst["werte"]["TESTMAIL_LAUF"] == lauf, "Ergebnis nicht gespeichert"
     (von, an, inhalt, tls), = dienst["exo"].post
-    assert von == "scanner@firma.de" and an == ["chefin@firma.de"] and tls, "Rückweg ohne STARTTLS"
+    assert von == "scanner@firma.at" and an == ["chefin@firma.at"] and tls, "Rückweg ohne STARTTLS"
     assert inhalt.startswith(b"Received: from [127.0.0.1]"), "nicht über den Listener gelaufen"
     assert lauf["mid"].encode() in inhalt
     # Der Server selbst wird nicht zum Gerät, und die Zähler des Geräts bleiben unberührt.
@@ -102,19 +102,19 @@ def test_testmail_geht_den_ganzen_weg_und_das_ergebnis_bleibt(dienst):
 
 def test_testmail_gilt_den_regeln_des_geraets(dienst):
     import testmail
-    lauf = testmail.senden("scanner@firma.de", "jemand@extern.example", GERAET)
+    lauf = testmail.senden("scanner@firma.at", "jemand@extern.example", GERAET)
     assert not lauf["ok"] and "ausserhalb des Tenants" in lauf["fehler"], lauf
     assert lauf["antwort_listener"].startswith("550"), lauf
     assert dienst["exo"].post == []
     dienst["relay_hosts"].speichern(GERAET, kommentar="Scanner", extern=True)
-    assert testmail.senden("scanner@firma.de", "jemand@extern.example", GERAET)["ok"]
+    assert testmail.senden("scanner@firma.at", "jemand@extern.example", GERAET)["ok"]
 
 
 def test_kennung_gilt_einmal_und_nur_fuer_diesen_prozess(dienst):
     """Wer die Testmail (samt Kopf) noch einmal einliefert oder einen eigenen Kopf erfindet,
     wird wie jedes unbekannte Gerät abgewiesen."""
     import testmail
-    assert testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)["ok"]
+    assert testmail.senden("scanner@firma.at", "chefin@firma.at", GERAET)["ok"]
     (_, _, inhalt, _), = dienst["exo"].post
     nochmal = inhalt.split(b"\r\n", 1)[1]                      # ohne die Received-Zeile des Relays
     assert testmail.KOPF.encode() in nochmal
@@ -128,17 +128,17 @@ def test_kennung_gilt_einmal_und_nur_fuer_diesen_prozess(dienst):
             s.starttls(context=ctx)
             s.ehlo()
             with pytest.raises(smtplib.SMTPDataError) as e:
-                s.sendmail("scanner@firma.de", ["chefin@firma.de"], daten)
+                s.sendmail("scanner@firma.at", ["chefin@firma.at"], daten)
             assert e.value.smtp_code == 554
     assert len(dienst["exo"].post) == 1
 
 
 def test_ohne_freigegebenes_geraet_keine_testmail(dienst):
     import testmail
-    erg = testmail.senden("scanner@firma.de", "chefin@firma.de", "10.99.0.250")
+    erg = testmail.senden("scanner@firma.at", "chefin@firma.at", "10.99.0.250")
     assert not erg["ok"] and "freigegebenes Gerät" in erg["fehler"]
     dienst["relay_hosts"].speichern(GERAET, gesperrt=True)
-    erg = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    erg = testmail.senden("scanner@firma.at", "chefin@firma.at", GERAET)
     assert not erg["ok"] and "freigegebenes Gerät" in erg["fehler"], "gesperrtes Gerät gilt nicht"
     assert dienst["exo"].post == []
 
@@ -147,7 +147,7 @@ def test_rueckweg_meldet_die_antwort_von_exchange_auch_fuer_geraete(dienst):
     """Nebenbei: smarthost.send liefert die DATA-Antwort für JEDE Zustellung (Protokoll),
     nicht nur für die Testmail."""
     import smarthost
-    erg = smarthost.send("scanner@firma.de", ["chefin@firma.de"], b"Subject: x\r\n\r\ny\r\n")
+    erg = smarthost.send("scanner@firma.at", ["chefin@firma.at"], b"Subject: x\r\n\r\ny\r\n")
     assert erg == {"ziel": f"127.0.0.1:{dienst['werte']['EXO_PORT']}", "antwort": "250 " + EXO_ANTWORT}
 
 
@@ -156,7 +156,7 @@ def test_kennung_gilt_nur_von_einer_eigenen_adresse(monkeypatch):
     und die Kennung bleibt für den echten Versand erhalten."""
     import testmail
     monkeypatch.setattr(testmail, "_offen", {"k-1": {"geraet": GERAET, "bis": 1e18}})
-    roh = b"From: a@firma.de\r\n" + testmail.KOPF.encode() + b": k-1\r\n\r\nx\r\n"
+    roh = b"From: a@firma.at\r\n" + testmail.KOPF.encode() + b": k-1\r\n\r\nx\r\n"
     assert testmail.einloesen(roh, "10.99.0.9") is None
     assert testmail.einloesen(roh, "127.0.0.1") == {"geraet": GERAET, "bis": 1e18}
     assert testmail.einloesen(roh, "127.0.0.1") is None, "einmalig"
@@ -170,7 +170,7 @@ def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
     import mail_audit
     import testmail
     dienst["werte"]["EXO_PORT"] = _freier_port()          # dort lauscht niemand
-    lauf = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    lauf = testmail.senden("scanner@firma.at", "chefin@firma.at", GERAET)
     assert not lauf["ok"] and "Rückweg zu Exchange" in lauf["fehler"], lauf
     zeilen = mail_audit.query_events(quelle=mail_audit.testmail_quelle(GERAET))
     assert [z["action"] for z in zeilen] == ["relay_fehler"], "Testmail fehlt im Protokoll"
@@ -178,7 +178,7 @@ def test_gescheiterte_testmail_ist_kein_geraetefehler(dienst):
     assert mail_audit.zaehler_heute().get("relay_fehler", 0) == 0
     a = mail_audit.auswertung(1)
     assert a["gesamt"]["fehler"] == 0 and not any(q.startswith("Testmail") for q in a["quellen"]), a
-    mail_audit.log_event(sender="s@firma.de", recipients=["chefin@firma.de"], subject="", message_id="",
+    mail_audit.log_event(sender="s@firma.at", recipients=["chefin@firma.at"], subject="", message_id="",
                          action="relay_fehler", quelle=GERAET)
     assert mail_audit.zustellfehler_offen() == 1
     assert mail_audit.zaehler_heute().get("relay_fehler") == 1
@@ -191,7 +191,7 @@ def test_betreff_traegt_datum_und_uhrzeit_in_der_ortszeit(dienst):
     import re
     import testmail
     dienst["werte"]["LOG_TIMEZONE"] = "Europe/Berlin"
-    lauf = testmail.senden("scanner@firma.de", "chefin@firma.de", GERAET)
+    lauf = testmail.senden("scanner@firma.at", "chefin@firma.at", GERAET)
     assert lauf["ok"], lauf
     (_, _, inhalt, _), = dienst["exo"].post
     import email

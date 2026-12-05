@@ -15,7 +15,7 @@ def erzeugen(*namen: str, tage: int = 90, selbst: bool = False) -> tuple[bytes, 
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.x509.oid import NameOID
-    namen = [n for n in namen if n] or ["relay.firma.de"]
+    namen = [n for n in namen if n] or ["relay.firma.at"]
     jetzt = _dt.datetime.now(_dt.timezone.utc)
     key = _schluessel()
     subjekt = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, namen[0][:64])])

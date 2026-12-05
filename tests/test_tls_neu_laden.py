@@ -35,7 +35,7 @@ def listener(monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    zert_hilfe.ablegen("alt.firma.de")
+    zert_hilfe.ablegen("alt.firma.at")
     port = _freier_port()
     ctl = main._LenientController(_Still(), hostname="127.0.0.1", port=port,
                                   tls_context=main._build_tls_context(), require_starttls=True)
@@ -60,9 +60,9 @@ def _angebotener_name(port: int) -> str:
 
 def test_neues_zertifikat_wirkt_ohne_neustart(listener):
     import tls_cert
-    assert _angebotener_name(listener) == "alt.firma.de"
-    zert_hilfe.ablegen("neu.firma.de")
-    assert _angebotener_name(listener) == "neu.firma.de"
+    assert _angebotener_name(listener) == "alt.firma.at"
+    zert_hilfe.ablegen("neu.firma.at")
+    assert _angebotener_name(listener) == "neu.firma.at"
 
 
 def test_halb_geschriebenes_paar_behaelt_das_alte(listener, tmp_path):
@@ -72,10 +72,10 @@ def test_halb_geschriebenes_paar_behaelt_das_alte(listener, tmp_path):
     import config
     import tls_cert
     alt_key = (tmp_path / "key.pem").read_bytes()
-    zert_hilfe.ablegen("neu.firma.de")
+    zert_hilfe.ablegen("neu.firma.at")
     neu_key = (tmp_path / "key.pem").read_bytes()
     (tmp_path / "key.pem").write_bytes(alt_key)
-    assert _angebotener_name(listener) == "alt.firma.de"
+    assert _angebotener_name(listener) == "alt.firma.at"
     with open(config.SMTP_TLS_KEY, "wb") as f:
         f.write(neu_key)
-    assert _angebotener_name(listener) == "neu.firma.de"
+    assert _angebotener_name(listener) == "neu.firma.at"

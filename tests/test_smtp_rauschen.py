@@ -112,7 +112,7 @@ def test_filter_haengt_am_logger():
     """Die Verdrahtung selbst — sonst ist der Filter fertig und wirkungslos.
 
     Gesucht wird die Zeile in `main.py`; ein Test, der nur die Klasse prüft,
-    hätte den vergessenen `addFilter()` nicht bemerkt.
+    bemerkt ein fehlendes `addFilter()` nicht.
     """
     quelle = (WURZEL / "app" / "main.py").read_text("utf-8")
     assert "smtp_rauschen.AbbruchLeiser()" in quelle

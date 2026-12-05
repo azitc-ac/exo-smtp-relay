@@ -93,7 +93,7 @@ def test_adressen_band(werte, monkeypatch):
     bekannt = set()
     monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: bekannt)
     assert deps._adressen_gemeldet() is True
-    bekannt.add("a@firma.de")
+    bekannt.add("a@firma.at")
     assert deps._adressen_gemeldet() is False
     bekannt.clear()
     werte["SETUP_COMPLETE"] = False
@@ -108,7 +108,7 @@ def protokoll(monkeypatch, tmp_path):
     mail_audit.init_db()
 
     def ereignis(action, ts=None):
-        mail_audit.log_event(sender="s@firma.de", recipients=["e@firma.de"], subject="",
+        mail_audit.log_event(sender="s@firma.at", recipients=["e@firma.at"], subject="",
                              message_id="", action=action, quelle="10.0.0.5")
         if ts:
             with mail_audit._conn() as c:

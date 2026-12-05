@@ -32,7 +32,7 @@ class _Umschlag:
 @pytest.fixture
 def anlage(einstellungen, monkeypatch, tmp_path):
     import exo_mailboxes
-    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.de"})
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at"})
     import relay_hosts
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     relay_hosts.speichern("10.1.5.30", kommentar="Kopierer Empfang")
@@ -51,7 +51,7 @@ def anlage(einstellungen, monkeypatch, tmp_path):
     return einstellungen
 
 
-def _lauf(ip, absender="drucker@firma.de", empfaenger=("chefin@firma.de",), ssl=None):
+def _lauf(ip, absender="drucker@firma.at", empfaenger=("chefin@firma.at",), ssl=None):
     return asyncio.run(handler.RelayHandler().handle_DATA(
         None, _Sitzung(ip, ssl), _Umschlag(absender, empfaenger)))
 
@@ -88,10 +88,10 @@ def test_gesperrtes_geraet_wird_im_handler_abgewiesen(anlage):
 
 def test_unbekanntes_geraet_landet_in_der_abweisungsliste(anlage):
     import relay_hosts
-    assert _lauf("10.1.5.99", absender="neu@firma.de") == handler.abweisung_geraet("10.1.5.99")
+    assert _lauf("10.1.5.99", absender="neu@firma.at") == handler.abweisung_geraet("10.1.5.99")
     offen = relay_hosts.abgewiesene()
     assert [z["ip"] for z in offen] == ["10.1.5.99"]
-    assert offen[0]["absender"] == "neu@firma.de"
+    assert offen[0]["absender"] == "neu@firma.at"
     assert "Geräteliste" in offen[0]["grund"]
 
 
@@ -167,7 +167,7 @@ def test_received_kopfzeile_nennt_das_geraet(anlage):
     _lauf("10.1.5.30", ssl={"cipher": ("x",)})
     _, _, inhalt = anlage["_gesehen"]["zugestellt"]
     kopf = inhalt.split(b"\r\n\r\n", 1)[0].decode()
-    assert kopf.startswith("Received: from [10.1.5.30] by relay.firma.de")
+    assert kopf.startswith("Received: from [10.1.5.30] by relay.firma.at")
     assert "with ESMTPS" in kopf
     assert b"Subject: Scan" in inhalt, "der Rest der Nachricht bleibt unverändert"
 

@@ -118,7 +118,7 @@ def _regel_pruefen(seite: str) -> dict:
     return ergebnis
 
 
-_GRUND = {"PUBLIC_HOSTNAME": "relay.firma.de"}
+_GRUND = {"PUBLIC_HOSTNAME": "relay.firma.at"}
 _APP = {"AZURE_APP_CREATED": True, "APP_EIGEN": True, "CLIENT_ID": "c", "APP_SP_ID": "s"}
 _ADMIN_LAUF = {"RECHTE_LAUF": {"zeit": "2026-11-27T10:00:00Z", "ok": False, "stufe": "admin",
                                "text": "Admin-Anmeldung abgelaufen — die App hat weiter Exchange-Administrator."}}
@@ -271,18 +271,18 @@ def test_connector_ergebnis_bleibt_mit_zeitpunkt_und_variante(client, monkeypatc
     monkeypatch.setattr(exo_setup, "_run", lambda args: {"ok": True, "output": "ok"})
     monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "ca_signiert": True, "lets_encrypt": True,
                                                    "staging": False, "selbstsigniert": False,
-                                                   "hostnames": ["relay.firma.de"], "not_after": "2027-02-01",
+                                                   "hostnames": ["relay.firma.at"], "not_after": "2027-02-01",
                                                    "aussteller": "CN=R11"})
     assert (exo_setup.SCRIPTS / "setup_relay_connector.ps1").exists()
-    r = exo_setup.connector_einrichten("relay.firma.de", [])
+    r = exo_setup.connector_einrichten("relay.firma.at", [])
     assert r["ok"], r
     lauf = settings_store.get("EXO_CONNECTOR_LAUF")
-    assert lauf["hostname"] == "relay.firma.de" and lauf["ips"] == [] and lauf["zeit"].endswith("Z")
+    assert lauf["hostname"] == "relay.firma.at" and lauf["ips"] == [] and lauf["zeit"].endswith("Z")
     seite = client.get("/einrichtung").text
     kasten = re.search(r'<div class="alert success" id="conn-ergebnis"[^>]*>(.*?)</div>', seite, re.S).group(1)
     from webui import deps
     assert "✓ Connector angelegt am " + deps.ortszeit(lauf["zeit"]) in kasten
-    assert "am Zertifikat für <code>relay.firma.de</code>" in kasten
+    assert "am Zertifikat für <code>relay.firma.at</code>" in kasten
     settings_store.update({"EXO_CONNECTOR_LAUF": {**lauf, "ips": ["203.0.113.10"]}})
     kasten = re.search(r'id="conn-ergebnis"[^>]*>(.*?)</div>', client.get("/einrichtung").text, re.S).group(1)
     assert "an der IP <code>203.0.113.10</code>" in kasten and "Zertifikat" not in kasten
@@ -346,7 +346,7 @@ def test_jeder_anmeldeknopf_kuendigt_die_zustimmung_an(client, monkeypatch, name
 
 # ── Rückadresse: die Adresse, die der Browser des Admins erreicht ────────────
 
-_OEFFENTLICH = "https://relay.firma.de:8443/auth/callback"
+_OEFFENTLICH = "https://relay.firma.at:8443/auth/callback"
 
 
 @pytest.fixture
@@ -368,7 +368,7 @@ def test_rueckadresse_folgt_der_aufruf_adresse_nicht_dem_zertifikatsnamen(login_
                            headers={"host": "10.99.0.5:8443"}).json()
     assert intern["redirect_uri"] == "http://localhost:8443/auth/callback" and intern["paste"], intern
     aussen = login_app.get("/auth/start", params={"zweck": "herabstufen"},
-                           headers={"host": "relay.firma.de:8443"}).json()
+                           headers={"host": "relay.firma.at:8443"}).json()
     assert aussen["redirect_uri"] == _OEFFENTLICH and not aussen["paste"], aussen
 
 
@@ -410,13 +410,13 @@ def test_aufruf_adresse_wird_an_der_login_app_nachgetragen(monkeypatch):
             raise RuntimeError("abgelehnt")
         stand["uris"] = json["publicClient"]["redirectUris"]
         return {}
-    werte = {"BOOTSTRAP_CLIENT_ID": "boot-1", "PUBLIC_HOSTNAME": "relay.firma.de"}
+    werte = {"BOOTSTRAP_CLIENT_ID": "boot-1", "PUBLIC_HOSTNAME": "relay.firma.at"}
     monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
     monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
     monkeypatch.setattr(setup_wizard, "_gh", gh)
     monkeypatch.setattr(setup_wizard.config, "WEBUI_PORT", 8443)
-    asyncio.run(setup_wizard.patch_bootstrap_redirect_uri("tok", "https://relay.intern.firma.de:8443/auth/callback"))
-    assert "https://relay.intern.firma.de:8443/auth/callback" in werte["BOOTSTRAP_REDIRECT_URIS"]
+    asyncio.run(setup_wizard.patch_bootstrap_redirect_uri("tok", "https://relay.intern.firma.at:8443/auth/callback"))
+    assert "https://relay.intern.firma.at:8443/auth/callback" in werte["BOOTSTRAP_REDIRECT_URIS"]
     assert _OEFFENTLICH in werte["BOOTSTRAP_REDIRECT_URIS"]
     # Lehnt Entra die Aufruf-Adresse ab, bleiben die übrigen eingetragen.
     asyncio.run(setup_wizard.patch_bootstrap_redirect_uri("tok", "https://10.99.0.5:8443/auth/callback"))
@@ -561,7 +561,7 @@ def test_zweites_relay_im_tenant_nimmt_nicht_die_app_des_ersten(monkeypatch, ges
     import setup_wizard
     tenant = {"obj-alt": {"id": "obj-alt", "appId": "app-alt", "displayName": "EXO SMTP Relay"}}
     gh, aufrufe = _graph_attrappe(tenant)
-    werte = {"PUBLIC_HOSTNAME": "relay2.firma.de", "GATEWAY_NAME": "EXO SMTP Relay"}
+    werte = {"PUBLIC_HOSTNAME": "relay2.firma.at", "GATEWAY_NAME": "EXO SMTP Relay"}
     if gespeichert:
         werte.update({"APP_OBJECT_ID": "obj-alt", "CLIENT_ID": "app-alt", "APP_EIGEN": True})
     monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
@@ -573,7 +573,7 @@ def test_zweites_relay_im_tenant_nimmt_nicht_die_app_des_ersten(monkeypatch, ges
     monkeypatch.setattr(rechte, "adminrolle_zuweisen", keine_rolle)
     ergebnis = asyncio.run(setup_wizard.create_app_registration("tok"))
     assert ergebnis["app_id"] == "app-neu", "die gemeinsame App des anderen Relays wurde genommen"
-    assert tenant["obj-neu"]["displayName"] == "EXO SMTP Relay (relay2.firma.de)"
+    assert tenant["obj-neu"]["displayName"] == "EXO SMTP Relay (relay2.firma.at)"
     assert not any(a == "patch" and "obj-alt" in u for a, u, _ in aufrufe), "fremde App verändert"
 
 
@@ -583,9 +583,9 @@ def test_eigene_app_mit_passendem_namen_wird_wiederverwendet(monkeypatch):
     import rechte
     import settings_store
     import setup_wizard
-    tenant = {"obj-1": {"id": "obj-1", "appId": "app-1", "displayName": "EXO SMTP Relay (relay.firma.de)"}}
+    tenant = {"obj-1": {"id": "obj-1", "appId": "app-1", "displayName": "EXO SMTP Relay (relay.firma.at)"}}
     gh, aufrufe = _graph_attrappe(tenant)
-    werte = {"PUBLIC_HOSTNAME": "relay.firma.de", "APP_OBJECT_ID": "obj-1", "CLIENT_ID": "app-1", "APP_EIGEN": True}
+    werte = {"PUBLIC_HOSTNAME": "relay.firma.at", "APP_OBJECT_ID": "obj-1", "CLIENT_ID": "app-1", "APP_EIGEN": True}
     monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
     monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
     monkeypatch.setattr(setup_wizard, "_gh", gh)
@@ -603,7 +603,7 @@ def test_connector_je_relay_und_alter_wird_nur_gelesen(monkeypatch, tmp_path):
     eigener Name je Installation; den alten liest „Prüfen“ nur noch als Rückfall."""
     import exo_setup
     import settings_store
-    werte = {"PUBLIC_HOSTNAME": "relay2.firma.de", "GATEWAY_NAME": "EXO SMTP Relay",
+    werte = {"PUBLIC_HOSTNAME": "relay2.firma.at", "GATEWAY_NAME": "EXO SMTP Relay",
              "CLIENT_ID": "app-1", "TENANT_DOMAIN": "firma.onmicrosoft.com"}
     monkeypatch.setattr(settings_store, "get", lambda k, d=None: werte.get(k, d))
     monkeypatch.setattr(settings_store, "update", lambda d: werte.update(d))
@@ -614,12 +614,12 @@ def test_connector_je_relay_und_alter_wird_nur_gelesen(monkeypatch, tmp_path):
     gerufen = {}
     monkeypatch.setattr(exo_setup, "_run", lambda args, timeout=300: gerufen.setdefault("args", args) and {"ok": True, "output": ""})
     monkeypatch.setattr(exo_setup, "_run_inline", lambda body, timeout=300: gerufen.setdefault("inline", body) and {"ok": True, "output": "CONNECTOR-FEHLT"})
-    exo_setup.connector_einrichten("relay2.firma.de", ["203.0.113.5"])     # IP-Variante (ohne CA-Zertifikat)
+    exo_setup.connector_einrichten("relay2.firma.at", ["203.0.113.5"])     # IP-Variante (ohne CA-Zertifikat)
     a = gerufen["args"]
-    assert a[a.index("-ConnectorName") + 1] == "EXO SMTP Relay (relay2.firma.de) - Inbound"
+    assert a[a.index("-ConnectorName") + 1] == "EXO SMTP Relay (relay2.firma.at) - Inbound"
     exo_setup.connector_pruefen()
     body = gerufen["inline"]
-    assert body.index("EXO SMTP Relay (relay2.firma.de) - Inbound") < body.index("'EXO SMTP Relay - Inbound'")
+    assert body.index("EXO SMTP Relay (relay2.firma.at) - Inbound") < body.index("'EXO SMTP Relay - Inbound'")
     assert "Set-InboundConnector" not in body and "New-InboundConnector" not in body
 
 

@@ -49,16 +49,16 @@ def test_ohne_zertifikat_localhost_ueber_http(link):
 
 def test_mit_zertifikat_der_hostname_im_zertifikat(link, einstellungen):
     import startmenue
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     link.write_bytes(b"[InternetShortcut]\r\nURL=http://localhost:8443/\r\n")
     assert startmenue.aktualisieren() is True
-    assert _url(link) == "https://relay.firma.de:8443/"
+    assert _url(link) == "https://relay.firma.at:8443/"
 
 
 def test_nie_ein_name_ausserhalb_des_zertifikats(link, einstellungen, monkeypatch):
     """Der heikle Fall: Hostname und Rechnername stehen NICHT im Zertifikat."""
     import startmenue
-    einstellungen["PUBLIC_HOSTNAME"] = "anders.firma.de"
+    einstellungen["PUBLIC_HOSTNAME"] = "anders.firma.at"
     monkeypatch.setattr("socket.gethostname", lambda: "relay-manuell")
     zert_hilfe.ablegen("relay.azitc.org")
     link.write_bytes(b"[InternetShortcut]\r\nURL=https://relay-manuell:8443/\r\n")
@@ -69,19 +69,19 @@ def test_nie_ein_name_ausserhalb_des_zertifikats(link, einstellungen, monkeypatc
 def test_le_domain_wenn_der_hostname_nicht_im_zertifikat_steht(link, einstellungen):
     import startmenue
     einstellungen["PUBLIC_HOSTNAME"] = "intern.firma.local"
-    einstellungen["LE_DOMAIN"] = "*.firma.de, mail.firma.de"
-    zert_hilfe.ablegen("*.firma.de", "mail.firma.de")
+    einstellungen["LE_DOMAIN"] = "*.firma.at, mail.firma.at"
+    zert_hilfe.ablegen("*.firma.at", "mail.firma.at")
     link.write_bytes(b"x")
     startmenue.aktualisieren()
-    assert _url(link) == "https://mail.firma.de:8443/"
+    assert _url(link) == "https://mail.firma.at:8443/"
 
 
 def test_port_443_ohne_angabe(link, monkeypatch):
     import config
     import startmenue
     monkeypatch.setattr(config, "WEBUI_PORT", 443)
-    zert_hilfe.ablegen("relay.firma.de")
-    assert startmenue.ziel_url() == "https://relay.firma.de/"
+    zert_hilfe.ablegen("relay.firma.at")
+    assert startmenue.ziel_url() == "https://relay.firma.at/"
 
 
 def test_hostname_aendern_schreibt_den_link_nicht_mehr():

@@ -54,9 +54,9 @@ def einstellungen(monkeypatch):
         "SMTP_RELAY_EXTERN_VORGABE": False,
         "REINJECT_MODE": "smtp",
         "TENANT_DOMAIN": "firma.onmicrosoft.com",
-        "PUBLIC_HOSTNAME": "relay.firma.de",
+        "PUBLIC_HOSTNAME": "relay.firma.at",
         "EXO_SUBMIT_MODE": "smarthost",
-        "EXO_SMARTHOST": "firma-de.mail.protection.outlook.com",
+        "EXO_SMARTHOST": "firma-at.mail.protection.outlook.com",
         "ADRESSEN_ZUSAETZLICH": [],
     }
     import settings_store
@@ -122,7 +122,7 @@ def _tls_stand_frisch(monkeypatch):
 @pytest.fixture(autouse=True)
 def _dns_ok(monkeypatch):
     """Schritt 2 gilt nur mit aufgelöstem Hostnamen als erledigt (dns_pruefung). Die Testnamen
-    (relay.firma.de …) gibt es in keinem DNS; ohne diese Vorgabe hinge jeder Seitentest am Netz des
+    (relay.firma.at …) gibt es in keinem DNS; ohne diese Vorgabe hinge jeder Seitentest am Netz des
     Testrechners. Tests der Prüfung selbst setzen DNS_ECHT wieder ein."""
     monkeypatch.setattr(dns_pruefung, "pruefen", lambda name, **kw: {
         "ok": bool(name), "name": name or "", "adressen": ["192.0.2.10"], "eigene": ["192.0.2.10"],

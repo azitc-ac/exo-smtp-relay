@@ -14,7 +14,7 @@ def anlage(einstellungen, monkeypatch, tmp_path):
     import mail_audit
     import relay_hosts
     import smarthost
-    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.de", "lager@firma.de"})
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at", "lager@firma.at"})
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     monkeypatch.setattr(mail_audit, "DB_PATH", tmp_path / "mail_audit.db")
     monkeypatch.setattr(mail_audit, "_initialised", False)
@@ -37,7 +37,7 @@ class _Umschlag:
         self.content = b"Subject: x\r\n\r\ny"
 
 
-def _lauf(ip, empfaenger=("chefin@firma.de",), absender="drucker@firma.de", tls=True):
+def _lauf(ip, empfaenger=("chefin@firma.at",), absender="drucker@firma.at", tls=True):
     import handler
     return asyncio.run(handler.RelayHandler().handle_DATA(
         None, _Sitzung(ip, {"cipher": ("x",)} if tls else None), _Umschlag(absender, empfaenger)))

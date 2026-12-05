@@ -1,4 +1,4 @@
-# Release — NUR durch ein Tag v* ausgelöst (kein workflow_dispatch, kein Zweig).
+# Release — ausgelöst durch ein Tag v* (kein Zweig); von Hand per workflow_dispatch nur für einen vorhandenen Tag.
 #
 #   vX.Y.Z          → Kanal stable (GitHub-Release, Image-Tags X.Y.Z und stable)
 #   vX.Y.Z-beta[.N] → Kanal beta   (Vorabfassung,  Image-Tags X.Y.Z-beta.N und beta)

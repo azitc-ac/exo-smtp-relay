@@ -35,9 +35,9 @@ def test_altlast_selbstsigniert_wird_beim_start_entfernt(client):
 
 def test_zertifikat_einer_ca_bleibt(client):
     import tls_cert
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     assert tls_cert.altlast_entfernen() is False
-    assert tls_cert.info()["hostnames"] == ["relay.firma.de"]
+    assert tls_cert.info()["hostnames"] == ["relay.firma.at"]
 
 
 def test_kein_weg_erzeugt_mehr_ein_selbstsigniertes():
@@ -53,18 +53,18 @@ def test_kein_weg_erzeugt_mehr_ein_selbstsigniertes():
 
 def test_pfx_import_weist_selbstsigniertes_ab(client):
     _anmelden(client)
-    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.de", selbst=True))},
-                    data={"passwort": "", "hostname": "relay.firma.de"})
+    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.at", selbst=True))},
+                    data={"passwort": "", "hostname": "relay.firma.at"})
     assert r.status_code == 400 and "selbstsigniert" in r.json()["error"]
-    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.de"))},
-                    data={"passwort": "", "hostname": "relay.firma.de"})
-    assert r.status_code == 200 and r.json()["hostnames"] == ["relay.firma.de"]
+    r = client.post("/api/tls/import", files={"datei": ("x.pfx", zert_hilfe.pfx("relay.firma.at"))},
+                    data={"passwort": "", "hostname": "relay.firma.at"})
+    assert r.status_code == 200 and r.json()["hostnames"] == ["relay.firma.at"]
 
 
 def test_hostname_speichern_erzeugt_kein_zertifikat(client):
     import config
     _anmelden(client)
-    r = client.post("/api/setup/hostname", json={"hostname": "relay.firma.de"})
+    r = client.post("/api/setup/hostname", json={"hostname": "relay.firma.at"})
     assert r.json()["ok"] and r.json()["dns"]["ok"]
     assert not Path(config.SMTP_TLS_CERT).exists()
 
@@ -80,7 +80,7 @@ def test_secure_cookie_folgt_dem_schema_nicht_der_datei(client):
     Secure-Cookie würde der Browser dort verwerfen — Anmeldung ohne Meldung gescheitert."""
     from fastapi.testclient import TestClient
     from webui.app import app
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     http = TestClient(app, base_url="http://localhost")
     kopf = _cookie_kopf(http.post("/auth/local", json=_anmeldedaten()))
     assert kopf and "secure" not in kopf.lower(), kopf
@@ -104,15 +104,15 @@ def test_band_neustart_noetig_mit_ziel(client, monkeypatch):
     import tls_stand
     _anmelden(client)
     monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
-    zert_hilfe.ablegen("bisher.firma.de")
+    zert_hilfe.ablegen("bisher.firma.at")
     tls_stand.merken_beim_start(True)                       # läuft schon über HTTPS
     assert 'id="tls-neustart-banner"' not in client.get("/einstellungen").text, "ohne neues Zertifikat kein Band"
-    zert_hilfe.ablegen("relay.firma.de")                    # anderer Name: kein Neustart von selbst
+    zert_hilfe.ablegen("relay.firma.at")                    # anderer Name: kein Neustart von selbst
     import settings_store
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
     seite = client.get("/einstellungen").text
     assert 'id="tls-neustart-banner"' in seite and 'id="tls-neustart-btn"' in seite
-    assert "https://relay.firma.de:" in seite
+    assert "https://relay.firma.at:" in seite
     monkeypatch.setenv("RELAY_BETRIEBSART", "manuell")
     seite = client.get("/einstellungen").text
     assert 'id="tls-neustart-banner"' in seite and 'id="tls-neustart-btn"' not in seite
@@ -128,9 +128,9 @@ def test_neustart_endpunkt(client, monkeypatch):
     r = client.post("/api/tls/neustart", json={})
     assert r.status_code == 409 and geplant == []
     monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     r = client.post("/api/tls/neustart", json={})
-    assert r.json() == {"ok": True, "ziel": "https://relay.firma.de:" + str(__import__("config").WEBUI_PORT) + "/"}
+    assert r.json() == {"ok": True, "ziel": "https://relay.firma.at:" + str(__import__("config").WEBUI_PORT) + "/"}
     assert len(geplant) == 1 and geplant[0][2] == (3,), "Prozess endet mit Code 3 → Wrapper/systemd/Docker starten neu"
 
 
@@ -148,7 +148,7 @@ def test_wechsel_wie_gateway_ohne_abfrage_des_ziels_und_ohne_zaehler():
 def test_erneuerung_mit_denselben_namen_ohne_neustart(client, monkeypatch):
     import main
     import tls_stand
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     tls_stand.merken_beim_start(True)
     alt = tls_stand.stand()["geladen"]
     geladen = []
@@ -157,12 +157,12 @@ def test_erneuerung_mit_denselben_namen_ohne_neustart(client, monkeypatch):
         def load_cert_chain(self, **kw):
             geladen.append(kw)
     monkeypatch.setattr(main, "_webui_ssl", _Ctx())
-    monkeypatch.setattr(main, "_webui_namen", {"relay.firma.de"})
+    monkeypatch.setattr(main, "_webui_namen", {"relay.firma.at"})
     assert main._webui_tls_nachladen() is False, "nichts Neues: nichts laden"
-    zert_hilfe.ablegen("relay.firma.de")                    # Erneuerung
+    zert_hilfe.ablegen("relay.firma.at")                    # Erneuerung
     assert main._webui_tls_nachladen() is True and len(geladen) == 1
     assert tls_stand.stand()["neustart_noetig"] is False and tls_stand.stand()["geladen"] != alt
-    zert_hilfe.ablegen("anders.firma.de")                   # anderer Name: angekündigter Neustart
+    zert_hilfe.ablegen("anders.firma.at")                   # anderer Name: angekündigter Neustart
     assert main._webui_tls_nachladen() is False and len(geladen) == 1
     assert tls_stand.stand()["neustart_noetig"] is True
 
@@ -203,37 +203,37 @@ def test_dns_pruefung(dns, eintrag, ok, wort):
 
 def test_dns_im_container_nur_aufloesen(dns):
     import dns_pruefung
-    dns["relay.firma.de"] = ["203.0.113.4"]
-    assert dns_pruefung.pruefen("relay.firma.de", container=True)["ok"] is True
-    dns["lo.firma.de"] = ["127.0.0.1"]
-    assert dns_pruefung.pruefen("lo.firma.de", container=True)["ok"] is False
+    dns["relay.firma.at"] = ["203.0.113.4"]
+    assert dns_pruefung.pruefen("relay.firma.at", container=True)["ok"] is True
+    dns["lo.firma.at"] = ["127.0.0.1"]
+    assert dns_pruefung.pruefen("lo.firma.at", container=True)["ok"] is False
 
 
 def test_schritt2_erst_mit_dns_erledigt(client, dns):
     import settings_store
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
     seite = client.get("/einrichtung").text
     schritt = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
     assert "done" not in schritt and "DNS-Eintrag fehlt" in seite and 'id="le-block"' not in seite
-    dns["relay.firma.de"] = ["10.0.0.5"]
+    dns["relay.firma.at"] = ["10.0.0.5"]
     r = client.post("/api/setup/dns-pruefen", json={})
     assert r.json()["dns"]["ok"]
     seite = client.get("/einrichtung").text
     schritt = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
     # Name und DNS da, aber noch kein Zertifikat: Zwischenstand, nicht erledigt.
     assert "done" not in schritt and 'id="le-block"' in seite
-    assert '<span class="step-status pending" title="relay.firma.de">Zertifikat fehlt</span>' in seite
+    assert '<span class="step-status pending" title="relay.firma.at">Zertifikat fehlt</span>' in seite
 
 
 def test_schritt2_erst_mit_zertifikat_erledigt(client, dns, monkeypatch):
     import settings_store
     import tls_cert
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
-    dns["relay.firma.de"] = ["10.0.0.5"]
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
+    dns["relay.firma.at"] = ["10.0.0.5"]
     client.post("/api/setup/dns-pruefen", json={})
-    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"],
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.at"],
                                                     "not_after": "2027-03-04T00:00:00+00:00",
                                                     "selbstsigniert": False, "oeffentlich": True,
                                                     "ca_signiert": True, "lets_encrypt": True,
@@ -241,7 +241,7 @@ def test_schritt2_erst_mit_zertifikat_erledigt(client, dns, monkeypatch):
     seite = client.get("/einrichtung").text
     kopf = seite.split('id="step-2"', 1)[0].rsplit("<div", 1)[1]
     assert "done" in kopf and "Zertifikat fehlt" not in seite.split('id="step-3"', 1)[0]
-    assert '<span class="step-status done">relay.firma.de</span>' in seite
+    assert '<span class="step-status done">relay.firma.at</span>' in seite
 
 
 def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
@@ -293,12 +293,12 @@ def test_browser_dns_erneut_pruefen_nach_erstem_speichern(dns, monkeypatch):
                     raise AssertionError(f"{text!r} erschien nicht; Status: "
                                          f"{seite.inner_text('#dns-status')!r}; Konsole: {konsole}") from None
             assert not knopf.is_visible(), "ohne gespeicherten Namen ausgeblendet"
-            seite.fill("#hostname", "relay.firma.de")
+            seite.fill("#hostname", "relay.firma.at")
             seite.click("#hostname-btn")
             warte_auf("löst nicht auf")
             assert knopf.is_visible(), "nach dem Speichern ohne DNS-Eintrag muss der Knopf da sein"
             assert "primary" in knopf.get_attribute("class")
-            dns["relay.firma.de"] = ["10.0.0.5"]               # jetzt im DNS angelegt
+            dns["relay.firma.at"] = ["10.0.0.5"]               # jetzt im DNS angelegt
             knopf.click()
             warte_auf("auf diesen Server")
             b.close()
@@ -380,7 +380,7 @@ def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
         return seite.inner_text("#paste-rechte-result"), box.get_attribute("class") or ""
     # Zustand, in dem „Anmelden und herabstufen“ sichtbar ist (test_einrichtung_aufbau,
     # connector_admin_ohne_anmeldung) — nur dort erreicht ein Betreiber das Rechte-Feld.
-    werte = {"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True, "APP_EIGEN": True,
+    werte = {"PUBLIC_HOSTNAME": "relay.firma.at", "AZURE_APP_CREATED": True, "APP_EIGEN": True,
              "CLIENT_ID": "c", "APP_SP_ID": "s", "EXO_CONNECTOR_CREATED": True,
              "RECHTE_LAUF": {"zeit": "2026-11-27T10:00:00Z", "ok": False, "stufe": "admin",
                              "text": "Admin-Anmeldung abgelaufen."}}
@@ -390,12 +390,12 @@ def test_browser_rechte_einfuegen_zeigt_das_ergebnis_des_herabstufens():
 
 
 def test_dns_vorschlag_nur_die_ausgangsadresse(dns, monkeypatch):
-    """Nicht „Lege … relay.firma.de → 172.17.0.1, 192.168.1.10 an“ — docker0 gehört nicht in den
-    Vorschlag. Geprüft wird weiter gegen alle eigenen Adressen."""
+    """Der DNS-Vorschlag nennt nur die Ausgangsadresse, keine Adresse interner Brücken (z. B. docker0).
+    Geprüft wird weiter gegen alle eigenen Adressen."""
     import dns_pruefung
     monkeypatch.setattr(dns_pruefung, "eigene_adressen", lambda: {"172.17.0.1", "192.168.1.212"})
     monkeypatch.setattr(dns_pruefung, "ausgangsadressen", lambda: {"192.168.1.212"})
-    hinweis = dns_pruefung.pruefen("neu.firma.de", container=False, frisch=True)["hinweis"]
+    hinweis = dns_pruefung.pruefen("neu.firma.at", container=False, frisch=True)["hinweis"]
     assert "→ 192.168.1.212 " in hinweis and "172.17.0.1" not in hinweis, hinweis
-    dns["neu.firma.de"] = ["172.17.0.1"]                      # zeigt auf eine eigene Adresse: gilt
-    assert dns_pruefung.pruefen("neu.firma.de", container=False, frisch=True)["ok"]
+    dns["neu.firma.at"] = ["172.17.0.1"]                      # zeigt auf eine eigene Adresse: gilt
+    assert dns_pruefung.pruefen("neu.firma.at", container=False, frisch=True)["ok"]

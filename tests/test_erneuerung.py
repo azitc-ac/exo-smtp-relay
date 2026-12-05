@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 from test_oberflaeche import _anmelden, client  # noqa: E402,F401  (Fixture)
 
-NAME = "relay.firma.de"
+NAME = "relay.firma.at"
 
 
 def _st(le=True, namen=(NAME,)):
@@ -63,7 +63,7 @@ def test_anzeige_und_zeitplaner_stimmen_in_jeder_kombination_ueberein(welt):
     for methode, provider, schalter, le, namen_voll, certbot, verwaltet in KOMBINATIONEN:
         welt["einstellungen"].update({"LE_METHODE": methode, "DNS01_PROVIDER": provider,
                                       "LE_AUTO_RENEW": schalter, "LE_LAUF": {}})
-        welt["st"] = _st(le, (NAME,) if namen_voll else ("anderer.firma.de",))
+        welt["st"] = _st(le, (NAME,) if namen_voll else ("anderer.firma.at",))
         welt["certbot"], welt["verwaltet"] = certbot, verwaltet
         fall = (methode, provider, schalter, le, namen_voll, certbot, verwaltet)
         z = erneuerung.zustand()

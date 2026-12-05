@@ -96,7 +96,7 @@ class FakeCertbot:
     """Ersetzt `subprocess.run` für certbot: legt live/ und renewal/ an wie
     certbot, prüft dabei Port 80 von außen und merkt sich die Aufrufe."""
 
-    def __init__(self, ca, host="relay.firma.de", tage=90):
+    def __init__(self, ca, host="relay.firma.at", tage=90):
         self.ca, self.host, self.tage = ca, host, tage
         self.aufrufe: list[list[str]] = []
         self.challenge_antworten: list[tuple[int, bytes]] = []
@@ -163,7 +163,7 @@ def listener(umgebung):
         async def handle_DATA(self, server, session, envelope):
             return "250 OK"
 
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -189,7 +189,7 @@ def test_lebenszyklus_ausstellen_erneuern_benutzen(listener, monkeypatch):
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
 
     assert "O=Test-CA" in _angeboten(listener).issuer.rfc4514_string()   # vorher: Test-CA (zert_hilfe)
-    ok, info = le_certbot.ausstellen("relay.firma.de", "it@firma.de")
+    ok, info = le_certbot.ausstellen("relay.firma.at", "it@firma.at")
     assert ok, info
     le_certbot.lauf_vermerken(True, info, "http01")
     erstes = _angeboten(listener)
@@ -215,7 +215,7 @@ def test_port_80_nur_challenge_und_nur_waehrend_des_laufs(umgebung, monkeypatch)
     (umgebung / "settings.json").write_text('{"SUBMIT_PASSWORD": "geheim"}')
     certbot = FakeCertbot(_ca())
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
-    assert le_certbot.ausstellen("relay.firma.de", "it@firma.de")[0]
+    assert le_certbot.ausstellen("relay.firma.at", "it@firma.at")[0]
     (ok, inhalt), (trav, _), (fremd, _) = certbot.challenge_antworten
     assert ok == 200 and inhalt == b"tok123.thumb"
     assert trav == 404 and fremd == 404, "nichts außerhalb des Webroots"
@@ -229,7 +229,7 @@ def test_rsa_schluessel_fuer_altgeraete(umgebung, monkeypatch):
     import le_certbot
     certbot = FakeCertbot(_ca())
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
-    le_certbot.ausstellen("relay.firma.de", "it@firma.de")
+    le_certbot.ausstellen("relay.firma.at", "it@firma.at")
     cmd = certbot.aufrufe[0]
     assert cmd[cmd.index("--key-type") + 1] == "rsa"
 
@@ -238,7 +238,7 @@ def test_uebernahme_rechte_des_schluessels(umgebung, monkeypatch):
     import config
     import le_certbot
     monkeypatch.setattr(le_certbot.subprocess, "run", FakeCertbot(_ca()))
-    le_certbot.ausstellen("relay.firma.de", "it@firma.de")
+    le_certbot.ausstellen("relay.firma.at", "it@firma.at")
     live = umgebung / "le-config" / "live" / "relay"
     assert Path(config.SMTP_TLS_CERT).read_bytes() == (live / "fullchain.pem").read_bytes()
     assert Path(config.SMTP_TLS_KEY).read_bytes() == (live / "privkey.pem").read_bytes()
@@ -252,9 +252,9 @@ def test_erneuerung_ueberschreibt_kein_importiertes_zertifikat(umgebung, monkeyp
     import le_certbot
     import tls_cert
     monkeypatch.setattr(le_certbot.subprocess, "run", FakeCertbot(_ca()))
-    le_certbot.ausstellen("relay.firma.de", "it@firma.de")
+    le_certbot.ausstellen("relay.firma.at", "it@firma.at")
     assert le_certbot.verwaltet()
-    zert_hilfe.ablegen("relay.firma.de")      # steht für „anderes Zertifikat“
+    zert_hilfe.ablegen("relay.firma.at")      # steht für „anderes Zertifikat“
     vorher = (umgebung / "certs" / "cert.pem").read_bytes()
     assert not le_certbot.verwaltet()
     assert le_certbot.erneuern(force=True) == ("not_managed", "")
@@ -269,9 +269,9 @@ def test_nach_wiederherstellung_ohne_certbot_konfig_neu_ausstellen(umgebung, mon
     import settings_store
     import tls_cert
     ca = _ca()
-    pem, key = _blatt(ca, "relay.firma.de", 5)
+    pem, key = _blatt(ca, "relay.firma.at", 5)
     tls_cert._schreiben(pem, key)
-    settings_store.update({"LE_DOMAIN": "relay.firma.de", "LE_EMAIL": "it@firma.de",
+    settings_store.update({"LE_DOMAIN": "relay.firma.at", "LE_EMAIL": "it@firma.at",
                            "LE_LAUF": {"weg": "http01", "ok": True}})
     certbot = FakeCertbot(ca)
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
@@ -286,9 +286,9 @@ def test_dns01_zertifikat_erneuert_niemand_selbst(umgebung, monkeypatch):
     import scheduler
     import settings_store
     import tls_cert
-    pem, key = _blatt(_ca(), "relay.firma.de", 5)
+    pem, key = _blatt(_ca(), "relay.firma.at", 5)
     tls_cert._schreiben(pem, key)
-    settings_store.update({"LE_DOMAIN": "relay.firma.de", "LE_LAUF": {"weg": "dns01"}})
+    settings_store.update({"LE_DOMAIN": "relay.firma.at", "LE_LAUF": {"weg": "dns01"}})
     certbot = FakeCertbot(_ca())
     monkeypatch.setattr(le_certbot.subprocess, "run", certbot)
     monkeypatch.setattr(scheduler, "_le_versuch_tag", "")
@@ -300,7 +300,7 @@ def test_hoechstens_ein_versuch_je_tag(umgebung, monkeypatch):
     import le_certbot
     import scheduler
     import tls_cert
-    pem, key = _blatt(_ca(), "relay.firma.de", 5)
+    pem, key = _blatt(_ca(), "relay.firma.at", 5)
     tls_cert._schreiben(pem, key)
     rufe = []
     # certbot verwaltet das Zertifikat — sonst erneuert ohnehin niemand (erneuerung.zustand)
@@ -315,7 +315,7 @@ def test_hoechstens_ein_versuch_je_tag(umgebung, monkeypatch):
 def test_ohne_certbot_klare_meldung(umgebung, monkeypatch):
     import le_certbot
     monkeypatch.setattr(le_certbot.shutil, "which", lambda name: None)
-    ok, text = le_certbot.ausstellen("relay.firma.de", "it@firma.de")
+    ok, text = le_certbot.ausstellen("relay.firma.at", "it@firma.at")
     assert not ok and "DNS-01" in text
 
 
@@ -365,15 +365,15 @@ def test_dns01_ablauf_rsa_und_listener(listener, monkeypatch, umgebung):
     import tls_acme_dns
     monkeypatch.setattr(acme_client, "AcmeClient", FakeAcme)
     FakeAcme.ca, FakeAcme.finalisiert = _ca(), []
-    rec = asyncio.run(tls_acme_dns.start("Relay.Firma.de", "it@firma.de"))
-    assert rec["record_name"] == "_acme-challenge.relay.firma.de"
+    rec = asyncio.run(tls_acme_dns.start("Relay.Firma.at", "it@firma.at"))
+    assert rec["record_name"] == "_acme-challenge.relay.firma.at"
     pfad = umgebung / tls_acme_dns.PENDING_NAME
     p = json.loads(pfad.read_text())
     assert p["record_value"] == rec["record_value"], "Oberfläche zeigt ihn nach Neuladen wieder"
     if sys.platform != "win32":
         assert stat.S_IMODE(os.stat(pfad).st_mode) == 0o600
     info = asyncio.run(tls_acme_dns.finish())
-    assert info["hostnames"] == ["relay.firma.de"]
+    assert info["hostnames"] == ["relay.firma.at"]
     assert not pfad.exists()
     assert isinstance(FakeAcme.finalisiert[-1].public_key(), rsa.RSAPublicKey), "RSA für Altgeräte"
     assert _angeboten(listener).issuer == FakeAcme.ca[1].subject
@@ -390,14 +390,14 @@ def test_staging_zaehlt_nicht_als_ca_signiert(umgebung, monkeypatch):
     skripte = []
     monkeypatch.setattr(exo_setup, "_run", lambda args, **kw: skripte.append(args) or {"ok": True, "output": ""})
     pem, key = _blatt(_ca(org="(STAGING) Let's Encrypt", cn="(STAGING) Ersatz Edamame E1"),
-                      "relay.firma.de", 90)
+                      "relay.firma.at", 90)
     tls_cert._schreiben(pem, key)
     assert tls_cert.info()["staging"] and not tls_cert.info()["ca_signiert"]
-    r = exo_setup.connector_einrichten("relay.firma.de", [])
+    r = exo_setup.connector_einrichten("relay.firma.at", [])
     assert not r["ok"] and "Testumgebung" in r["output"] and skripte == []
-    pem, key = _blatt(_ca(), "relay.firma.de", 90)
+    pem, key = _blatt(_ca(), "relay.firma.at", 90)
     tls_cert._schreiben(pem, key)
-    assert exo_setup.connector_einrichten("relay.firma.de", [])["ok"]
+    assert exo_setup.connector_einrichten("relay.firma.at", [])["ok"]
     assert len(skripte) == 1, "Let's Encrypt gilt als CA-signiert"
 
 
@@ -406,7 +406,7 @@ def test_band_bei_nahem_ablauf(umgebung):
     import tls_cert
     from types import SimpleNamespace
     from webui import deps
-    pem, key = _blatt(_ca(), "relay.firma.de", 30)
+    pem, key = _blatt(_ca(), "relay.firma.at", 30)
     tls_cert._schreiben(pem, key)
     req = SimpleNamespace(url=SimpleNamespace(path="/"))
     seite = deps.templates.env.get_template("base.html")
@@ -423,7 +423,7 @@ def test_backup_ohne_certbot_verzeichnisse_mit_dns01_zustand(umgebung, monkeypat
     import backup_manager as bm
     import tls_cert
     monkeypatch.setattr(bm, "DATA_DIR", umgebung)
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     for d in ("le-config/live/relay", "le-work", "le-logs", "acme-webroot"):
         (umgebung / d).mkdir(parents=True)
         (umgebung / d / "x.pem").write_text("x")

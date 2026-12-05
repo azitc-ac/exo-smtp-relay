@@ -94,13 +94,13 @@ def _rcpt(ip):
     import handler
 
     class _Umschlag:
-        mail_from = "drucker@firma.de"
+        mail_from = "drucker@firma.at"
         rcpt_tos: list = []
         rcpt_options: list = []
     s, u = _Sitzung(), _Umschlag()
     u.rcpt_tos, u.rcpt_options = [], []
     s.peer = (ip, 51234)
-    antwort = asyncio.run(handler.RelayHandler().handle_RCPT(None, s, u, "chefin@firma.de", []))
+    antwort = asyncio.run(handler.RelayHandler().handle_RCPT(None, s, u, "chefin@firma.at", []))
     return antwort, u.rcpt_tos
 
 
@@ -112,7 +112,7 @@ def _abgewiesen(ip):
 def test_eingetragenes_geraet_darf_ohne_starttls(listener):
     bauen, _, _ = listener
     assert bauen("10.1.5.7").require_starttls is False
-    assert _rcpt("10.1.5.7") == ("250 OK", ["chefin@firma.de"])
+    assert _rcpt("10.1.5.7") == ("250 OK", ["chefin@firma.at"])
 
 
 def test_fremde_adresse_wird_bei_rcpt_abgewiesen(listener):
@@ -147,7 +147,7 @@ def test_eigene_adresse_behaelt_die_pflicht(listener):
     entschieden wird erst bei DATA über die Einmal-Kennung (test_testmail.py)."""
     bauen, _, _ = listener
     assert bauen("127.0.0.1").require_starttls is True
-    assert _rcpt("127.0.0.1") == ("250 OK", ["chefin@firma.de"])
+    assert _rcpt("127.0.0.1") == ("250 OK", ["chefin@firma.at"])
 
 
 def test_im_lernfenster_darf_ein_neues_geraet_ohne_starttls(listener):

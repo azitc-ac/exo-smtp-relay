@@ -74,7 +74,7 @@
   </div>
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">
-      Der Name des Relays (z. B. <code>relay.firma.de</code>): Unter ihm erreichen Geräte und dein
+      Der Name des Relays (z. B. <code>relay.example.com</code>): Unter ihm erreichen Geräte und dein
       Browser das Relay; er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat
       erkennt, auch im Inbound-Connector.
       <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers —
@@ -83,7 +83,7 @@
     </p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
-      <input type="text" id="hostname" value="{{ e.hostname }}" placeholder="z. B. relay.firma.de" style="width:280px" autocapitalize="off" spellcheck="false">
+      <input type="text" id="hostname" value="{{ e.hostname }}" placeholder="z. B. relay.example.com" style="width:280px" autocapitalize="off" spellcheck="false">
     </div>
     <div class="actions">
       <button class="btn {{ 'secondary' if e.hostname else 'primary' }}" id="hostname-btn" data-wache="hostname" onclick="hostnameSpeichern()">Speichern</button>
@@ -114,7 +114,7 @@
         <span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span></p>
       {#- EIN Satz zum DNS-Bedarf, wörtlich auch in der README, damit sich Oberfläche und README nicht
           widersprechen. -#}
-      <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domain liegen (z. B. <code>relay.firma.de</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
+      <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domain liegen (z. B. <code>relay.example.com</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
       {% if not e.name_oeffentlich %}
       <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px"><code>{{ e.hostname }}</code> ist ein interner
         Name. Lege den Namen des Relays in deiner öffentlichen Domain an (oben unter Hostname), dann geht dieser Weg.</p>
@@ -481,7 +481,7 @@
       <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
         <div>
           <label for="neu-ip" style="display:block;font-size:12px;color:#555;margin-bottom:3px">IP-Adresse des Geräts</label>
-          <input type="text" id="neu-ip" placeholder="z. B. 10.1.5.7" style="width:150px" oninput="meldungWeg('neu-result')">
+          <input type="text" id="neu-ip" placeholder="z. B. 203.0.113.7" style="width:150px" oninput="meldungWeg('neu-result')">
         </div>
         <div style="flex:1;min-width:200px">
           <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
@@ -682,7 +682,7 @@ async function lernStarten(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche, minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15 }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
-    ? (r.eingetragen - r.verstanden) + ' Angabe(n) nicht verstanden — erwartet <code>192.168.1.0/24</code> oder <code>172.16.16.10-172.16.17.20</code>.'
+    ? (r.eingetragen - r.verstanden) + ' Angabe(n) nicht verstanden — erwartet <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.'
     : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.'
       + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }

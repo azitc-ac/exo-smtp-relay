@@ -100,8 +100,8 @@ class RelayService(win32serviceutil.ServiceFramework):
         umgebung["PYTHONIOENCODING"] = "utf-8"
         # Im Dienst ist sys.executable pythonservice.exe - der Kindprozess nimmt die venv.
         python = VENV / "Scripts" / "python.exe"
-        # Das Kind erbt einen eigenen Handle; der des Wrappers wird gleich wieder geschlossen
-        # (vorher blieb je Neustart einer offen).
+        # Das Kind erbt einen eigenen Handle; der des Wrappers wird gleich wieder geschlossen,
+        # sonst bliebe je Neustart einer offen.
         with open(LOGDATEI, "ab") as ausgabe:
             return subprocess.Popen(
                 [str(python if python.exists() else sys.executable), str(APP / "main.py")], cwd=str(APP),

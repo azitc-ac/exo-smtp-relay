@@ -151,17 +151,17 @@ def test_liste_sortiert_nach_letzter_mail(db):
 
 
 def test_abweisungsliste_haelt_den_letzten_stand(db):
-    db.merke_abweisung("10.0.0.11", "a@x.de", ["b@y.de"], "Grund eins")
-    db.merke_abweisung("10.0.0.11", "c@x.de", ["d@y.de"], "Grund zwei")
+    db.merke_abweisung("10.0.0.11", "a@x.example", ["b@y.example"], "Grund eins")
+    db.merke_abweisung("10.0.0.11", "c@x.example", ["d@y.example"], "Grund zwei")
     e = db.abgewiesene()[0]
     assert e["anzahl"] == 2
-    assert e["absender"] == "c@x.de", "der letzte Versuch ist der interessante"
+    assert e["absender"] == "c@x.example", "der letzte Versuch ist der interessante"
     assert e["grund"] == "Grund zwei"
 
 
 def test_abweisungen_leeren(db):
-    db.merke_abweisung("10.0.0.12", "a@x.de", ["b@y.de"], "x")
-    db.merke_abweisung("10.0.0.13", "a@x.de", ["b@y.de"], "x")
+    db.merke_abweisung("10.0.0.12", "a@x.example", ["b@y.example"], "x")
+    db.merke_abweisung("10.0.0.13", "a@x.example", ["b@y.example"], "x")
     assert db.abweisungen_leeren() == 2
     assert db.abgewiesene() == []
 
@@ -175,7 +175,7 @@ def test_kommentieren_hebt_eine_sperre_nicht_auf(db):
     das Gerät wieder frei — ausgelöst durch eine Handlung, die mit der Sperre
     nichts zu tun hat, und ohne dass irgendwo etwas davon stünde.
 
-    Eine Mutation, die `None` zu `0` macht, blieb ohne diesen Test unbemerkt.
+    Der Test schlägt fehl, wenn eine Mutation `None` zu `0` macht.
     """
     db.speichern("10.0.0.20", gesperrt=True)
     db.speichern("10.0.0.20", kommentar="stillgelegt, Gerät ausgemustert")

@@ -19,7 +19,7 @@
   </div>
   <div class="settings-row">
     <label for="PUBLIC_HOSTNAME">Hostname</label>
-    <input type="text" id="PUBLIC_HOSTNAME" value="{{ s.PUBLIC_HOSTNAME }}" placeholder="z. B. relay.firma.de" style="width:260px">
+    <input type="text" id="PUBLIC_HOSTNAME" value="{{ s.PUBLIC_HOSTNAME }}" placeholder="z. B. relay.example.com" style="width:260px">
     <span class="hint">Name des Relays — Geräte und Browser erreichen es darunter (interner DNS-Eintrag); er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat erkennt, im Connector.</span>
   </div>
   <div class="actions">
@@ -93,7 +93,7 @@
     </div>
     <div class="settings-row">
       <label for="SUBMIT_USER">SMTP-Konto</label>
-      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@firma.de" style="width:260px" autocomplete="off">
+      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
     </div>
     <div class="settings-row">
       <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
@@ -266,8 +266,8 @@
   </div>
   <div class="settings-row">
     <label for="ADRESSEN_ZUSAETZLICH">Adressen von Hand</label>
-    <textarea id="ADRESSEN_ZUSAETZLICH" rows="4" style="width:100%;max-width:520px" placeholder="z. B. buchhaltung@firma.de, scanner@firma.de, @firma.de">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
-    <span class="hint">Durch Komma oder Zeile getrennt. Für Verteiler, Kontakte — oder als einzige Quelle, wenn du keine App-Registrierung willst. Ihre Domänen gelten als deine eigenen. Ein Eintrag <code>@firma.de</code> lässt die ganze Domäne als internes Ziel gelten — eine Zeile statt jeder einzelnen Adresse, dafür etwas gröber: auch Adressen, die es nicht gibt, gelten dann als intern (Exchange weist sie selbst ab).</span>
+    <textarea id="ADRESSEN_ZUSAETZLICH" rows="4" style="width:100%;max-width:520px" placeholder="z. B. buchhaltung@example.com, scanner@example.com, @example.com">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
+    <span class="hint">Durch Komma oder Zeile getrennt. Für Verteiler, Kontakte — oder als einzige Quelle, wenn du keine App-Registrierung willst. Ihre Domänen gelten als deine eigenen. Ein Eintrag <code>@example.com</code> lässt die ganze Domäne als internes Ziel gelten — eine Zeile statt jeder einzelnen Adresse, dafür etwas gröber: auch Adressen, die es nicht gibt, gelten dann als intern (Exchange weist sie selbst ab).</span>
   </div>
   <div class="actions">
     <button class="btn primary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"

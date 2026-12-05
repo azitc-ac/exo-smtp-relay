@@ -373,8 +373,8 @@ def _webui_tls_nachladen() -> bool:
     bleibt das bisherige, und der nächste Durchlauf versucht es erneut. True = nachgeladen.
 
     NUR bei denselben Namen (Erneuerung). Fehlt im neuen Zertifikat ein Name des bisherigen, würde
-    der Browser unter seiner Adresse plötzlich abgewiesen — genau der stille Wechsel, der die
-    Aktualisierungsseite hängen ließ. Dann bleibt es beim angekündigten Neustart (Band)."""
+    der Browser unter dieser Adresse ohne Vorwarnung abgewiesen, auch auf einer gerade offenen
+    Seite. Dann bleibt es beim angekündigten Neustart (Band)."""
     global _webui_namen
     import tls_stand
     if _webui_ssl is None or not tls_stand.stand().get("neustart_noetig"):

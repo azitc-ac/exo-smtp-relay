@@ -44,7 +44,7 @@ def test_kein_knopftext_zweimal_auf_einer_seite(client, pfad):  # noqa: F811
     """Keine gleich beschrifteten Knöpfe auf EINER Seite — sonst weiß der Betreiber nicht, welcher was tut."""
     import settings_store
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     p = _Knoepfe()
     p.feed(client.get(pfad).text)
     doppelt = {k: n for k, n in collections.Counter(p.knoepfe).items() if n > 1 and k and k not in _ERLAUBT_DOPPELT}
@@ -76,7 +76,7 @@ def test_keine_feldbeschriftung_doppelt_oder_in_einer_anderen(client, pfad):  # 
     auch „Adresse aus der Adressleiste“. Über alle Seiten: Keine Beschriftung darf auf derselben Seite doppelt vorkommen oder als ganzes Wort in einer anderen stehen."""
     import settings_store
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     p = _Beschriftungen()
     p.feed(client.get(pfad).text)
     texte = [t for t in p.texte if t]
@@ -145,7 +145,7 @@ def test_interner_name_le_trotzdem_oben_interne_ca_zweite_wahl(client):  # noqa:
 def test_oeffentlicher_name_le_empfohlen_pfx_daneben(client):  # noqa: F811
     import settings_store
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos",
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos",
                            "LE_AUTO_RENEW": True})
     import dns_pruefung
     orig = dns_pruefung.pruefen
@@ -162,7 +162,7 @@ def test_oeffentlicher_name_le_empfohlen_pfx_daneben(client):  # noqa: F811
 
 
 @pytest.mark.parametrize("name, oeffentlich", [
-    ("relay.firma.de", True), ("relay-manuell.home.local", False), ("relay", False),
+    ("relay.firma.at", True), ("relay-manuell.home.local", False), ("relay", False),
     ("10.0.0.5", False), ("relay.lan", False), ("relay.corp", False), ("", False)])
 def test_oeffentlicher_name(name, oeffentlich):
     import tls_cert
@@ -172,7 +172,7 @@ def test_oeffentlicher_name(name, oeffentlich):
 def test_test_ca_gilt_als_nicht_oeffentlich_und_wird_benannt(client):  # noqa: F811
     import tls_cert
     import zert_hilfe
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     i = tls_cert.info()
     assert i["oeffentlich"] is False and i["aussteller_name"] == "Test-CA R1"
     _anmelden(client)
@@ -267,14 +267,14 @@ def test_jedes_feld_hat_eine_beschriftung(client, pfad):  # noqa: F811
     Protokoll-Suche) genügt nicht. Geprüft über alle Seiten."""
     import settings_store
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     p = _Felder()
     p.feed(client.get(pfad).text)
     assert p.felder
     assert not p.ohne_beschriftung(), p.ohne_beschriftung()
 
 
-DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domain liegen (z. B. relay.firma.de). Über DNS-01 genügt die "
+DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domain liegen (z. B. relay.example.com). Über DNS-01 genügt die "
               "öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht "
               "einen öffentlichen A-Record und Port 80 von außen.")
 
@@ -295,8 +295,8 @@ def test_dns_bedarf_in_oberflaeche_und_readme_gleich(client):  # noqa: F811
 
 
 def test_aussteller_mit_organisation_nicht_nur_yr1(client, monkeypatch):  # noqa: F811
-    """„TLS-Zertifikat: relay.firma.de · YR1 · bis 2027-03-03“ — „YR1“ ohne Erklärung sagt dem Betreiber
-    nichts. Deshalb „Aussteller: Let's Encrypt YR1“ (Organisation + CN), auf beiden Seiten."""
+    """Der Aussteller steht mit Organisation und CN da („Aussteller: Let's Encrypt YR1“), auf beiden
+    Seiten; der CN allein ist für Betreiber nicht verständlich."""
     from cryptography import x509
     from cryptography.x509.oid import NameOID
     import settings_store
@@ -307,12 +307,12 @@ def test_aussteller_mit_organisation_nicht_nur_yr1(client, monkeypatch):  # noqa
     assert tls_cert.aussteller_anzeige(name) == "Let's Encrypt YR1"
     assert tls_cert.aussteller_anzeige(x509.Name([x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Firma"),
                                                    x509.NameAttribute(NameOID.COMMON_NAME, "Firma Root CA")])) == "Firma Root CA"
-    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.de"], "lets_encrypt": True,
+    monkeypatch.setattr(tls_cert, "info", lambda: {"vorhanden": True, "hostnames": ["relay.firma.at"], "lets_encrypt": True,
                                                    "not_after": "2027-03-03T00:00:00", "aussteller": "CN=YR1,O=Let's Encrypt,C=US",
                                                    "aussteller_name": "YR1", "aussteller_anzeige": "Let's Encrypt YR1",
                                                    "oeffentlich": True, "tage_rest": 90})
     _anmelden(client)
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at"})
     for pfad in ("/einrichtung", "/einstellungen"):
         import html
         seite = " ".join(html.unescape(re.sub(r"<[^>]+>", "", client.get(pfad).text)).split())

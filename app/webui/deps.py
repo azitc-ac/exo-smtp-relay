@@ -219,7 +219,7 @@ class _KennwortZuerst(Exception):
 
 # Was mit dem Auslieferungs-Kennwort erreichbar bleibt: die Einrichtungsseite
 # (dort steht Schritt 1) und das Ändern selbst. Die
-# Einrichtungsseite ihre Anmeldung über `_check_auth`, deshalb steht sie hier.
+# Einrichtungsseite prüft ihre Anmeldung über `_check_auth`, deshalb steht sie hier.
 NUR_MIT_VORGABE_KENNWORT = frozenset({"/einrichtung", "/api/password"})
 
 

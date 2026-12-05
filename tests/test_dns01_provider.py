@@ -679,7 +679,7 @@ def test_geheimnisse_des_katalogs_sind_secret_keys():
             assert (k in settings_store.SECRET_KEYS) == f.geheim, k
 
 
-# ── Knopf mit Gegenstück: Oberfläche ↔ Einstellung ↔ Doku ────────────────────
+# ── Jede Einstellung hat Oberfläche und Doku: Oberfläche ↔ Einstellung ↔ Doku ─
 
 def test_jede_dns01_einstellung_hat_oberflaeche_und_wird_gespeichert(client):  # noqa: F811
     import re

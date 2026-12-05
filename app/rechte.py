@@ -25,15 +25,14 @@ DER WEG
 Primärquelle: learn.microsoft.com/powershell/exchange/app-only-auth-powershell-v2,
 „Option 2: Assign custom role groups to the application using service
 principals". Live geprüft am 07.10.2026 mit einer App, die NIE Admin war:
-dieselbe Postfachliste wie mit Exchange-Administrator (20 Postfächer /
-75 Adressen, gleiche Prüfsumme), keine Schreib-Cmdlets in der Sitzung — die
+dieselbe Postfachliste wie mit Exchange-Administrator (gleiche Prüfsumme),
+keine Schreib-Cmdlets in der Sitzung — die
 Messung über `Get-Command` in `messen()` trennt also Leser von Admin.
 
-⚠️ EXCHANGE ZIEHT DAS HERABSTUFEN NICHT SOFORT NACH (live 07.10.2026): Die
-Entra-Rolle war weg, das frische Token der App ohne Admin-Rolle, in Exchange
-nur noch die Lesegruppe zugewiesen — und trotzdem schrieb die App 3 h 20 min
-später noch erfolgreich (`Set-Mailbox`, sofort zurückgesetzt), auch nach
-38 Minuten ohne jeden Aufruf. Eine Frist dafür dokumentiert Microsoft nicht
+⚠️ EXCHANGE ZIEHT DAS HERABSTUFEN NICHT SOFORT NACH: Auch wenn die Entra-Rolle
+entfernt ist, das Token keine Admin-Rolle mehr trägt und in Exchange nur noch die
+Lesegruppe zugewiesen ist, kann die App noch Stunden lang schreiben (`Set-Mailbox`).
+Eine Frist dafür dokumentiert Microsoft nicht
 (der 30-Minuten-bis-2-Stunden-Cache in „RBAC for Applications" betrifft
 Graph/EWS-Rollen). Deshalb meldet `herabstufen()` keinen Vollzug, sondern
 `nachmessen()` prüft stündlich, bis die Schreibrechte wirklich weg sind, und

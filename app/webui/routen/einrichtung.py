@@ -130,7 +130,7 @@ async def api_setup_hostname(request: Request, user: str = Depends(_require_admi
     daten = await request.json()
     hostname = (daten.get("hostname") or "").strip().lower()
     if not hostname or " " in hostname or "/" in hostname:
-        return JSONResponse({"ok": False, "error": "Bitte einen Hostnamen wie relay.firma.de angeben."},
+        return JSONResponse({"ok": False, "error": "Bitte einen Hostnamen wie relay.example.com angeben."},
                             status_code=400)
     settings_store.update({"PUBLIC_HOSTNAME": hostname})
     import direktweg

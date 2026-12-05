@@ -35,7 +35,7 @@ class _Graph:
         q = request.url.params
         if pfad == "/v1.0/organization":
             return httpx.Response(200, json={"value": [{"id": "tenant-1", "verifiedDomains": [
-                {"name": "firma.de", "isInitial": False}, {"name": "firma.onmicrosoft.com", "isInitial": True}]}]})
+                {"name": "firma.at", "isInitial": False}, {"name": "firma.onmicrosoft.com", "isInitial": True}]}]})
         if pfad == "/v1.0/applications" and request.method == "GET":
             f = q.get("$filter", "")
             if "appId eq 'boot-1'" in f:
@@ -78,7 +78,7 @@ def graph(einstellungen, monkeypatch, tmp_path):
     g = _Graph()
     monkeypatch.setattr(setup_wizard, "_transport", httpx.MockTransport(g.handler))
     einstellungen.update({"GATEWAY_NAME": "EXO SMTP Relay", "BOOTSTRAP_CLIENT_ID": "boot-1",
-                          "EXO_SMARTHOST": "", "PUBLIC_HOSTNAME": "relay.firma.de"})
+                          "EXO_SMARTHOST": "", "PUBLIC_HOSTNAME": "relay.firma.at"})
     return g
 
 
@@ -120,7 +120,7 @@ def test_ein_login_richtet_alles_ein(graph, einstellungen):
     assert einstellungen["AZURE_APP_CREATED"] is True
 
     # Rückadresse dieses Dienstes an der Login-App nachgetragen
-    assert "https://relay.firma.de:8080/auth/callback" in graph.bootstrap_uris
+    assert "https://relay.firma.at:8080/auth/callback" in graph.bootstrap_uris
     assert einstellungen["BOOTSTRAP_REDIRECT_URIS"] == graph.bootstrap_uris
 
 
@@ -130,7 +130,7 @@ def test_zweiter_lauf_legt_nichts_doppelt_an(graph, einstellungen):
     asyncio.run(setup_wizard.run_post_auth_setup("token"))
     assert len(graph.apps) == 1
     assert len(graph.sps) == 1
-    assert graph.bootstrap_uris.count("https://relay.firma.de:8080/auth/callback") == 1
+    assert graph.bootstrap_uris.count("https://relay.firma.at:8080/auth/callback") == 1
 
 
 def test_vorhandener_smarthost_bleibt(graph, einstellungen):
@@ -147,7 +147,7 @@ def test_rueckadresse_erst_nach_bekanntgabe(einstellungen):
     Localhost-Weg. Danach läuft es im Popup."""
     from webui.routen import einrichtung
     einstellungen["BOOTSTRAP_CLIENT_ID"] = "boot-1"
-    https = "https://relay.firma.de:8080/auth/callback"
+    https = "https://relay.firma.at:8080/auth/callback"
     einstellungen["BOOTSTRAP_REDIRECT_URIS"] = []
     assert einrichtung._setup_redirect_uri("herabstufen", https).startswith("http://localhost:")
     einstellungen["BOOTSTRAP_REDIRECT_URIS"] = [https]
@@ -163,8 +163,8 @@ def test_einrichtungs_login_immer_ueber_graph_cli_und_loopback(einstellungen, lo
     import pkce
     from webui.routen import einrichtung
     einstellungen["BOOTSTRAP_CLIENT_ID"] = login_app
-    einstellungen["BOOTSTRAP_REDIRECT_URIS"] = ["https://relay.firma.de:8080/auth/callback"]
-    assert einrichtung._setup_redirect_uri("einrichtung", "https://relay.firma.de:8080/auth/callback") == "http://localhost"
+    einstellungen["BOOTSTRAP_REDIRECT_URIS"] = ["https://relay.firma.at:8080/auth/callback"]
+    assert einrichtung._setup_redirect_uri("einrichtung", "https://relay.firma.at:8080/auth/callback") == "http://localhost"
     state, url = pkce.create_session("http://localhost", "einrichtung")
     assert f"client_id={pkce._FALLBACK_CLIENT_ID}" in url
     assert pkce.pop_session(state)["client_id"] == pkce._FALLBACK_CLIENT_ID
@@ -199,7 +199,7 @@ def test_assistent_legt_die_login_app_selbst_an(graph, einstellungen):
     assert len(login) == 1, "genau eine Login-App"
     assert login[0]["isFallbackPublicClient"] is True and login[0]["signInAudience"] == "AzureADMyOrg"
     uris = login[0]["publicClient"]["redirectUris"]
-    assert "http://localhost:8080/auth/callback" in uris and "https://relay.firma.de:8080/auth/callback" in uris
+    assert "http://localhost:8080/auth/callback" in uris and "https://relay.firma.at:8080/auth/callback" in uris
     assert any(s["appId"] == login[0]["appId"] for s in graph.sps), "Service Principal, sonst kein Login moeglich"
     assert einstellungen["BOOTSTRAP_CLIENT_ID"] == login[0]["appId"] == ergebnis["login_app_id"]
 

@@ -25,7 +25,7 @@ posix = pytest.mark.skipif(sys.platform == "win32", reason="Shell-Skript des Con
 
 
 def test_dockerfile_startet_ueber_den_einstieg_nicht_als_appuser():
-    # Mit `USER appuser` fehlte dem Einstieg das Recht zum chown.
+    # Mit `USER appuser` fehlt dem Einstieg das Recht zum chown.
     assert not re.search(r"^\s*USER\s+appuser", DOCKERFILE, re.M)
     assert 'ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]' in DOCKERFILE
     assert "COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh" in DOCKERFILE

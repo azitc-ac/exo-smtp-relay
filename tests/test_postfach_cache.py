@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 import exo_mailboxes  # noqa: E402
 
-ALT = [{"guid": "g", "primary": "c@firma.de", "addresses": ["c@firma.de"],
+ALT = [{"guid": "g", "primary": "c@firma.at", "addresses": ["c@firma.at"],
         "display_name": "", "type": "UserMailbox"}]
 
 

@@ -43,15 +43,15 @@ def relay(monkeypatch, data_dir):
     monkeypatch.setattr(config, "_ENV_SEEDS", {})
     settings_store.init({})
     settings_store.update({"SETUP_COMPLETE": True, "SMTP_RELAY_ENABLED": True,
-                           "PUBLIC_HOSTNAME": "relay.firma.de",
+                           "PUBLIC_HOSTNAME": "relay.firma.at",
                            "SUBMIT_PASSWORD": "konto-geheim", "RECHTE_HERABGESTUFT": "2026-11-01"})
     relay_hosts.speichern("10.0.0.5", kommentar="Drucker 2. OG")
     relay_hosts.speichern("10.0.0.6", kommentar="Scanner")
     import tls_cert
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     auth_cert.erzeugen()
     mail_audit.init_db()
-    mail_audit.log_event(sender="s@firma.de", recipients=["e@firma.de"], subject="x",
+    mail_audit.log_event(sender="s@firma.at", recipients=["e@firma.at"], subject="x",
                          message_id="", action="relay", quelle="10.0.0.5")
     # Wie exo_mailboxes es schreibt — eine Datei AUSSERHALB von
     # secure_io.SECRET_GLOBS: Ihre Rechte setzt nur der Wiederherstellungspfad
@@ -172,10 +172,10 @@ def test_inspect_gruppiert_und_schreibt_nichts(relay):
 def test_auswahl_schraenkt_ein(relay):
     import settings_store
     daten, _ = bm.create_backup()
-    settings_store.update({"PUBLIC_HOSTNAME": "neu.firma.de"})
+    settings_store.update({"PUBLIC_HOSTNAME": "neu.firma.at"})
     assert bm.restore_backup(daten, [])["ok"] is False
     assert bm.restore_backup(daten, ["data/relay_hosts.db"])["ok"]
-    assert settings_store.get("PUBLIC_HOSTNAME") == "neu.firma.de", "Einstellungen nicht gewählt"
+    assert settings_store.get("PUBLIC_HOSTNAME") == "neu.firma.at", "Einstellungen nicht gewählt"
 
 
 def _zip(namen: dict) -> bytes:

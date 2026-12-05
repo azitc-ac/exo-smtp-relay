@@ -299,7 +299,7 @@ def test_handler_direktversand_fehlschlag_wird_wiederversuch(handler_lage, monke
     assert antwort.startswith("451") and "Direktversand" in antwort
 
 
-# ── Kein Knopf ohne Gegenstück ──────────────────────────────────────────────
+# ── Jede Einstellung ist in der Oberfläche setzbar und wird gespeichert ─────
 
 def _felder_in_speichern() -> dict:
     """{Feld aus der Oberfläche: Schlüssel} aus direktversand.speichern (gelesen, nicht abgeschrieben)."""

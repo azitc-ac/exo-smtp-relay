@@ -52,7 +52,7 @@ class _Sitzung:
 
 class _Umschlag:
     def __init__(self, empfaenger):
-        self.mail_from, self.rcpt_tos = "drucker@firma.de", list(empfaenger)
+        self.mail_from, self.rcpt_tos = "drucker@firma.at", list(empfaenger)
         self.content = b"Subject: Scan\r\n\r\ny"
 
 
@@ -65,7 +65,7 @@ def anlage(einstellungen, monkeypatch, tmp_path):
     import relay_hosts
     import smarthost
     einstellungen["SETUP_COMPLETE"] = True
-    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.de"})
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at"})
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     monkeypatch.setattr(mail_audit, "DB_PATH", tmp_path / "mail_audit.db")
     monkeypatch.setattr(mail_audit, "_initialised", False)
@@ -78,9 +78,9 @@ def anlage(einstellungen, monkeypatch, tmp_path):
     # 32 Einlieferungen, 25 mit TLS → „25 (78 %)": zweistellig plus Anteil.
     for k in range(32):
         asyncio.run(handler.RelayHandler().handle_DATA(
-            None, _Sitzung(f"10.1.5.3{k % 5}", k < 25), _Umschlag(["chefin@firma.de"])))
+            None, _Sitzung(f"10.1.5.3{k % 5}", k < 25), _Umschlag(["chefin@firma.at"])))
     relay_hosts.merke_abweisung("192.168.77.200", "unbekannt@lieferant-mit-langem-namen.de",
-                                ["chefin@firma.de"], "Gerät nicht in der Liste")
+                                ["chefin@firma.at"], "Gerät nicht in der Liste")
 
 
 _MESSUNG = """() => ({
@@ -194,7 +194,7 @@ _KNOPFZEILEN = """() => [...document.querySelectorAll('.actions')].filter(z => z
   return [...z.querySelectorAll(':scope > span, :scope > a')].filter(s => s.offsetParent).map(s => {
     if (s.tagName === 'SPAN') s.textContent = 'Verbunden — 4 Zone(n)';   // wie nach „Verbindung testen“
     // Lage des TEXTS, nicht der Box: Ohne align-items streckt flex das span auf Zeilenhöhe —
-    // die Box ist dann mittig, der Text darin steht oben (die erste Fassung dieses Tests übersah das).
+    // die Box ist dann mittig, der Text darin kann trotzdem oben stehen.
     const r = document.createRange(); r.selectNodeContents(s);
     const sb = r.getBoundingClientRect();
     return [s.id || '?', Math.round(Math.abs(sb.top + sb.height / 2 - km))];
@@ -243,7 +243,7 @@ def test_nach_dem_speichern_springt_nichts_in_der_knopfzeile(pfad):
     speichert zuerst; stünde der Hinweis „✓ gespeichert“ der Speicher-Wache direkt hinter „Speichern“,
     schöbe er alles Folgende zur Seite. Jede Knopfzeile mit Wache: nach dem Speichern bewegt sich nichts."""
     import settings_store
-    settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "PUBLIC_HOSTNAME": "relay.firma.de"})
+    settings_store.update({"LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos", "PUBLIC_HOSTNAME": "relay.firma.at"})
     gesprungen = _messen(pfad, 1280, "document.readyState === 'complete'", _NACH_SPEICHERN)
     assert gesprungen == [], f"springt nach dem Speichern (Knopf, Element, dx, dy): {gesprungen}"
 
@@ -284,7 +284,7 @@ def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
     Gateway (test_ui_browser.py test_ankersprung_zeigt_die_karte_ab_ihrem_kopf). Über die ganze
     Oberfläche: JEDES verlinkte Ankerziel der Oberfläche wird angesprungen."""
     import settings_store
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     ziele = _ankerziele()
     assert ("/einrichtung", "step-1") in ziele and ("/einstellungen", "tls") in ziele, ziele
     gemessen, falsch = [], []
@@ -337,7 +337,7 @@ _PFX_ABLAUF = """async () => {
   inp.files = dt.files;
   let gesendet = 0;
   window.fetch = async (url, opt) => { gesendet++; return new Response(JSON.stringify({ok: true,
-      hostnames: ['relay.firma.de'], not_after: '2027-01-01T00:00:00+00:00', aussteller: 'CN=Firmen-CA',
+      hostnames: ['relay.firma.at'], not_after: '2027-01-01T00:00:00+00:00', aussteller: 'CN=Firmen-CA',
       aussteller_name: 'Firmen-CA', oeffentlich: false, warnung: '', fingerabdruck: 'AB:CD:EF'}), {status: 200}); };
   inp.dispatchEvent(new Event('change'));
   const nachWahl = {gesendet, disabled: btn.disabled};
@@ -356,7 +356,7 @@ def test_pfx_import_erst_auf_knopf_statuszeile_und_ca_hinweis(anlage):
     assert m["vorher"] is True, m                                   # Knopf gesperrt ohne Datei
     assert m["nachWahl"] == {"gesendet": 0, "disabled": False}, m   # Wahl lädt NICHT hoch
     assert m["gesendet"] == 1, m                                    # erst der Knopf
-    assert "relay.firma.de" in m["status"] and "Kein Zertifikat" not in m["status"], m
+    assert "relay.firma.at" in m["status"] and "Kein Zertifikat" not in m["status"], m
     assert "Firmen-CA" in m["ergebnis"] and "Verteile diese CA" in m["ergebnis"], m
     # Darf man die Browserwarnung übergehen? Ja, nach Vergleich — mit Fingerabdruck.
     assert "Bis die CA verteilt ist" in m["ergebnis"] and "AB:CD:EF" in m["ergebnis"], m
@@ -431,7 +431,7 @@ def test_dashboard_kennzeichnet_testmails_als_nicht_gezaehlt(anlage):
     """Kachel „Zugestellt 0“ und darunter in der Tabelle eine zugestellte Testmail verwirren ohne
     Erklärung. Testmails zählen bewusst nicht — das steht an der Kachelreihe und an der Zeile."""
     import mail_audit
-    mail_audit.log_event(sender="scanner@firma.de", recipients=["chefin@firma.de"],
+    mail_audit.log_event(sender="scanner@firma.at", recipients=["chefin@firma.at"],
                          subject="Testmail vom EXO SMTP Relay", message_id="<t@x>", action="relay",
                          quelle=mail_audit.testmail_quelle("10.1.5.30"), tls=True)
     m = _messen("/", 1280, "document.getElementById('k-zugestellt').textContent !== '–'", """() => ({

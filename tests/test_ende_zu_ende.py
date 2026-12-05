@@ -44,11 +44,11 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
     monkeypatch.setattr(mail_audit, "DB_PATH", tmp_path / "mail_audit.db")
     mail_audit.init_db()
-    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.de", "lager@firma.de"})
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at", "lager@firma.at"})
 
     senke = _Senke()
     senke_port = _freier_port()
@@ -73,7 +73,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
         senke_ctl.stop()
 
 
-NACHRICHT = b"From: drucker@firma.de\r\nTo: chefin@firma.de\r\nSubject: Scan\r\n\r\nAnbei.\r\n"
+NACHRICHT = b"From: drucker@firma.at\r\nTo: chefin@firma.at\r\nSubject: Scan\r\n\r\nAnbei.\r\n"
 
 
 def test_eingetragenes_geraet_liefert_ohne_starttls_ein(dienst):
@@ -81,10 +81,10 @@ def test_eingetragenes_geraet_liefert_ohne_starttls_ein(dienst):
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         s.ehlo()
         assert s.has_extn("starttls"), "STARTTLS wird weiterhin ANGEBOTEN"
-        s.sendmail("drucker@firma.de", ["chefin@firma.de"], NACHRICHT)
+        s.sendmail("drucker@firma.at", ["chefin@firma.at"], NACHRICHT)
     assert len(dienst["senke"].post) == 1
     von, an, inhalt = dienst["senke"].post[0]
-    assert von == "drucker@firma.de" and an == ["chefin@firma.de"]
+    assert von == "drucker@firma.at" and an == ["chefin@firma.at"]
     assert inhalt.startswith(b"Received: from [127.0.0.1]")
     assert b"Subject: Scan" in inhalt
 
@@ -98,14 +98,14 @@ def test_unbekanntes_geraet_wird_bei_rcpt_mit_grund_abgewiesen(dienst, monkeypat
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         s.ehlo()
         with pytest.raises(smtplib.SMTPRecipientsRefused) as e:
-            s.sendmail("drucker@firma.de", ["chefin@firma.de", "lager@firma.de"], NACHRICHT)
-    assert set(e.value.recipients) == {"chefin@firma.de", "lager@firma.de"}
-    code, text = e.value.recipients["chefin@firma.de"]
+            s.sendmail("drucker@firma.at", ["chefin@firma.at", "lager@firma.at"], NACHRICHT)
+    assert set(e.value.recipients) == {"chefin@firma.at", "lager@firma.at"}
+    code, text = e.value.recipients["chefin@firma.at"]
     assert code == 554, (code, text)
     assert b"127.0.0.1 nicht freigegeben" in text and b"Schritt 5" in text, text
     assert dienst["senke"].post == []
     abgewiesen = dienst["relay_hosts"].abgewiesene()
-    assert [(a["ip"], a["absender"], a["anzahl"]) for a in abgewiesen] == [("127.0.0.1", "drucker@firma.de", 1)]
+    assert [(a["ip"], a["absender"], a["anzahl"]) for a in abgewiesen] == [("127.0.0.1", "drucker@firma.at", 1)]
 
 
 def test_eigene_adresse_ohne_kennung_bleibt_bei_starttls_und_wird_abgewiesen(dienst):
@@ -115,7 +115,7 @@ def test_eigene_adresse_ohne_kennung_bleibt_bei_starttls_und_wird_abgewiesen(die
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         s.ehlo()
         with pytest.raises(smtplib.SMTPResponseException) as e:
-            s.sendmail("drucker@firma.de", ["chefin@firma.de"], NACHRICHT)
+            s.sendmail("drucker@firma.at", ["chefin@firma.at"], NACHRICHT)
         assert e.value.smtp_code == 530
     ctx = ssl.create_default_context()
     ctx.check_hostname = False
@@ -125,7 +125,7 @@ def test_eigene_adresse_ohne_kennung_bleibt_bei_starttls_und_wird_abgewiesen(die
         s.starttls(context=ctx)
         s.ehlo()
         with pytest.raises(smtplib.SMTPDataError) as e:
-            s.sendmail("drucker@firma.de", ["chefin@firma.de"], NACHRICHT)
+            s.sendmail("drucker@firma.at", ["chefin@firma.at"], NACHRICHT)
         assert e.value.smtp_code == 554 and b"nicht freigegeben" in e.value.smtp_error
     assert dienst["senke"].post == []
 
@@ -134,7 +134,7 @@ def test_fremder_absender_wird_mit_550_abgelehnt(dienst):
     dienst["relay_hosts"].speichern("127.0.0.1")
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         with pytest.raises(smtplib.SMTPDataError) as e:
-            s.sendmail("rechnung@paypal.com", ["chefin@firma.de"], NACHRICHT)
+            s.sendmail("rechnung@bank.example", ["chefin@firma.at"], NACHRICHT)
         assert e.value.smtp_code == 550
     assert dienst["senke"].post == []
 
@@ -144,9 +144,9 @@ def test_mail_from_mit_fremden_parametern_wird_angenommen(dienst):
     dienst["relay_hosts"].speichern("127.0.0.1")
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         s.ehlo()
-        code, _ = s.docmd("MAIL FROM:<drucker@firma.de> AUTH=<> XFOO=1")
+        code, _ = s.docmd("MAIL FROM:<drucker@firma.at> AUTH=<> XFOO=1")
         assert code == 250
-        code, _ = s.docmd("RCPT TO:<chefin@firma.de>")
+        code, _ = s.docmd("RCPT TO:<chefin@firma.at>")
         assert code == 250
         s.rset()
 
@@ -197,6 +197,6 @@ def test_ablehnung_mit_umlaut_kommt_als_ascii_an(dienst):
     dienst["relay_hosts"].speichern("127.0.0.1")
     with smtplib.SMTP("127.0.0.1", dienst["port"], timeout=10) as s:
         with pytest.raises(smtplib.SMTPDataError) as e:
-            s.sendmail("rechnung@paypal.com", ["chefin@firma.de"], NACHRICHT)
+            s.sendmail("rechnung@bank.example", ["chefin@firma.at"], NACHRICHT)
     assert e.value.smtp_code == 550, e.value
     assert e.value.smtp_error.decode("ascii") == "5.7.1 Absenderdomaene fuer das Relay nicht zulaessig"

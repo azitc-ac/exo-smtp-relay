@@ -22,7 +22,7 @@ async def _app(scope, receive, send):
 
 @pytest.fixture
 def server(tmp_path):
-    cert, key, _, _ = zert_hilfe.erzeugen("relay.firma.de")
+    cert, key, _, _ = zert_hilfe.erzeugen("relay.firma.at")
     (tmp_path / "c.pem").write_bytes(cert)
     (tmp_path / "k.pem").write_bytes(key)
     with socket.socket() as s:
@@ -30,7 +30,7 @@ def server(tmp_path):
         port = s.getsockname()[1]
     cfg = uvicorn.Config(_app, host="127.0.0.1", port=port, log_level="warning", lifespan="off",
                          ssl_certfile=str(tmp_path / "c.pem"), ssl_keyfile=str(tmp_path / "k.pem"))
-    srv = https_weiche.server_klasse(f"relay.firma.de:{port}")(cfg)
+    srv = https_weiche.server_klasse(f"relay.firma.at:{port}")(cfg)
     t = threading.Thread(target=srv.run, daemon=True)
     t.start()
     for _ in range(100):
@@ -53,9 +53,9 @@ def test_https_antwortet(server):
 
 def test_http_am_selben_port_leitet_weiter(server):
     c = http.client.HTTPConnection("127.0.0.1", server, timeout=5)
-    c.request("GET", "/einstellungen?x=1#tls", headers={"Host": f"relay.firma.de:{server}"})
+    c.request("GET", "/einstellungen?x=1#tls", headers={"Host": f"relay.firma.at:{server}"})
     r = c.getresponse()
-    assert r.status == 301 and r.getheader("Location") == f"https://relay.firma.de:{server}/einstellungen?x=1#tls"
+    assert r.status == 301 and r.getheader("Location") == f"https://relay.firma.at:{server}/einstellungen?x=1#tls"
 
 
 def test_mehrere_https_anfragen_nacheinander(server):
@@ -67,8 +67,8 @@ def test_mehrere_https_anfragen_nacheinander(server):
         assert c.getresponse().read() == b"hallo " + pfad.encode()
 
 
-@pytest.mark.parametrize("host", ["evil.com/pfad", "a b", "x\"><script>", ""])
+@pytest.mark.parametrize("host", ["evil.example/pfad", "a b", "x\"><script>", ""])
 def test_unsauberer_host_fuehrt_zum_rueckfall(host):
     kopf = f"GET /x HTTP/1.1\r\nHost: {host}".encode()
-    antwort = https_weiche.weiterleitung(kopf, "relay.firma.de:8443")
-    assert b"Location: https://relay.firma.de:8443/\r\n" in antwort
+    antwort = https_weiche.weiterleitung(kopf, "relay.firma.at:8443")
+    assert b"Location: https://relay.firma.at:8443/\r\n" in antwort

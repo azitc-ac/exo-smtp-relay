@@ -124,7 +124,7 @@ def test_smarthost_starttls_mit_gemeinsamem_kontext(monkeypatch, einstellungen, 
         def login(self, *a):
             pass
 
-    einstellungen.update({"EXO_SUBMIT_MODE": modus, "SUBMIT_USER": "u@firma.de", "SUBMIT_PASSWORD": "x"})
+    einstellungen.update({"EXO_SUBMIT_MODE": modus, "SUBMIT_USER": "u@firma.at", "SUBMIT_PASSWORD": "x"})
     monkeypatch.setattr(tls_vertrauen, "client_kontext", lambda: marke)
     monkeypatch.setattr(smarthost.smtplib, "SMTP", _SMTP)
     monkeypatch.setattr(smarthost, "_acquire_oauth_token", lambda: None)

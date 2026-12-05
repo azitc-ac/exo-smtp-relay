@@ -1,8 +1,8 @@
 """Fenster nur über fensterImKlick()/anmeldeFenster() aus common.js öffnen.
 
 Nach einem `await` gilt der Klick nicht mehr als Nutzergeste, und der Browser
-blockiert das Fenster stumm. Die Einrichtung öffnete die Microsoft-Anmeldung erst
-nach der Serverantwort. Gegenstück zur gleichnamigen Regel im Gateway.
+blockiert das Fenster stumm. Die Microsoft-Anmeldung darf sich deshalb nicht erst
+nach der Serverantwort öffnen. Gegenstück zur gleichnamigen Regel im Gateway.
 """
 from pathlib import Path
 

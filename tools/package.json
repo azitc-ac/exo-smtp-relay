@@ -1,4 +1,5 @@
 {
+  "name": "exo-smtp-relay-tools",
   "dependencies": {
     "acorn": "8.18.0"
   }

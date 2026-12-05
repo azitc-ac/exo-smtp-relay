@@ -1063,8 +1063,8 @@ def _wrapper(anlage, inhalt: bytes):
 
 
 def test_knopf_update_setzt_data_rechte_ueber_install_ps1(anlage, schluessel, tmp_path, monkeypatch):
-    """(a) Wer nur per Knopf aktualisierte, bekam die data\\-Rechte (0.2.45) nie. Jetzt ruft der
-    Tauscher install.ps1 -NurDatenRechte auf — dieselbe Funktion wie die Installation."""
+    """(a) Auch wer nur per Knopf aktualisiert, bekommt die data\\-Rechte: Der
+    Tauscher ruft install.ps1 -NurDatenRechte auf — dieselbe Funktion wie die Installation."""
     aufrufe = _windows(monkeypatch, "==> Setze Rechte\n    OK: entfernt: BUILTIN\\Backup Operators Allow Read\n"
                                     "    OK: data\\ nur fuer SYSTEM und Administratoren lesbar (1 fremde Eintraege entfernt)\n")
     dist = _release(tmp_path, schluessel)
@@ -1098,7 +1098,7 @@ def test_install_ps1_nur_daten_rechte_ist_derselbe_pfad():
 
 
 def test_neuer_wrapper_neustart_eingeplant_und_bestaetigt(anlage, schluessel, tmp_path, monkeypatch):
-    """(b) Den neuen windows\\service.py lud Windows erst beim nächsten Dienstneustart. Jetzt plant
+    """(b) Den neuen windows\\service.py lädt Windows erst beim nächsten Dienstneustart. Deshalb plant
     der Tauscher den Neustart (einmalige Aufgabe), der neue Wrapper bestätigt ihn."""
     import hashlib
     aufrufe = _windows(monkeypatch)
@@ -1274,7 +1274,7 @@ def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
 
 def test_pip_und_phasen_laufen_in_der_installationswurzel(tmp_path, monkeypatch):
     """systemd startet ExecStartPre mit WorkingDirectory=app/. Die Rücknahme tauscht app/ weg, pip
-    scheiterte dann an os.getcwd(). Deshalb cwd = Installationswurzel."""
+    scheitert dann an os.getcwd(). Deshalb cwd = Installationswurzel."""
     aufrufe = []
 
     class _R:

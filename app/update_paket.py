@@ -2,7 +2,7 @@
 
 EINE Quelle für alle drei Seiten, die mit einem Release zu tun haben:
 
-  * `tools/release_paket.py` baut daraus in der CI die Pakete und SHA256SUMS,
+  * `tools/release.py` baut daraus in der CI die Pakete und SHA256SUMS,
   * `aktualisierung.py` (Weboberfläche) prüft die heruntergeladenen Dateien,
     bevor es den Tausch anfordert,
   * `update_tausch.py` (läuft als root bzw. SYSTEM) prüft sie ein ZWEITES Mal,
@@ -247,7 +247,7 @@ def entpacken(paket: Path, ziel: Path, version: str) -> None:
         raise PaketFehler(f"Paket trägt Version {drin}, erwartet {version}.")
 
 
-# ── Bauen (CI: tools/release_paket.py) ───────────────────────────────────────
+# ── Bauen (CI: tools/release.py bauen) ────────────────────────────────────────
 
 def _dateien(quelle: Path):
     for teil in PAKET_INHALT:

@@ -7,12 +7,12 @@
 #
 # status:  portiert       eigene Relay-Fassung unter `ziel`, Gateway-Änderungen von Hand nachziehen
 #          bewusst_nicht  gehört nicht ins Relay (Grund)
-#          offen          im Relay noch nicht umgesetzt (Grund)
+#          offen          im Relay nicht vorhanden (Grund)
 # Maßgeblich für das Format ist der Kopf dieser Datei.
 REGISTER = {
     # ── offen ──
-    "app/domain_routing.py": {"status": "offen", "grund": "Domain-Routing fehlt im Relay; hängt im Gateway noch an Gateway-eigenen Teilen"},
-    "app/tls_auftrag.py":    {"status": "offen", "grund": "Mobil-Abbruch beim POST der Zertifikatsausstellung im Relay nicht abgesichert"},
+    "app/domain_routing.py": {"status": "offen", "grund": "Domain-Routing: im Relay nicht enthalten, braucht Teile, die es nur im Gateway gibt"},
+    "app/tls_auftrag.py":    {"status": "offen", "grund": "Zertifikatsausstellung als Hintergrundauftrag: im Relay nicht enthalten"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     # ── portiert (eigene Relay-Fassung) ──
@@ -47,5 +47,5 @@ REGISTER = {
     "app/notbetrieb_echtheit.py":    {"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
     "app/notification.py":           {"status": "bewusst_nicht", "grund": "Admin-Mails des Gateways über Graph/587"},
     "app/smtp_submit.py":            {"status": "bewusst_nicht", "grund": "587 als Absender/IMAP APPEND für Graph++-Rückwege; Relay hat eigenes 587 in smarthost.py"},
-    "app/direktversand_probe.py":    {"status": "bewusst_nicht", "grund": "hängt an Graph/reinject; Relay bekommt eine eigene schmalere Probe"},
+    "app/direktversand_probe.py":    {"status": "bewusst_nicht", "grund": "hängt an Graph/reinject des Gateways"},
 }

@@ -34,7 +34,7 @@ def server_ctx(monkeypatch, tmp_path):
 
     monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
-    zert_hilfe.ablegen("relay.firma.de")
+    zert_hilfe.ablegen("relay.firma.at")
     ctx = main._build_tls_context()
     assert ctx is not None
     return ctx
@@ -65,7 +65,7 @@ def _handshake(server_ctx: ssl.SSLContext, client_ctx: ssl.SSLContext) -> tuple[
     faden.start()
     try:
         with socket.create_connection(("127.0.0.1", port), timeout=10) as roh:
-            with client_ctx.wrap_socket(roh, server_hostname="relay.firma.de") as t:
+            with client_ctx.wrap_socket(roh, server_hostname="relay.firma.at") as t:
                 ergebnis = (t.version(), t.cipher()[0])
                 t.send(b"x")
         return ergebnis

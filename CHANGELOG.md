@@ -176,7 +176,7 @@ Es ist nichts zu tun.
   schaltete die automatische Erneuerung damit aus. Der Haken zeigt jetzt den gespeicherten Wert (ab Werk an).
   **Zu tun:** Hast du mit 0.2.78 DNS-01 mit Provider eingerichtet, prüfe unter Einstellungen → TLS, ob
   „Automatisch erneuern“ angehakt ist.
-- **Geändert: Die Oberfläche sagt ehrlich, ob das Zertifikat automatisch erneuert wird** — grün mit dem
+- **Geändert: Die Oberfläche zeigt, ob das Zertifikat automatisch erneuert wird** — grün mit dem
   Erneuerungstermin, sonst gelb mit Grund und Frist (z. B. „DNS-01 von Hand: DNS-Provider eintragen oder bis
   … von Hand erneuern“). Anzeige und Zeitplaner entscheiden mit derselben Prüfung. Schlug die letzte
   Erneuerung fehl, steht der Fehler dort.
@@ -239,7 +239,7 @@ Es ist nichts zu tun.
   das neue Zertifikat sofort.
 - **Geändert: Zeitangaben in der eingestellten Zeitzone** (Einstellungen → Betrieb → Zeitzone) statt
   in UTC, z. B. „03.12.2026 00:53“. Das gilt auch für die Ereignisse auf dem Dashboard.
-- **Geändert: Die SMTP-Begrüßung nennt keine Software und Fassung mehr** („220 relay.firma.de ESMTP“).
+- **Geändert: Die SMTP-Begrüßung nennt keine Software und Fassung mehr** („220 relay.example.com ESMTP“).
 - **Geändert: „Automatisch erneuern“ (Let's Encrypt) ist nur wählbar, wenn es auch wirkt** — mit
   certbot (HTTP-01) oder einem DNS-Provider (DNS-01).
 - **Geändert: Eindeutige Knöpfe** — „Smarthost testen“ und „DNS-Provider testen“ statt zweimal
@@ -277,10 +277,8 @@ Es ist nichts zu tun.
 ## 0.2.73-beta — 2026-12-03 — Mehrere Relays in einem Tenant, Postfachliste unter systemd
 
 - **Geändert: Jedes Relay hat seine eigene App-Registrierung und seinen eigenen Inbound-Connector.**
-  Beide tragen jetzt den Hostnamen im Namen, z. B. „EXO SMTP Relay (relay.firma.de)“. Bisher hießen
-  sie für alle Relays gleich: Richtete ein zweites Relay im selben Tenant Schritt 3 ein, ersetzte es
-  das Auth-Zertifikat der gemeinsamen App, und das erste Relay konnte die Postfachliste nicht mehr
-  abrufen; „Connector nachziehen“ hätte den Connector des ersten überschrieben. **Zu tun, wenn
+  Beide tragen jetzt den Hostnamen im Namen, z. B. „EXO SMTP Relay (relay.example.com)“. So stört ein
+  zweites Relay im selben Tenant das erste nicht mehr (Auth-Zertifikat, Postfachliste, Connector). **Zu tun, wenn
   mehrere Relays im selben Tenant laufen:** auf jedem Relay Einrichtung → Schritt 3 („Erneut
   anmelden“) und Schritt 4 („Connector nachziehen“) einmal ausführen. Danach die alte App
   „EXO SMTP Relay“ und den alten Connector „EXO SMTP Relay - Inbound“ im Tenant löschen, sobald kein
@@ -1331,7 +1329,7 @@ alles wie bisher.
 
 ## 0.2.7 — 2026-10-07 — Domäneneinträge in der Handliste
 
-- Unter *Adressen von Hand* gilt ein Eintrag wie `@firma.de` jetzt als ganze
+- Unter *Adressen von Hand* gilt ein Eintrag wie `@example.com` jetzt als ganze
   Domäne: Jede Adresse dieser Domäne zählt als internes Ziel. Wer das Relay ohne
   App-Registrierung betreibt, braucht damit eine Zeile je Domäne statt jeder
   einzelnen Adresse samt Aliasen. Die Grenze ist etwas gröber — auch Adressen, die

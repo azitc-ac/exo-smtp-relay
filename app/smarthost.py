@@ -6,7 +6,7 @@ ZWEI WEGE
     auf Port 25. Der Inbound-Connector auf EXO-Seite erkennt den Dienst am
     Zertifikatsnamen (`TlsSenderCertificateName`) und nimmt Post für beliebige
     Absender der eigenen Domänen an — genau das braucht ein Relay, dessen
-    Drucker als `scanner@firma.de` senden. Braucht ausgehenden Port 25.
+    Drucker als `scanner@example.com` senden. Braucht ausgehenden Port 25.
 
 `submit` — SMTP AUTH auf Port 587 (`smtp.office365.com`) mit einem Dienstkonto.
     Für Standorte ohne ausgehenden Port 25. Zwei Authentifizierungswege:

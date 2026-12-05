@@ -610,7 +610,7 @@ function Get-RelayLogLaenge([string]$DataDir) {
 }
 
 # service.log nur AB $AbByte (Startzeitpunkt) und als UTF-8 (so schreibt der Dienst-Wrapper sie,
-# PYTHONIOENCODING=utf-8) - sonst standen alte Zeilen vom Vortag in falscher Kodierung da.
+# PYTHONIOENCODING=utf-8) - sonst erschienen alte Zeilen und solche in falscher Kodierung.
 function Get-RelayStartGrund([string]$DataDir, [long]$AbByte = 0) {
     $teile = @()
     try {

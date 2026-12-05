@@ -81,7 +81,7 @@ def test_geschwister_nutzen_die_meldung(laeufe, monkeypatch):
 def test_browser_rohausgabe_nur_aufklappbar(client, monkeypatch, pfad):  # noqa: F811
     import exo_setup
     import settings_store
-    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.de", "AZURE_APP_CREATED": True,
+    settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "AZURE_APP_CREATED": True,
                            "CLIENT_ID": "x", "TENANT_DOMAIN": "firma.onmicrosoft.com"})
     monkeypatch.setattr(exo_setup, "connector_einrichten", lambda h, ips=None: {
         "ok": False, "output": NETZFEHLER, "meldung": exo_setup.fehler_erklaeren(NETZFEHLER)})
