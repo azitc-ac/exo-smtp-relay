@@ -128,6 +128,32 @@ nav a.nav-planned:hover { background: none; }
     max-width: 100%;
 }
 .nav-sub-tabs::-webkit-scrollbar { display: none; }
+/* Kein senkrechtes Rollen in der Leiste: Mit overflow-x: auto wird auch
+   overflow-y zu auto, und der Unterstrich des aktiven Reiters (margin-bottom
+   -2px) ragt um zwei Pixel hinaus — die Leiste ließ sich dann senkrecht
+   verschieben und wackelte beim Wischen. */
+.nav-sub-tabs { overflow-y: hidden; }
+
+/* Pfeile ‹ › an den Enden der Leiste (_leistenPfeile() in base.html). Sie
+   liegen über dem ausgeblendeten Rand (mask-image unten) und erscheinen nur in
+   der Richtung, in die die Leiste weiterrollt. display: flow-root hält den
+   Außenabstand der Leiste im Rahmen, damit die Pfeile ihre Höhe treffen. */
+.nav-sub-rahmen { position: relative; display: flow-root; }
+.nav-sub-pfeil {
+    display: none;
+    position: absolute; top: 0; height: calc(100% - 24px);
+    width: 28px; padding: 0;
+    border: 1px solid #e2e8f0; border-radius: 6px;
+    background: #fff; color: #64748b;
+    font-size: 18px; line-height: 1; cursor: pointer;
+}
+.nav-sub-pfeil:hover { color: #2563eb; }
+.nav-sub-pfeil[data-richtung="links"] { left: 0; }
+.nav-sub-pfeil[data-richtung="rechts"] { right: 0; }
+.nav-sub-tabs[data-rollen="links"] ~ .nav-sub-pfeil[data-richtung="links"],
+.nav-sub-tabs[data-rollen="beides"] ~ .nav-sub-pfeil[data-richtung="links"],
+.nav-sub-tabs[data-rollen="rechts"] ~ .nav-sub-pfeil[data-richtung="rechts"],
+.nav-sub-tabs[data-rollen="beides"] ~ .nav-sub-pfeil[data-richtung="rechts"] { display: block; }
 
 /* ⚠️ EINE ROLLBARE LEISTE, DER MAN DAS ROLLEN NICHT ANSIEHT, IST EINE SACKGASSE
  *
