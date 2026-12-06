@@ -136,8 +136,8 @@ def senden(von: str, an: str, geraet: str) -> dict:
     msg[KOPF] = kennung
     msg.set_content(
         "Diese Nachricht hat das EXO SMTP Relay über denselben Weg verschickt wie Post von "
-        f"Geräten: Annahme, Prüfung mit den Regeln des Geräts {geraet}, Rückweg zu Exchange "
-        "Online.\n\nKommt sie an, funktioniert der Weg.\n")
+        f"Geräten: Annahme, Prüfung mit den Regeln des Geräts {geraet}, Zustellung über "
+        "Exchange Online oder den Direktversand.\n\nKommt sie an, funktioniert der Weg.\n")
 
     # Ohne Zertifikatsprüfung, bewusst: Ziel ist der eigene Listener,
     # dessen Zertifikat auf den öffentlichen Namen lautet, nicht auf die Adresse hier.

@@ -226,7 +226,7 @@ BLEIBEND = {
     "dns01Start": ['id="dns01-offen"', "{{ le.dns01.record_value if le.dns01 else '' }}"],
     "dns01Verwerfen": ['id="dns01-start"'],
     "speichern": ['value="{{ s.LE_EMAIL }}"'],
-    "testmailSenden": ['id="testmail-ergebnis"'],
+    "testmailSenden": ['id="{{ p }}-ergebnis"'],
     "azureEinrichten": ['id="azure-app-status"', "{{ le.azure_app.text"],
 }
 OHNE_BLEIBEND = {

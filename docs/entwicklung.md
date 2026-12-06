@@ -151,3 +151,15 @@ Get-ChildItem windows\*.ps1 | Set-AuthenticodeSignature -Certificate $z -Timesta
 und die signierten Skripte committen (die Signatur steht im Skript selbst;
 jede spätere Änderung macht sie ungültig).
 
+## Leitfäden für Anwender
+
+Leitfäden liegen unter `docs/leitfaeden/`, einer je Karte mit Schalter. Aufbau, in dieser Reihenfolge:
+**Ziel · Wann brauche ich das · Voraussetzungen · Schritte · Was du danach siehst · So prüfst du es ·
+Typische Fehlerbilder und Lösung · Rückbau.**
+
+- Beschriftungen der Oberfläche stehen in „Anführungszeichen“ und exakt so, wie sie dort stehen;
+  Pfade als „Einstellungen → Karte“.
+- Wörtliche Statuszeilen und Meldungen stehen in Blöcken mit der Sprachangabe `oberflaeche`.
+- `tests/test_leitfaeden.py` prüft das gegen Vorlagen und Code und führt für jede Art Abweichung eine
+  Gegenprobe vor. Ändert sich eine Beschriftung, meldet er die Leitfäden, die sie noch zitieren.
+- Die README verlinkt jeden Leitfaden.

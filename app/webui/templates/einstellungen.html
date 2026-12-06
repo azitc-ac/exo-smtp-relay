@@ -188,6 +188,12 @@
       <button class="btn secondary btn-sm" onclick="direktDnsPruefen(this)">DNS prüfen</button>
     </div>
     <div id="direkt-dns" style="font-size:13px;margin:6px 0 0"></div>
+    <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="direkt-testmail-karte">
+      <h3 style="margin:0 0 6px">Testmail</h3>
+      <p class="hint" style="margin:0 0 8px;max-width:720px">Zum Prüfen des Direktversands: ein Gerät wählen, das
+        „(extern erlaubt)“ ist, und als Empfänger ein Postfach bei einem fremden Anbieter eintragen.</p>
+      {% with tm_p = 'direkt-testmail' %}{% include "_testmail.html" %}{% endwith %}
+    </div>
   </fieldset>
   <p class="hint" style="margin:12px 0 0;max-width:720px">
     Damit Empfänger die Post annehmen, braucht jede Absenderdomäne die Ausgangsadresse im
