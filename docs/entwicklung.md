@@ -107,6 +107,9 @@ Prüfen von Hand: `sha256sum -c SHA256SUMS`.
 
 1. **Vorher:** `VERSION` und `CHANGELOG.md` angehoben, auf `main` gepusht, CI grün
    (Linux, Windows, Container).
+   Eine neue Fassung gibt es nur, wenn sich seit dem vorigen Release-Tag etwas
+   Ausgeliefertes ändert (`tools/ausgeliefert.py`; Tests, Werkzeuge, CI und `docs/`
+   allein reichen nicht). Der Release-Lauf bricht sonst vor dem Bauen ab.
 2. **Tag setzen:** `git tag -a v<version> -m "…" && git push origin v<version>`.
    Für eine Vorabfassung `v<version>-beta` nehmen. Das erreicht nur Relays mit
    `UPDATE_KANAL=beta`.

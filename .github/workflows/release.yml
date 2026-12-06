@@ -48,6 +48,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          # Ganze Geschichte samt Tags: tools/ausgeliefert.py vergleicht mit dem vorigen Release-Tag.
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -67,6 +69,10 @@ jobs:
       - name: Tag, VERSION und Kanal
         id: tag
         run: python tools/release.py kanal "$TAG" >> "$GITHUB_OUTPUT"
+      # Eine neue Fassung nur, wenn sich seit dem vorigen Release-Tag etwas Ausgeliefertes ändert
+      # (CHANGELOG-Regel: Tests, Werkzeuge, CI und Doku allein ergeben keine Fassung).
+      - name: Ändert sich etwas Ausgeliefertes?
+        run: python tools/ausgeliefert.py release "$TAG"
       # Offline-Paket: Python-Installer und ExchangeOnlineManagement von den FESTEN Adressen
       # aus windows/install.ps1, je gegen die dort eingetragene SHA256 geprueft; Wheels per
       # `pip download --require-hashes` gegen die Lock-Datei. Bricht bei jeder Abweichung ab.
