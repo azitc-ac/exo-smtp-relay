@@ -1375,3 +1375,43 @@ input[type="password"]:focus { outline: none; border-color: #0078d4; }
     padding: 4px 2px;
 }
 .erweitert-schalter input { margin: 0; }
+
+/* ── STATUSZEILE ─────────────────────────────────────────────────────────────
+ * Ein Zustand, der sich durch eine Aktion ändert (hier oder an anderer Stelle),
+ * steht abgesetzt vom Fließtext: eigene Fläche, Randstreifen, Symbol, Farbe je
+ * Zustand. Befüllt NUR über statusZeigen() aus common.js — das setzt
+ * data-zustand, nie Farben, und hebt eine Änderung kurz hervor.
+ * Zustände: ok · warnung · fehler · aus · laedt. Dunkel: dark-mode.css. */
+.statuszeile {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 8px 12px; margin: 6px 0;
+  border: 1px solid #e2e8f0; border-left: 4px solid #94a3b8; border-radius: 6px;
+  background: #f8fafc; color: #334155;
+  font-size: 13px; line-height: 1.45; font-weight: 500;
+  max-width: 720px;
+}
+.statuszeile[hidden] { display: none; }
+.statuszeile::before { content: '○'; flex: 0 0 auto; font-weight: 700; width: 1em; text-align: center; }
+.statuszeile-text { flex: 1 1 auto; min-width: 0; }
+.statuszeile-quelle { flex: 0 0 auto; font-size: 12px; font-weight: 400; color: #64748b; white-space: nowrap; }
+.statuszeile-quelle a { color: inherit; text-decoration: underline; }
+.statuszeile[data-zustand="ok"]      { background: #ecfdf5; border-color: #a7f3d0; border-left-color: #15803d; color: #166534; }
+.statuszeile[data-zustand="ok"]::before      { content: '✓'; }
+.statuszeile[data-zustand="warnung"] { background: #fffbeb; border-color: #fde68a; border-left-color: #d97706; color: #92400e; }
+.statuszeile[data-zustand="warnung"]::before { content: '⚠'; }
+.statuszeile[data-zustand="fehler"]  { background: #fef2f2; border-color: #fecaca; border-left-color: #dc2626; color: #991b1b; }
+.statuszeile[data-zustand="fehler"]::before  { content: '✕'; }
+.statuszeile[data-zustand="aus"]     { background: #f8fafc; border-color: #e2e8f0; border-left-color: #94a3b8; color: #334155; }
+.statuszeile[data-zustand="aus"]::before     { content: '○'; }
+.statuszeile[data-zustand="laedt"]   { background: #eff6ff; border-color: #bfdbfe; border-left-color: #0284c7; color: #1e40af; }
+.statuszeile[data-zustand="laedt"]::before   { content: '⟳'; display: inline-block; animation: spin 1s linear infinite; }
+/* Geändert: kurz aufleuchten (statusZeigen setzt data-neu für 1,6 s). */
+@keyframes statuszeile-neu {
+  0%   { box-shadow: 0 0 0 4px currentColor; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.statuszeile[data-neu] { animation: statuszeile-neu 1.6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .statuszeile[data-neu] { animation: none; outline: 2px solid currentColor; outline-offset: 1px; }
+  .statuszeile[data-zustand="laedt"]::before { animation: none; }
+}

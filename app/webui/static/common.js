@@ -42,6 +42,53 @@ function showMsg(el, text, ok) {
   el.style.display = 'block';
 }
 
+/* Statuszeile: ein Zustand, der sich durch eine Aktion ändert — abgesetzt vom
+ * Fließtext (Klasse .statuszeile in style.css/dark-mode.css).
+ *   statusZeigen(el, zustand, text, {quelle: {text, href}})
+ * zustand: 'ok' | 'warnung' | 'fehler' | 'aus' | 'laedt'. quelle nennt, woraus der
+ * Zustand folgt („aus Direktversand“), mit href als Verweis dorthin.
+ * Ändert sich Zustand oder Text gegenüber dem letzten Aufruf, leuchtet die Zeile
+ * kurz auf (data-neu, 1,6 s); der erste Aufruf nach dem Laden nicht.
+ * Die Farbe folgt allein aus data-zustand. */
+const STATUS_ZUSTAENDE = ['ok', 'warnung', 'fehler', 'aus', 'laedt'];
+function statusZeigen(el, zustand, text, optionen) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  if (!el) return;
+  if (STATUS_ZUSTAENDE.indexOf(zustand) < 0) zustand = 'aus';
+  const q = (optionen || {}).quelle;
+  let html = '<span class="statuszeile-text">' + esc(text) + '</span>';
+  if (q && q.text) {
+    const was = q.href ? '<a href="' + escAttr(q.href) + '">' + esc(q.text) + '</a>' : esc(q.text);
+    html += '<span class="statuszeile-quelle">aus ' + was + '</span>';
+  }
+  const vorher = el.dataset.statusStand;
+  const jetzt = zustand + '|' + html;
+  el.classList.add('statuszeile');
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.dataset.zustand = zustand;
+  if (vorher === jetzt) return;
+  el.innerHTML = html;
+  el.dataset.statusStand = jetzt;
+  el.hidden = false;
+  if (vorher !== undefined && zustand !== 'laedt') {
+    el.removeAttribute('data-neu');
+    void el.offsetWidth;                       // Animation neu starten
+    el.setAttribute('data-neu', '');
+    clearTimeout(el._statusNeu);
+    el._statusNeu = setTimeout(() => el.removeAttribute('data-neu'), 1600);
+  }
+}
+
+/* Statuszeile ausblenden (z. B. „nichts zu melden“) — setzt den Merker zurück, damit
+ * ein späterer statusZeigen() mit gleichem Inhalt sie wieder einblendet. */
+function statusVerbergen(el) {
+  if (typeof el === 'string') el = document.getElementById(el);
+  if (!el) return;
+  el.hidden = true;
+  delete el.dataset.statusStand;
+}
+
 /* Anfrage mit einheitlicher Fehlerbehandlung — der gemeinsame Kern von
  * postJSON, sendJSON und sendeFormular. Wirft nicht, sondern liefert immer
  * ein Objekt mit ok/error. `ok` aus der Antwort gilt vor dem HTTP-Status.
