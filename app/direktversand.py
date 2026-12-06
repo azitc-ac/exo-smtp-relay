@@ -405,7 +405,7 @@ def _spf_teile(eintrag: str) -> list[tuple[str, str]]:
         if "=" in t and ":" not in t.split("=", 1)[0]:
             name, wert = t.split("=", 1)
         else:
-            name = re.split(r"[:/]", t, 1)[0]
+            name = re.split(r"[:/]", t, maxsplit=1)[0]
             wert = t[len(name):].lstrip(":")
         out.append((name, wert))
     return out
