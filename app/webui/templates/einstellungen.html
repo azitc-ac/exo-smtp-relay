@@ -257,6 +257,13 @@
       <li>„DNS prüfen“. Signiert wird nur, wenn Schlüssel und Domäne passen; ohne Schlüssel geht
         Post dieser Domäne unsigniert hinaus.</li>
     </ol>
+    <p class="hint" id="dkim-wechsel-hinweis" data-einstellung="DKIM_WECHSEL" style="margin:0 0 12px;max-width:720px">
+      „Neu erzeugen“ wechselt den Schlüssel ohne Lücke: Der neue liegt zunächst nur bereit, signiert wird
+      weiter mit dem bisherigen. Sobald sein Eintrag im DNS steht, stellt das Relay um — stündlich von
+      selbst oder sofort mit „Jetzt umstellen“.
+      <span data-einstellung="DKIM_ALT">Den bisherigen Eintrag erst {{ direkt.dkim_alt_tage }} Tage nach dem
+      Umstellen löschen; das Datum steht dann bei der Domäne.</span>
+    </p>
     <div class="tabellen-rollbereich">
       <table class="config-table" style="min-width:640px">
         <thead>
@@ -639,15 +646,60 @@ function dkimZeichnen(liste) {
              + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(d.name)) + ')">Name kopieren</button></div>'
              + '<div style="margin-top:4px">Wert: <code data-wert>' + esc(d.wert) + '</code> '
              + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(d.wert)) + ')">Wert kopieren</button></div>')
+        + _dkimWechselHtml(d, js)
       + '</td>'
       + '<td style="white-space:nowrap">'
         + (d.fehlt ? '<button class="btn secondary btn-sm" onclick="dkimErzeugen(this, ' + js + ', false)">Schlüssel erzeugen</button> '
-                   : '<button class="btn secondary btn-sm" onclick="dkimErzeugen(this, ' + js + ', true)">Neu erzeugen</button> '
+                   : (d.wechsel ? '' : '<button class="btn secondary btn-sm" onclick="dkimErzeugen(this, ' + js + ', true)">Neu erzeugen</button> ')
                      + '<button class="btn secondary btn-sm" onclick="dkimPruefen(this, ' + js + ')">DNS prüfen</button> ')
         + '<button class="btn danger btn-sm" onclick="dkimEntfernen(this, ' + js + ')">Entfernen</button>'
       + '</td>';
     tb.appendChild(tr);
   });
+}
+// Wechsel in zwei Schritten: bereitliegender Schlüssel (signiert noch nicht) und danach der
+// Hinweis, ab wann der bisherige Eintrag gelöscht werden darf.
+function _dkimWechselHtml(d, js) {
+  let html = '';
+  if (d.wechsel) {
+    const w = d.wechsel;
+    html += '<div data-wechsel style="margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0">'
+      + '<strong>Neuer Schlüssel bereit</strong> (Selektor <code>' + esc(w.selektor) + '</code>' + (w.seit ? ', seit ' + esc(w.seit) : '') + ')'
+      + '<div class="hint">Diesen Eintrag <strong>zusätzlich</strong> als TXT ins DNS setzen und den bisherigen stehen lassen. '
+      + 'Signiert wird weiter mit dem bisherigen Schlüssel. Sobald der neue Eintrag im DNS zu finden ist, stellt das Relay '
+      + 'von selbst um (stündliche Prüfung) — oder sofort mit „Jetzt umstellen“.</div>'
+      + '<div>Name: <code data-wechsel-name>' + esc(w.name) + '</code> '
+      + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(w.name)) + ')">Name kopieren</button></div>'
+      + '<div style="margin-top:4px">Wert: <code data-wechsel-wert>' + esc(w.wert) + '</code> '
+      + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(w.wert)) + ')">Wert kopieren</button></div>'
+      + '<div style="margin-top:6px">'
+      + '<button class="btn secondary btn-sm" onclick="dkimUmstellen(this, ' + js + ')">Jetzt umstellen</button> '
+      + '<button class="btn danger btn-sm" onclick="dkimVerwerfen(this, ' + js + ')">Verwerfen</button></div>'
+      + '<div data-wechsel-meldung style="margin-top:6px"></div></div>';
+  }
+  if (d.alt) {
+    html += '<div class="hint" data-alt style="margin-top:8px">Der bisherige Eintrag <code>' + esc(d.alt.name) + '</code> wird nicht mehr '
+      + 'zum Signieren benutzt. Lösche ihn frühestens am ' + esc(d.alt.loeschen_ab) + ' — Post, die vorher signiert wurde, '
+      + 'kann verzögert ankommen und wird dann noch gegen ihn geprüft.</div>';
+  }
+  return html;
+}
+async function dkimUmstellen(btn, domain) {
+  const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/umstellen', { domain: domain }));
+  if (!r.ok) {
+    const ort = _dkimZelle(domain, 'wechsel-meldung');
+    if (ort) showMsg(ort, r.error || 'nicht umgestellt', false);
+    return;
+  }
+  showMsg('dkim-result', 'Umgestellt: „' + domain + '“ signiert jetzt mit dem neuen Schlüssel.', true);
+  await dkimLaden();
+}
+async function dkimVerwerfen(btn, domain) {
+  if (!confirm('Bereitliegenden DKIM-Schlüssel für „' + domain + '“ verwerfen? Signiert wird weiter mit dem bisherigen. '
+               + 'Einen schon gesetzten neuen DNS-Eintrag kannst du danach löschen.')) return;
+  const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/verwerfen', { domain: domain }));
+  showMsg('dkim-result', r.ok ? 'verworfen' : (r.error || 'nicht verworfen'), !!r.ok);
+  if (r.ok) await dkimLaden();
 }
 async function dkimLaden() {
   if (document.getElementById('dkim-felder').disabled) return;
@@ -682,11 +734,13 @@ async function dkimHinzufuegen(btn) {
   }
 }
 async function dkimErzeugen(btn, domain, neu) {
-  if (neu && !confirm('Neuen Schlüssel für „' + domain + '“ erzeugen? Er bekommt einen neuen Selektor und gilt sofort. '
-                      + 'Bis der neue TXT-Eintrag im DNS steht, fällt die Signatur bei den Empfängern durch.')) return;
+  if (neu && !confirm('Neuen Schlüssel für „' + domain + '“ erzeugen? Er bekommt einen neuen Selektor und liegt zunächst nur bereit; '
+                      + 'signiert wird weiter mit dem bisherigen, bis der neue Eintrag im DNS steht.')) return;
   const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/erzeugen', { domain: domain, neu: !!neu }));
-  showMsg('dkim-result', r.ok ? 'Schlüssel erzeugt — den TXT-Eintrag neu veröffentlichen, dann „DNS prüfen“.'
-                              : (r.error || 'nicht erzeugt'), !!r.ok);
+  const text = !r.ok ? (r.error || 'nicht erzeugt')
+    : (r.eintrag && r.eintrag.wartet) ? 'Neuer Schlüssel liegt bereit — seinen Eintrag zusätzlich ins DNS setzen, den bisherigen stehen lassen.'
+    : 'Schlüssel erzeugt — den Wert des bestehenden TXT-Eintrags ersetzen, dann „DNS prüfen“.';
+  showMsg('dkim-result', text, !!r.ok);
   if (r.ok) await dkimLaden();
 }
 async function dkimEntfernen(btn, domain) {

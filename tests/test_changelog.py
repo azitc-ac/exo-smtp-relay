@@ -26,3 +26,11 @@ def test_altbestand_nur_was_wirklich_fehlt():
                 and ("Es ist nichts zu tun." in eintraege[v] or "Zu tun:" in eintraege[v])]
     assert not erledigt, f"aus ALTBESTAND streichen: {erledigt}"
     assert ALTBESTAND <= set(eintraege), ALTBESTAND - set(eintraege)
+
+
+def test_version_und_oberster_eintrag_stimmen_ueberein():
+    """VERSION nennt die Fassung, die der oberste CHANGELOG-Eintrag beschreibt — sonst trüge ein
+    Release den Text einer anderen Fassung (oder eine erhöhte Nummer ohne Eintrag bliebe liegen)."""
+    version = (CHANGELOG.parent / "VERSION").read_text(encoding="utf-8").strip()
+    oberster = next(iter(_eintraege()))
+    assert oberster == version, f"VERSION {version}, oberster CHANGELOG-Eintrag {oberster}"

@@ -50,6 +50,13 @@ def _stuendlich() -> None:
         rechte.nachmessen()
     except Exception as exc:                                  # noqa: BLE001
         log.error("Nachmessen der App-Rechte: %s", exc)
+    # DKIM-Wechsel abschließen, sobald der neue Eintrag im DNS steht (nur Docker).
+    import direktweg
+    try:
+        for domain in direktweg.dkim_wechsel_takt():
+            log.info("DKIM für %s auf den neuen Schlüssel umgestellt — sein Eintrag steht im DNS", domain)
+    except Exception as exc:                                  # noqa: BLE001
+        log.error("DKIM-Wechsel: %s", exc)
     # Neue Fassung? Nur Anzeige (Band, Seite) — eingespielt wird nie von selbst.
     import aktualisierung
     try:

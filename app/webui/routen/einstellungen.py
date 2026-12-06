@@ -76,10 +76,12 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         # Konfiguration für Postfix — hier gingen alle drei verloren.
         return JSONResponse({"ok": False, "error": "Direktversand bitte im eigenen Abschnitt speichern ("
                              + ", ".join(direkt) + ")"}, status_code=400)
-    if "DKIM_DOMAINS" in uebernommen:
-        # Nur über /api/dkim/*: Eine Domäne ohne Schlüsseldatei ließe jede Mail scheitern zu signieren.
-        return JSONResponse({"ok": False, "error": "DKIM bitte im eigenen Abschnitt verwalten (DKIM_DOMAINS)"},
-                            status_code=400)
+    dkim = sorted(k for k in uebernommen if k.startswith("DKIM_"))
+    if dkim:
+        # Nur über /api/dkim/*: Eine Domäne ohne Schlüsseldatei ließe jede Mail scheitern zu signieren,
+        # ein Wechsel ohne Schlüsseldatei stellte auf nichts um.
+        return JSONResponse({"ok": False, "error": "DKIM bitte im eigenen Abschnitt verwalten ("
+                             + ", ".join(dkim) + ")"}, status_code=400)
     import direktweg
     routing = sorted(k for k in uebernommen if k in direktweg.ROUTING_SCHLUESSEL)
     if routing:
@@ -205,6 +207,40 @@ async def api_dkim_erzeugen(request: Request, user: str = Depends(_require_admin
     log.info("DKIM-Schlüssel für %s (Selektor %s) durch %s erzeugt",
              eintrag.get("domain"), eintrag.get("selektor"), user)
     return JSONResponse({"ok": True, "eintrag": eintrag})
+
+
+@router.post("/api/dkim/umstellen")
+async def api_dkim_umstellen(request: Request, user: str = Depends(_require_admin)):
+    """Auf den bereitliegenden Schlüssel umstellen — nur, wenn sein Eintrag im DNS steht
+    (409 sonst, mit Grund). DNS-Abfrage im Thread."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    domain = str((daten if isinstance(daten, dict) else {}).get("domain") or "")
+    try:
+        eintrag = await asyncio.to_thread(direktweg.dkim_umstellen, domain)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=409)
+    log.info("DKIM für %s durch %s auf Selektor %s umgestellt", eintrag.get("domain"), user, eintrag.get("selektor"))
+    return JSONResponse({"ok": True, "eintrag": eintrag})
+
+
+@router.post("/api/dkim/verwerfen")
+async def api_dkim_verwerfen(request: Request, user: str = Depends(_require_admin)):
+    """Bereitliegenden Schlüssel löschen; signiert wird unverändert weiter."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    daten = await request.json()
+    domain = str((daten if isinstance(daten, dict) else {}).get("domain") or "")
+    weg = direktweg.dkim_verwerfen(domain)
+    if weg:
+        log.info("DKIM-Wechsel für %s durch %s verworfen", domain, user)
+    return JSONResponse({"ok": weg} if weg else {"ok": False, "error": "Für diese Domäne liegt kein neuer Schlüssel bereit."},
+                        status_code=200 if weg else 404)
 
 
 @router.post("/api/dkim/entfernen")

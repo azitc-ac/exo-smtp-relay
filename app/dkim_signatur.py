@@ -13,8 +13,19 @@ hinterlegt ist. Das ist die Domäne, auf die DMARC die Signatur ausrichtet; eine
 Signatur auf die Umschlag-Absenderdomäne hülfe DMARC nicht, wenn sie abweicht.
 Ohne Schlüssel geht die Mail unsigniert hinaus — mit Warnung im Protokoll.
 
-⚠️ Verwaltung (`schluessel_erzeugen`, `schluessel_wechseln`, `entfernen`) schreibt über
-`settings_store.update()` — NUR aus dem Web-Prozess aufrufen.
+Schlüsselwechsel in zwei Schritten (`schluessel_wechseln` → `wechsel_abschliessen`):
+Der neue Schlüssel liegt zunächst nur bereit (`DKIM_WECHSEL`), signiert wird weiter
+mit dem bisherigen. Umgestellt wird erst, wenn `dns_abgleich` den neuen Eintrag im
+öffentlichen DNS findet — per Knopf oder im Takt (`wechsel_takt`). So scheitert DKIM
+beim Empfänger zu keinem Zeitpunkt. Den bisherigen Selektor merkt `DKIM_ALT`, damit
+die Oberfläche sagt, ab wann sein Eintrag gelöscht werden kann.
+
+⚠️ `signieren` liest NUR `DKIM_DOMAINS`. Ein bereitliegender Schlüssel darf nie
+signieren, bevor sein Eintrag im DNS steht — das ist die Zusage des Wechsels.
+
+⚠️ Verwaltung (`schluessel_erzeugen`, `schluessel_wechseln`, `wechsel_abschliessen`,
+`wechsel_verwerfen`, `wechsel_takt`, `entfernen`) schreibt über
+`settings_store.update()` — NUR aus dem Web-Prozess bzw. dessen Scheduler aufrufen.
 """
 from __future__ import annotations
 
@@ -23,7 +34,7 @@ import email
 import email.utils
 import logging
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import config
@@ -42,6 +53,14 @@ _KOPFZEILEN = [b"from", b"to", b"cc", b"subject", b"date", b"message-id",
                b"content-type", b"content-transfer-encoding"]
 
 
+# Den bisherigen TXT-Eintrag nach dem Umstellen noch so lange stehen lassen: Post,
+# die vorher signiert wurde, kann verzögert ankommen (Warteschlangen halten bis zu
+# fünf Tage) oder später erneut geprüft werden (Weiterleitung).
+ALT_EINTRAG_TAGE = 7
+# So lange zeigt die Oberfläche den Hinweis auf den bisherigen Eintrag.
+ALT_HINWEIS_TAGE = 30
+
+
 def schluessel_verzeichnis() -> Path:
     return Path(config.DATA_DIR) / "dkim"
 
@@ -49,6 +68,30 @@ def schluessel_verzeichnis() -> Path:
 def _domaenen() -> dict:
     d = settings_store.get("DKIM_DOMAINS")
     return d if isinstance(d, dict) else {}
+
+
+def _wechsel() -> dict:
+    """Bereitliegende Schlüssel: {domain: {"selektor", "seit"}} — signieren NICHT."""
+    d = settings_store.get("DKIM_WECHSEL")
+    return d if isinstance(d, dict) else {}
+
+
+def _alt() -> dict:
+    """Bisherige Selektoren nach dem Umstellen: {domain: {"selektor", "umgestellt"}}."""
+    d = settings_store.get("DKIM_ALT")
+    return d if isinstance(d, dict) else {}
+
+
+def _jetzt() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _zeit(wert: str) -> datetime | None:
+    try:
+        t = datetime.fromisoformat(wert)
+    except (TypeError, ValueError):
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
 def _schluesselpfad(domain: str, selektor: str) -> Path:
@@ -71,9 +114,18 @@ def _oeffentlich_b64(privat_pem: bytes) -> str:
 
 
 def dns_eintrag(domain: str) -> dict | None:
-    """Der DNS-Eintrag, den der Betreiber für eine Domäne setzen muss."""
+    """Der DNS-Eintrag des Schlüssels, mit dem für eine Domäne signiert wird."""
     domain = (domain or "").strip().lower()
-    selektor = _domaenen().get(domain)
+    return _eintrag(domain, _domaenen().get(domain))
+
+
+def wechsel_eintrag(domain: str) -> dict | None:
+    """Der DNS-Eintrag des bereitliegenden Schlüssels (signiert noch nicht)."""
+    domain = (domain or "").strip().lower()
+    return _eintrag(domain, (_wechsel().get(domain) or {}).get("selektor"))
+
+
+def _eintrag(domain: str, selektor: str | None) -> dict | None:
     if not selektor:
         return None
     try:
@@ -86,12 +138,26 @@ def dns_eintrag(domain: str) -> dict | None:
 
 
 def liste() -> list[dict]:
-    """Alle Domänen mit Schlüssel — für die Oberfläche (ohne privaten Schlüssel)."""
+    """Alle Domänen mit Schlüssel — für die Oberfläche (ohne privaten Schlüssel).
+    Je Domäne zusätzlich `wechsel` (bereitliegender Schlüssel: Name, Wert, seit) und
+    `alt` (bisheriger Selektor: Name, `loeschen_ab` als TT.MM.JJJJ)."""
     out = []
+    wechsel, alt = _wechsel(), _alt()
     for domain in sorted(_domaenen()):
-        eintrag = dns_eintrag(domain)
-        out.append(eintrag or {"domain": domain, "selektor": _domaenen()[domain],
-                               "name": "", "wert": "", "fehlt": True})
+        eintrag = dns_eintrag(domain) or {"domain": domain, "selektor": _domaenen()[domain],
+                                          "name": "", "wert": "", "fehlt": True}
+        neu = wechsel_eintrag(domain)
+        if neu:
+            seit = _zeit((wechsel.get(domain) or {}).get("seit", ""))
+            eintrag["wechsel"] = {**neu, "seit": seit.strftime("%d.%m.%Y %H:%M UTC") if seit else ""}
+        a = alt.get(domain) or {}
+        umgestellt = _zeit(a.get("umgestellt", ""))
+        if a.get("selektor") and umgestellt:
+            eintrag["alt"] = {"selektor": a["selektor"],
+                              "name": f"{a['selektor']}._domainkey.{domain}",
+                              "loeschen_ab": (umgestellt + timedelta(days=ALT_EINTRAG_TAGE))
+                              .strftime("%d.%m.%Y")}
+        out.append(eintrag)
     return out
 
 
@@ -102,24 +168,20 @@ def schluessel_erzeugen(domain: str, selektor: str = "") -> dict:
     Signiert wird ab sofort mit diesem Schlüssel. Hat die Domäne schon einen,
     wird abgelehnt: Ein stiller Wechsel signierte sofort mit einem Schlüssel,
     der noch nicht im DNS steht — jede Mail fiele bis dahin durch DKIM.
-    Gewechselt wird mit `schluessel_wechseln`: neuer Schlüssel unter neuem
-    Selektor, die Signatur geht sofort auf ihn über. Signiert wird je Domäne
-    immer mit genau einem Schlüssel.
+    Gewechselt wird mit `schluessel_wechseln` (neuer Schlüssel liegt bereit) und
+    `wechsel_abschliessen` (Umstellung, sobald sein Eintrag im DNS steht).
     """
     domain = _normalisieren(domain)
     if domain in _domaenen():
         raise ValueError(f"Für {domain} gibt es schon einen Schlüssel. Zum Wechsel "
-                         "schluessel_wechseln — bis der neue Eintrag im DNS steht, "
-                         "fällt die Signatur dann durch")
+                         "„Neuer Schlüssel“ verwenden")
     selektor = (selektor or "").strip().lower() or \
         "gw" + datetime.now(timezone.utc).strftime("%Y%m")
     return _anlegen(domain, selektor)
 
 
-def _anlegen(domain: str, selektor: str) -> dict:
-    """Schlüssel unter `selektor` schreiben, DANN die Domäne darauf umstellen,
-    DANN die übrigen Schlüsseldateien der Domäne löschen. In dieser Reihenfolge
-    zeigt `DKIM_DOMAINS` zu keinem Zeitpunkt auf eine fehlende Datei."""
+def _schreiben(domain: str, selektor: str) -> Path:
+    """Neuen RSA-2048-Schlüssel unter `selektor` ablegen (600) — stellt nichts um."""
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
     if not _SELEKTOR.match(selektor):
@@ -131,15 +193,31 @@ def _anlegen(domain: str, selektor: str) -> dict:
     secure_io.ensure_dir(schluessel_verzeichnis())
     ziel = _schluesselpfad(domain, selektor)
     secure_io.write_secret_bytes(ziel, pem)
-    d = dict(_domaenen())
-    d[domain] = selektor
-    settings_store.update({"DKIM_DOMAINS": d})
+    return ziel
+
+
+def _aufraeumen(domain: str, behalten: Path) -> None:
     for alt in schluessel_verzeichnis().glob(f"{domain}.*.pem"):
-        if alt != ziel:
+        if alt != behalten:
             try:
                 alt.unlink()
             except OSError as exc:
                 log.warning("Alter DKIM-Schlüssel %s ließ sich nicht löschen: %s", alt.name, exc)
+
+
+def _ohne(d: dict, domain: str) -> dict:
+    return {k: v for k, v in d.items() if k != domain}
+
+
+def _anlegen(domain: str, selektor: str) -> dict:
+    """Schlüssel unter `selektor` schreiben, DANN die Domäne sofort darauf umstellen
+    (ein bereitliegender Wechsel entfällt), DANN die übrigen Schlüsseldateien der
+    Domäne löschen. In dieser Reihenfolge zeigt `DKIM_DOMAINS` zu keinem Zeitpunkt
+    auf eine fehlende Datei."""
+    ziel = _schreiben(domain, selektor)
+    settings_store.update({"DKIM_DOMAINS": {**_domaenen(), domain: selektor},
+                           "DKIM_WECHSEL": _ohne(_wechsel(), domain)})
+    _aufraeumen(domain, ziel)
     return dns_eintrag(domain) or {}
 
 
@@ -152,22 +230,103 @@ def neuer_selektor(alt: str, jetzt: datetime | None = None) -> str:
 
 
 def schluessel_wechseln(domain: str) -> dict:
-    """Neuen Schlüssel für eine Domäne, die schon einen hat.
+    """Neuen Schlüssel für eine Domäne, die schon einen hat — Schritt 1 des Wechsels.
 
     Liegt die Schlüsseldatei vor: neuer Schlüssel unter einem NEUEN Selektor
-    (`neuer_selektor`) — der alte DNS-Eintrag passt danach nicht mehr, der
-    neue muss veröffentlicht werden. Fehlt die Datei (z. B. nach einer
-    Wiederherstellung ohne `data/dkim/`): neuer Schlüssel unter dem BISHERIGEN
-    Selektor, denn unter dem steht der Eintrag im DNS schon — er muss nur
+    (`neuer_selektor`), der nur BEREITLIEGT (`DKIM_WECHSEL`). Signiert wird weiter
+    mit dem bisherigen, bis `wechsel_abschliessen` den neuen Eintrag im DNS findet.
+    Liegt schon einer bereit, bleibt es bei ihm (sein Eintrag steht womöglich schon
+    im DNS); einen anderen gibt es erst nach `wechsel_verwerfen`.
+
+    Fehlt die Datei (z. B. nach einer Wiederherstellung ohne `data/dkim/`): neuer
+    Schlüssel SOFORT unter dem BISHERIGEN Selektor — signiert wird dann ohnehin
+    nicht, und unter dem Selektor steht der Eintrag im DNS schon; er muss nur
     aktualisiert werden.
-    → der DNS-Eintrag (`dns_eintrag`), ohne privaten Schlüssel.
+    → der DNS-Eintrag, ohne privaten Schlüssel; `wartet` = True, solange er nur
+    bereitliegt.
     """
     domain = _normalisieren(domain)
     bisher = _domaenen().get(domain)
     if not bisher:
         raise ValueError(f"Für {domain} gibt es noch keinen Schlüssel")
-    vorhanden = dns_eintrag(domain) is not None
-    return _anlegen(domain, neuer_selektor(bisher) if vorhanden else bisher)
+    if dns_eintrag(domain) is None:
+        return _anlegen(domain, bisher)
+    bereit = wechsel_eintrag(domain)
+    if bereit:
+        return {**bereit, "wartet": True}
+    selektor = neuer_selektor(bisher)
+    _schreiben(domain, selektor)
+    settings_store.update({"DKIM_WECHSEL": {**_wechsel(), domain: {
+        "selektor": selektor, "seit": _jetzt().isoformat(timespec="seconds")}}})
+    log.info("DKIM: neuer Schlüssel für %s liegt bereit (Selektor %s) — signiert wird "
+             "weiter mit %s, bis der neue Eintrag im DNS steht", domain, selektor, bisher)
+    return {**(wechsel_eintrag(domain) or {}), "wartet": True}
+
+
+def wechsel_abschliessen(domain: str) -> dict:
+    """Schritt 2: auf den bereitliegenden Schlüssel umstellen — NUR, wenn sein Eintrag
+    im öffentlichen DNS steht und passt (`dns_abgleich`). Sonst ValueError, und es
+    bleibt beim bisherigen Schlüssel. Danach wird der bisherige Schlüssel gelöscht;
+    sein Selektor bleibt in `DKIM_ALT` für den Hinweis, wann der alte Eintrag weg darf.
+    """
+    domain = (domain or "").strip().lower()
+    neu = wechsel_eintrag(domain)
+    if not neu:
+        raise ValueError(f"Für {domain} liegt kein neuer Schlüssel bereit")
+    abgleich = _abgleich(neu)
+    if not abgleich["passt"]:
+        grund = "weicht ab" if abgleich["gefunden"] else "ist noch nicht zu finden"
+        raise ValueError(f"Der Eintrag {neu['name']} {grund} — umgestellt wird erst, "
+                         "wenn er im DNS steht. Bis dahin wird weiter mit dem bisherigen "
+                         "Schlüssel signiert.")
+    bisher = _domaenen().get(domain, "")
+    settings_store.update({
+        "DKIM_DOMAINS": {**_domaenen(), domain: neu["selektor"]},
+        "DKIM_WECHSEL": _ohne(_wechsel(), domain),
+        "DKIM_ALT": {**_alt(), domain: {"selektor": bisher,
+                                        "umgestellt": _jetzt().isoformat(timespec="seconds")}},
+    })
+    _aufraeumen(domain, _schluesselpfad(domain, neu["selektor"]))
+    log.info("DKIM: %s signiert jetzt mit Selektor %s (bisher %s)", domain, neu["selektor"], bisher)
+    return neu
+
+
+def wechsel_verwerfen(domain: str) -> bool:
+    """Bereitliegenden Schlüssel löschen; signiert wird unverändert weiter."""
+    domain = (domain or "").strip().lower()
+    bereit = (_wechsel().get(domain) or {}).get("selektor")
+    if not bereit:
+        return False
+    settings_store.update({"DKIM_WECHSEL": _ohne(_wechsel(), domain)})
+    if bereit != _domaenen().get(domain):
+        try:
+            _schluesselpfad(domain, bereit).unlink()
+        except OSError:
+            pass
+    return True
+
+
+def wechsel_takt() -> list[str]:
+    """Für den Scheduler: jeden bereitliegenden Wechsel abschließen, dessen Eintrag
+    im DNS steht; abgelaufene Hinweise auf alte Einträge austragen.
+    → die umgestellten Domänen."""
+    umgestellt = []
+    for domain in sorted(_wechsel()):
+        if domain not in _domaenen():
+            wechsel_verwerfen(domain)
+            continue
+        try:
+            wechsel_abschliessen(domain)
+            umgestellt.append(domain)
+        except ValueError:
+            pass
+    grenze = _jetzt() - timedelta(days=ALT_HINWEIS_TAGE)
+    alt = _alt()
+    bleibt = {d: a for d, a in alt.items()
+              if d in _domaenen() and (_zeit((a or {}).get("umgestellt", "")) or grenze) > grenze}
+    if bleibt != alt:
+        settings_store.update({"DKIM_ALT": bleibt})
+    return umgestellt
 
 
 def entfernen(domain: str) -> bool:
@@ -177,7 +336,8 @@ def entfernen(domain: str) -> bool:
     if domain not in d:
         return False
     del d[domain]
-    settings_store.update({"DKIM_DOMAINS": d})
+    settings_store.update({"DKIM_DOMAINS": d, "DKIM_WECHSEL": _ohne(_wechsel(), domain),
+                           "DKIM_ALT": _ohne(_alt(), domain)})
     for p in schluessel_verzeichnis().glob(f"{domain}.*.pem"):
         try:
             p.unlink()
@@ -197,10 +357,14 @@ def dns_abgleich(domain: str) -> dict:
     """Soll (aus dem eigenen Schlüssel) gegen das öffentliche DNS.
     → {name, soll, gefunden, passt}; ohne Schlüssel name/soll leer, passt False.
 
-    Die EINE Vergleichsstelle für `dkim_pruefen` und `direktversand.dns_pruefen`.
+    Die EINE Vergleichsstelle (`_abgleich`) für `dkim_pruefen`,
+    `direktversand.dns_pruefen` und `wechsel_abschliessen`.
     """
+    return _abgleich(dns_eintrag(domain))
+
+
+def _abgleich(soll: dict | None) -> dict:
     import direktversand
-    soll = dns_eintrag(domain)
     gefunden = direktversand._txt(soll["name"]) if soll else []
     passt = bool(soll) and any(_p_wert(x) == _p_wert(soll["wert"]) for x in gefunden)
     return {"name": soll["name"] if soll else "", "soll": soll["wert"] if soll else "",

@@ -334,10 +334,11 @@ def dkim_liste() -> list[dict]:
 
 def dkim_erzeugen(domain: str, selektor: str = "", neu: bool = False) -> dict:
     """Schlüssel erzeugen. Neue Domäne: mit dem angegebenen Selektor (leer = Vorgabe).
-    Domäne ohne Schlüsseldatei: mit ihrem bisherigen Selektor. Domäne mit Schlüssel: nur mit
-    `neu`, dann unter einem neuen Selektor — der alte DNS-Eintrag passt danach nicht mehr.
-    Den Wechsel macht dkim_signatur.schluessel_wechseln: neuer Schlüssel zuerst, alter danach.
-    → der DNS-Eintrag (dkim_signatur.dns_eintrag), ohne privaten Schlüssel."""
+    Domäne ohne Schlüsseldatei: sofort mit ihrem bisherigen Selektor. Domäne mit Schlüssel: nur
+    mit `neu`, dann Schritt 1 des Wechsels (dkim_signatur.schluessel_wechseln): Der neue Schlüssel
+    unter neuem Selektor liegt nur bereit (`wartet`), signiert wird weiter mit dem bisherigen,
+    bis sein Eintrag im DNS steht (`dkim_umstellen`, sonst der stündliche `dkim_wechsel_takt`).
+    → der DNS-Eintrag, ohne privaten Schlüssel."""
     nur_docker.pruefen()
     import dkim_signatur
     domain = (domain or "").strip().lower().lstrip("@").rstrip(".")
@@ -348,6 +349,30 @@ def dkim_erzeugen(domain: str, selektor: str = "", neu: bool = False) -> dict:
     if vorhanden and not neu:
         raise ValueError(f"Für {domain} gibt es schon einen Schlüssel. „Neu erzeugen“ ersetzt ihn.")
     return dkim_signatur.schluessel_wechseln(domain)
+
+
+def dkim_umstellen(domain: str) -> dict:
+    """Schritt 2: auf den bereitliegenden Schlüssel umstellen — nur, wenn sein Eintrag im
+    öffentlichen DNS steht und passt; sonst ValueError mit Grund, es bleibt beim bisherigen."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    return dkim_signatur.wechsel_abschliessen(domain)
+
+
+def dkim_verwerfen(domain: str) -> bool:
+    """Bereitliegenden Schlüssel löschen; signiert wird unverändert weiter."""
+    nur_docker.pruefen()
+    import dkim_signatur
+    return dkim_signatur.wechsel_verwerfen(domain)
+
+
+def dkim_wechsel_takt() -> list[str]:
+    """Für den stündlichen Zeitplaner: bereitliegende Wechsel abschließen, deren Eintrag im DNS
+    steht. Außerhalb von Docker nichts (dort gibt es kein DKIM). → umgestellte Domänen."""
+    if not nur_docker.aktiv():
+        return []
+    import dkim_signatur
+    return dkim_signatur.wechsel_takt()
 
 
 def dkim_entfernen(domain: str) -> bool:
@@ -367,5 +392,6 @@ def dkim_pruefen(domain: str) -> dict:
 
 def zustand() -> dict:
     """Für die Oberfläche: Einstellungen (ohne Passwort), HELO und Sperre."""
+    import dkim_signatur                    # nur Konstante; dkimpy lädt erst beim Signieren
     return {**direktversand.einstellungen(), "helo": helo() or "", "sperre": sperre(), "bereit": bereit(),
-            "docker": nur_docker.aktiv()}
+            "docker": nur_docker.aktiv(), "dkim_alt_tage": dkim_signatur.ALT_EINTRAG_TAGE}

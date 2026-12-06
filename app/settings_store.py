@@ -128,6 +128,8 @@ DEFAULTS: dict = {
                                        # Transportregeln, die auf X-Sig-Applied prüfen, sollen
                                        # Relay-Post wie jede andere behandeln
     "DKIM_DOMAINS": {},                # dkim_signatur: {"example.com": "selektor"}
+    "DKIM_WECHSEL": {},                # dkim_signatur: bereitliegender Schlüssel {domain: {selektor, seit}}
+    "DKIM_ALT": {},                    # dkim_signatur: bisheriger Selektor {domain: {selektor, umgestellt}}
 
     # Direktversand über den eigenen Postfix (direktversand.py, Anschluss direktweg.py; nur Docker).
     # Oberfläche: Einstellungen → Direktversand (/api/direkt/einstellungen).

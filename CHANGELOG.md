@@ -1,5 +1,17 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.12-beta — 2026-12-06 — DKIM: Schlüsselwechsel erst nach dem DNS-Eintrag
+
+- **Geändert: „Neu erzeugen“ bei DKIM stellt nicht mehr sofort um.** Der neue Schlüssel liegt
+  zunächst nur bereit, signiert wird weiter mit dem bisherigen. Sobald der neue TXT-Eintrag im
+  öffentlichen DNS steht, stellt das Relay um — stündlich von selbst oder sofort mit „Jetzt
+  umstellen“. Bis dahin fällt die Signatur bei den Empfängern zu keinem Zeitpunkt durch.
+- **Neu:** „Verwerfen“ löscht einen bereitliegenden Schlüssel. Nach dem Umstellen zeigt die Karte,
+  ab wann der bisherige DNS-Eintrag gelöscht werden darf (7 Tage danach).
+
+**Zu tun:** Nach „Neu erzeugen“ den neuen Eintrag **zusätzlich** ins DNS setzen und den bisherigen
+erst zum angezeigten Datum löschen. Sonst ist nichts zu tun.
+
 ## 0.3.11-beta — 2026-12-06 — Docker: Update per Knopf
 
 - **Neu: Update per Knopf auch unter Docker** (fertiges Abbild von ghcr.io). Ein kleiner Dienst auf dem

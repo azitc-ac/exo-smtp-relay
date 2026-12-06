@@ -7,7 +7,8 @@ Rot, sobald
   * Karte oder Schnittstelle außerhalb von Docker benutzbar sind,
   * der private Schlüssel in einer Antwort, im HTML oder im Protokoll auftaucht,
   * eine DKIM-Einstellung keinen Punkt in der Karte oder keine Vorgabe hat,
-  * ein Schlüsselwechsel still passiert oder den alten Selektor behält.
+  * ein Schlüsselwechsel still passiert, vor dem DNS-Eintrag umstellt oder danach den alten
+    Selektor behält.
 """
 import base64
 import json
@@ -32,7 +33,7 @@ def lage(einstellungen, monkeypatch, tmp_path):
     import config
     monkeypatch.setenv("RELAY_BETRIEBSART", "docker")
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
-    einstellungen.update({"DKIM_DOMAINS": {}, "DIREKT_AUSSEN_IP": ""})
+    einstellungen.update({"DKIM_DOMAINS": {}, "DKIM_WECHSEL": {}, "DKIM_ALT": {}, "DIREKT_AUSSEN_IP": ""})
     dns = {}
     monkeypatch.setattr(direktversand, "_txt", lambda name: list(dns.get(name, [])))
     einstellungen["__dns"] = dns
@@ -102,18 +103,92 @@ def test_zweites_erzeugen_ohne_neu_wird_abgelehnt(client, lage, tmp_path):
     assert _schluesseldatei(tmp_path, "firma.at", "s1").read_bytes() == vorher
 
 
-def test_neu_erzeugen_wechselt_schluessel_und_selektor(client, lage, tmp_path):
+def test_neu_erzeugen_legt_neuen_schluessel_nur_bereit(client, lage, tmp_path):
     client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
     alt = _schluesseldatei(tmp_path, "firma.at", "s1")
     alter_wert = "v=DKIM1; k=rsa; p=" + _oeffentlich(alt.read_bytes())
     r = client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True})
     assert r.status_code == 200, r.text
     neu = r.json()["eintrag"]
-    assert neu["selektor"] != "s1" and lage["DKIM_DOMAINS"] == {"firma.at": neu["selektor"]}
-    assert not alt.exists(), "der alte Schlüssel bleibt nicht liegen"
+    assert neu["wartet"] is True and neu["selektor"] != "s1"
+    assert lage["DKIM_DOMAINS"] == {"firma.at": "s1"}, "signiert wird weiter mit dem bisherigen"
+    assert lage["DKIM_WECHSEL"]["firma.at"]["selektor"] == neu["selektor"]
+    assert alt.exists(), "der bisherige Schlüssel signiert weiter"
     assert neu["wert"] != alter_wert
     assert neu["wert"] == "v=DKIM1; k=rsa; p=" + _oeffentlich(
         _schluesseldatei(tmp_path, "firma.at", neu["selektor"]).read_bytes())
+    zweit = client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True}).json()["eintrag"]
+    assert zweit["selektor"] == neu["selektor"] and zweit["wert"] == neu["wert"], "bereitliegender bleibt"
+    zeile = client.get("/api/dkim").json()["domaenen"][0]
+    assert zeile["selektor"] == "s1" and zeile["wechsel"]["selektor"] == neu["selektor"]
+
+
+def _wechsel_bereit(client, lage):
+    client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
+    return client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True}).json()["eintrag"]
+
+
+@pytest.mark.parametrize("dns", ["fehlt", "abweichend"])
+def test_kein_umstellen_ohne_neuen_dns_eintrag(client, lage, tmp_path, dns):
+    neu = _wechsel_bereit(client, lage)
+    if dns == "abweichend":
+        lage["__dns"][neu["name"]] = ["v=DKIM1; k=rsa; p=" + base64.b64encode(b"x" * 270).decode()]
+    r = client.post("/api/dkim/umstellen", json={"domain": "firma.at"})
+    assert r.status_code == 409 and neu["name"] in r.json()["error"], r.text
+    assert lage["DKIM_DOMAINS"] == {"firma.at": "s1"} and "firma.at" in lage["DKIM_WECHSEL"]
+    assert _schluesseldatei(tmp_path, "firma.at", "s1").exists()
+    assert direktweg.dkim_wechsel_takt() == [] and lage["DKIM_DOMAINS"] == {"firma.at": "s1"}
+
+
+@pytest.mark.parametrize("weg", ["knopf", "takt"])
+def test_umstellen_sobald_der_neue_eintrag_im_dns_steht(client, lage, tmp_path, weg):
+    neu = _wechsel_bereit(client, lage)
+    lage["__dns"][neu["name"]] = [neu["wert"]]
+    if weg == "knopf":
+        assert client.post("/api/dkim/umstellen", json={"domain": "firma.at"}).json()["ok"] is True
+    else:
+            assert direktweg.dkim_wechsel_takt() == ["firma.at"]
+    assert lage["DKIM_DOMAINS"] == {"firma.at": neu["selektor"]} and lage["DKIM_WECHSEL"] == {}
+    assert not _schluesseldatei(tmp_path, "firma.at", "s1").exists()
+    alt = client.get("/api/dkim").json()["domaenen"][0]["alt"]
+    assert alt["name"] == "s1._domainkey.firma.at" and re.fullmatch(r"\d\d\.\d\d\.\d{4}", alt["loeschen_ab"])
+
+
+def test_stuendlicher_lauf_schliesst_den_wechsel_ab(lage, monkeypatch):
+    import auth_cert
+    import azure_dns_app
+    import aktualisierung
+    import rechte
+    import scheduler
+    for modul, name in ((auth_cert, "erneuern"), (azure_dns_app, "taeglich"), (rechte, "nachmessen"),
+                        (aktualisierung, "planmaessig_pruefen"), (scheduler, "_tls_pruefen")):
+        monkeypatch.setattr(modul, name, lambda *a, **k: None)
+    gerufen = []
+    monkeypatch.setattr(dkim_signatur, "wechsel_takt", lambda: gerufen.append(1) or [])
+    scheduler._stuendlich()
+    assert gerufen == [1]
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
+    scheduler._stuendlich()
+    assert gerufen == [1], "außerhalb von Docker kein DKIM-Takt"
+
+
+def test_verwerfen_behaelt_den_bisherigen(client, lage, tmp_path):
+    neu = _wechsel_bereit(client, lage)
+    assert client.post("/api/dkim/verwerfen", json={"domain": "firma.at"}).json()["ok"] is True
+    assert lage["DKIM_DOMAINS"] == {"firma.at": "s1"} and lage["DKIM_WECHSEL"] == {}
+    assert not _schluesseldatei(tmp_path, "firma.at", neu["selektor"]).exists()
+    assert _schluesseldatei(tmp_path, "firma.at", "s1").exists()
+    assert client.post("/api/dkim/verwerfen", json={"domain": "firma.at"}).status_code == 404
+
+
+def test_entfernen_raeumt_wechsel_und_alt_ab(client, lage):
+    neu = _wechsel_bereit(client, lage)
+    lage["__dns"][neu["name"]] = [neu["wert"]]
+    client.post("/api/dkim/umstellen", json={"domain": "firma.at"})
+    _wechsel_bereit(client, lage)
+    assert lage["DKIM_ALT"] and lage["DKIM_WECHSEL"]
+    client.post("/api/dkim/entfernen", json={"domain": "firma.at"})
+    assert lage["DKIM_DOMAINS"] == {} and lage["DKIM_WECHSEL"] == {} and lage["DKIM_ALT"] == {}
 
 
 def test_neu_erzeugen_signiert_ohne_luecke(client, lage, tmp_path, monkeypatch):
@@ -129,7 +204,9 @@ def test_neu_erzeugen_signiert_ohne_luecke(client, lage, tmp_path, monkeypatch):
             staende.append(bool(sel) and _schluesseldatei(tmp_path, "firma.at", sel).is_file())
         return echt(werte)
     monkeypatch.setattr(settings_store, "update", merken)
-    assert client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True}).status_code == 200
+    neu = client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "neu": True}).json()["eintrag"]
+    lage["__dns"][neu["name"]] = [neu["wert"]]
+    assert client.post("/api/dkim/umstellen", json={"domain": "firma.at"}).status_code == 200
     assert staende and all(staende), staende
 
 
@@ -217,10 +294,12 @@ def test_in_docker_ist_die_karte_offen(client, lage):
     assert "disabled" not in feld and 'id="dkim-sperre"' not in karte
 
 
-def test_allgemeine_schnittstelle_nimmt_dkim_domaenen_nicht(client, lage):
-    """Sonst stünde eine Domäne ohne Schlüsseldatei in der Liste — jede Mail scheiterte beim Signieren."""
-    r = client.post("/api/einstellungen", json={"DKIM_DOMAINS": {"example.com": "s1"}})
-    assert r.status_code == 400 and lage["DKIM_DOMAINS"] == {}
+@pytest.mark.parametrize("schluessel", ["DKIM_DOMAINS", "DKIM_WECHSEL", "DKIM_ALT"])
+def test_allgemeine_schnittstelle_nimmt_dkim_einstellungen_nicht(client, lage, schluessel):
+    """Sonst stünde eine Domäne ohne Schlüsseldatei in der Liste — jede Mail scheiterte beim Signieren;
+    ein Wechsel ohne Datei stellte auf nichts um."""
+    r = client.post("/api/einstellungen", json={schluessel: {"example.com": "s1"}})
+    assert r.status_code == 400 and lage[schluessel] == {}
 
 
 # ── Der private Schlüssel bleibt im Schlüsselordner ─────────────────────────
@@ -333,9 +412,26 @@ def test_karte_im_browser(client, lage):
             assert "veröffentlicht und passend" in seite.inner_text(zeile + " [data-dns]")
 
             seite.click(zeile + ' button:has-text("Neu erzeugen")')
-            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="fehlt"]')
-            assert rueckfragen and "DNS" in rueckfragen[-1]
-            assert lage["DKIM_DOMAINS"]["example.com"] != "s1"
+            seite.wait_for_selector(zeile + ' [data-wechsel]')
+            assert rueckfragen and "bereit" in rueckfragen[-1]
+            assert lage["DKIM_DOMAINS"]["example.com"] == "s1", "signiert weiter mit dem bisherigen"
+            assert seite.locator(zeile + ' button:has-text("Neu erzeugen")').count() == 0
+            neu_name = seite.inner_text(zeile + " [data-wechsel-name]")
+            neu_wert = seite.inner_text(zeile + " [data-wechsel-wert]")
+            assert neu_name != "s1._domainkey.example.com"
+
+            seite.click(zeile + ' button:has-text("Jetzt umstellen")')
+            seite.wait_for_function("(document.querySelector('" + zeile.replace("'", "\\'")
+                                    + " [data-wechsel-meldung]') || {}).textContent")
+            assert "noch nicht zu finden" in seite.inner_text(zeile + " [data-wechsel-meldung]")
+            assert lage["DKIM_DOMAINS"]["example.com"] == "s1"
+
+            lage["__dns"][neu_name] = [neu_wert]
+            seite.click(zeile + ' button:has-text("Jetzt umstellen")')
+            seite.wait_for_selector(zeile + ' [data-alt]')
+            assert lage["DKIM_DOMAINS"]["example.com"] == neu_name.split(".")[0]
+            assert "s1._domainkey.example.com" in seite.inner_text(zeile + " [data-alt]")
+            assert seite.locator(zeile + " [data-wechsel]").count() == 0
 
             seite.click(zeile + ' button:has-text("Entfernen")')
             seite.wait_for_function("document.querySelector('#dkim-body').textContent.includes('Noch keine Domäne')")
