@@ -18,8 +18,10 @@ def _norm(name: str) -> str:
 
 
 def test_installierte_fassungen_wie_lock():
-    gefordert = {_norm(n): v for n, v in re.findall(r"^([A-Za-z0-9_.-]+)==(\S+)", LOCK.read_text(encoding="utf-8"), flags=re.M)}
+    gefordert = {_norm(n): v for n, v in re.findall(r"^([A-Za-z0-9_.-]+)==([^\s;\\]+)", LOCK.read_text(encoding="utf-8"), flags=re.M)}
     assert gefordert, "Lock-Datei ohne Einträge? Muster prüfen"
+    assert all(re.fullmatch(r"[0-9][0-9A-Za-z.+!-]*", v) for v in gefordert.values()), \
+        "Fassung mit Resten der Plattformmarke gelesen (z. B. „0.4.6;“) — Muster prüfen"
     abweichend = {}
     for name, soll in gefordert.items():
         try:
