@@ -32,6 +32,11 @@ def lage(einstellungen, monkeypatch, tmp_path):
     monkeypatch.setattr(direktversand, "status", lambda: {"erreichbar": True, "bericht": None})
     monkeypatch.setattr(direktversand, "port25_test", lambda: {"ok": True, "host": "mx.test", "antwort": "220"})
     monkeypatch.setattr(direktversand, "schreiben", lambda: None)
+    # Die Seite rendert aus public_view() → get_all(), das den echten Speicher liest und nicht das
+    # Wörterbuch dieser Fixture. Ohne diese Zeile hängt das Hostname-Feld von dem ab, was ein früherer
+    # Test im Speicher hinterließ (in der vollen Suite: schon gefüllt, das Eintippen ändert nichts).
+    import settings_store
+    monkeypatch.setattr(settings_store, "get_all", lambda: {**settings_store.DEFAULTS, **einstellungen})
     einstellungen.update({"PUBLIC_HOSTNAME": "relay.firma.at", "DIREKT_ENABLED": False, "DIREKT_MODUS": "mx",
                           "DIREKT_AUSSEN_IP": "", "DIREKT_AUSSEN_IP_MESSUNG": {}, "DKIM_DOMAINS": {},
                           "EXTERN_ROUTE": "direkt", "DOMAIN_ROUTES": {}})
@@ -189,3 +194,14 @@ def test_gegenprobe_regel(client, weg):
     assert weg in html
     kaputt = html.replace(weg, "", 1)
     assert schalter_ohne_statuszeile(kaputt), weg
+
+
+def test_seite_rendert_aus_der_fixture_nicht_aus_dem_echten_speicher(client, lage, monkeypatch):
+    """Gegenprobe zur Isolation: Hinterließ ein früherer Test einen Hostnamen im echten Speicher,
+    zeigt die Seite trotzdem den Wert der Fixture (leer) — sonst ändert Eintippen im Browser-Test nichts."""
+    import settings_store
+    settings_store.get_all()
+    monkeypatch.setitem(settings_store._data, "PUBLIC_HOSTNAME", "hinterlassen.example")
+    lage["PUBLIC_HOSTNAME"] = ""
+    seite = client.get("/einstellungen").text
+    assert re.search(r'id="PUBLIC_HOSTNAME" value=""', seite), "Seite zeigt den echten Speicher"
