@@ -1,30 +1,48 @@
 """Azure DNS selbst einrichten — Anmeldung des Admins, Einrichtung und Erneuerung der DNS-App.
 
 Der Admin klickt unter Let's Encrypt „Azure DNS einrichten“, meldet sich einmal bei Microsoft an
-und wählt die Zone. Das Relay legt dann selbst an (REST-Aufrufe im gemeinsamen Katalog,
+und wählt die Zone. Die Anwendung legt dann selbst an (REST-Aufrufe im Katalog,
 ``dns_provider.azure_einrichtung``):
 
-* eine App-Registrierung ``relay-dns (<hostname>)`` mit eigenem Zertifikat, kein Geheimnis;
+* eine App-Registrierung ``<Name der Anwendung> - AzureDNS`` mit eigenem Zertifikat, kein
+  Geheimnis (``anzeigename``; der Name kommt aus ``config.DNS_APP_BASISNAME``, sonst
+  ``GATEWAY_NAME``);
 * ihren Dienstprinzipal;
 * die Rolle „DNS Zone Contributor“ NUR auf der gewählten Zone.
 
 Danach trägt es die Felder des Providers ein (Anmeldung ``zertifikat``) und testet.
 
+WIEDERERKENNEN ÜBER DIE ID, NICHT ÜBER DEN NAMEN
+------------------------------------------------
+Der Name folgt dem Namen der Anwendung und kann sich ändern. Erneutes Einrichten sucht deshalb
+zuerst die gespeicherte App (``AZURE_DNS_APP_OBJEKT_ID`` + ``DNS01_AZURE_CLIENT_ID``, gleicher
+Tenant) und gibt ihr den aktuellen Namen; erst dann sucht der Katalog nach dem Namen. Ohne
+gespeicherte App wird eine gleichnamige fremde App NICHT übernommen: Der Katalog ersetzte ihre
+Zertifikate, und die Anwendung, der sie gehört, verlöre ihren DNS-Zugang (``_eigene_app``).
+
 ANMELDUNG (PKCE, delegiert, hier und nicht im Katalog — sie gehört zur Anwendung)
 -------------------------------------------------------------------------------
-Client ist die Microsoft-App „Microsoft Graph Command Line Tools“ (wie die Einrichtung in
-Schritt 3, ``pkce._FALLBACK_CLIENT_ID``), Authority ``organizations``, Rückadresse
-``http://localhost`` (Einfügeweg). Die Zone kann in einem anderen Tenant liegen als die Post.
+Client ist die Microsoft-App „Microsoft Graph Command Line Tools“
+(``pkce._FALLBACK_CLIENT_ID``), Authority ``organizations``, Rückadresse ``REDIRECT_URI`` =
+``http://localhost`` ohne Pfad (nur das kennt deren Registrierung; ein Pfad führt zu
+AADSTS50011). Der Admin kopiert die Adresse aus dem Anmeldefenster und fügt sie ein. Die Zone
+kann in einem anderen Tenant liegen als die Post.
 
 * Authorize mit den Scopes BEIDER Ressourcen (ARM und Graph): Das holt die Zustimmung für beide
   in einem Dialog.
 * Code einlösen nur mit dem ARM-Scope: Mehrere Ressourcen in einer Token-Anfrage lehnt Entra
   mit AADSTS28000 ab.
 * Das Graph-Token danach per Refresh-Token derselben Client-ID, im Tenant aus dem ``tid``-Claim
-  des ARM-Tokens. So am echten Tenant gemessen.
+  des ARM-Tokens.
 
 Die Tokens liegen nur im Speicher dieses Prozesses (``_vorgaenge``, 20 Minuten), nie auf der
 Platte und nie im Protokoll. Das Refresh-Token wird nach dem einen Abruf verworfen.
+
+EINRICHTEN IM HINTERGRUND
+-------------------------
+Einrichten dauert mit Test bis zu drei Minuten. ``einrichten_starten`` startet es in einem Thread
+und antwortet sofort; ``einrichten_stand`` liefert Zwischenstand und Ergebnis. Eine Anfrage, die
+so lange offen bleibt, reißt auf Mobilgeräten ab, während der Server weiterarbeitet.
 
 ERNEUERUNG (ohne Admin, im Tageslauf des Zeitplaners)
 ----------------------------------------------------
@@ -33,7 +51,12 @@ Graph ``addKey`` mit dem ALTEN Schlüssel als Besitznachweis, neues PEM speicher
 merken. Entfernt (``removeKey``) wird das alte erst im NÄCHSTEN Tageslauf mit dem neuen
 Schlüssel: Direkt nach addKey lehnt Graph ein Token aus dem neuen Schlüssel noch mit 401 ab
 (gemessen). Scheitert das Entfernen, wird es am nächsten Tag wiederholt. Jeder Fehler steht in
-``AZURE_DNS_APP_LAUF`` und färbt die Anzeige gelb (``zustand``, ``erneuerung.zustand``).
+``AZURE_DNS_APP_LAUF`` und färbt die Anzeige gelb (``zustand``).
+
+Abhängigkeiten: ``tls_vertrauen`` ist optional
+(``_tls_pruefung``), ``config.DNS_APP_BASISNAME`` optional (``basisname``); vorausgesetzt werden
+``settings_store`` (get/update, MASK, SECRET_KEYS), ``pkce`` (_FALLBACK_CLIENT_ID,
+generate_pkce_pair), ``tls_acme_dns`` (namen_aus, provider_aus_einstellungen) und ``dns_provider``.
 """
 from __future__ import annotations
 
@@ -42,6 +65,7 @@ import datetime as _dt
 import json
 import logging
 import secrets
+import threading
 import time
 import urllib.parse
 
@@ -60,6 +84,7 @@ SCOPES_EINLOESEN = f"{ARM_SCOPE} offline_access"
 # Zweites Token per Refresh-Token.
 SCOPES_GRAPH = f"{GRAPH_SCOPE} offline_access"
 LOGIN = "https://login.microsoftonline.com"
+REDIRECT_URI = "http://localhost"
 AUTHORITY = "organizations"
 
 SITZUNG_TTL = 600            # Anmeldefenster offen bis zum Einfügen
@@ -104,7 +129,7 @@ def client_id() -> str:
     return pkce._FALLBACK_CLIENT_ID
 
 
-def anmeldung_starten(redirect_uri: str) -> str:
+def anmeldung_starten(redirect_uri: str = REDIRECT_URI) -> str:
     """Neue Anmeldesitzung → Anmeldeadresse für das Fenster."""
     import pkce
     _aufraeumen()
@@ -117,11 +142,20 @@ def anmeldung_starten(redirect_uri: str) -> str:
     return f"{LOGIN}/{AUTHORITY}/oauth2/v2.0/authorize?" + urllib.parse.urlencode(params)
 
 
+def _tls_pruefung():
+    """Vertrauensanker für ausgehende Verbindungen: ``tls_vertrauen.client_kontext()``, wo die
+    Anwendung es hat, sonst die Vorgabe von httpx (certifi). Geprüft wird in beiden Fällen."""
+    try:
+        import tls_vertrauen
+    except ImportError:
+        return True
+    return tls_vertrauen.client_kontext()
+
+
 def _verbindung(client: httpx.Client | None) -> httpx.Client:
     if client is not None:
         return client
-    import tls_vertrauen
-    return httpx.Client(timeout=ZEITLIMIT, verify=tls_vertrauen.client_kontext())
+    return httpx.Client(timeout=ZEITLIMIT, verify=_tls_pruefung())
 
 
 def _token_fehler(r: httpx.Response, was: str):
@@ -208,13 +242,19 @@ def vorgang_verwerfen(vorgang: str) -> None:
 
 def hostname() -> str:
     """Der Name, für den die Zone gesucht und nach dem die App benannt wird: der erste Name unter
-    Let's Encrypt (ohne ``*.``), sonst der Hostname des Relays."""
+    Let's Encrypt (ohne ``*.``), sonst der öffentliche Hostname. Beide gehen durch
+    ``tls_acme_dns.namen_aus`` — ein ungültiger Wert ergibt "" statt eines Namens, der als
+    App-Name bei Microsoft landet."""
     import tls_acme_dns
-    try:
-        namen = tls_acme_dns.namen_aus(settings_store.get("LE_DOMAIN") or "")
-    except ValueError:
-        namen = []
-    name = namen[0] if namen else (settings_store.get("PUBLIC_HOSTNAME") or "").strip().lower()
+    namen: list[str] = []
+    for schluessel in ("LE_DOMAIN", "PUBLIC_HOSTNAME"):
+        try:
+            namen = tls_acme_dns.namen_aus(settings_store.get(schluessel) or "")
+        except ValueError:
+            namen = []
+        if namen:
+            break
+    name = namen[0] if namen else ""
     return name[2:] if name.startswith("*.") else name
 
 
@@ -236,8 +276,83 @@ def zonen(vorgang: str, *, client: httpx.Client | None = None) -> dict:
 
 # ── Einrichten ───────────────────────────────────────────────────────────────
 
+NAMENSZUSATZ = " - AzureDNS"
+
+
+def basisname() -> str:
+    """Name der Anwendung, nach dem auch ihre übrigen Apps heißen. ``config.DNS_APP_BASISNAME``
+    (Zeichenkette oder Funktion ohne Argumente) legt ihn je Anwendung fest; ohne diese Angabe
+    gilt die Einstellung ``GATEWAY_NAME``."""
+    import config
+    quelle = getattr(config, "DNS_APP_BASISNAME", None)
+    name = quelle() if callable(quelle) else quelle
+    name = str(name or settings_store.get("GATEWAY_NAME") or "EXO Signature Gateway").strip()
+    return name or "EXO Signature Gateway"
+
+
 def anzeigename() -> str:
-    return f"relay-dns ({hostname() or 'relay'})"
+    """Name der DNS-App in Entra: ``<Name der Anwendung> - AzureDNS``."""
+    return basisname() + NAMENSZUSATZ
+
+
+def _graph(c: httpx.Client, methode: str, pfad: str, token: str, was: str, **kw) -> httpx.Response:
+    from dns_provider import azure_einrichtung as ae
+    r = c.request(methode, f"{ae.GRAPH}{pfad}", headers={"Authorization": f"Bearer {token}",
+                                                          "Accept": "application/json"}, **kw)
+    if r.status_code >= 400 and r.status_code != 404:
+        raise ae.EinrichtungFehler(f"{was}: Microsoft Graph antwortet HTTP {r.status_code}",
+                                   f"HTTP {r.status_code}: {r.text[:600]}")
+    return r
+
+
+def _eigene_app(graph_token: str, tenant: str, name: str, c: httpx.Client, *,
+                warten=time.sleep, versuche: int = 6) -> str:
+    """Vor dem Katalog: die gespeicherte App finden und umbenennen; fremde gleichnamige Apps
+    ablehnen. → Objekt-ID der eigenen App ("" = keine, der Katalog legt eine an).
+
+    Danach findet ``azure_einrichtung.app_anlegen`` über den Namen genau die eigene App oder
+    keine — nie eine fremde."""
+    from dns_provider import azure_einrichtung as ae
+    objekt_id = (settings_store.get(OBJEKT_ID) or "").strip()
+    app_id = (settings_store.get(_feld("client_id")) or "").strip()
+    gleicher_tenant = (settings_store.get(_feld("tenant")) or "").strip().lower() == tenant.lower()
+    eigene = ""
+    if objekt_id and app_id and gleicher_tenant:
+        r = _graph(c, "GET", f"/applications/{urllib.parse.quote(objekt_id)}", graph_token,
+                   "Bisherige DNS-App lesen", params={"$select": "id,appId,displayName"})
+        d = _json(r) if r.status_code < 400 else {}
+        if d.get("appId") == app_id:
+            eigene = objekt_id
+            if d.get("displayName") != name:
+                _graph(c, "PATCH", f"/applications/{urllib.parse.quote(objekt_id)}", graph_token,
+                       "DNS-App umbenennen", json={"displayName": name})
+                log.info("Azure-DNS-Einrichtung: DNS-App %s umbenannt: %r → %r",
+                         app_id, d.get("displayName"), name)
+    lit = name.replace("'", "''")
+    # Die Namenssuche zieht einer Umbenennung verzögert nach. Sähe der Katalog die eigene App
+    # unter dem neuen Namen noch nicht, legte er eine zweite an — die alte verwaiste. Deshalb
+    # warten, bis die Suche sie findet.
+    for versuch in range(versuche):
+        r = _graph(c, "GET", "/applications", graph_token, "App-Registrierung suchen",
+                   params={"$filter": f"displayName eq '{lit}'", "$select": "id,appId"})
+        gleichnamig = [a.get("id") for a in (_json(r).get("value") or [])]
+        if not eigene or eigene in gleichnamig or versuch == versuche - 1:
+            break
+        warten(5 * (versuch + 1))
+    if eigene and eigene not in gleichnamig:
+        raise ae.EinrichtungFehler(
+            f"Die bisherige DNS-App heißt jetzt „{name}“, Microsoft Entra findet sie unter diesem Namen "
+            "aber noch nicht. Bitte in einer Minute erneut „Azure DNS einrichten“ ausführen.",
+            f"eigene {eigene} nicht in der Namenssuche")
+    fremde = [i for i in gleichnamig if i != eigene]
+    if fremde:
+        raise ae.EinrichtungFehler(
+            f"In Microsoft Entra gibt es schon eine App „{name}“, die nicht zu dieser Installation "
+            "gehört — vermutlich die einer zweiten Installation mit demselben Namen. Übernähme die "
+            "Einrichtung sie, verlöre jene ihren DNS-Zugang. Gib dieser Installation in ihren "
+            "Einstellungen einen eigenen Namen, oder lösche die fremde App in Entra, wenn sie "
+            "verwaist ist.", f"gleichnamige Apps: {', '.join(gleichnamig)}; eigene: {eigene or '-'}")
+    return eigene
 
 
 def _jetzt_text() -> str:
@@ -262,7 +377,7 @@ def _dns_test(zone: str) -> tuple[bool, str]:
         return False, str(exc)
     if zone.strip(".").lower() not in gefunden:
         return False, f"Zone {zone} noch nicht sichtbar (gefunden: {', '.join(gefunden) or 'keine'})"
-    return True, f"Verbunden — {len(gefunden)} Zone(n): {', '.join(gefunden)}"
+    return True, f"Verbunden — sichtbar: {', '.join(gefunden)}"
 
 
 def testen_mit_wiederholung(zone: str, *, frist: float = TEST_FRIST_S, abstand: float = TEST_ABSTAND_S,
@@ -296,6 +411,7 @@ def einrichten(vorgang: str, zone_id: str, *, client: httpx.Client | None = None
     key_pem, cert_pem, cert_der = ae.zertifikat_erzeugen(name, LAUFZEIT_TAGE)
     c = _verbindung(client)
     try:
+        _eigene_app(v["graph"], v["tenant"], name, c, warten=warten)
         app = ae.app_anlegen(v["graph"], name, cert_der, client=c, warten=warten)
         rolle = ae.rolle_zuweisen(v["arm"], zone_id, app["sp_id"], client=c, warten=warten)
     finally:
@@ -323,6 +439,61 @@ def einrichten(vorgang: str, zone_id: str, *, client: httpx.Client | None = None
     return {"ok": ok, "app_id": app["app_id"], "anzeigename": name, "zone": zone["name"],
             "rolle_neu": bool(rolle.get("neu")), "test_ok": ok, "test_text": text,
             "gueltig_bis": bis.strftime("%d.%m.%Y")}
+
+
+# ── Einrichten im Hintergrund ────────────────────────────────────────────────
+
+LAEUFT, FERTIG, FEHLER = "laeuft", "fertig", "fehler"
+_laeufe: dict[str, dict] = {}
+_laeufe_sperre = threading.Lock()
+
+
+def fehler_stand(exc: Exception) -> dict:
+    """Ein Fehler als {meldung, output, rechte|abgelaufen} — ohne Token, für die Oberfläche."""
+    from dns_provider.azure_einrichtung import EinrichtungFehler, RechteFehlen
+    if isinstance(exc, AnmeldungAbgelaufen):
+        return {"meldung": str(exc), "abgelaufen": True}
+    if isinstance(exc, EinrichtungFehler):
+        return {"meldung": str(exc), "output": exc.details or "", "rechte": isinstance(exc, RechteFehlen)}
+    return {"meldung": f"Unerwarteter Fehler: {type(exc).__name__}", "output": str(exc)[:600]}
+
+
+def einrichten_starten(vorgang: str, zone_id: str) -> dict:
+    """``einrichten`` in einem Thread starten und sofort den Stand liefern. Läuft für diesen
+    Vorgang schon einer, kommt dessen Stand zurück — kein zweiter Lauf.
+    Wirft AnmeldungAbgelaufen sofort, nicht erst im Thread."""
+    _vorgang(vorgang)
+    with _laeufe_sperre:
+        st = _laeufe.get(vorgang)
+        if st and st["zustand"] == LAEUFT:
+            return {"zustand": LAEUFT}
+        st = {"zustand": LAEUFT, "beginn": time.monotonic()}
+        _laeufe[vorgang] = st
+
+    def _lauf():
+        try:
+            neu = {"zustand": FERTIG, "ergebnis": einrichten(vorgang, zone_id)}
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("Azure-DNS-Einrichtung: %s", exc)
+            neu = {"zustand": FEHLER, **fehler_stand(exc)}
+        with _laeufe_sperre:
+            _laeufe[vorgang] = {**neu, "beginn": st["beginn"]}
+
+    threading.Thread(target=_lauf, name="azure-dns-einrichten", daemon=True).start()
+    return {"zustand": LAEUFT}
+
+
+def einrichten_stand(vorgang: str) -> dict | None:
+    """Stand des Laufs zu einem Vorgang, mit ``sekunden`` seit Beginn — None, wenn es keinen gibt
+    (z. B. nach einem Neustart). Abgeschlossene Läufe verfallen nach ``VORGANG_TTL``."""
+    with _laeufe_sperre:
+        jetzt = time.monotonic()
+        for k in [k for k, v in _laeufe.items() if v["zustand"] != LAEUFT and jetzt - v["beginn"] > VORGANG_TTL]:
+            del _laeufe[k]
+        st = _laeufe.get(vorgang or "")
+        if st is None:
+            return None
+        return {**{k: v for k, v in st.items() if k != "beginn"}, "sekunden": int(jetzt - st["beginn"])}
 
 
 # ── Zustand für die Oberfläche ───────────────────────────────────────────────
@@ -472,7 +643,7 @@ def erneuern(heute: _dt.date | None = None, *, client: httpx.Client | None = Non
     bis = x509.load_der_x509_certificate(neu_der).not_valid_after_utc
     if not alt_id:
         return {"aktion": "erneuert", **_merke(True, f"erneuert, gültig bis {bis:%d.%m.%Y}; das alte Zertifikat ist "
-                                                     "dem Relay nicht bekannt und bleibt bis "
+                                                     "hier nicht bekannt und bleibt bis "
                                                      f"{zert.not_valid_after_utc:%d.%m.%Y} eingetragen")}
     return {"aktion": "erneuert", **_merke(True, f"erneuert, gültig bis {bis:%d.%m.%Y}; das alte Zertifikat wird "
                                                  "im nächsten Tageslauf entfernt")}

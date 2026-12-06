@@ -58,7 +58,8 @@ class Microsoft:
         self.anfragen: list[httpx.Request] = []
         self.rolle_status = 201
         self.remove_status = 204
-        self.app_vorhanden = False
+        self.app_vorhanden = False      # Namenssuche findet OBJ_ID
+        self.app_name = ""              # displayName der App OBJ_ID (GET/PATCH /applications/{id})
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         self.anfragen.append(req)
@@ -85,6 +86,11 @@ class Microsoft:
             if pfad == "/v1.0/applications" and req.method == "GET":
                 return httpx.Response(200, json={"value": [{"id": OBJ_ID, "appId": APP_ID}]
                                                  if self.app_vorhanden else []})
+            if pfad == f"/v1.0/applications/{OBJ_ID}" and req.method == "GET":
+                return httpx.Response(200, json={"id": OBJ_ID, "appId": APP_ID, "displayName": self.app_name})
+            if pfad == f"/v1.0/applications/{OBJ_ID}" and req.method == "PATCH":
+                self.app_name = json.loads(req.content).get("displayName", self.app_name)
+                return httpx.Response(204)
             if pfad == "/v1.0/applications" and req.method == "POST":
                 return httpx.Response(201, json={"id": OBJ_ID, "appId": APP_ID,
                                                  "keyCredentials": [{"keyId": ALT_KEY_ID}]})
@@ -198,7 +204,7 @@ def test_einrichten_speichert_genau_die_erwarteten_felder(ms, monkeypatch):
     assert geschrieben == ERWARTET, (geschrieben - ERWARTET, ERWARTET - geschrieben)
     geaendert = {k for k in set(vorher) | set(nachher) if vorher.get(k) != nachher.get(k)}
     assert geaendert == ERWARTET - {"AZURE_DNS_APP_KEY_ALT"}, "KEY_ALT wird geleert, war schon leer"
-    assert erg["ok"] and erg["app_id"] == APP_ID and erg["anzeigename"] == "relay-dns (relay.example.com)"
+    assert erg["ok"] and erg["app_id"] == APP_ID and erg["anzeigename"] == "EXO SMTP Relay (relay.example.com) - AzureDNS"
     assert nachher["LE_METHODE"] == "dns01" and nachher["DNS01_PROVIDER"] == "azure"
     assert (nachher["DNS01_AZURE_SUBSCRIPTION"], nachher["DNS01_AZURE_RESOURCE_GROUP"], nachher["DNS01_AZURE_ZONE"],
             nachher["DNS01_AZURE_TENANT"], nachher["DNS01_AZURE_CLIENT_ID"], nachher["DNS01_AZURE_AUTH"]) == \
@@ -256,18 +262,31 @@ def _routen_ablauf(client, ms):  # noqa: F811
     return z
 
 
+def _einrichten_bis_ende(client, vorgang):  # noqa: F811
+    """POST startet den Lauf im Hintergrund; danach den Stand abfragen, bis er nicht mehr läuft."""
+    import time
+    r = client.post("/api/tls/azure/einrichten", json={"vorgang": vorgang, "zone_id": ZONE_ID})
+    assert r.status_code == 200 and r.json() == {"ok": True, "zustand": "laeuft"}, r.text
+    for _ in range(200):
+        s = client.get(f"/api/tls/azure/einrichten/stand?vorgang={vorgang}")
+        if s.json().get("zustand") != "laeuft":
+            return r, s
+        time.sleep(0.05)
+    raise AssertionError("Einrichtung läuft nach 10 s noch")
+
+
 def test_pem_und_tokens_nie_im_html_nie_in_antworten_nie_im_protokoll(client, ms, caplog, monkeypatch):  # noqa: F811
     import azure_dns_app
     import settings_store
     monkeypatch.setattr(azure_dns_app, "TEST_ABSTAND_S", 0)
     caplog.set_level(logging.DEBUG)
     z = _routen_ablauf(client, ms)
-    r = client.post("/api/tls/azure/einrichten", json={"vorgang": z["vorgang"], "zone_id": ZONE_ID})
-    assert r.status_code == 200 and r.json()["ok"], r.text
+    start, r = _einrichten_bis_ende(client, z["vorgang"])
+    assert r.status_code == 200 and r.json()["ok"] and r.json()["zustand"] == "fertig", r.text
     pem = settings_store.get("DNS01_AZURE_ZERTIFIKAT")
     kern = [z for z in pem.splitlines() if z and not z.startswith("-----")]
     assert len(kern) > 20
-    texte = {"Antwort einloesen": json.dumps(z), "Antwort einrichten": r.text, "Protokoll": caplog.text,
+    texte = {"Antwort einloesen": json.dumps(z), "Antwort einrichten": start.text + r.text, "Protokoll": caplog.text,
              "Einstellungen": client.get("/einstellungen").text, "Einrichtung": client.get("/einrichtung").text,
              "Status": client.get("/api/tls/erneuerung").text}
     for wo, text in texte.items():
@@ -283,9 +302,9 @@ def test_403_bei_der_rolle_ergibt_verstaendlichen_satz_rohausgabe_getrennt(clien
     import settings_store
     ms.rolle_status = 403
     z = _routen_ablauf(client, ms)
-    r = client.post("/api/tls/azure/einrichten", json={"vorgang": z["vorgang"], "zone_id": ZONE_ID})
+    _, r = _einrichten_bis_ende(client, z["vorgang"])
     d = r.json()
-    assert r.status_code == 502 and d["ok"] is False and d["rechte"] is True
+    assert d["zustand"] == "fehler" and d["ok"] is False and d["rechte"] is True
     assert "Besitzer" in d["meldung"] and "Administrator für Benutzerzugriff" in d["meldung"]
     assert "example.com" in d["meldung"]
     assert "AuthorizationFailed" not in d["meldung"] and "{" not in d["meldung"], "kein JSON im Satz"
@@ -297,6 +316,40 @@ def test_abgelaufene_anmeldung_beim_einrichten(client, ms):  # noqa: F811
     _anmelden(client)
     r = client.post("/api/tls/azure/einrichten", json={"vorgang": "weg", "zone_id": ZONE_ID})
     assert r.status_code == 400 and r.json()["abgelaufen"] and "erneut" in r.json()["meldung"]
+
+
+def test_einrichten_antwortet_sofort_und_laeuft_im_hintergrund(client, ms, monkeypatch):  # noqa: F811
+    """Der POST wartet nicht auf App, Rolle und Test (bis zu drei Minuten) — ein so lange offener
+    Aufruf risse auf Mobilgeräten ab. Den Ausgang holt die Seite über /einrichten/stand."""
+    import threading
+    import time
+    import azure_dns_app
+    frei = threading.Event()
+
+    def langsam(vorgang, zone_id, **kw):
+        assert frei.wait(5), "der POST hat auf das Einrichten gewartet"
+        return {"ok": True, "app_id": APP_ID, "zone": "example.com", "test_text": "Verbunden",
+                "anzeigename": "x - AzureDNS"}
+    monkeypatch.setattr(azure_dns_app, "einrichten", langsam)
+    z = _routen_ablauf(client, ms)
+    stand = f"/api/tls/azure/einrichten/stand?vorgang={z['vorgang']}"
+    r = client.post("/api/tls/azure/einrichten", json={"vorgang": z["vorgang"], "zone_id": ZONE_ID})
+    assert r.json() == {"ok": True, "zustand": "laeuft"}, r.text
+    assert client.get(stand).json()["zustand"] == "laeuft"
+    frei.set()
+    for _ in range(100):
+        d = client.get(stand).json()
+        if d["zustand"] != "laeuft":
+            break
+        time.sleep(0.05)
+    assert d["zustand"] == "fertig" and d["app_id"] == APP_ID and "werte" in d and "status" in d
+
+
+def test_stand_ohne_lauf_sagt_was_zu_tun_ist(client):  # noqa: F811
+    _anmelden(client)
+    r = client.get("/api/tls/azure/einrichten/stand?vorgang=unbekannt")
+    assert r.status_code == 404 and r.json()["abgelaufen"] and "erneut" in r.json()["meldung"]
+
 
 
 # ── Oberfläche ───────────────────────────────────────────────────────────────
@@ -474,6 +527,49 @@ def test_tageslauf_ruft_die_erneuerung_hoechstens_einmal_je_tag(monkeypatch):
     scheduler._stuendlich()
     scheduler._stuendlich()
     assert aufrufe == [1]
+
+
+# ── Name der DNS-App und Wiedererkennung ────────────────────────────────────
+
+def _vorgang_mit_zonen(ms) -> str:
+    import azure_dns_app
+    vorgang = _angemeldet(ms)
+    azure_dns_app.zonen(vorgang)
+    return vorgang
+
+
+def test_dns_app_heisst_wie_die_haupt_app(ms):
+    """„<Name der Haupt-App> - AzureDNS“: der gespeicherte Name, sonst der, den sie bekäme."""
+    import azure_dns_app
+    import settings_store
+    settings_store.update({"APP_NAME": ""})
+    assert azure_dns_app.anzeigename() == "EXO SMTP Relay (relay.example.com) - AzureDNS"
+    settings_store.update({"APP_NAME": "EXO SMTP Relay (alter-name.example.com)", "GATEWAY_NAME": "Anders"})
+    assert azure_dns_app.anzeigename() == "EXO SMTP Relay (alter-name.example.com) - AzureDNS"
+
+
+def test_erneutes_einrichten_benennt_die_eigene_app_um(ms):
+    import azure_dns_app
+    import settings_store
+    settings_store.update({"AZURE_DNS_APP_OBJEKT_ID": OBJ_ID, "DNS01_AZURE_CLIENT_ID": APP_ID,
+                           "DNS01_AZURE_TENANT": TID, "APP_NAME": ""})
+    ms.app_name, ms.app_vorhanden = "relay-dns (relay.example.com)", True
+    erg = azure_dns_app.einrichten(_vorgang_mit_zonen(ms), ZONE_ID, warten=lambda s: None)
+    assert erg["app_id"] == APP_ID and ms.app_name == "EXO SMTP Relay (relay.example.com) - AzureDNS"
+    assert not [r for r in ms.anfragen if r.method == "POST" and r.url.path == "/v1.0/applications"], \
+        "keine zweite App"
+
+
+def test_fremde_gleichnamige_app_wird_nicht_uebernommen(ms):
+    from dns_provider.azure_einrichtung import EinrichtungFehler
+    import azure_dns_app
+    import settings_store
+    settings_store.update({"AZURE_DNS_APP_OBJEKT_ID": "", "DNS01_AZURE_CLIENT_ID": ""})
+    ms.app_vorhanden = True
+    with pytest.raises(EinrichtungFehler, match="nicht zu dieser Installation"):
+        azure_dns_app.einrichten(_vorgang_mit_zonen(ms), ZONE_ID, warten=lambda s: None)
+    assert settings_store.get("DNS01_AZURE_CLIENT_ID") == ""
+    assert not [r for r in ms.anfragen if r.url.path.endswith("/addKey")], "keine Zertifikate an fremder App"
 
 
 # ── Im Browser ───────────────────────────────────────────────────────────────

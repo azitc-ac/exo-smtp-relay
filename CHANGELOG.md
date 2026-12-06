@@ -1,5 +1,17 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.10-beta — 2026-12-06 — Azure DNS einrichten bricht mobil nicht mehr ab
+
+- **Geändert: „Azure DNS einrichten“ läuft im Hintergrund.** Anlegen und Test dauern bis zu drei Minuten.
+  Die Seite fragt den Stand jetzt alle drei Sekunden ab und zeigt die verstrichene Zeit. Verliert ein
+  Mobilgerät dabei kurz die Verbindung, läuft die Einrichtung trotzdem zu Ende.
+- **Geändert: Die App für Azure DNS heißt jetzt wie die Haupt-App mit dem Zusatz „ - AzureDNS“**, z. B.
+  „EXO SMTP Relay (relay.example.com) - AzureDNS“ statt „relay-dns (relay.example.com)“. Eine bestehende
+  App behält ihren Namen, bis du Azure DNS erneut einrichtest; dann benennt das Relay sie um und verwendet
+  sie weiter. Eine fremde App mit demselben Namen übernimmt das Relay nicht mehr.
+
+Es ist nichts zu tun.
+
 ## 0.3.9-beta — 2026-12-05 — DKIM-Schlüssel ohne Signaturlücke wechseln
 
 - **Geändert: „Neu erzeugen“ in Einstellungen → DKIM (nur Docker).** Das Relay legt den neuen Schlüssel

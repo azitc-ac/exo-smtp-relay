@@ -53,6 +53,17 @@ def _datum(repo: Path, rel: str) -> str:
         return ""
 
 
+def _ungesichert(repo: Path, rel: str) -> bool:
+    """Hat die Datei im Arbeitsbaum Änderungen, die noch in keinem Commit stehen? Die kennt das
+    Commit-Datum nicht — ohne diese Prüfung überschriebe --uebernehmen laufende Arbeit."""
+    try:
+        return bool(subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain", "--", rel],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20).stdout.strip())
+    except Exception:                                         # noqa: BLE001
+        return False
+
+
 def abweichungen(gw: Path) -> list[dict]:
     """Je abweichender Datei: Pfad, Zweck, Herkunft, und ob das Relay neuer ist."""
     aus = []
@@ -67,7 +78,8 @@ def abweichungen(gw: Path) -> list[dict]:
                         "gateway_commit": _letzter_commit(gw, rel),
                         "relay_commit": _letzter_commit(RELAY, rel),
                         # Ohne Datum (kein git, frische Kopie) gilt das Gateway als Quelle.
-                        "relay_neuer": bool(relay_datum and gw_datum and relay_datum > gw_datum)})
+                        "relay_neuer": bool(relay_datum and gw_datum and relay_datum > gw_datum)
+                                       or _ungesichert(RELAY, rel)})
     return aus
 
 
@@ -94,7 +106,8 @@ def main() -> int:
         print(f"            Gateway: {e['gateway_commit']}")
         print(f"            Relay:   {e['relay_commit']}")
         if e["relay_neuer"]:
-            print("            → nicht übernommen: die Änderung liegt im Relay; ins Gateway zurückspielen.")
+            print("            → nicht übernommen: die Änderung liegt im Relay (neuerer Commit oder noch nicht "
+                  "committet); ins Gateway zurückspielen.")
             rc = 1
             continue
         if args.uebernehmen:

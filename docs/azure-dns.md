@@ -1,15 +1,17 @@
 # Azure DNS vorbereiten (Let's Encrypt über DNS-01)
 
-Gilt für **EXO SMTP Relay** und **EXO Signature Gateway**. Das Einrichten per Knopf gibt es nur im
-EXO SMTP Relay; im EXO Signature Gateway gilt der Weg von Hand (Anmeldung `app` bzw. `managed`).
+Gilt für **EXO SMTP Relay** und **EXO Signature Gateway**. Beide richten Azure DNS per Knopf ein;
+der Weg von Hand (Anmeldung `app` bzw. `managed`) bleibt möglich.
 
 Bei IONOS genügt der API-Schlüssel. Bei Azure DNS braucht die Anwendung eine **eigene
-App-Registrierung mit Schreibrecht nur auf die DNS-Zone**. Das EXO SMTP Relay legt sie selbst an
+App-Registrierung mit Schreibrecht nur auf die DNS-Zone**. Die Anwendung legt sie selbst an
 (empfohlen), oder du legst sie im Portal von Hand an (etwa 10 Minuten).
 
-## Empfohlen im EXO SMTP Relay: selbst einrichten lassen
+## Empfohlen: selbst einrichten lassen
 
-Unter Let's Encrypt → DNS-Provider „Azure DNS“ auf **Azure DNS einrichten** klicken:
+Auf **Azure DNS einrichten** klicken. Im EXO SMTP Relay steht der Knopf unter Let's Encrypt →
+DNS-Provider „Azure DNS“, im EXO Signature Gateway unter Einrichtung → TLS-Zertifikat → DNS-01 →
+Azure DNS.
 
 1. Im Anmeldefenster mit einem Konto des Tenants anmelden, in dem die **DNS-Zone** liegt, und der
    Zustimmung zustimmen (Azure Service Management und Microsoft Graph, „Read and write applications“).
@@ -17,13 +19,15 @@ Unter Let's Encrypt → DNS-Provider „Azure DNS“ auf **Azure DNS einrichten*
    darunter einfügen. Es geht dann von selbst weiter.
 2. **Zone wählen.** Vorgewählt ist die Zone, in der der Name im Zertifikat liegt.
 3. Die Anwendung legt an:
-   - eine eigene App-Registrierung (benannt nach dem Hostnamen, z. B. `relay-dns (relay.example.com)`)
+   - eine eigene App-Registrierung `<Name der Anwendung> - AzureDNS`, im EXO SMTP Relay nach dessen
+     Haupt-App benannt, z. B. `EXO SMTP Relay (relay.example.com) - AzureDNS`,
      mit einem **Zertifikat** als Anmeldedaten, kein Geheimnis. Den privaten Schlüssel erzeugt die
      Anwendung selbst; er verlässt sie nicht;
    - den Dienstprinzipal der App;
    - die Rolle „DNS-Zonenmitwirkender“ (*DNS Zone Contributor*) **nur auf der gewählten Zone**.
-4. Sie trägt die Felder unten ein (Anmeldung `zertifikat`) und testet die Verbindung. Danach
-   „Zertifikat über DNS-01 ausstellen“.
+4. Sie trägt die Felder unten ein (Anmeldung `zertifikat`) und testet die Verbindung. Das dauert
+   bis zu drei Minuten und läuft im Hintergrund weiter, auch wenn die Seite kurz die Verbindung
+   verliert. Danach „Zertifikat über DNS-01 ausstellen“.
 
 Das Zertifikat der App gilt ein Jahr. Die Anwendung erneuert es **30 Tage vor Ablauf selbst**
 (Microsoft Graph `addKey`, mit dem bisherigen Schlüssel als Nachweis) und entfernt das alte am
@@ -37,8 +41,10 @@ Zertifikat einmal abgelaufen, geht es nur noch über eine neue Einrichtung.
 - auf der Zone (oder ihrer Ressourcengruppe bzw. dem Abonnement): Rollen zuweisen („Besitzer“ oder
   „Administrator für Benutzerzugriff“).
 
-Fehlt eines, nennt die Anwendung die fehlende Rolle. Gibt es schon eine App mit demselben Namen,
-wird sie wiederverwendet und bekommt das neue Zertifikat.
+Fehlt eines, nennt die Anwendung die fehlende Rolle. Richtest du erneut ein, verwendet die
+Anwendung ihre bisherige App wieder (erkannt an der gespeicherten App-ID, nicht am Namen), gibt ihr
+den aktuellen Namen und ein neues Zertifikat. Eine fremde App mit demselben Namen übernimmt sie
+nicht, sondern bricht mit einem Hinweis ab.
 
 Der Weg im Portal unten bleibt als **Alternative**, z. B. wenn du die App selbst anlegen willst oder
 dein Konto die Rechte oben nicht hat.

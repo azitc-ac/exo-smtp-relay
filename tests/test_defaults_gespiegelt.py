@@ -71,15 +71,49 @@ def _relay_store():
     return settings_store
 
 
+# Zugriffe mit berechnetem Schlüssel — je Datei der Ausdruck (wie ast.unparse ihn schreibt) und die
+# Schlüssel, die er erreichen kann, aus dem echten Modul abgeleitet statt abgeschrieben.
+def _azure_dynamisch(ausdruck: str, m) -> set[str]:
+    import re
+    if ausdruck == "settings_store.get(_feld(f))":
+        return {m._feld(f) for f in m.ANZEIGE_FELDER}
+    if ausdruck == "settings_store.get(schluessel)":            # hostname(): erst LE, dann öffentlich
+        return {"LE_DOMAIN", "PUBLIC_HOSTNAME"}
+    feld = re.fullmatch(r"settings_store\.get\(_feld\('(\w+)'\)\)", ausdruck)
+    return {m._feld(feld.group(1))} if feld else set()
+
+
+DYNAMISCH = {"app/azure_dns_app.py": ("azure_dns_app", _azure_dynamisch)}
+
+
 @pytest.mark.parametrize("rel", _mirrored())
 def test_gespiegelte_datei_findet_ihre_einstellungen(rel):
     ss = _relay_store()
     schluessel, attribute, offen = zugriffe((WURZEL / rel).read_text(encoding="utf-8"))
+    if rel in DYNAMISCH:
+        modul, aufloesen = DYNAMISCH[rel]
+        m = importlib.import_module(modul)
+        rest = []
+        for eintrag in offen:
+            erreichbar = aufloesen(eintrag.split(": ", 1)[1], m)
+            if erreichbar:
+                schluessel |= erreichbar
+            else:
+                rest.append(eintrag)
+        offen = rest
     fehlen = sorted(s for s in schluessel if s not in ss.DEFAULTS)
     assert not fehlen, f"{rel}: Schlüssel fehlen in den Relay-DEFAULTS: {fehlen}"
     keine = sorted(a for a in attribute if not hasattr(ss, a))
     assert not keine, f"{rel}: settings_store.{keine} gibt es im Relay nicht"
     assert not offen, f"{rel}: Schlüssel nicht statisch bestimmbar: {offen}"
+
+
+def test_dynamische_schluessel_werden_aufgeloest():
+    """Gegenprobe: ein berechneter Schlüssel, der im Relay fehlt, fällt auf."""
+    import azure_dns_app
+    assert _azure_dynamisch("settings_store.get(_feld('gibts_nicht'))", azure_dns_app) == {"DNS01_AZURE_GIBTS_NICHT"}
+    assert "DNS01_AZURE_GIBTS_NICHT" not in _relay_store().DEFAULTS
+    assert _azure_dynamisch("settings_store.get(irgendwas)", azure_dns_app) == set()
 
 
 def test_konstante_wird_aufgeloest():

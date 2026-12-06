@@ -323,11 +323,28 @@ document.addEventListener('DOMContentLoaded', function () {
     azureEinloesen(null).finally(function () { delete eingabe.dataset.laeuft; });
   });
 });
+const AZURE_TAKT_MS = 3000;
+// Bis der Lauf fertig ist (höchstens 10 Minuten). Ein einzelner ausgefallener Takt schadet nicht.
+async function azureLaufFolgen(fortschritt) {
+  const beginn = Date.now();
+  while (Date.now() - beginn < 10 * 60 * 1000) {
+    await new Promise(function (r) { setTimeout(r, AZURE_TAKT_MS); });
+    const d = await getJSON('/api/tls/azure/einrichten/stand?vorgang=' + encodeURIComponent(AZURE_VORGANG));
+    if (!d.abrufFehler && (!d.ok || d.zustand !== 'laeuft')) return d;
+    if (fortschritt) fortschritt(Math.round((Date.now() - beginn) / 1000));
+  }
+  return { ok: false, meldung: 'Keine Rückmeldung nach 10 Minuten. Den Stand zeigt die Seite nach dem Neuladen.' };
+}
 async function azureEinrichten(btn) {
   const zone = document.getElementById('azure-zone').value;
   const leOffen = !document.getElementById('le-btn').disabled;   // ungespeicherte Änderungen vorher?
-  const r = await knopfAktion(btn, 'legt App und Rolle an, testet (bis zu drei Minuten) …',
-                              () => postJSON('/api/tls/azure/einrichten', { vorgang: AZURE_VORGANG, zone_id: zone }));
+  const text = 'legt App und Rolle an, testet (bis zu drei Minuten) …';
+  // Läuft im Hintergrund; die Seite fragt den Stand ab. Ein drei Minuten offener POST risse mobil ab.
+  const r = await knopfAktion(btn, text, async function (zeigen) {
+    const s = await postJSON('/api/tls/azure/einrichten', { vorgang: AZURE_VORGANG, zone_id: zone });
+    if (!s.ok) return s;
+    return azureLaufFolgen(function (sek) { zeigen(text + ' ' + sek + ' s'); });
+  });
   if (r.werte) {
     // Felder auf den gespeicherten Stand — ohne Neuladen, damit andere offene Eingaben bleiben.
     Object.keys(r.werte).forEach(function (k) {

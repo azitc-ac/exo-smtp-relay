@@ -68,3 +68,23 @@ def test_relay_neuer_wird_nicht_ueberschrieben(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["spiegel_holen", "--gateway", str(gw), "--uebernehmen"])
     assert spiegel_holen.main() == 1
     assert "Neue Regel im Gateway" not in (relay_kopie / "app" / "smtp_relay.py").read_text(encoding="utf-8")
+
+
+def test_nicht_committete_relay_aenderung_wird_nicht_ueberschrieben(tmp_path, monkeypatch):
+    """Eine Datei mit Änderungen im Arbeitsbaum gilt als Relay-neuer, auch wenn das Commit-Datum
+    des Gateways jünger ist — sonst ginge laufende Arbeit beim Übernehmen verloren."""
+    gw = _gateway_attrappe(tmp_path)
+    relay_kopie = tmp_path / "relay"
+    for rel, _ in driftcheck.MIRRORED:
+        (relay_kopie / rel).parent.mkdir(parents=True, exist_ok=True)
+        (relay_kopie / rel).write_bytes((WURZEL / rel).read_bytes())
+    subprocess.run(["git", "-C", str(relay_kopie), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(relay_kopie), "add", "-A"], check=True)
+    datei = relay_kopie / "app" / "smtp_relay.py"
+    datei.write_text(datei.read_text(encoding="utf-8") + "\n# laufende Arbeit\n", encoding="utf-8")
+    monkeypatch.setattr(spiegel_holen, "RELAY", relay_kopie)
+    # Commit-Daten sprächen fürs Gateway — entscheiden muss der ungesicherte Stand im Arbeitsbaum.
+    monkeypatch.setattr(spiegel_holen, "_datum", lambda repo, rel: "2000-01-01" if repo == relay_kopie else "2099-01-01")
+    monkeypatch.setattr(sys, "argv", ["spiegel_holen", "--gateway", str(gw), "--uebernehmen"])
+    assert spiegel_holen.main() == 1
+    assert "laufende Arbeit" in datei.read_text(encoding="utf-8")

@@ -106,3 +106,15 @@ def _read_version() -> str:
 
 
 VERSION = _read_version()
+
+
+
+def _dns_app_basisname() -> str:
+    """Name der DNS-App in Entra ohne Zusatz (azure_dns_app.basisname): der Name der Haupt-App, wie
+    sie angelegt wurde (APP_NAME), sonst wie sie heißen würde (setup_wizard.app_name)."""
+    import settings_store
+    import setup_wizard
+    return settings_store.get("APP_NAME") or setup_wizard.app_name()
+
+
+DNS_APP_BASISNAME = _dns_app_basisname
