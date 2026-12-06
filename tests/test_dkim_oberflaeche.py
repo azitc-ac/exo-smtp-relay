@@ -118,7 +118,7 @@ def test_neu_erzeugen_wechselt_schluessel_und_selektor(client, lage, tmp_path):
 
 def test_neu_erzeugen_signiert_ohne_luecke(client, lage, tmp_path, monkeypatch):
     """Beim Wechsel zeigt DKIM_DOMAINS nie auf eine fehlende Datei, und die Domäne fällt nie
-    aus der Signatur heraus (früher: entfernen + neu erzeugen, dazwischen unsigniert)."""
+    aus der Signatur heraus: Jeder Zwischenstand hat einen gültigen Schlüssel."""
     client.post("/api/dkim/erzeugen", json={"domain": "firma.at", "selektor": "s1"})
     import settings_store
     echt, staende = settings_store.update, []
