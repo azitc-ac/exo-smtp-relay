@@ -140,7 +140,8 @@ def test_auftrag_nur_mit_lebendem_dienst_und_nicht_doppelt(tmp_path):
     datei = tmp_path / ".update-trigger"
     assert json.loads(datei.read_text()) == a
     assert set(a) == {"requested_by", "requested_at", "current_version", "channel", "target_version"}
-    assert stat.S_IMODE(datei.stat().st_mode) == 0o644, "der Host-Dienst liest als anderer Benutzer"
+    if sys.platform != "win32":                      # Windows kennt keine Unix-Rechtebits
+        assert stat.S_IMODE(datei.stat().st_mode) == 0o644, "der Host-Dienst liest als anderer Benutzer"
     with pytest.raises(ua.AuftragAbgelehnt, match="läuft bereits"):
         ua.auftrag_schreiben(tmp_path, angefordert_von="admin", aktuell=ALT, kanal="beta", zielversion=NEU)
     datei.unlink()
@@ -222,6 +223,8 @@ exit 0
 
 @pytest.fixture
 def host(tmp_path):
+    if sys.platform == "win32":
+        pytest.skip("Der Update-Dienst läuft nur auf Linux-Hosts")
     if shutil.which("python3") is None:
         pytest.skip("python3 fehlt")
     ordner, fake, bin_ = tmp_path / "relay", tmp_path / "fake", tmp_path / "bin"
