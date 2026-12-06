@@ -30,7 +30,7 @@ Erwartet: alle drei Pakete `OK`. Unter Windows:
 |---|---|---|
 | Windows-Dienst | ZIP entpacken, `windows\install.ps1 -Unattended` als Administrator | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
 | systemd | Schritte im Kopf von `linux/exo-smtp-relay.service` | `http://<host>:8080`, mit Zertifikat `https://<Hostname>:8080` |
-| Docker | `docker-compose.yml` mit `image: ghcr.io/azitc-ac/exo-smtp-relay:<kanal>`, `docker compose up -d` | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
+| Docker | `.env` mit `RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:<kanal>` und `MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta:<kanal>`, `docker compose pull && docker compose up -d`, dann `sudo linux/docker-update/install.sh` | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
 
 **Windows** — auf einem frischen Windows Server ohne Python:
 ```powershell
@@ -265,12 +265,19 @@ Erwartet nach rund einer halben Minute: `ok`, „`<v>` läuft (vorher `<alt>`)�
 `lebenszeichen.json` mit `<v>`, Band „Aktualisierung verfügbar“ weg, Datenstand
 gleich, Dienste `active`.
 
-**Docker** tauscht sich nicht selbst:
+**Docker** über den Update-Dienst auf dem Host (`exo-smtp-relay-docker-update.service`):
+Aktualisierung → Einspielen. Erwartet: Lauf-Kasten mit „Signatur gültig …“, „Abbilder geladen“,
+„Neustart …“, danach der Abschluss-Dialog mit der neuen Fassung. Auf dem Host:
 ```bash
-docker compose pull && docker compose up -d
+grep IMAGE .env                   # RELAY_IMAGE/MTA_IMAGE = …@sha256:<Digest aus IMAGE-DIGESTS>
 docker inspect exo-smtp-relay --format '{{.Config.Image}} {{.State.Health.Status}}'
+cat data/.update-status           # state success, version_after = neue Fassung
 sha256sum data/settings.json      # gleich wie vorher
 ```
+Rücknahme: `sudo systemctl stop docker` ist zu grob — stattdessen eine kaputte Fassung simulieren
+geht nur in der Testsuite (tests/test_docker_update.py). Ohne Dienst (`systemctl stop
+exo-smtp-relay-docker-update`) zeigt die Seite nach höchstens fünf Minuten wieder den Befehl von
+Hand, beim Selbstbau den Umstieg.
 
 **Windows, Bestand ohne nachgeladene Wurzeln** (Fassungen bis 0.2.42): Die
 Prüfung kann dort mit `CERTIFICATE_VERIFY_FAILED` scheitern. Dann `install.ps1`

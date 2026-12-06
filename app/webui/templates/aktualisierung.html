@@ -38,13 +38,39 @@
 <div class="settings-card" style="margin-bottom:20px" id="einspielen">
   <h2 style="margin-top:0">Einspielen</h2>
   {% if z.betriebsart == 'docker' %}
-  <p class="hint">Ein Container tauscht sich nicht selbst aus. Auf dem Docker-Host im Verzeichnis mit
-    <code>docker-compose.yml</code>:</p>
-  <pre id="docker-befehl" style="user-select:all">{{ z.docker.befehl }}</pre>
-  <p class="hint">Dafür muss <code>docker-compose.yml</code> das fertige Abbild nennen
-    (<code>image: {{ z.docker.image }}</code>) statt es mit <code>build: .</code> selbst zu bauen.
-    Automatisch geht es mit <a href="https://containrrr.dev/watchtower/" target="_blank" rel="noopener">Watchtower</a>,
-    das das Abbild beobachtet und den Container bei einem neuen Stand neu startet.</p>
+  {% set d = z.docker %}
+  <div class="settings-row"><label>Abbild</label>
+    <span class="wert" id="installationsart">{{ {'ghcr': 'fertiges Abbild von ghcr.io', 'ghcr-alt': 'fertiges Abbild von ghcr.io (in docker-compose.yml eingetragen)', 'selbstbau': 'selbst gebaut aus dem Quellcode (build: .)'}[d.installationsart] }}</span></div>
+  {% if z.bereit %}
+  <p class="hint">Der Update-Dienst auf dem Host holt die neue Fassung — nur nach dem Digest, den das
+    signierte Release nennt —, startet neu und nimmt zurück, wenn sie nicht gesund hochkommt.
+    Das Relay ist dabei kurz nicht erreichbar.</p>
+  <div class="actions">
+    <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
+            {% if not (z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>
+      Einspielen{% if z.stand.verfuegbar %} (v{{ z.stand.neueste }}){% endif %}</button>
+  </div>
+  {% else %}
+  <div class="alert warn" id="tauscher-hinweis">{{ z.hinweis }}</div>
+  {% if d.installationsart == 'selbstbau' %}
+  <div id="umstieg">
+    <p class="hint"><strong>Einmal umsteigen auf das fertige Abbild</strong> (danach geht es über diesen
+      Knopf). Im Ordner mit <code>docker-compose.yml</code>; <code>data/</code> und eine
+      <code>docker-compose.override.yml</code> bleiben unverändert:</p>
+    <pre id="umstieg-befehl" style="user-select:all">git fetch --tags && git checkout v{{ z.stand.neueste or z.aktuell }}
+echo "RELAY_IMAGE={{ d.image }}" >> .env
+echo "MTA_IMAGE={{ d.mta_image }}" >> .env
+docker compose pull && docker compose up -d
+sudo linux/docker-update/install.sh</pre>
+    <p class="hint">Der Kanal (<code>stable</code> oder <code>beta</code>) steht im Namen des Abbilds;
+      ausführlich in der <a href="{{ d.umstieg }}" target="_blank" rel="noopener">README</a>.
+      Ohne Umstieg, weiter selbst gebaut:</p>
+  </div>
+  {% else %}
+  <p class="hint">Von Hand, auf dem Docker-Host im Ordner mit <code>docker-compose.yml</code>:</p>
+  {% endif %}
+  <pre id="docker-befehl" style="user-select:all">{{ d.befehl }}</pre>
+  {% endif %}
   {% else %}
   {% if not z.schluessel %}
   <div class="alert warn">In dieser Fassung ist kein Prüfschlüssel eingebaut — ohne gültige Signatur

@@ -9,7 +9,8 @@ sind:
     `exo-smtp-relay-update.path`, sobald `data/update/auftrag.json` erscheint.
     Der Dienst selbst darf `/opt/exo-smtp-relay/app` nicht beschreiben
     (ProtectSystem=strict) — genau so soll es bleiben.
-  * Docker: gar nicht. Ein Container tauscht sich nicht selbst aus.
+  * Docker: gar nicht. Ein Container tauscht sich nicht selbst aus; dort tauscht der
+    Update-Dienst auf dem Host das Abbild (linux/docker-update/, update_auftrag.py).
 
 DER EINE ABLAUF (`ablauf`) — für beide Betriebsarten derselbe:
 

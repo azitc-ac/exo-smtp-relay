@@ -1,0 +1,29 @@
+# EXO SMTP Relay — Docker-Update per Knopf (Vorlage; install.sh setzt @SKRIPT@ und @ORDNER@ ein).
+# Holt neue Fassungen nur nach dem Digest aus der signierten IMAGE-DIGESTS, nimmt bei Fehlern zurück.
+# Einzelheiten im Kopf von exo-smtp-relay-docker-update.sh.
+[Unit]
+Description=EXO SMTP Relay Docker-Update
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/bin/bash @SKRIPT@ @ORDNER@
+Restart=always
+RestartSec=10
+User=root
+# Docker-Zugriff ist root-gleich; der Rest ist eingesperrt: schreiben nur im Ordner des Relays
+# (data/, .env) und im eigenen Zustand (Docker-Anmeldedaten des Clients).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@ORDNER@
+StateDirectory=exo-smtp-relay-docker-update
+Environment=DOCKER_CONFIG=/var/lib/exo-smtp-relay-docker-update
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -130,15 +130,27 @@ jobs:
   # Nativ je Architektur: pwsh unter QEMU stürzt beim Modul-Install ab
   # (siehe Dockerfile). Erst Digests, dann EIN Manifest mit beiden.
   image:
-    name: Image ${{ matrix.arch }}
+    name: Image ${{ matrix.bild }} ${{ matrix.arch }}
     needs: [pakete, freigabe]
     strategy:
       matrix:
+        # relay = Anwendung, mta = Postfix für den Direktversand. Beide kommen fertig von ghcr.io,
+        # damit das Docker-Update per Knopf auch den Postfix-Teil aktualisiert.
+        bild: [relay, mta]
+        arch: [amd64, arm64]
         include:
           - arch: amd64
             runner: ubuntu-latest
           - arch: arm64
             runner: ubuntu-24.04-arm
+          - bild: relay
+            kontext: .
+            name: ghcr.io/azitc-ac/exo-smtp-relay
+            titel: EXO SMTP Relay
+          - bild: mta
+            kontext: ./mta
+            name: ghcr.io/azitc-ac/exo-smtp-relay-mta
+            titel: EXO SMTP Relay – Postfix für den Direktversand
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -157,14 +169,17 @@ jobs:
         id: build
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.kontext }}
           platforms: linux/${{ matrix.arch }}
+          # Kennzeichen „fertiges Abbild“: unterscheidet in der Oberfläche ghcr vom Selbstbau.
+          build-args: |
+            RELAY_ABBILD=ghcr
           labels: |
             org.opencontainers.image.source=https://github.com/azitc-ac/exo-smtp-relay
             org.opencontainers.image.version=${{ needs.pakete.outputs.version }}
             org.opencontainers.image.licenses=Apache-2.0
-            org.opencontainers.image.title=EXO SMTP Relay
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+            org.opencontainers.image.title=${{ matrix.titel }}
+          outputs: type=image,name=${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
       - name: Digest merken
         run: |
           mkdir -p digests
@@ -173,21 +188,34 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
       - uses: actions/upload-artifact@v4
         with:
-          name: digest-${{ matrix.arch }}
+          name: digest-${{ matrix.bild }}-${{ matrix.arch }}
           path: digests/*
 
   manifest:
-    name: Image-Tags (Version und Kanal)
+    name: Image-Tags (Version und Kanal), IMAGE-DIGESTS signieren
     needs: [pakete, image]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Werkzeuge (Lock-Datei, nur mit Prüfsummen)
+        run: pip install --require-hashes --only-binary ":all:" -r app/requirements.lock
       - uses: actions/download-artifact@v4
         with:
-          pattern: digest-*
-          path: digests
+          pattern: digest-relay-*
+          path: digests-relay
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-mta-*
+          path: digests-mta
           merge-multiple: true
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -195,14 +223,32 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Manifest amd64 + arm64
-        working-directory: digests
+      - name: Manifeste amd64 + arm64 (relay und mta)
         run: |
-          docker buildx imagetools create \
-            -t "$IMAGE:${{ needs.pakete.outputs.version }}" \
-            -t "$IMAGE:${{ needs.pakete.outputs.kanal }}" \
-            $(printf "$IMAGE@sha256:%s " *)
-          docker buildx imagetools inspect "$IMAGE:${{ needs.pakete.outputs.version }}"
+          for b in relay mta; do
+            name="$IMAGE"; [ "$b" = mta ] && name="$IMAGE-mta"
+            (cd "digests-$b" && docker buildx imagetools create \
+              -t "$name:${{ needs.pakete.outputs.version }}" \
+              -t "$name:${{ needs.pakete.outputs.kanal }}" \
+              $(printf "$name@sha256:%s " *))
+            docker buildx imagetools inspect "$name:${{ needs.pakete.outputs.version }}"
+          done
+      # Docker-Update per Knopf: Der Host-Dienst holt die Abbilder NUR nach diesen Digests, und
+      # nur, wenn die Signatur gegen den im Relay eingebauten Schlüssel gilt.
+      - name: IMAGE-DIGESTS schreiben, signieren, gegen den eingebauten Schlüssel prüfen
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.pakete.outputs.version }}
+        run: |
+          relay=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          mta=$(docker buildx imagetools inspect "$IMAGE-mta:$VERSION" --format '{{.Manifest.Digest}}')
+          python tools/release.py bilder dist-bilder "$VERSION" "$relay" "$mta"
+          python tools/release.py signieren dist-bilder/IMAGE-DIGESTS
+          python tools/release.py bilder-pruefen dist-bilder "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bilder
+          path: dist-bilder/
 
   release:
     name: GitHub-Release
@@ -217,6 +263,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: bilder
+          path: dist
       - name: Release mit Paketen, SHA256SUMS und Signatur
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

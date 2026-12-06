@@ -14,7 +14,10 @@ Es kommen FERTIGE, signierte Release-Pakete von GitHub. Der Webprozess
 KANÄLE (es gibt nur Releases): `stable` nimmt nur Releases ohne Suffix, `beta` zusätzlich
 Vorabfassungen mit `-beta[.N]` — jeweils die höchste Versionsnummer.
 
-Docker tauscht sich nicht selbst aus; dort zeigt die Seite den Befehl.
+Docker tauscht sich nicht selbst aus. Mit dem Update-Dienst auf dem Host (linux/docker-update/)
+legt der Knopf einen Auftrag in data/ ab (update_auftrag); der Dienst holt das Abbild nach dem
+signierten Digest (docker_bild) und nimmt zurück, wenn es nicht gesund hochkommt. Ohne Dienst bzw.
+im Selbstbau zeigt die Seite den passenden Befehl.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import config
+import update_auftrag
 import update_paket
 import tls_vertrauen
 import update_tausch
@@ -100,11 +104,54 @@ def betriebsart() -> str:
     return "manuell"
 
 
+# ── Docker: Installationsart ─────────────────────────────────────────────────
+# ghcr       fertiges Abbild, RELAY_IMAGE in der .env nennt es → Knopf (mit Host-Dienst)
+# ghcr-alt   fertiges Abbild, aber direkt in docker-compose.yml eingetragen (älterer Weg der
+#            README) — RELAY_IMAGE fehlt, der Dienst könnte den Digest nicht setzen
+# selbstbau  aus dem Quellcode gebaut (build: .) — einmaliger Umstieg auf ghcr, siehe README
+INSTALLATIONSARTEN = ("ghcr", "ghcr-alt", "selbstbau")
+UMSTIEG_ANKER = "https://github.com/azitc-ac/exo-smtp-relay#umstieg-vom-selbstbau-auf-das-fertige-abbild"
+DOCKER_DIENST = "exo-smtp-relay-docker-update.service"
+
+
+def installationsart() -> str:
+    bild = (os.environ.get("RELAY_IMAGE") or "").strip()
+    if bild.startswith(update_paket.ABBILD_RELAY + ":") or bild.startswith(update_paket.ABBILD_RELAY + "@"):
+        return "ghcr"
+    if (os.environ.get("RELAY_ABBILD") or "").strip() == "ghcr":
+        return "ghcr-alt"
+    return "selbstbau"
+
+
+def docker_befehl(art: str, version: str = "") -> str:
+    """Von Hand aktualisieren — je Installationsart der Befehl, der dort wirklich wirkt."""
+    if art == "selbstbau":
+        return (f"git fetch --tags && git checkout v{version or '<version>'} && "
+                "docker compose up -d --build")
+    return "docker compose pull && docker compose up -d"
+
+
+def _docker_bereit() -> tuple[bool, str]:
+    art = installationsart()
+    if art == "selbstbau":
+        return False, ("Selbst gebaut (build: .) — der Knopf braucht das fertige Abbild von ghcr.io. "
+                       "Einmal umsteigen (README → Docker → „Umstieg vom Selbstbau auf das fertige Abbild“); "
+                       "data/ und docker-compose.override.yml bleiben.")
+    if art == "ghcr-alt":
+        return False, ("Das Abbild steht direkt in docker-compose.yml. Für den Knopf es stattdessen in der "
+                       ".env nennen (RELAY_IMAGE und MTA_IMAGE, README → Docker), dann "
+                       "docker compose up -d.")
+    if not update_auftrag.herzschlag_frisch(_daten()):
+        return False, (f"Der Update-Dienst auf dem Host läuft nicht ({DOCKER_DIENST}). Einrichten: "
+                       "sudo linux/docker-update/install.sh im Ordner mit docker-compose.yml (README → Docker).")
+    return True, ""
+
+
 def tauscher_bereit(art: str | None = None) -> tuple[bool, str]:
     """Kann der Tausch auf DIESER Maschine laufen? (bereit, Hinweis)"""
     art = art or betriebsart()
     if art == "docker":
-        return False, "Im Container tauscht sich das Relay nicht selbst aus."
+        return _docker_bereit()
     if art == "manuell":
         return False, ("Das Relay läuft weder als Windows-Dienst noch unter systemd — "
                        "das Paket bitte von Hand einspielen.")
@@ -246,7 +293,34 @@ def planmaessig_pruefen() -> bool:
 
 # ── Einspielen ───────────────────────────────────────────────────────────────
 
+def _docker_status() -> dict:
+    """Stand des Host-Dienstes in der Form, die die Seite für alle Betriebsarten liest
+    (zustand: ruhe | wartet | laeuft | ok | fehler | zurueckgerollt)."""
+    d = _daten()
+    st = update_auftrag.status_lesen(d)
+    state, log_text = st.get("state"), str(st.get("log") or "").strip()
+    letzte = log_text.splitlines()[-1] if log_text else ""
+    aus = {"zeit": st.get("finished") or st.get("started") or "", "von": st.get("version_before", ""),
+           "nach": st.get("version_after") or st.get("target_version") or "", "log": log_text}
+    if state == "running":
+        if update_auftrag.haengt(d):
+            return {**aus, "zustand": "fehler",
+                    "text": "Der Update-Dienst gibt mitten im Lauf kein Lebenszeichen mehr — auf dem Host "
+                            f"nachsehen: journalctl -u {DOCKER_DIENST}"}
+        return {**aus, "zustand": "laeuft", "text": letzte or "läuft"}
+    if (d / update_auftrag.TRIGGER).exists():
+        return {**aus, "zustand": "wartet", "text": "Auftrag an den Update-Dienst übergeben"}
+    if state == "success":
+        return {**aus, "zustand": "ok", "text": letzte or "abgeschlossen"}
+    if state == "error":
+        return {**aus, "zustand": "zurueckgerollt" if st.get("rolled_back") else "fehler",
+                "text": letzte or "fehlgeschlagen"}
+    return {"zustand": "ruhe"}
+
+
 def status() -> dict:
+    if betriebsart() == "docker":
+        return _docker_status()
     # Ein nicht geschriebener End-Status (status.json gesperrt) wird hier nachgetragen bzw. gilt
     # vorrangig. Unlesbar ist nicht „ruhe“.
     update_tausch.status_nachtragen(_daten())
@@ -278,7 +352,6 @@ def _neustart_unbestaetigt(s: dict) -> dict:
                          "unbestätigt — von Hand: Restart-Service ExoSmtpRelay".lstrip("; ")}
 
 
-DOCKER_BEFEHL = "docker compose pull && docker compose up -d"
 
 
 NACHBEREITUNG_VERZOEGERUNG_S = 90     # nach dem Start; ein älterer Tauscher ist bis dahin fertig
@@ -316,6 +389,8 @@ def einspielen(angefordert_von: str) -> dict:
         return {"ok": False, "error": hinweis}
     if not update_paket.RELEASE_SCHLUESSEL:
         return {"ok": False, "error": "Kein Prüfschlüssel eingebaut — Einspielen gesperrt."}
+    if art == "docker":
+        return _docker_einspielen(angefordert_von)
     if status().get("zustand") in ("wartet", "laeuft") and update_tausch.auftrag_pfad(_daten()).exists():
         return {"ok": False, "error": "Eine Aktualisierung läuft bereits."}
     if ruecknahme_offen():
@@ -373,6 +448,27 @@ def einspielen(angefordert_von: str) -> dict:
     return {"ok": True, "version": version}
 
 
+def _docker_einspielen(angefordert_von: str) -> dict:
+    """Auftrag an den Host-Dienst. Geprüft wird dort — im laufenden Container (docker_bild) —,
+    hier nur, ob es eine neuere Fassung gibt. Ein Downgrade gibt es auf diesem Weg nie."""
+    import settings_store
+    s = stand()
+    if not (s.get("ok") and s.get("verfuegbar") and s.get("neueste")):
+        return {"ok": False, "error": "Keine neuere Fassung bekannt — bitte zuerst prüfen."}
+    version = s["neueste"]
+    if update_paket.BILDER not in (s.get("assets") or {}):
+        return {"ok": False, "error": f"Im Release v{version} fehlt {update_paket.BILDER} — ohne signierte "
+                                      "Abbild-Digests holt der Update-Dienst nichts."}
+    try:
+        update_auftrag.auftrag_schreiben(_daten(), angefordert_von=angefordert_von, aktuell=config.VERSION,
+                                         kanal=settings_store.get("UPDATE_KANAL") or "stable",
+                                         zielversion=version)
+    except update_auftrag.AuftragAbgelehnt as exc:
+        return {"ok": False, "error": str(exc)}
+    log.warning("Aktualisierung auf %s durch %s angefordert (docker)", version, angefordert_von)
+    return {"ok": True, "version": version}
+
+
 def quittiert() -> str:
     """Fassung des zuletzt bestätigten Abschluss-Dialogs — nicht die Zeit des Stands, denn die wechselt
     nach dem Dialog noch, und der Dialog käme erneut.
@@ -384,6 +480,14 @@ def quittiert() -> str:
 def quittieren(zeit: str) -> None:
     _bereich().mkdir(parents=True, exist_ok=True)
     update_tausch.json_schreiben(_bereich() / "quittiert.json", {"zeit": str(zeit or "")[:40]})
+
+
+def _docker_zustand(kanal: str) -> dict:
+    inst = installationsart()
+    return {"installationsart": inst, "image": f"{IMAGE}:{kanal}", "mta_image": f"{update_paket.ABBILD_MTA}:{kanal}",
+            "befehl": docker_befehl(inst, stand().get("neueste") or ""),
+            "dienst": update_auftrag.herzschlag_frisch(_daten()), "umstieg": UMSTIEG_ANKER,
+            "laufendes_bild": (os.environ.get("RELAY_IMAGE") or "").strip()}
 
 
 def zustand() -> dict:
@@ -402,5 +506,5 @@ def zustand() -> dict:
             "schluessel": bool(update_paket.RELEASE_SCHLUESSEL),
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
             "stand": stand(), "status": status(), "quittiert": quittiert(),
-            "docker": {"image": f"{IMAGE}:{kanal}", "befehl": DOCKER_BEFEHL},
+            "docker": _docker_zustand(kanal) if art == "docker" else {},
             "zeit": time.time()}

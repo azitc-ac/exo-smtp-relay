@@ -158,6 +158,54 @@ def signatur_pruefen(summen: bytes, signatur: bytes,
                       "Herausgeber signiert oder verändert.")
 
 
+# ── Container-Abbilder (Docker) ──────────────────────────────────────────────
+# Die Abbilder auf ghcr.io sind keine Release-Dateien, also stehen sie nicht in SHA256SUMS
+# (ältere Relays wiesen eine fremde Zeile dort ab). Stattdessen nennt IMAGE-DIGESTS je Abbild
+# den Index-Digest der Fassung, signiert mit demselben Schlüssel (IMAGE-DIGESTS.sig). Ein Pull
+# nach Digest ist inhaltsadressiert: Was so geholt wird, IST das signierte Abbild.
+BILDER = "IMAGE-DIGESTS"
+BILDER_SIGNATUR = "IMAGE-DIGESTS.sig"
+ABBILD_RELAY = "ghcr.io/azitc-ac/exo-smtp-relay"
+ABBILD_MTA = "ghcr.io/azitc-ac/exo-smtp-relay-mta"
+ABBILDER = {"relay": ABBILD_RELAY, "mta": ABBILD_MTA}
+_DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+def bilder_schreiben(version: str, digests: dict[str, str]) -> str:
+    """IMAGE-DIGESTS für eine Fassung: „sha256:<hex>  <abbild>:<version>“ je Abbild."""
+    if version_schluessel(version) is None:
+        raise PaketFehler(f"{BILDER}: keine Release-Version: {version!r}")
+    if set(digests) != set(ABBILDER) or not all(_DIGEST_RE.match(d or "") for d in digests.values()):
+        raise PaketFehler(f"{BILDER}: je Abbild ({', '.join(ABBILDER)}) genau ein sha256-Digest nötig")
+    return "".join(f"{digests[k]}  {ABBILDER[k]}:{version}\n" for k in sorted(ABBILDER))
+
+
+def bilder_lesen(text: bytes | str, version: str) -> dict[str, str]:
+    """IMAGE-DIGESTS → {"relay": digest, "mta": digest} für genau DIESE Fassung. Jede andere
+    Zeile, eine fehlende oder doppelte ist ein Fehler — nichts wird erraten."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8")
+    erwartet = {f"{a}:{version}": k for k, a in ABBILDER.items()}
+    aus: dict[str, str] = {}
+    for zeile in text.splitlines():
+        if not zeile.strip():
+            continue
+        m = re.match(r"^(sha256:[0-9a-f]{64})  (\S+)$", zeile.strip())
+        if not m or m.group(2) not in erwartet or erwartet[m.group(2)] in aus:
+            raise PaketFehler(f"{BILDER}: Zeile unerwartet: {zeile[:120]!r}")
+        aus[erwartet[m.group(2)]] = m.group(1)
+    if set(aus) != set(ABBILDER):
+        raise PaketFehler(f"{BILDER}: es fehlt {', '.join(sorted(set(ABBILDER) - set(aus)))}")
+    return aus
+
+
+def bilder_pruefen(text: bytes, signatur: bytes, version: str,
+                   schluessel: tuple[str, ...] | None = None) -> dict[str, str]:
+    """ERST die Signatur über genau diese Bytes, DANN lesen. Wirft PaketFehler."""
+    signatur_pruefen(text, signatur, schluessel)
+    return bilder_lesen(text, version)
+
+
 def paket_pruefen(paket: Path, summen: bytes, signatur: bytes,
                   schluessel: tuple[str, ...] | None = None) -> str:
     """Signatur UND Prüfsumme eines Pakets prüfen. Rückgabe: Version im Namen."""

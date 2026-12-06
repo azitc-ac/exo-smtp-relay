@@ -10,6 +10,11 @@
                                  Schlüssel aus RELEASE_SIGNING_KEY (PEM); fehlt er → Abbruch
     python tools/release.py pruefen dist             Signatur + Prüfsummen gegen den EINGEBAUTEN
                                                      Schlüssel (app/update_paket.py)
+    python tools/release.py bilder dist-bilder <version> <relay-digest> <mta-digest>
+                                 IMAGE-DIGESTS der Container-Abbilder schreiben (Docker-Update)
+    python tools/release.py signieren dist-bilder/IMAGE-DIGESTS   → IMAGE-DIGESTS.sig
+    python tools/release.py bilder-pruefen dist-bilder <version>   Signatur gegen den EINGEBAUTEN
+                                                     Schlüssel, Inhalt genau dieser Fassung
     python tools/release.py schluessel-erzeugen <datei.pem>
                                  NUR für den Herausgeber, lokal: privaten Schlüssel anlegen
                                  (Datei 0600, nie ins Repository) und den öffentlichen ausgeben
@@ -95,8 +100,9 @@ def signieren(summen: str) -> int:
         return _fehler("RELEASE_SIGNING_KEY ist kein Ed25519-Schlüssel")
     pfad = Path(summen)
     sig = base64.b64encode(schluessel.sign(pfad.read_bytes())).decode()
-    (pfad.parent / up.SIGNATUR).write_text(sig + "\n", encoding="ascii")
-    print(f"{up.SIGNATUR} geschrieben")
+    name = up.BILDER_SIGNATUR if pfad.name == up.BILDER else up.SIGNATUR
+    (pfad.parent / name).write_text(sig + "\n", encoding="ascii")
+    print(f"{name} geschrieben")
     return 0
 
 
@@ -112,6 +118,30 @@ def pruefen(verzeichnis: str) -> int:
     except up.PaketFehler as exc:
         return _fehler(f"{exc} — passt der Schlüssel in RELEASE_SIGNING_KEY zu "
                        "RELEASE_SCHLUESSEL in app/update_paket.py?")
+    return 0
+
+
+def bilder(verzeichnis: str, version: str, relay: str, mta: str) -> int:
+    d = Path(verzeichnis)
+    d.mkdir(parents=True, exist_ok=True)
+    try:
+        text = up.bilder_schreiben(version, {"relay": relay.strip(), "mta": mta.strip()})
+    except up.PaketFehler as exc:
+        return _fehler(str(exc))
+    (d / up.BILDER).write_text(text, encoding="utf-8")
+    print(text, end="")
+    return 0
+
+
+def bilder_pruefen(verzeichnis: str, version: str) -> int:
+    d = Path(verzeichnis)
+    try:
+        aus = up.bilder_pruefen((d / up.BILDER).read_bytes(), (d / up.BILDER_SIGNATUR).read_bytes(), version)
+    except (OSError, up.PaketFehler) as exc:
+        return _fehler(f"{exc} — passt der Schlüssel in RELEASE_SIGNING_KEY zu "
+                       "RELEASE_SCHLUESSEL in app/update_paket.py?")
+    for k, v in sorted(aus.items()):
+        print(f"OK {k} {v}")
     return 0
 
 
@@ -153,6 +183,10 @@ BEFEHLE = {"kanal": kanal, "bauen": bauen, "notizen": notizen, "signieren": sign
            "oeffentlich": oeffentlich}
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["bilder"] and len(sys.argv) == 6:
+        sys.exit(bilder(*sys.argv[2:6]))
+    if sys.argv[1:2] == ["bilder-pruefen"] and len(sys.argv) == 4:
+        sys.exit(bilder_pruefen(sys.argv[2], sys.argv[3]))
     if sys.argv[1:2] == ["bauen"] and len(sys.argv) == 4:
         sys.exit(bauen(sys.argv[2], sys.argv[3]))
     if len(sys.argv) != 3 or sys.argv[1] not in BEFEHLE:

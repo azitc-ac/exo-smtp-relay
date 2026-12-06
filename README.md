@@ -433,10 +433,58 @@ services:
 
 Beim Wechsel auf HTTPS bleibt die Oberfläche auf dem Port, über den du sie aufrufst.
 
-**Fertiges Abbild:** In `docker-compose.yml` die beiden Zeilen `build: .` und
-`image: exo-smtp-relay:latest` ersetzen durch
-`image: ghcr.io/azitc-ac/exo-smtp-relay:stable` (oder `:beta`, oder `:<version>`), dann
-`docker compose up -d`.
+**Fertiges Abbild** von `ghcr.io` (amd64 und arm64) statt Selbstbau: `docker-compose.yml` bleibt,
+wie sie ist. Neben ihr in die Datei `.env` schreiben (Kanal `stable` oder `beta`):
+
+```bash
+RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:stable
+MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta:stable
+```
+
+dann `docker compose pull && docker compose up -d`. Von Hand aktualisieren geht danach genauso
+(`docker compose pull && docker compose up -d`); bequemer per Knopf, siehe unten.
+
+#### Umstieg vom Selbstbau auf das fertige Abbild
+
+Einmalig, im vorhandenen Ordner. `data/` und eine `docker-compose.override.yml` bleiben unverändert,
+die Einstellungen ebenso:
+
+```bash
+cd exo-smtp-relay
+git fetch --tags && git checkout v<version>          # Fassung mit Docker-Update, z. B. die neueste
+echo "RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:beta" >> .env      # oder :stable
+echo "MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta:beta" >> .env
+docker compose pull && docker compose up -d
+sudo linux/docker-update/install.sh                   # Update per Knopf einrichten
+```
+
+Zurück zum Selbstbau: die beiden Zeilen aus `.env` entfernen, dann `docker compose up -d --build`.
+
+#### Update per Knopf (fertiges Abbild)
+
+Unter Aktualisierung → „Einspielen“ aktualisiert sich das Relay dann selbst. Den Tausch macht ein
+kleiner Dienst auf dem Host, denn ein Container kann sich nicht selbst ersetzen. Einrichten, einmal,
+im Ordner mit `docker-compose.yml` (braucht `python3` auf dem Host):
+
+```bash
+sudo linux/docker-update/install.sh
+```
+
+Was der Dienst (`exo-smtp-relay-docker-update.service`) tut:
+
+- Er wartet auf den Auftrag der Oberfläche in `data/` und gibt dort alle 60 Sekunden ein
+  Lebenszeichen. Ohne Lebenszeichen zeigt die Seite statt des Knopfs den Befehl von Hand.
+- Er holt die neue Fassung **nur nach dem Digest**, den das Release in `IMAGE-DIGESTS` nennt. Diese
+  Datei ist mit demselben Schlüssel signiert wie die Pakete; geprüft wird sie im laufenden Container,
+  gegen den dort eingebauten Schlüssel. Ohne gültige Signatur holt er nichts.
+- Er schreibt den Digest nach `RELAY_IMAGE` und `MTA_IMAGE` in `.env` (die übrigen Zeilen bleiben),
+  startet neu und wartet, bis der Container gesund ist und die neue Fassung meldet. Sonst stellt er
+  die vorigen Werte wieder her und startet die vorige Fassung.
+- Er spielt nie eine ältere Fassung ein. Zurück geht es nur von Hand: in `.env` die gewünschte
+  Fassung eintragen (`…:<version>`), dann `docker compose pull && docker compose up -d`.
+- Er läuft als root (Zugriff auf Docker ist ohnehin root-gleich), von systemd auf den Ordner des
+  Relays eingesperrt. Entfernen:
+  `sudo systemctl disable --now exo-smtp-relay-docker-update && sudo rm /etc/systemd/system/exo-smtp-relay-docker-update.service`.
 
 Die Weboberfläche erreichst du unter `http://<host>:8443` — bis ein Zertifikat da ist über HTTP,
 danach unter `https://<Hostname>:8443` (im Container lauscht sie auf 8080, `docker-compose.yml`
@@ -628,9 +676,11 @@ Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**
   - **Linux/systemd**: dasselbe über `exo-smtp-relay-update.path` und
     `exo-smtp-relay-update.service` (root; siehe Kopf der Unit). Der
     Relay-Dienst selbst darf seine Programmdateien nicht beschreiben.
-  - **Docker**: kein Selbsttausch. `docker compose pull && docker compose up -d`
-    mit `image: ghcr.io/azitc-ac/exo-smtp-relay:stable` (bzw. `:beta`) in
-    `docker-compose.yml`, oder automatisch mit Watchtower.
+  - **Docker, fertiges Abbild**: per Knopf über den Update-Dienst auf dem Host (Docker →
+    „Update per Knopf“), oder von Hand `docker compose pull && docker compose up -d`.
+  - **Docker, selbst gebaut**: `git fetch --tags && git checkout v<version> && docker compose up -d --build`
+    — `docker compose pull` holt hier nichts Neues. Für den Knopf einmal umsteigen (Docker →
+    „Umstieg vom Selbstbau auf das fertige Abbild“).
 
 Über die Umgebung setzt du nur Startwerte, danach gilt `settings.json`:
 `DATA_DIR`, `SMTP_PORT`, `WEBUI_PORT`, `PWSH` (Pfad zur PowerShell),

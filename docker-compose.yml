@@ -1,11 +1,10 @@
 services:
   exo-smtp-relay:
     build: .
-    image: exo-smtp-relay:latest
-    # Fertiges Abbild statt Selbstbau (ab dem ersten Release, amd64 + arm64):
-    # die beiden Zeilen oben ersetzen durch
-    #   image: ghcr.io/azitc-ac/exo-smtp-relay:stable    # oder :beta, :<version>
-    # Aktualisieren dann: docker compose pull && docker compose up -d
+    # Ohne Angabe: Selbstbau aus diesem Ordner. Fertiges Abbild von ghcr.io (amd64 + arm64): in der
+    # .env neben dieser Datei RELAY_IMAGE und MTA_IMAGE setzen (README → Docker → „Fertiges
+    # Abbild“). Das Docker-Update per Knopf schreibt dort den geprüften Digest hinein.
+    image: ${RELAY_IMAGE:-exo-smtp-relay:latest}
     container_name: exo-smtp-relay
     restart: unless-stopped
     ports:
@@ -27,13 +26,15 @@ services:
       WEBUI_USERNAME: ${WEBUI_USERNAME:-admin}
       WEBUI_PASSWORD: ${WEBUI_PASSWORD:-admin}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      # Welches Abbild läuft — die Oberfläche zeigt danach den passenden Aktualisierungsweg.
+      RELAY_IMAGE: ${RELAY_IMAGE:-}
 
   # Postfix für den Direktversand (nur in der Docker-Variante).
   # Untätig, solange der Direktversand aus ist (default_transport = error), und ohne Port nach
   # außen; das Relay schreibt seine Konfiguration nach data/mta. mta/ steht in tools/driftcheck.py.
   mta:
     build: ./mta
-    image: exo-smtp-relay-mta:latest
+    image: ${MTA_IMAGE:-exo-smtp-relay-mta:latest}
     container_name: exo-smtp-relay-mta
     restart: unless-stopped
     volumes:

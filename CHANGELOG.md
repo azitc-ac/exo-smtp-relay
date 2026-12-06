@@ -1,5 +1,23 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.11-beta — 2026-12-06 — Docker: Update per Knopf
+
+- **Neu: Update per Knopf auch unter Docker** (fertiges Abbild von ghcr.io). Ein kleiner Dienst auf dem
+  Host holt die neue Fassung nur nach dem Digest, den das signierte Release nennt, startet neu und
+  nimmt zurück, wenn sie nicht gesund hochkommt. Einrichten mit `sudo linux/docker-update/install.sh`
+  (README → Docker → „Update per Knopf“).
+- **Neu: Das Postfix-Abbild für den Direktversand gibt es fertig** als
+  `ghcr.io/azitc-ac/exo-smtp-relay-mta` (amd64 und arm64).
+- **Geändert: Das Abbild wählst du in der `.env`** (`RELAY_IMAGE`, `MTA_IMAGE`) statt in
+  `docker-compose.yml`. Ohne Angabe wird wie bisher selbst gebaut.
+- **Behoben: Der Befehl zum Aktualisieren passt jetzt zur Installationsart.** Für selbst gebaute
+  Installationen zeigte die Oberfläche `docker compose pull`, das dort nichts Neues holt; jetzt zeigt
+  sie den Weg über den neuen Release-Tag und den einmaligen Umstieg auf das fertige Abbild.
+
+**Zu tun:** Für den Knopf einmal umsteigen und den Dienst einrichten (README → Docker → „Umstieg vom
+Selbstbau auf das fertige Abbild“). Wer bleibt, wie er ist, muss nichts tun. Wer das fertige Abbild
+bisher in `docker-compose.yml` eingetragen hat, nennt es künftig in der `.env`.
+
 ## 0.3.10-beta — 2026-12-06 — Azure DNS einrichten bricht mobil nicht mehr ab
 
 - **Geändert: „Azure DNS einrichten“ läuft im Hintergrund.** Anlegen und Test dauern bis zu drei Minuten.

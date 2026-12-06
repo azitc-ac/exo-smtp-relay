@@ -70,9 +70,14 @@ COPY CHANGELOG.md /app/CHANGELOG.md
 COPY LICENSE.md NOTICE /app/
 
 ENV DATA_DIR=/app/data
-# Betriebsart für die Aktualisierung (aktualisierung.betriebsart): Ein Container
-# tauscht sich nicht selbst aus, die Oberfläche zeigt stattdessen den Befehl.
+# Betriebsart für die Aktualisierung (aktualisierung.betriebsart): Ein Container tauscht sich
+# nicht selbst aus — das macht der Update-Dienst auf dem Host (linux/docker-update/), sonst zeigt
+# die Oberfläche den Befehl.
 ENV RELAY_BETRIEBSART=docker
+# Herkunft des Abbilds für die Aktualisierung: „ghcr“ setzt nur der Release-Build
+# (build-arg), ein Selbstbau aus dem Quellcode bleibt „selbstbau“ (aktualisierung.installationsart).
+ARG RELAY_ABBILD=selbstbau
+ENV RELAY_ABBILD=${RELAY_ABBILD}
 
 # Mountpunkt VOR dem chown anlegen (benanntes/anonymes Volume übernimmt den
 # Besitz). Ein BIND-Mount (./data in docker-compose.yml) bringt seinen eigenen

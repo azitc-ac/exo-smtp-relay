@@ -390,11 +390,17 @@ def test_docker_tauscht_nicht_selbst(anlage, schluessel, tmp_path, monkeypatch):
     dist = _release(tmp_path, schluessel)
     anlage["veroeffentlichen"](dist, [_api(dist)])
     aktualisierung.pruefen()
+    monkeypatch.delenv("RELAY_IMAGE", raising=False)
+    monkeypatch.delenv("RELAY_ABBILD", raising=False)
     r = aktualisierung.einspielen("admin")
-    assert not r["ok"] and "Container" in r["error"]
+    assert not r["ok"] and "Selbst gebaut" in r["error"], "Selbstbau: kein Knopf, sondern Umstieg"
     z = aktualisierung.zustand()
-    assert z["docker"]["befehl"] == "docker compose pull && docker compose up -d"
+    assert z["docker"]["installationsart"] == "selbstbau"
+    assert z["docker"]["befehl"] == (f"git fetch --tags && git checkout v{NEU_V} && docker compose up -d --build"), \
+        "Selbstbau: pull holte nichts Neues — der Befehl baut aus dem neuen Tag"
     assert z["docker"]["image"] == "ghcr.io/azitc-ac/exo-smtp-relay:stable"
+    monkeypatch.setenv("RELAY_IMAGE", "ghcr.io/azitc-ac/exo-smtp-relay:stable")
+    assert aktualisierung.zustand()["docker"]["befehl"] == "docker compose pull && docker compose up -d"
 
 
 def test_alter_windows_wrapper_wird_erkannt(anlage, monkeypatch):
