@@ -122,7 +122,7 @@
       {% if le_ok %}
       {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
       <div class="alert {{ le.erneuerung.art }}" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
-        <code>{{ e.tls.hostnames|join(', ') }}</code>. <span data-erneuerung>{{ le.erneuerung.text }}</span>
+        <code>{{ e.tls.hostnames|join(', ') }}</code>. <span data-erneuerung data-statuszeile="LE_AUTO_RENEW">{{ le.erneuerung.text }}</span>
         Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</div>
       {% else %}
       <p class="hint" id="le-status" style="margin:0 0 8px">Noch {% if e.tls.staging %}ein Testzertifikat (Staging){% else %}kein Zertifikat{% endif %} von Let's Encrypt.

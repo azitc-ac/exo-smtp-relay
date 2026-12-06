@@ -141,6 +141,7 @@ DEFAULTS: dict = {
     "DIREKT_SMARTHOST_USER": "",
     "DIREKT_SMARTHOST_PW": "",
     "DIREKT_AUSSEN_IP": "",            # öffentliche Ausgangsadresse — nur für die DNS-Prüfung (SPF/PTR)
+    "DIREKT_AUSSEN_IP_MESSUNG": {},    # direktweg.ausgang_erkennen: zuletzt erkannt {ip, quelle, ueber, zeit} — nur Anzeige
 
     # Mail-Routing (routing_kern.py, Anschluss direktweg.aufteilen). Ziele im Relay: "exo" und
     # "direkt". Noch ohne eigene Oberfläche — /api/einstellungen nimmt beide nicht an.

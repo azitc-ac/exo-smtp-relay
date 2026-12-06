@@ -31,7 +31,7 @@
     {#- data-gespeichert: der gespeicherte Wert (ab Werk an). Wird der Haken erst durch die Wahl eines
         DNS-Providers bedienbar, zeigt er ihn wieder — sonst bliebe er leer, und
         „Speichern“ schriebe „aus“. Gesperrt wird er nicht mitgespeichert (speichern()). -#}
-    <input type="checkbox" id="LE_AUTO_RENEW" data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
+    <input type="checkbox" id="LE_AUTO_RENEW" data-schalter data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
     <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
   <div class="settings-row">
@@ -155,7 +155,7 @@
     <p class="hint" style="margin-top:0" data-le-ablauf>Erst „DNS-Provider testen“, dann ausstellen. Gespeichert wird beim Ausstellen von selbst. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
       <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
-      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging"> Über den Provider erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
+      <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging" data-option> Über den Provider erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
     </div>
   </div>
   <div id="dns01-manuell" {% if le.provider %}style="display:none"{% endif %}>
@@ -172,7 +172,7 @@
   </div>
   <div class="actions" id="dns01-start" style="gap:8px;{% if le.dns01 %}display:none{% endif %}">
     <button class="btn secondary" onclick="dns01Start(this)">DNS-01-Bestellung starten</button>
-    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging"> Von Hand erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-staging" data-option> Von Hand erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
   </div>
   </div>
   </div>

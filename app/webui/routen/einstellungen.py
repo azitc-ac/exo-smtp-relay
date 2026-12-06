@@ -42,6 +42,14 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "direkt": _direkt_zustand()})
 
 
+@router.get("/api/einstellungen/schalter")
+async def api_einstellungen_schalter(user: str = Depends(_require_admin)):
+    """Gespeicherter Stand der Schalter mit Statuszeile (Relay, stündlicher Abruf) — zum
+    Neuzeichnen nach dem Speichern."""
+    return JSONResponse({"ok": True, "SMTP_RELAY_ENABLED": bool(settings_store.get("SMTP_RELAY_ENABLED")),
+                         "EXO_ABFRAGE_AN": bool(settings_store.get("EXO_ABFRAGE_AN"))})
+
+
 @router.post("/api/einstellungen")
 async def api_einstellungen(request: Request, user: str = Depends(_require_admin)):
     daten = await request.json()
@@ -152,6 +160,28 @@ async def api_direkt_port25_test(user: str = Depends(_require_admin)):
         return gesperrt
     import direktweg
     return JSONResponse(await asyncio.to_thread(direktweg.port25_test))
+
+
+@router.post("/api/direkt/ausgang-erkennen")
+async def api_direkt_ausgang_erkennen(user: str = Depends(_require_admin)):
+    """Öffentliche Ausgangsadresse messen (EHLO an fremde MX, Rückfall Webdienst). Nur ein
+    VORSCHLAG: gespeichert wird die Messung, nie DIREKT_AUSSEN_IP."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse(await asyncio.to_thread(direktweg.ausgang_erkennen))
+
+
+@router.get("/api/direkt/zustand")
+async def api_direkt_zustand(user: str = Depends(_require_admin)):
+    """Einstellungen (ohne Passwort), HELO, Sperre — zum Neuzeichnen der Karte, wenn eine andere
+    Karte (Hostname) sie ändert."""
+    gesperrt = _direkt_gesperrt()
+    if gesperrt:
+        return gesperrt
+    import direktweg
+    return JSONResponse({"ok": True, "direkt": direktweg.zustand()})
 
 
 @router.get("/api/direkt/status")

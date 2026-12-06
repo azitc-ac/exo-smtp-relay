@@ -788,6 +788,10 @@ input[type="file"]::file-selector-button:hover { background: #d1d5db; }
  *   FELD       Beschriftung
  *              Eingabe (meist in `.settings-control`)
  *
+ *   KÄSTCHEN   `label:first-child` + `input[type=checkbox]` als Geschwister:
+ *              gezeigt wie ein Schalter — [x] Beschriftung [Knopf], Erklärtext
+ *              darunter, bündig zur Beschriftung (Regel unten, per :has).
+ *
  * Erklärtexte (`.hint`) laufen über die volle Breite der Karte; begrenzt wird
  * nur das Eingabefeld selbst. Ein Erklaertext gehoert UNTER die Zeile oder in
  * die `.settings-control`, eine Ueberschrift ist ein `h3`.
@@ -801,6 +805,34 @@ input[type="file"]::file-selector-button:hover { background: #d1d5db; }
 }
 .settings-row > label.checkbox-label:first-child {
     font-weight: 400;
+}
+/* KÄSTCHEN: Ein einzelnes Kästchen unter seiner Beschriftung stünde allein in
+ * der Zeile. Spalten: Kästchen | Beschriftung | Knöpfe; alles Weitere (Erklärtext)
+ * beginnt unter der Beschriftung. Ohne :has bleibt die Feld-Form. */
+.settings-row:has(> label:first-child + input[type=checkbox]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, max-content) 1fr;
+    column-gap: 8px;
+    row-gap: 4px;
+    align-items: center;
+}
+.settings-row:has(> label:first-child + input[type=checkbox]) > * {
+    grid-column: 2 / -1;
+}
+.settings-row:has(> label:first-child + input[type=checkbox]) > label:first-child {
+    grid-row: 1;
+    grid-column: 2;
+    font-weight: 400;
+    cursor: pointer;
+}
+.settings-row:has(> label:first-child + input[type=checkbox]) > label:first-child + input[type=checkbox] {
+    grid-row: 1;
+    grid-column: 1;
+}
+.settings-row:has(> label:first-child + input[type=checkbox]) > .btn {
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: start;
 }
 /* Die Kontrollspalte nimmt die ganze Zeile; Erklärtexte darin damit auch. */
 .settings-control {

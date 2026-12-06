@@ -166,7 +166,8 @@ def test_karte_im_browser(client, lage):
             seite.route("https://testserver/**", weiter)
             seite.goto("https://testserver/einstellungen#routing")
             seite.wait_for_function("document.querySelector('#routing-body').textContent.includes('Keine Ausnahmen')")
-            assert "Direktversand läuft" in seite.inner_text("#routing-stand")
+            assert "gelten, solange der Direktversand läuft" in seite.inner_text("#routing-stand")
+            assert seite.get_attribute("#routing-stand a", "href") == "#direkt"
             assert seite.input_value("#routing-extern") == "direkt"
 
             seite.select_option("#routing-extern", "exo")

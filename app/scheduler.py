@@ -5,7 +5,8 @@ Stündlich: Postfachliste aus Exchange Online nachladen (wenn eingeschaltet),
            höchstens ein Versuch je Tag), Zertifikat der Azure-DNS-App erneuern
            (`azure_dns_app.taeglich`, ebenfalls höchstens einmal je Tag), auf neue Fassung prüfen (im
            Abstand UPDATE_PRUEF_STUNDEN, aktualisierung.planmaessig_pruefen).
-Täglich:   Mail-Protokoll und Tageszähler der Geräte aufräumen.
+Täglich:   Mail-Protokoll und Tageszähler der Geräte aufräumen, Ausgangsadresse des
+           Direktversands nachmessen (direktweg.ausgang_taeglich).
 
 Bewusst ohne Bibliothek: Zwei Takte rechtfertigen keinen Zeitplaner mit
 eigener Konfiguration. `stop()` beendet den Faden beim Herunterfahren.
@@ -176,6 +177,14 @@ def _taeglich() -> None:
     import settings_store
     mail_audit.prune_old_events(int(settings_store.get("LOG_RETENTION_DAYS") or 90))
     relay_hosts.aufraeumen()
+    # Ausgangsadresse des Direktversands nachmessen (nur Anzeige; gespeichert wird nie automatisch).
+    import direktweg
+    try:
+        m = direktweg.ausgang_taeglich()
+        if m and m.get("warnung"):
+            log.warning("Direktversand: %s", m["warnung"])
+    except Exception as exc:                                  # noqa: BLE001
+        log.error("Erkennen der Ausgangsadresse: %s", exc)
 
 
 def _lauf() -> None:

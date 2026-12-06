@@ -9,9 +9,10 @@
 <!-- ── Relay ─────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="relay">
   <h2 style="margin-top:0">Relay</h2>
+  <div class="hint" id="relay-stand" data-statuszeile="SMTP_RELAY_ENABLED" style="margin:0 0 12px">{{ '✓ Relay nimmt Post an' if s.SMTP_RELAY_ENABLED else '✗ Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen' }}</div>
   <div class="settings-row">
     <label for="SMTP_RELAY_ENABLED">Relay eingeschaltet</label>
-    <input type="checkbox" id="SMTP_RELAY_ENABLED" {% if s.SMTP_RELAY_ENABLED %}checked{% endif %}>
+    <input type="checkbox" id="SMTP_RELAY_ENABLED" data-schalter {% if s.SMTP_RELAY_ENABLED %}checked{% endif %}>
     <span class="hint">Abgeschaltet weist der Dienst jede Einlieferung ab — die Geräteliste bleibt erhalten.</span>
   </div>
   <div class="settings-row">
@@ -125,14 +126,12 @@
     ohne den Umweg über Exchange Online und dessen Sendegrenzen. Post an Empfänger deiner eigenen
     Domänen geht weiter über Exchange Online.
   </p>
-  {% if direkt.sperre %}
-  <div class="alert warn" id="direkt-sperre" style="margin:0 0 12px">{{ direkt.sperre }}{% if direkt.docker %} <a href="#relay">Zum Hostnamen</a>{% endif %}</div>
-  {% endif %}
+  <div class="alert warn" id="direkt-sperre" style="margin:0 0 12px" {% if not direkt.sperre %}hidden{% endif %}><span data-sperre-text>{{ direkt.sperre }}</span>{% if direkt.docker %} <a href="#relay">Zum Hostnamen</a>{% endif %}</div>
   <fieldset id="direkt-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
-    <div class="hint" id="direkt-status" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    <div class="hint" id="direkt-status" data-statuszeile="direkt-aktiv" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
     <div class="settings-row">
       <label for="direkt-aktiv">Selbst zustellen</label>
-      <input type="checkbox" id="direkt-aktiv" {% if direkt.aktiv %}checked{% endif %}
+      <input type="checkbox" id="direkt-aktiv" data-schalter {% if direkt.aktiv %}checked{% endif %}
              {% if direkt.sperre and not direkt.aktiv %}disabled{% endif %}>
       <span class="hint">Einschalten verlangt den Hostnamen des Relays{% if direkt.modus != 'smarthost' %} und offenen Port 25 ausgehend{% endif %}.</span>
     </div>
@@ -151,8 +150,14 @@
     <div class="settings-row">
       <label for="direkt-ip">Ausgangsadresse</label>
       <input type="text" id="direkt-ip" value="{{ direkt.aussen_ip }}" placeholder="z. B. 203.0.113.10" style="width:200px" autocomplete="off">
-      <span class="hint">Öffentliche IPv4-Adresse, mit der Postfix ins Internet geht — für die DNS-Prüfung unten.</span>
+      <button class="btn secondary btn-sm" id="direkt-ip-erkennen" onclick="ausgangErkennen(this)">Erkennen</button>
+      <span class="hint">Öffentliche IPv4-Adresse, mit der Postfix ins Internet geht — für die DNS-Prüfung unten.
+        „Erkennen“ trägt einen Vorschlag ein; gespeichert wird erst mit „Speichern“.</span>
     </div>
+    <div class="hint" id="direkt-ip-messung" data-einstellung="DIREKT_AUSSEN_IP_MESSUNG" style="margin:-6px 0 10px">
+      {%- if direkt.ausgang and direkt.ausgang.ip %}Zuletzt erkannt: {{ direkt.ausgang.ip }} ({{ 'über den Mailweg' if direkt.ausgang.quelle == 'mailweg' else 'über einen Webdienst, nicht über den Mailweg' }}, {{ direkt.ausgang.zeit | ortszeit }}){% endif -%}
+    </div>
+    <div class="alert warn" id="direkt-ausgang-warnung" data-ausgang-warnung {% if not direkt.ausgang_warnung %}hidden{% endif %}>{{ direkt.ausgang_warnung }}</div>
     <div id="direkt-smarthost" {% if direkt.modus != 'smarthost' %}style="display:none"{% endif %}>
       <div class="settings-row">
         <label for="direkt-sh-host">Smarthost des Direktversands</label>
@@ -205,6 +210,7 @@
   {% endif %}
   <fieldset id="routing-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
     <div class="hint" id="routing-stand" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    <div class="alert warn" id="routing-ausgang-warnung" data-ausgang-warnung {% if not direkt.ausgang_warnung %}hidden{% endif %}>{{ direkt.ausgang_warnung }}</div>
     <div class="settings-row">
       <label for="routing-extern">Externe Empfänger</label>
       <select id="routing-extern" data-einstellung="EXTERN_ROUTE">
@@ -354,11 +360,12 @@
     {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
     {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (sonst
         „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
+    · <span id="adressen-abruf" data-statuszeile="EXO_ABFRAGE_AN">{{ 'Stündlicher Abruf an' if s.EXO_ABFRAGE_AN else 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“' }}</span>
     {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
   </div>
   <div class="settings-row">
     <label for="EXO_ABFRAGE_AN">Stündlich abrufen</label>
-    <input type="checkbox" id="EXO_ABFRAGE_AN" {% if s.EXO_ABFRAGE_AN %}checked{% endif %}>
+    <input type="checkbox" id="EXO_ABFRAGE_AN" data-schalter {% if s.EXO_ABFRAGE_AN %}checked{% endif %}>
     <button class="btn secondary btn-sm" onclick="abfragen(this)">Jetzt abrufen</button>
   </div>
   <div class="settings-row">
@@ -406,12 +413,13 @@
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
       <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
-      {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
-      <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
       {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
     {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
       Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
+    {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. Auch ohne
+        Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
+    <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" data-statuszeile="LE_AUTO_RENEW" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
   </div>
   <h3 style="margin:14px 0 6px;font-size:14px">Eigenes Zertifikat (PFX)</h3>
   {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
@@ -476,6 +484,37 @@
 </div>
 
 <script>
+// ── Zustandskarten ──
+// Einige Karten zeigen einen Zustand, den Aktionen ANDERER Karten ändern: Mail-Routing zeigt, ob
+// der Direktversand läuft (Direktversand speichern, Hostname unter Relay); Direktversand zeigt
+// Sperre und HELO (Hostname). Solche Karten melden sich mit zustandsKarte(laden) an statt nur bei
+// DOMContentLoaded — nach JEDER erfolgreichen Schreibaktion dieser Seite zeichnen sie neu. Dafür
+// ist postJSON/sendJSON/sendeFormular hier umhüllt; keine Aktion muss daran denken.
+// Karten, die nur eigene Aktionen ändern (DKIM), bleiben draußen: Ein Neuzeichnen löschte deren
+// Rückmeldung in der Zeile. tests/test_zustandskarten.py
+const _zustandsKarten = [];
+function zustandsKarte(laden) {
+  _zustandsKarten.push(laden);
+  document.addEventListener('DOMContentLoaded', laden);
+}
+let _zustandGeplant = false;
+function zustandGeaendert() {
+  if (_zustandGeplant) return;
+  _zustandGeplant = true;
+  setTimeout(function () {
+    _zustandGeplant = false;
+    _zustandsKarten.forEach(function (laden) { Promise.resolve().then(laden).catch(function () {}); });
+  }, 0);
+}
+['postJSON', 'sendJSON', 'sendeFormular'].forEach(function (name) {
+  const roh = window[name];
+  if (typeof roh !== 'function') return;
+  window[name] = async function () {
+    const r = await roh.apply(this, arguments);
+    if (r && r.ok) zustandGeaendert();
+    return r;
+  };
+});
 function modusZeigen() {
   const submit = document.getElementById('modus-submit').checked;
   document.getElementById('teil-smarthost').style.display = submit ? 'none' : '';
@@ -524,12 +563,39 @@ async function direktSpeichern() {
   const r = await knopfAktion(knopf, '', () => postJSON('/api/direkt/einstellungen', daten));
   wacheFertig('direkt-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
   showMsg('direkt-result', r.ok ? 'gespeichert — Postfix übernimmt es in wenigen Sekunden' : (r.error || 'nicht gespeichert'), !!r.ok);
-  if (r.ok) document.getElementById('direkt-sh-pw').value = '';
+  if (r.ok) { document.getElementById('direkt-sh-pw').value = ''; if (r.direkt) ausgangZeigen(r.direkt.ausgang, r.direkt.ausgang_warnung || ''); }
 }
 async function port25Pruefen(btn) {
   const r = await knopfAktion(btn, 'prüft …', () => postJSON('/api/direkt/port25-test', {}));
   showMsg('direkt-result', r.ok ? 'Port 25 ausgehend offen — ' + r.host + ' antwortet: ' + r.antwort
+                                  + (r.ausgang && r.ausgang.ok ? ' · Ausgangsadresse laut Gegenstelle: ' + r.ausgang.ip : '')
                                 : 'Port 25 ausgehend gesperrt oder keine Gegenstelle erreichbar: ' + (r.error || 'Fehler'), !!r.ok);
+  if (r.ausgang && r.ausgang.ok) ausgangZeigen(r.ausgang, r.ausgang.warnung || '');
+}
+// Ausgangsadresse: Messung und Warnung zeichnen. Die Warnung steht an zwei Stellen (Direktversand,
+// Mail-Routing) — beide aus derselben Antwort.
+function ausgangZeigen(m, warnung) {
+  if (m && m.ip) {
+    document.getElementById('direkt-ip-messung').textContent = 'Zuletzt erkannt: ' + m.ip + ' ('
+      + (m.quelle === 'mailweg' ? 'über den Mailweg' : 'über einen Webdienst, nicht über den Mailweg') + ', ' + (m.zeit_anzeige || '?') + ')';
+  }
+  document.querySelectorAll('[data-ausgang-warnung]').forEach(function (el) {
+    el.textContent = warnung || '';
+    el.hidden = !warnung;
+  });
+}
+async function ausgangErkennen(btn) {
+  const r = await knopfAktion(btn, 'misst …', () => postJSON('/api/direkt/ausgang-erkennen', {}));
+  if (!r.ok) { showMsg('direkt-result', r.error || 'Ausgangsadresse nicht ermittelt', false); return; }
+  const feld = document.getElementById('direkt-ip');
+  // Nur VORSCHLAG: ins Feld, nicht gespeichert. Das input-Ereignis meldet der Wache die Änderung.
+  if (feld.value.trim() !== r.ip) {
+    feld.value = r.ip;
+    feld.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  showMsg('direkt-result', 'Erkannt: ' + r.ip + (r.quelle === 'mailweg' ? ' (über den Mailweg, ' + r.ueber + ')' : ' — ' + (r.hinweis || 'nicht über den Mailweg ermittelt'))
+    + ' — als Vorschlag eingetragen, mit „Speichern“ übernehmen.', true);
+  ausgangZeigen(r, r.warnung || '');
 }
 function _dnsZeile(ok, text) {
   return '<div>' + (ok === true ? '✓ ' : ok === false ? '✗ ' : '? ') + esc(text) + '</div>';
@@ -554,8 +620,11 @@ async function direktStatusLaden() {
   const st = await getJSON('/api/direkt/status');
   if (!st.ok) { box.textContent = st.error || 'Zustand nicht abrufbar'; return; }
   const b = st.bericht;
-  let text = st.erreichbar ? '✓ Postfix-Container erreichbar'
-                           : '✗ Postfix-Container nicht erreichbar — „docker compose up -d“ im Verzeichnis des Relays startet ihn mit.';
+  // Zuerst der Gesamtzustand des Schalters „Selbst zustellen“ — hier, wo er geschaltet wird.
+  let text = st.bereit ? '✓ Direktversand läuft'
+    : (st.aktiv ? '✗ Direktversand eingeschaltet, aber gesperrt: ' + (st.sperre || '') : 'Direktversand ist aus');
+  text += st.erreichbar ? ' · Postfix-Container erreichbar'
+                        : ' · ✗ Postfix-Container nicht erreichbar — „docker compose up -d“ im Verzeichnis des Relays startet ihn mit.';
   if (b) {
     const h = b.heute || {};
     text += ' · seit Mitternacht (UTC): ' + (h.gesendet || 0) + ' zugestellt, ' + (h.zurueckgestellt || 0)
@@ -564,17 +633,48 @@ async function direktStatusLaden() {
     text += ' · noch kein Zustandsbericht';
   }
   box.textContent = text;
+  ausgangZeigen(st.ausgang, st.ausgang_warnung || '');
 }
-document.addEventListener('DOMContentLoaded', direktStatusLaden);
+zustandsKarte(direktStatusLaden);
+// Sperre, HELO und ob „Selbst zustellen“ wählbar ist — hängen am Hostnamen (Karte Relay).
+// Felder mit Eingaben des Betreibers bleiben unberührt.
+async function direktZustandLaden() {
+  if (document.getElementById('direkt-felder').disabled) return;
+  const z = await getJSON('/api/direkt/zustand');
+  if (!z.ok) return;
+  const d = z.direkt || {};
+  const sperre = document.getElementById('direkt-sperre');
+  sperre.querySelector('[data-sperre-text]').textContent = d.sperre || '';
+  sperre.hidden = !d.sperre;
+  document.getElementById('direkt-helo').textContent = d.helo || '—';
+  document.getElementById('direkt-aktiv').disabled = !!(d.sperre && !d.aktiv);
+}
+zustandsKarte(direktZustandLaden);
+// Statuszeilen der Schalter „Relay eingeschaltet“ und „Stündlich abrufen“ — gespeicherter Stand,
+// nicht das Kästchen.
+async function schalterZustandLaden() {
+  const z = await getJSON('/api/einstellungen/schalter');
+  if (!z.ok) return;
+  document.getElementById('relay-stand').textContent = z.SMTP_RELAY_ENABLED
+    ? '✓ Relay nimmt Post an' : '✗ Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen';
+  document.getElementById('adressen-abruf').textContent = z.EXO_ABFRAGE_AN
+    ? 'Stündlicher Abruf an' : 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“';
+}
+zustandsKarte(schalterZustandLaden);
 // ── Mail-Routing ──
 const ROUTING_WEG = { exo: 'Über Exchange Online', direkt: 'Selbst zustellen' };
 function routingZeichnen(r) {
   const sel = document.getElementById('routing-extern');
   if (document.activeElement !== sel) sel.value = r.extern === 'direkt' ? 'direkt' : 'exo';
-  document.getElementById('routing-stand').textContent = r.bereit
-    ? '✓ Direktversand läuft — die Regeln unten gelten.'
-    : (r.aktiv ? '✗ Direktversand eingeschaltet, aber gesperrt: ' + (r.sperre || '')
-               : 'Direktversand ist aus — bis er läuft, geht alle Post über Exchange Online. Die Regeln gelten, sobald er eingeschaltet ist.');
+  // Kein eigener Zustand: Ob der Direktversand läuft, zeigt seine Karte. Hier nur der Verweis.
+  document.getElementById('routing-stand').innerHTML = (r.bereit
+    ? 'Die Regeln unten gelten, solange der Direktversand läuft'
+    : 'Die Regeln unten wirken erst, wenn der Direktversand läuft — bis dahin geht alle Post über Exchange Online')
+    + ' (<a href="#direkt">→ Direktversand</a>).';
+  document.getElementById('routing-stand').dataset.bereit = r.bereit ? '1' : '';
+  document.querySelectorAll('[data-ausgang-warnung]').forEach(function (el) {
+    el.textContent = r.ausgang_warnung || ''; el.hidden = !r.ausgang_warnung;
+  });
   const tb = document.getElementById('routing-body');
   const liste = r.routen || [];
   if (!liste.length) {
@@ -597,7 +697,7 @@ async function routingLaden() {
   if (!r.ok) { showMsg('routing-result', r.error || 'Routing nicht abrufbar', false); return; }
   routingZeichnen(r);
 }
-document.addEventListener('DOMContentLoaded', routingLaden);
+zustandsKarte(routingLaden);
 async function routingExternSpeichern(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/routing/extern', { ziel: document.getElementById('routing-extern').value }));
   showMsg('routing-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);

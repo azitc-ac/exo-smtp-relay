@@ -16,6 +16,7 @@ Rot, sobald
 """
 import asyncio
 import json
+import re
 import socket
 
 import pytest
@@ -104,7 +105,9 @@ def test_in_docker_ist_der_abschnitt_offen(client, lage):
     html = client.get("/einstellungen").text
     karte = html.split('id="direkt"', 1)[1].split("<!-- ──", 1)[0]
     feld = karte.split('<fieldset id="direkt-felder"', 1)[1].split(">", 1)[0]
-    assert "disabled" not in feld and 'id="direkt-sperre"' not in karte
+    assert "disabled" not in feld
+    sperre = karte.split('id="direkt-sperre"', 1)[1].split(">", 1)[0]
+    assert "hidden" in sperre
     assert f'id="direkt-helo">{HOST}</code>' in karte
 
 
@@ -472,8 +475,13 @@ def test_jede_direkt_einstellung_hat_oberflaeche_und_vorgabe():
     vorgaben = {k for k in settings_store.DEFAULTS if k.startswith("DIREKT_")}
     fest = vorgaben & settings_store.FIXED_KEYS
     assert fest == {"DIREKT_HELO"}
-    assert set(zuordnung.values()) - fest == vorgaben - fest, "Schlüssel ohne Oberfläche oder ohne Vorgabe"
+    assert direktweg.NUR_ANZEIGE <= vorgaben
+    assert set(zuordnung.values()) - fest == vorgaben - fest - direktweg.NUR_ANZEIGE, \
+        "Schlüssel ohne Oberfläche oder ohne Vorgabe"
     html = (pathlib.Path(direktweg.__file__).parent / "webui" / "templates" / "einstellungen.html").read_text("utf-8")
+    karte = html.split('id="direkt"', 1)[1].split("<!-- ──", 1)[0]
+    angezeigt = set(re.findall(r'data-einstellung="(DIREKT_\w+)"', karte))
+    assert angezeigt == set(direktweg.NUR_ANZEIGE), "Messwerte ohne Anzeige in der Karte"
     skript = html.split("async function direktSpeichern()", 1)[1].split("\n}\n", 1)[0]
     fehlen = sorted(f for f, k in zuordnung.items() if k not in fest and f"{f}:" not in skript)
     assert not fehlen, f"direktSpeichern schickt diese Felder nicht: {fehlen}"

@@ -1,5 +1,28 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.13-beta — 2026-12-06 — Direktversand: Ausgangsadresse erkennen
+
+- **Neu: Knopf „Erkennen“ neben der Ausgangsadresse** (Einstellungen → Direktversand). Das Relay
+  fragt große Mailanbieter per EHLO, von welcher Adresse die Verbindung kommt — genau die Adresse,
+  die Empfänger für SPF und PTR prüfen. Es wird keine Mail gesendet. Ist Port 25 ausgehend
+  gesperrt, fragt es ersatzweise einen Webdienst und weist darauf hin. Der Wert wird nur
+  vorgeschlagen; gespeichert wird erst mit „Speichern“.
+- **Neu: Warnung, wenn die gespeicherte Ausgangsadresse nicht mehr stimmt.** Das Relay misst
+  täglich und bei „Port 25 prüfen“ nach. Weicht die Adresse ab (etwa nach einem Anbieterwechsel),
+  zeigen Direktversand und Mail-Routing beide Werte und den Zeitpunkt der Messung — sonst passen SPF
+  und PTR nicht, und Post landet eher im Spam.
+- **Behoben: Anzeigen auf der Einstellungsseite folgen jetzt sofort.** Nach „Selbst zustellen“ und
+  „Speichern“ zeigte Mail-Routing weiter „Direktversand ist aus“, bis man die Seite neu lud.
+  Ebenso blieb nach dem Eintragen des Hostnamens die Sperre beim Direktversand stehen. Jetzt
+  zeichnen Mail-Routing und Direktversand nach jeder gespeicherten Änderung neu.
+- **Geändert: Jeder Schalter zeigt sein Ergebnis in seiner eigenen Karte.** Ob der Direktversand
+  läuft, steht jetzt oben in der Karte Direktversand; Mail-Routing verweist nur noch darauf. Neu
+  sind Statuszeilen für „Relay eingeschaltet“ und „Stündlich abrufen“. Ob das Zertifikat
+  automatisch erneuert wird, steht auch dann da, wenn noch keines installiert ist.
+
+**Zu tun:** Nichts. Wer den Direktversand nutzt, kann seine eingetragene Adresse einmal mit
+„Erkennen“ gegenprüfen.
+
 ## 0.3.12-beta — 2026-12-06 — DKIM: Schlüsselwechsel erst nach dem DNS-Eintrag
 
 - **Geändert: „Neu erzeugen“ bei DKIM stellt nicht mehr sofort um.** Der neue Schlüssel liegt

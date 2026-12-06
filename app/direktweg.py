@@ -31,7 +31,10 @@ Das Relay hat kein `aussenadresse` und will keinen Rückfall; beim Import dieses
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import logging
+import re
+import socket
 import threading
 import time
 
@@ -90,7 +93,8 @@ def routing_zustand() -> dict:
     import routing_kern
     return {"extern": routing_kern.extern_ziel() or routing_kern.EXO,
             "routen": [{"domain": d, "ziel": z} for d, z in sorted(routing_kern.routen().items())],
-            "bereit": bereit(), "sperre": sperre(), "aktiv": direktversand.aktiv()}
+            "bereit": bereit(), "sperre": sperre(), "aktiv": direktversand.aktiv(),
+            "ausgang_warnung": ausgang_warnung()}
 
 
 def route_setzen(domain: str, ziel: str) -> None:
@@ -303,15 +307,202 @@ def speichern(daten: dict) -> dict:
 
 
 def port25_test() -> dict:
-    """Ist ausgehender Port 25 offen? (direktversand.port25_test, braucht dnspython)"""
+    """Ist ausgehender Port 25 offen? (direktversand.port25_test, braucht dnspython). Ist er offen,
+    wird zugleich die Ausgangsadresse über den Mailweg gemessen (`ausgang_erkennen`) — `ausgang`."""
     nur_docker.pruefen()
-    return direktversand.port25_test()
+    ergebnis = direktversand.port25_test()
+    if ergebnis.get("ok"):
+        try:
+            ergebnis["ausgang"] = ausgang_erkennen(nur_mailweg=True)
+        except Exception as exc:                              # noqa: BLE001
+            ergebnis["ausgang"] = {"ok": False, "error": str(exc)}
+    return ergebnis
+
+
+# ── Ausgangsadresse erkennen (Vorschlag, nie automatisch gespeichert) ─────────
+# Gemessen wird über den Mailweg: EHLO an den MX großer Anbieter. Deren Antwort nennt die Adresse,
+# von der die Verbindung kam — „250-mx.google.com at your service, [203.0.113.10]“. Genau die
+# sehen Empfänger, und nur die zählt für SPF und PTR. Nur wenn Port 25 ausgehend gesperrt ist,
+# fragt ein Webdienst — mit dem Hinweis, dass das nicht der Mailweg ist. Keine Mail, nur EHLO/QUIT.
+# Gespeichert wird nur die MESSUNG (DIREKT_AUSSEN_IP_MESSUNG); die Ausgangsadresse selbst
+# (DIREKT_AUSSEN_IP) setzt allein der Betreiber — hinter NAT ist sie eine bewusste Entscheidung.
+
+MESSUNG = "DIREKT_AUSSEN_IP_MESSUNG"
+# DIREKT_-Schlüssel, die nur gemessen und angezeigt werden — kein Eingabefeld, nicht über
+# /api/einstellungen setzbar (tests/test_direktweg.py: Anzeige mit data-einstellung).
+NUR_ANZEIGE = frozenset({MESSUNG})
+WEBDIENSTE = ("https://api.ipify.org", "https://ipv4.icanhazip.com")
+HINWEIS_WEBDIENST = ("nicht über den Mailweg ermittelt — Port 25 ist ausgehend gesperrt, gefragt wurde "
+                     "ein Webdienst. Geht die Post über einen Smarthost, zählt dessen Adresse.")
+_IP_IN_KLAMMERN = re.compile(r"\[(?:IPv6:)?([0-9A-Fa-f:.]+)\]")
+
+
+_INTERN = tuple(ipaddress.ip_network(n) for n in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7"))
+
+
+def _oeffentlich(ip) -> bool:
+    """Kann diese Adresse eine öffentliche Ausgangsadresse sein? Nein bei privaten, CGNAT-,
+    Loopback-, Link-local-, Multicast- und unbestimmten Adressen."""
+    return not (ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified
+                or any(ip.version == n.version and ip in n for n in _INTERN))
+
+
+def ehlo_ip(antwort: str) -> str | None:
+    """Die Adresse des Absenders aus der ersten Zeile einer EHLO-Antwort (`250-… [IP]`), sonst None.
+    Nur öffentliche Adressen zählen — eine private hieße, dass etwas dazwischen sitzt."""
+    for zeile in (antwort or "").splitlines():
+        if not zeile.startswith("250"):
+            continue
+        for kandidat in _IP_IN_KLAMMERN.findall(zeile):
+            try:
+                ip = ipaddress.ip_address(kandidat)
+            except ValueError:
+                continue
+            if _oeffentlich(ip):
+                return str(ip)
+        return None                                 # nur die erste 250-Zeile ist die Begrüßung
+    return None
+
+
+def _smtp_antwort(datei) -> str:
+    zeilen = []
+    while True:
+        zeile = datei.readline(1024).decode("ascii", "replace").rstrip("\r\n")
+        if not zeile:
+            raise OSError("Verbindung ohne Antwort beendet")
+        zeilen.append(zeile)
+        if len(zeile) < 4 or zeile[3] != "-" or len(zeilen) > 50:
+            return "\n".join(zeilen)
+
+
+def _ehlo(host: str, timeout: float = 8.0, port: int = 25) -> str:
+    """EHLO an `host`:25 über IPv4 (Postfix geht nur über IPv4 hinaus, inet_protocols) → Antwort.
+    Danach QUIT; es wird nichts versandt."""
+    ziel = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)[0][4]
+    with socket.create_connection(ziel, timeout=timeout) as s:
+        s.settimeout(timeout)
+        datei = s.makefile("rb")
+        gruss = _smtp_antwort(datei)
+        if not gruss.startswith("220"):
+            raise OSError(f"unerwartete Begrüßung {gruss[:80]!r}")
+        s.sendall(f"EHLO {helo() or socket.getfqdn() or 'localhost'}\r\n".encode("ascii", "replace"))
+        antwort = _smtp_antwort(datei)
+        try:
+            s.sendall(b"QUIT\r\n")
+        except OSError:
+            pass
+    return antwort
+
+
+def _webdienst(url: str, timeout: float = 8.0) -> str:
+    import urllib.request
+    import tls_vertrauen
+    with urllib.request.urlopen(url, timeout=timeout,              # noqa: S310 — feste https-Adressen
+                                context=tls_vertrauen.client_kontext()) as r:
+        return r.read(100).decode("ascii", "replace").strip()
+
+
+def _jetzt() -> str:
+    from datetime import datetime, timezone
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ausgang_erkennen(*, nur_mailweg: bool = False) -> dict:
+    """Öffentliche Ausgangsadresse messen und die Messung (mit Zeitstempel) ablegen.
+    → {ok, ip, quelle: mailweg|webdienst, ueber, zeit, hinweis} oder {ok: False, error}.
+    Der Webdienst nur, wenn KEIN MX auf Port 25 antwortet (und nicht mit `nur_mailweg`)."""
+    nur_docker.pruefen()
+    fehler: list[str] = []
+    port25_offen = False
+    for domain in direktversand._PROBE_DOMAENEN:
+        try:
+            hosts = direktversand._mx_hosts(domain)
+        except Exception as exc:                              # noqa: BLE001
+            fehler.append(f"DNS für {domain}: {exc}")
+            continue
+        for host in hosts[:2]:
+            try:
+                antwort = _ehlo(host)
+            except OSError as exc:
+                fehler.append(f"{host}:25 — {exc}")
+                continue
+            port25_offen = True
+            ip = ehlo_ip(antwort)
+            if ip:
+                return _messung_merken({"ip": ip, "quelle": "mailweg", "ueber": host})
+            fehler.append(f"{host}: keine Adresse in der EHLO-Antwort")
+    if port25_offen or nur_mailweg:
+        return {"ok": False, "port25": port25_offen,
+                "error": "Über den Mailweg nicht ermittelt: " + ("; ".join(fehler[-3:]) or "keine Gegenstelle")}
+    for url in WEBDIENSTE:
+        try:
+            text = _webdienst(url)
+            ip = ipaddress.ip_address(text)
+        except (OSError, ValueError) as exc:
+            fehler.append(f"{url}: {exc}")
+            continue
+        if _oeffentlich(ip):
+            return _messung_merken({"ip": str(ip), "quelle": "webdienst", "ueber": url,
+                                    "hinweis": HINWEIS_WEBDIENST})
+        fehler.append(f"{url}: keine öffentliche Adresse ({ip})")
+    return {"ok": False, "port25": False, "error": "Nicht ermittelt: " + "; ".join(fehler[-3:])}
+
+
+def _messung_merken(messung: dict) -> dict:
+    messung = {**messung, "zeit": _jetzt()}
+    settings_store.update({MESSUNG: messung})
+    log.info("Ausgangsadresse erkannt: %s (%s über %s)", messung["ip"], messung["quelle"], messung["ueber"])
+    return {"ok": True, **ausgang_messung(), "warnung": ausgang_warnung()}
+
+
+def _ortszeit(zeit: str) -> str:
+    """Anzeige wie überall in der Oberfläche (webui.deps.ortszeit: Zeitzone aus Einstellungen →
+    Betrieb), nie die rohe UTC-Zeit."""
+    try:
+        from webui.deps import ortszeit
+    except Exception:                                         # noqa: BLE001 — ohne Oberfläche
+        return (zeit or "")[:16].replace("T", " ") + " UTC"
+    return ortszeit(zeit)
+
+
+def ausgang_messung() -> dict:
+    """Zuletzt erkannte Adresse; `zeit_anzeige` für die Oberfläche."""
+    m = settings_store.get(MESSUNG)
+    if not (isinstance(m, dict) and m.get("ip")):
+        return {}
+    return {**m, "zeit_anzeige": _ortszeit(m.get("zeit", ""))}
+
+
+def ausgang_warnung() -> str:
+    """Warnung, wenn die gespeicherte Ausgangsadresse von der zuletzt erkannten abweicht — leer
+    sonst. Nur bei Zustellung per MX: Über einen Smarthost sehen Empfänger dessen Adresse."""
+    gespeichert = (settings_store.get("DIREKT_AUSSEN_IP") or "").strip()
+    m = ausgang_messung()
+    if not gespeichert or not m or m["ip"] == gespeichert:
+        return ""
+    if (settings_store.get("DIREKT_MODUS") or "mx") != "mx":
+        return ""
+    wie = "über den Mailweg" if m.get("quelle") == "mailweg" else "über einen Webdienst, nicht über den Mailweg"
+    return (f"Die gespeicherte Ausgangsadresse {gespeichert} weicht von der erkannten {m['ip']} ab "
+            f"({wie} gemessen am {m['zeit_anzeige']}). SPF- und PTR-Vorschläge der DNS-Prüfung beruhen "
+            f"auf {gespeichert}; passen sie nicht zur Adresse, die Empfänger sehen, landet Post eher im "
+            "Spam oder wird abgewiesen.")
+
+
+def ausgang_taeglich() -> dict | None:
+    """Tageslauf: neu messen, solange der Direktversand eingeschaltet ist (nur Docker)."""
+    if not nur_docker.aktiv() or not settings_store.get("DIREKT_ENABLED"):
+        return None
+    return ausgang_erkennen()
 
 
 def status() -> dict:
-    """Postfix-Container erreichbar, und was meldet er? (direktversand.status)"""
+    """Postfix-Container erreichbar, und was meldet er? (direktversand.status) Dazu die Warnung,
+    wenn die gespeicherte Ausgangsadresse von der zuletzt erkannten abweicht."""
     nur_docker.pruefen()
-    return direktversand.status()
+    return {**direktversand.status(), "aktiv": direktversand.aktiv(), "bereit": bereit(), "sperre": sperre(),
+            "ausgang": ausgang_messung(), "ausgang_warnung": ausgang_warnung()}
 
 
 def dns_pruefen(domain: str) -> dict:
@@ -394,4 +585,5 @@ def zustand() -> dict:
     """Für die Oberfläche: Einstellungen (ohne Passwort), HELO und Sperre."""
     import dkim_signatur                    # nur Konstante; dkimpy lädt erst beim Signieren
     return {**direktversand.einstellungen(), "helo": helo() or "", "sperre": sperre(), "bereit": bereit(),
-            "docker": nur_docker.aktiv(), "dkim_alt_tage": dkim_signatur.ALT_EINTRAG_TAGE}
+            "docker": nur_docker.aktiv(), "dkim_alt_tage": dkim_signatur.ALT_EINTRAG_TAGE,
+            "ausgang": ausgang_messung(), "ausgang_warnung": ausgang_warnung()}

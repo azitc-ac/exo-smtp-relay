@@ -508,6 +508,13 @@ eigenen Testmails. Ab Werk ist der
 Direktversand aus, und alle Post geht wie bisher über Exchange Online.
 Post an Empfänger außerhalb deines Tenants kann das
 Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Direktversand).
+Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei
+großen Mailanbietern (ohne Mail zu senden) und liest aus deren Antwort die Adresse, die Empfänger
+sehen. Ist Port 25 ausgehend gesperrt, fragt es ersatzweise einen Webdienst und sagt das dazu. Der
+Wert landet nur als Vorschlag im Feld, übernommen wird er erst mit „Speichern“, denn hinter NAT
+entscheidest du, welche Adresse gilt. Täglich und bei „Port 25 prüfen“ misst das Relay nach;
+weicht die gespeicherte Adresse ab, warnen Direktversand und Mail-Routing, weil SPF und PTR dann
+nicht passen.
 Welche Post diesen Weg nimmt, legst du unter Einstellungen → Mail-Routing fest: externe Empfänger
 selbst zustellen (Vorgabe) oder über Exchange Online, dazu Ausnahmen je Empfängerdomäne. Post an
 die eigenen Domänen des Tenants geht immer über Exchange Online.
