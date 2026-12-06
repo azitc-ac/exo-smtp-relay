@@ -102,8 +102,9 @@ def schluessel_erzeugen(domain: str, selektor: str = "") -> dict:
     Signiert wird ab sofort mit diesem Schlüssel. Hat die Domäne schon einen,
     wird abgelehnt: Ein stiller Wechsel signierte sofort mit einem Schlüssel,
     der noch nicht im DNS steht — jede Mail fiele bis dahin durch DKIM.
-    Gewechselt wird mit `schluessel_wechseln` (neuer Selektor). Ein lückenloser
-    Wechsel (zwei Selektoren parallel) ist noch nicht gebaut.
+    Gewechselt wird mit `schluessel_wechseln`: neuer Schlüssel unter neuem
+    Selektor, die Signatur geht sofort auf ihn über. Signiert wird je Domäne
+    immer mit genau einem Schlüssel.
     """
     domain = _normalisieren(domain)
     if domain in _domaenen():
