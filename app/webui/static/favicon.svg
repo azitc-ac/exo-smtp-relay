@@ -1,0 +1,14 @@
+<svg viewBox="-1 -1 66 66" xmlns="http://www.w3.org/2000/svg">
+  <!-- Das Zeichen des Relays — Favicon, flach und ohne Verläufe, damit es auf 16 px lesbar bleibt:
+       Umschlag, grüner Winkel oben (raus), drei graue Winkel unten (rein). Das große Bild der
+       Anmeldeseite ist login-logo.svg. -->
+  <defs>
+    <clipPath id="body"><rect x="2" y="8" width="60" height="48" rx="10"/></clipPath>
+  </defs>
+  <g transform="translate(32 33) scale(.66) translate(-32 -32)">
+    <rect x="2" y="8" width="60" height="48" rx="10" fill="#2563eb"/>
+    <path d="M2,8 L62,8 L32,27 Z" fill="#bfdbfe" clip-path="url(#body)"/>
+  </g>
+  <path d="M20,13 L32,2 L44,13" fill="none" stroke="#16a34a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8,63 L15,56 L22,63"/><path d="M25,63 L32,56 L39,63"/><path d="M42,63 L49,56 L56,63"/></g>
+</svg>

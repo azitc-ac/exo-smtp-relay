@@ -1,5 +1,21 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.14-beta — 2026-12-07 — Neues Zeichen, Leitfaden Direktversand
+
+- **Neu: eigenes Zeichen für das Relay.** Anmeldeseite und Browser-Tab zeigen einen Umschlag, in den
+  Post von unten hineinkommt (graue Winkel) und oben wieder hinausgeht (grüner Winkel). Beim Laden
+  fliegen einmalig drei kleine Umschläge hindurch; wer reduzierte Bewegung eingestellt hat, sieht
+  sofort das ruhende Bild. Bisher zeigte die Anmeldeseite ein Bild mit Siegel und Schloss, und
+  Seiten hatten kein Tab-Symbol.
+- **Neu: Leitfaden „Direktversand einrichten und prüfen“** (`docs/leitfaeden/direktversand.md`):
+  Schritte, die Statuszeile, was „Selbst zustellen“ bedeutet, welches Gerät für Tests „Extern
+  erlaubt“ braucht, Testmail und typische Fehlerbilder.
+- **Neu: Testmail auch in der Karte Direktversand.** Das Ergebnis nennt den Weg: bei Direktversand
+  „Antwort des eigenen Postfix“ (Übernahme, noch nicht Zustellung — Ergebnis steht im Log des
+  Postfix-Containers), sonst wie bisher „Antwort von Exchange“.
+
+**Zu tun:** Nichts.
+
 ## 0.3.13-beta — 2026-12-06 — Direktversand: Ausgangsadresse erkennen
 
 - **Neu: Knopf „Erkennen“ neben der Ausgangsadresse** (Einstellungen → Direktversand). Das Relay

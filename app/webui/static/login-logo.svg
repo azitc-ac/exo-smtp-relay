@@ -1,72 +1,41 @@
-<svg viewBox="46 36 220 220" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="envGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4f8ef7"/>
-      <stop offset="100%" stop-color="#1d4ed8"/>
-    </linearGradient>
-    <linearGradient id="envGradLight" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7fb0ff"/>
-      <stop offset="100%" stop-color="#3b82f6"/>
-    </linearGradient>
-    <linearGradient id="lockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#4ade80"/>
-      <stop offset="100%" stop-color="#059669"/>
-    </linearGradient>
-    <linearGradient id="sealGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#fcd34d"/>
-      <stop offset="100%" stop-color="#f59e0b"/>
-    </linearGradient>
+<svg viewBox="46 36 220 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="EXO SMTP Relay">
+<!-- Anmeldeseite: großes Bild des Relays — drei graue Winkel unten (rein), der Umschlag in der
+     Mitte, ein grüner Winkel oben (raus). Das kleine Symbol (Favicon) steht in favicon.svg.
 
-    <filter id="softShadow" x="-60%" y="-60%" width="220%" height="220%">
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1e3a8a" flood-opacity="0.28"/>
-    </filter>
-    <filter id="badgeShadow" x="-80%" y="-80%" width="260%" height="260%">
-      <feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#1e293b" flood-opacity="0.3"/>
-    </filter>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="18"/>
-    </filter>
+     Einmalige Animation (CSS, läuft auch im <img>, ~2 s): drei kleine Umschläge steigen von
+     unten durch die Winkel, fliegen hinter dem großen Umschlag und dem Pfeil durch und
+     verschwinden. Das Endbild ist das ruhende Bild; bei prefers-reduced-motion erscheint es
+     sofort, die kleinen Umschläge werden dann gar nicht erst gezeigt. -->
+<style>
+  .post { opacity: 0; offset-rotate: 0deg; offset-distance: 0%;
+          animation: flug 1.3s linear both, einaus 1.3s linear both; }
+  #p1 { offset-path: path("M108,262 C108,202 150,142 150,62"); animation-delay: .25s; }
+  #p2 { offset-path: path("M150,262 C150,202 150,142 150,62"); animation-delay: .6s; }
+  #p3 { offset-path: path("M192,262 C192,202 150,142 150,62"); animation-delay: .95s; }
+  @keyframes flug { from { offset-distance: 0%; animation-timing-function: cubic-bezier(.4,0,.6,1); }
+                    to   { offset-distance: 100%; } }
+  @keyframes einaus { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .post { display: none; } }
+</style>
+<defs>
+<linearGradient id="e" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4f8ef7"/><stop offset="100%" stop-color="#1d4ed8"/></linearGradient>
+<linearGradient id="el" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#7fb0ff"/><stop offset="100%" stop-color="#3b82f6"/></linearGradient>
+<filter id="sh" x="-60%" y="-60%" width="220%" height="220%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1e3a8a" flood-opacity="0.28"/></filter>
+<clipPath id="c"><rect x="75" y="90" width="150" height="110" rx="20"/></clipPath>
+</defs>
 
-    <clipPath id="envClip">
-      <rect x="75" y="90" width="150" height="110" rx="20"/>
-    </clipPath>
-  </defs>
+<!-- rein: drei Winkel -->
+<g fill="none" stroke="#94a3b8" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M92,240 L108,222 L124,240"/><path d="M134,240 L150,222 L166,240"/><path d="M176,240 L192,222 L208,240"/></g>
 
-  <!-- soft background glow -->
-  <ellipse cx="150" cy="150" rx="130" ry="110" fill="#3b82f6" opacity="0.12" filter="url(#glow)"/>
+<!-- kleine Umschläge (hinter dem großen Umschlag und dem Pfeil) -->
+<g id="p1" class="post"><rect x="-14" y="-10" width="28" height="20" rx="4" fill="#bfdbfe"/><path d="M-12,-10 L12,-10 L0,0 Z" fill="#60a5fa"/></g>
+<g id="p2" class="post"><rect x="-14" y="-10" width="28" height="20" rx="4" fill="#bfdbfe"/><path d="M-12,-10 L12,-10 L0,0 Z" fill="#60a5fa"/></g>
+<g id="p3" class="post"><rect x="-14" y="-10" width="28" height="20" rx="4" fill="#bfdbfe"/><path d="M-12,-10 L12,-10 L0,0 Z" fill="#60a5fa"/></g>
 
-  <!-- gateway envelope -->
-  <g filter="url(#softShadow)">
-    <rect x="75" y="90" width="150" height="110" rx="20" fill="url(#envGrad)"/>
-  </g>
-  <g clip-path="url(#envClip)">
-    <path d="M75,90 L225,90 L150,152 Z" fill="url(#envGradLight)" opacity="0.9"/>
-    <path d="M75,90 L150,152" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/>
-    <path d="M225,90 L150,152" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/>
-    <ellipse cx="105" cy="107" rx="28" ry="13" fill="#ffffff" opacity="0.12"/>
-  </g>
+<!-- der Umschlag -->
+<g filter="url(#sh)"><rect x="75" y="90" width="150" height="110" rx="20" fill="url(#e)"/></g>
+<g clip-path="url(#c)"><path d="M75,90 L225,90 L150,134 Z" fill="url(#el)" opacity="0.9"/><path d="M75,90 L150,134" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/><path d="M225,90 L150,134" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/><ellipse cx="105" cy="107" rx="28" ry="13" fill="#ffffff" opacity="0.12"/></g>
 
-  <!-- signature flourish -->
-  <path d="M105,165 C117,148 125,180 137,160 C145,148 155,176 170,158"
-        fill="none" stroke="#fbbf24" stroke-width="4.4" stroke-linecap="round"/>
-  <circle cx="174" cy="155" r="2.8" fill="#fbbf24"/>
-
-  <!-- dynamic field placeholder lines (Jobtitel/Telefon/Abteilung etc.) -->
-  <rect x="105" y="176" width="72" height="5.5" rx="2.75" fill="#ffffff" opacity="0.55"/>
-  <rect x="105" y="188" width="48" height="5.5" rx="2.75" fill="#ffffff" opacity="0.35"/>
-
-  <!-- S/MIME encryption badge -->
-  <g filter="url(#badgeShadow)">
-    <circle cx="208" cy="192" r="21" fill="url(#lockGrad)"/>
-  </g>
-  <g transform="translate(208,192)">
-    <rect x="-7.5" y="-2" width="15" height="12" rx="2.7" fill="#ffffff"/>
-    <path d="M-5.3,-2 v-4.3 a5.3,5.3 0 0 1 10.6,0 v4.3" fill="none" stroke="#ffffff" stroke-width="2.6"/>
-  </g>
-
-  <!-- signed/verified seal badge -->
-  <g filter="url(#badgeShadow)">
-    <circle cx="218" cy="98" r="19" fill="url(#sealGrad)"/>
-  </g>
-  <path d="M209,98 L216,105 L228,90" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+<!-- raus: Pfeil -->
+<path d="M120,76 L150,46 L180,76" fill="none" stroke="#22c55e" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
