@@ -80,7 +80,7 @@ class RelayHandler:
             return False
         session.peer = quelle
         server._echte_quelle = quelle       # überlebt STARTTLS (main._LenientSMTP)
-        log.info("SMTP: Verbindung über Weiche %s, Ursprung %s", ueber, quelle[0])
+        log.info("SMTP: Verbindung über vorgeschaltete Firewall %s, Ursprung %s", ueber, quelle[0])
         return True
 
     async def handle_RCPT(self, server, session, envelope, address, rcpt_options):

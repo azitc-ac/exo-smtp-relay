@@ -44,15 +44,15 @@
     abgewiesenen Geräte zu erscheinen.
   </p>
   <div class="settings-row" style="margin-top:14px">
-    <label for="proxy-quellen">Vorgeschaltete Weiche (PROXY-Protokoll)</label>
+    <label for="proxy-quellen">Vorgeschaltete Firewall (PROXY-Protokoll)</label>
     <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
            value="{{ (s.SMTP_PROXY_QUELLEN or []) | join(', ') }}">
-    <button class="btn secondary btn-sm" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Weiche"
+    <button class="btn secondary btn-sm" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Firewall"
             onclick="proxyQuellenSpeichern()">Speichern</button>
     <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <p class="hint" style="margin:0 0 4px;max-width:720px">
-    Läuft das Relay hinter einer Weiche oder Firewall, die bei Port 25 die Absenderadresse auf
+    Läuft das Relay hinter einer Firewall (oder einem Load Balancer), die bei Port 25 die Absenderadresse auf
     ihre eigene umschreibt, sieht die Geräteliste nur diese Adresse. Unterstützt sie das
     PROXY-Protokoll (v1 oder v2), trage hier ihre Adresse ein und schalte es dort ein; das Relay
     prüft dann die mitgelieferte Ursprungsadresse. Von hier eingetragenen Adressen muss der

@@ -131,9 +131,9 @@ class _LenientSMTP(_BaseSMTP):
                 import smtp_proxy
                 ip = ((self.session.peer if self.session else None) or ("?",))[0]
                 log.warning("SMTP: Verbindung von %s ohne gültigen PROXY-Vorspann beendet — die "
-                            "Adresse ist als vorgeschaltete Weiche eingetragen (%s), sendet aber "
+                            "Adresse ist als vorgeschaltete Firewall eingetragen (%s), sendet aber "
                             "kein PROXY-Protokoll. Abhilfe: Eintrag leeren oder PROXY an der "
-                            "Weiche einschalten.", ip, smtp_proxy.SCHLUESSEL)
+                            "Firewall einschalten.", ip, smtp_proxy.SCHLUESSEL)
         except Exception as exc:         # noqa: BLE001
             log.warning("SMTP: PROXY-Auswertung beim Verbindungsende fehlgeschlagen: %s", exc)
         super().connection_lost(error)
