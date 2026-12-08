@@ -18,6 +18,11 @@
 - **Behoben: Aktualisierung zeigt Fortschritt.** Solange ein Update läuft, dreht sich die Anzeige im
   Kasten „Update läuft“ und endet bei Erfolg, Fehler oder Zeitüberschreitung im passenden Zustand. Die
   Protokollzeile und „Letzter Vorgang“ sagen „läuft“ nur noch einmal.
+- **Behoben: Während eines Updates ist „Einspielen“ gesperrt** — auch nach dem Neuladen der Seite —, und
+  „Letzter Vorgang“ zeigt den laufenden Vorgang nicht ein zweites Mal. Eine Fehlermeldung steht nur noch
+  an einer Stelle (mit Folge und Handlung), nicht dreimal.
+- **Behoben: Weitere Laufanzeigen** (DKIM-Prüfung, Suche im Protokoll, „Verbinde…“, Einrichten der
+  Anmeldung) zeigen jetzt wie alle anderen den drehenden Pfeil statt nur Text.
 - **Behoben: Das Backup enthielt das Protokollende des Postfix** (Empfängeradressen, Antworten fremder
   Server). Es wird nicht mehr gesichert; es entsteht von selbst neu.
 - **Geändert:** „Vorgeschaltete Weiche“ heißt jetzt „Vorgeschaltete Firewall“. Der Hilfetext bei „Erlaubte

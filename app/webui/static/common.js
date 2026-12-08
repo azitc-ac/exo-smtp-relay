@@ -234,8 +234,9 @@ async function knopfAktion(knopf, arbeitsText, arbeit, optionen) {
  * drehender Pfeil (data-laeuft, style.css) und Text. `text === null` beendet
  * die Anzeige; eine Fortschrittsanzeige verschwindet dann wieder. Sperrt
  * nichts — das entscheidet der Aufrufer. Der EINE Ort, der data-laeuft setzt:
- * knopfAktion() nutzt es, ebenso Abläufe über viele Abfragetakte (Update,
- * Bereitstellung), die in kein einzelnes await passen. */
+ * knopfAktion() nutzt es, ebenso Anzeigen neben einem Knopf und Zellen, in denen
+ * eine Abfrage läuft. Zustandszeilen (Karten, Lauf-Kasten der Aktualisierung)
+ * zeigen ihren Lauf über statusZeigen(…, 'laedt', …). */
 function laeuftZeigen(el, text) {
   if (typeof el === 'string') el = document.getElementById(el);
   if (!el) return;

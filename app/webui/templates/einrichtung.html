@@ -625,8 +625,9 @@ async function einfuegen(pasteId) {
     if (knopf) { knopf.style.display = ''; knopf.querySelector('button').textContent = 'Erneut versuchen'; }
   };
   const rechte = pasteId === 'paste-rechte';
-  showAlert(box, 'warn', rechte ? 'Anmeldung wird übernommen …'
-                                : 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
+  box.style.display = 'block';
+  statusZeigen(box, 'laedt', rechte ? 'Anmeldung wird übernommen …'
+                                    : 'Richte ein — App-Registrierung, Zustimmung, Zertifikat … das dauert einen Moment.');
   // Erst nach knopfAktion beschriften: Sie stellt am Ende die alte Beschriftung wieder her.
   const r = await knopfAktion(geklickt, '', () => postJSON('/api/setup/auth-paste', { url: url }));
   if (!r.ok) { fehler(esc(errText(r))); return; }

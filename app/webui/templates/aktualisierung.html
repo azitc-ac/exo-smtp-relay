@@ -1,5 +1,8 @@
 {% extends "base.html" %}
 {% block content %}
+{#- Läuft gerade ein Einspielen? Dieselbe Bedingung wie beim Verfolgen unten: Nach dem Tausch schreibt der
+    Tauscher noch einige Sekunden „läuft“ (Nachkontrolle) — das ist kein laufendes Update mehr. -#}
+{% set lauf_aktiv = z.status.zustand in ('wartet', 'laeuft') and z.status.nach != z.aktuell %}
 <style>
 /* Wertzeilen der Karte „Stand“: Beschriftung | Text (keine Eingabe). Die Beschriftung sitzt 6px
    tiefer, damit sie neben Eingabefeldern fluchtet (style.css, .settings-row > label:first-child) —
@@ -47,7 +50,7 @@
     Das Relay ist dabei kurz nicht erreichbar.</p>
   <div class="actions">
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
-            {% if not (z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>
+            {% if lauf_aktiv or not (z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>
       Einspielen{% if z.stand.verfuegbar %} (v{{ z.stand.neueste }}){% endif %}</button>
   </div>
   {% else %}
@@ -88,10 +91,10 @@ sudo linux/docker-update/install.sh</pre>
       Das Relay holt das beim nächsten Dienststart nach und spielt die vorige Fassung zurück — auch wenn
       die neue gerade läuft. Sofort: „Rücknahme nachholen“.</div>
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
-            {% if not (z.bereit and z.schluessel) %}disabled{% endif %}>Rücknahme nachholen</button>
+            {% if lauf_aktiv or not (z.bereit and z.schluessel) %}disabled{% endif %}>Rücknahme nachholen</button>
     {% else %}
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
-            {% if not (z.bereit and z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>
+            {% if lauf_aktiv or not (z.bereit and z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>
       Einspielen{% if z.stand.verfuegbar %} (v{{ z.stand.neueste }}){% endif %}</button>
     {% endif %}
   </div>
@@ -105,7 +108,8 @@ sudo linux/docker-update/install.sh</pre>
     <pre id="akt-lauf-log" style="margin:8px 0 0;white-space:pre-wrap;font-size:11px;max-height:200px;overflow-y:auto;color:#374151"></pre>
   </div>
   <div id="status" class="hint" style="margin-top:12px">
-    {% if z.status.zustand and z.status.zustand != 'ruhe' %}
+    {#- Läuft es gerade, zeigt der Lauf-Kasten oben den Vorgang; die Zeile wäre derselbe Lauf ein zweites Mal. -#}
+    {% if z.status.zustand and z.status.zustand != 'ruhe' and not lauf_aktiv %}
     Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): {% set _zw = {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) %}<strong>{{ _zw }}</strong>{% if z.status.text and (z.status.text|lower) != (_zw|lower) %} — {{ z.status.text }}{% endif %}
     {% endif %}
   </div>
@@ -332,8 +336,10 @@ async function _aktPoll() {
   _aktFehler('Kein laufender Vorgang mehr vermerkt (Zustand „' + _aktZustand(st.zustand) + '“).');
 }
 
+// Der Grund steht EINMAL: unten in der Meldung, mit Folge und Handlung. Die Zeile oben im Kasten bleibt
+// knapp, das Protokoll vermerkt nur das Ende.
 function _aktFehler(text) {
-  _aktProtokoll('FEHLER: ' + text);
+  _aktProtokoll('Beendet ohne Bestätigung — Grund und weiteres Vorgehen stehen unten.');
   _aktLaufZeigen('Update nicht bestätigt', 'fehler');
   const el = document.getElementById('status');
   el.className = 'alert error';

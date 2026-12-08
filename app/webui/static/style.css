@@ -1206,12 +1206,13 @@ input[type="password"]:focus { outline: none; border-color: #0078d4; }
    er übernimmt die Schrift seines Trägers, im hellen wie im dunklen Modus. */
 @keyframes spin { to { transform: rotate(360deg); } }
 .btn[data-laeuft]::before,
-.fortschritt[data-laeuft]::before {
+.fortschritt[data-laeuft]::before,
+.log-status[data-laeuft]::before {
   content: '⟳'; display: inline-block; margin-right: 6px;
   animation: spin 1s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .btn[data-laeuft]::before, .fortschritt[data-laeuft]::before { animation: none; }
+  .btn[data-laeuft]::before, .fortschritt[data-laeuft]::before, .log-status[data-laeuft]::before { animation: none; }
 }
 .fortschritt { font-size: 13px; color: #64748b; }
 /* Ergebnis am Ort der Anzeige (showMsg setzt data-state) */

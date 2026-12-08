@@ -85,15 +85,15 @@ async function doSearch() {
   const stats   = document.getElementById('searchStats');
   const results = document.getElementById('searchResults');
   const pre     = document.getElementById('searchPre');
-  stats.textContent = 'Suche läuft…';
   stats.style.display = 'block';
+  statusZeigen(stats, 'laedt', 'Suche läuft …');
   results.style.display = 'none';
 
   const data = await knopfAktion(knopf, '', () => getJSON('/api/logs/search?q=' + encodeURIComponent(q)
     + '&time_from=' + encodeURIComponent(from) + '&time_to=' + encodeURIComponent(to)));
-  if (!data.ok) { stats.textContent = 'Fehler bei der Suche: ' + errText(data); return; }
+  if (!data.ok) { statusZeigen(stats, 'fehler', 'Fehler bei der Suche: ' + errText(data)); return; }
   const lines = data.results || [];
-  stats.textContent = lines.length + ' Treffer' + (lines.length === 500 ? ' (Limit erreicht)' : '');
+  statusZeigen(stats, lines.length ? 'ok' : 'aus', lines.length + ' Treffer' + (lines.length === 500 ? ' (Limit erreicht)' : ''));
   pre.innerHTML = '';
   if (lines.length === 0) {
     pre.textContent = '(keine Treffer)';
@@ -262,8 +262,14 @@ async function kopiereProtokoll(btn, quelle) {
 }
 
 function setStatus(label, cls) {
-    status.textContent = label;
-    status.className   = 'log-status ' + cls;
+    status.className = 'log-status ' + cls;
+    if (cls === 'connecting') {     // Verbinden dauert: drehender Pfeil wie überall (laeuftZeigen)
+        laeuftZeigen(status, label);
+        status.classList.remove('fortschritt');   // die Plakette behält ihr eigenes Aussehen
+    } else {
+        laeuftZeigen(status, null); status.hidden = false;
+        status.className = 'log-status ' + cls; status.textContent = label;
+    }
 }
 
 // Das Stream-Token lebt nur im Speicher des Dienstes (deps._LOG_TOKENS, 1 h). Nach einem Neustart

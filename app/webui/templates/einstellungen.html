@@ -848,10 +848,11 @@ async function dkimLaden() {
 }
 async function _dkimDnsZeigen(domain) {
   const zelle = _dkimZelle(domain, 'dns');
-  if (zelle) zelle.textContent = 'DNS wird geprüft …';
+  if (zelle) laeuftZeigen(zelle, 'DNS wird geprüft …');
   const r = await getJSON('/api/dkim/pruefen?domain=' + encodeURIComponent(domain));
   const ziel = _dkimZelle(domain, 'dns');
   if (!ziel) return r;
+  laeuftZeigen(ziel, null); ziel.hidden = false; ziel.classList.remove('fortschritt');   // Zelle bleibt, nur der Lauf endet
   ziel.textContent = r.ok ? (DKIM_ZUSTAND[r.zustand] || r.zustand) : ('Prüfung fehlgeschlagen: ' + (r.error || 'Fehler'));
   ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';
   return r;

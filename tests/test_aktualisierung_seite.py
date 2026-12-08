@@ -192,18 +192,62 @@ def test_neue_fassung_setzt_die_zeile_auf_ok(monkeypatch):
     assert box and "Update erfolgreich" in box, box
 
 
-def test_letzter_vorgang_sagt_laeuft_nur_einmal(client, monkeypatch):
-    """Die API liefert als Ersatztext selbst „läuft“ — die Zeile darf das Wort nicht verdoppeln."""
+def _seite(client, monkeypatch, st):
     import aktualisierung
     from test_oberflaeche import _anmelden
     _anmelden(client)
-    st = {"zustand": "laeuft", "text": "läuft", "zeit": "2026-12-08T10:00:00Z", "von": ALT, "nach": NEU}
     monkeypatch.setattr(aktualisierung, "status", lambda: st)
-    seite = " ".join(client.get("/aktualisierung").text.split())
+    return " ".join(client.get("/aktualisierung").text.split())
+
+
+def test_letzter_vorgang_sagt_laeuft_nur_einmal(client, monkeypatch):
+    """Nachkontrolle nach dem Tausch (neue Fassung läuft schon, Tauscher schreibt noch „läuft“): Die API
+    liefert als Ersatztext selbst „läuft“ — die Zeile darf das Wort nicht verdoppeln."""
+    import config
+    st = {"zustand": "laeuft", "text": "läuft", "zeit": "2026-12-08T10:00:00Z", "von": ALT, "nach": config.VERSION}
+    seite = _seite(client, monkeypatch, st)
     assert "läuft</strong>" in seite and "läuft</strong> — läuft" not in seite
     st["text"] = "Paket wird geprüft"
-    seite = " ".join(client.get("/aktualisierung").text.split())
-    assert "läuft</strong> — Paket wird geprüft" in seite
+    assert "läuft</strong> — Paket wird geprüft" in _seite(client, monkeypatch, st)
+
+
+def test_waehrend_des_laufs_ist_einspielen_gesperrt_und_es_gibt_keinen_zweiten_vorgang(client, monkeypatch):
+    """Vom Server aus (nicht aus dem Speicher der Seite): Läuft ein Update, ist der Knopf nach dem
+    Neuladen gesperrt, und „Letzter Vorgang“ zeigt nicht denselben Lauf ein zweites Mal."""
+    import config
+    import aktualisierung
+    monkeypatch.setattr(aktualisierung, "tauscher_bereit", lambda art: (True, ""))
+    lauf = {"zustand": "laeuft", "text": "Paket wird geprüft", "zeit": "2026-12-08T10:00:00Z", "von": ALT, "nach": NEU}
+    seite = _seite(client, monkeypatch, lauf)
+    assert 'id="einspielen-btn"' in seite
+    knopf = seite[seite.index('id="einspielen-btn"'):].split(">", 1)[0]
+    assert "disabled" in knopf, knopf
+    assert "Letzter Vorgang" not in seite
+    # Gegenprobe: ohne laufendes Update ist der Vorgang sichtbar (Knopf folgt dem Stand der Fassung)
+    fertig = {"zustand": "ok", "text": "fertig", "zeit": "2026-12-08T10:00:00Z", "von": ALT, "nach": config.VERSION}
+    assert "Letzter Vorgang" in _seite(client, monkeypatch, fertig)
+
+
+def test_kanalauswahl_zeigt_den_gespeicherten_kanal(client, monkeypatch):
+    """Beschriftung „Neueste im Kanal …“ und Auswahl stammen aus derselben Einstellung."""
+    import settings_store
+    settings_store.update({"UPDATE_KANAL": "beta"})
+    try:
+        seite = _seite(client, monkeypatch, {"zustand": "ruhe"})
+        assert "Neueste im Kanal beta" in seite
+        assert '<option value="beta" selected>' in seite and '<option value="stable" selected>' not in seite
+    finally:
+        settings_store.update({"UPDATE_KANAL": "stable"})
+    assert '<option value="stable" selected>' in _seite(client, monkeypatch, {"zustand": "ruhe"})
+
+
+def test_fehlergrund_steht_nur_einmal_auf_der_seite(monkeypatch):
+    """Statuszeile bleibt knapp, das Protokoll nennt nur das Ende; der Grund steht in der Meldung."""
+    text = "neue Fassung kam nicht hoch"
+    n, _, _ = _ablauf(monkeypatch, [_json(_zustand(ALT, "zurueckgerollt", text))],
+                      "() => document.getElementById('akt-lauf-titel').dataset.zustand === 'fehler' ? "
+                      "document.body.innerText.split(%r).length - 1 : null" % text)
+    assert n == 1, f"Grund steht {n}-mal auf der Seite"
 
 
 def test_api_behaelt_die_felder_die_auch_aeltere_seiten_lesen():
