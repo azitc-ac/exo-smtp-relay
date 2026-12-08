@@ -45,7 +45,7 @@ KOPF = "# Abnahme der Durchsicht — Bilder angesehen, Summen vom Lauf mit feste
 
 STIL = ("*{animation:none!important;transition:none!important;caret-color:transparent!important;"
         "font-family:'DejaVu Sans',sans-serif!important}")
-VERSION_MASKE = re.compile(r"\bv?\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?\b")
+VERSION_MASKE = re.compile(r"\bv\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?\b")   # nur mit „v“: Datumsangaben bleiben stehen
 
 
 # ───────────────────────────── Vergleich (ohne Browser) ─────────────────────────────
@@ -253,6 +253,8 @@ def rendern(ziel: Path) -> dict[str, dict]:
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
         text = seite.evaluate(MASKE_JS)
+        if config.VERSION in text:
+            sys.exit(f"{name}: die Fassung {config.VERSION} steht unmaskiert im Text — jede Fassung änderte sonst alle Bilder")
         png = seite.screenshot(full_page=True)
         pfad = ziel / f"{name}-{thema}-{breite}.png"
         pfad.write_bytes(png)
@@ -276,7 +278,8 @@ def rendern(ziel: Path) -> dict[str, dict]:
                   if "logout" not in h]
         for thema in ("light", "dark"):
             for breite, (w, h) in BREITEN.items():
-                k = b.new_context(viewport={"width": w, "height": h}, color_scheme=thema, reduced_motion="reduce")
+                k = b.new_context(viewport={"width": w, "height": h}, color_scheme=thema, reduced_motion="reduce",
+                                  locale="de-DE", timezone_id="Europe/Vienna")
                 k.add_init_script("window.LOG_TEST = {takt: 3600000};")   # Protokollseite lädt sich sonst selbst neu
                 s = k.new_page()
                 s.on("pageerror", lambda e: sys.stderr.write(f"JS-Fehler: {e}\n"))
@@ -320,7 +323,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 # Anmeldeseite (ohne Anmeldung)
                 ZUSTAND.clear()
                 angemeldet["ja"] = False
-                s.goto("https://testserver/login")
+                s.goto("https://testserver/auth/login")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(300)
                 aufnehmen(s, "login", thema, breite)
