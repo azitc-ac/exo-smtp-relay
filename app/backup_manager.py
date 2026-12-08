@@ -91,7 +91,9 @@ ART = "exo-smtp-relay"
 # update/: heruntergeladene Release-Pakete und Zustand des Tauschers
 # (aktualisierung.py) — gehören zur Maschine, nicht zu den Daten des Relays.
 _EXCLUDE_DATA_SUBDIRS = {"logs", "le-config", "le-work", "le-logs", "acme-webroot", "update"}
-_EXCLUDE_DATA_FILES = {"settings.bak"}
+# mta/postfix.tail: Protokollende des Postfix mit Empfängeradressen und Antworten fremder Server —
+# entsteht laufend neu und gehört in kein Backup.
+_EXCLUDE_DATA_FILES = {"settings.bak", "mta/postfix.tail", "mta/status.json"}
 _EXCLUDE_ENDUNGEN = (".tmp", "-journal", "-wal", "-shm")
 
 # Feste Archivnamen des TLS-Paares → Pfad auf DIESEM System (zur Laufzeit

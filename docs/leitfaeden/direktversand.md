@@ -154,15 +154,29 @@ Antwort des eigenen Postfix:
 Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung.
 ```
 
-Das ist bewusst nur die **Übernahme durch den eigenen Postfix**. Die Antwort des fremden Mailservers
-kommt erst bei der Zustellung. Du findest sie im Zustellprotokoll des Postfix-Containers:
+Das ist bewusst nur die **Übernahme durch den eigenen Postfix**. Darunter erscheint nach wenigen
+Sekunden, was der Postfix daraus gemacht hat — mit der Antwort des fremden Mailservers:
+
+```oberflaeche
+Der Postfix stellt zu
+Zugestellt
+Abgewiesen
+Zurückgestellt
+der Postfix versucht es weiter
+Die Mail steht nicht mehr im Ausschnitt des Zustellprotokolls
+```
+
+„Zurückgestellt“ ist kein Fehler: Der fremde Server hat vorläufig abgelehnt (etwa wegen Greylisting),
+der Postfix versucht es über Tage von selbst erneut. Bei „Abgewiesen“ steht der Grund dabei, bei
+häufigen Gründen auch, was zu tun ist. Dieselben Einträge stehen in der Karte Direktversand unter
+„Letzte Zustellungen“. Das ist ein Ausschnitt aus dem Protokollende des Postfix, nicht die Liste aller
+Versuche; ältere fallen heraus. Das ganze Protokoll liest du auf dem Docker-Host:
 
 ```
 docker logs exo-smtp-relay-mta
 ```
 
-Dort steht pro Empfänger eine Zeile mit `status=sent` und der Antwort des fremden Servers. Steht dort
-`status=deferred`, steht der Grund dabei.
+Dort steht pro Empfänger eine Zeile mit `status=sent`, `status=deferred` oder `status=bounced`.
 
 Steht stattdessen „an Exchange übergeben“, ist der Empfänger als intern erkannt worden oder der Weg
 steht auf „Über Exchange Online“ (Mail-Routing, „Ausnahme speichern“).

@@ -1,5 +1,31 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.16-beta — 2026-12-08 — Zustellprotokoll des Direktversands, Fortschritt beim Update
+
+- **Neu: Karte „Letzte Zustellungen“ im Direktversand.** Sie zeigt, was der eigene Postfix aus jeder
+  Mail gemacht hat: Zeit, Empfänger, Zielserver, zugestellt, zurückgestellt oder abgewiesen — mit der
+  Antwort des fremden Mailservers im Wortlaut. Häufige Gründe (SPF, fehlender PTR-Eintrag, Sperrliste,
+  Port 25 gesperrt, unbekannter Empfänger) erklärt die Karte dazu; andere Antworten stehen ohne
+  Deutung da. Es ist ein Ausschnitt aus dem Protokollende des Postfix, nicht die Liste aller
+  Versuche; ältere fallen heraus. Der Postfix-Container aktualisiert ihn alle 30 Sekunden. Zurückgestellt
+  heißt: Der Postfix versucht es von selbst weiter.
+- **Neu: Die Testmail zeigt ihr Ergebnis.** Über den Direktversand steht unter der Übernahme nach wenigen
+  Sekunden, ob die Mail zugestellt oder abgewiesen wurde (mit Antwort des fremden Servers). Bisher
+  verwies die Seite dafür auf das Protokoll des Containers.
+- **Neu: Fehlgeschlagene Webzugriffe stehen im Protokoll.** Zugriffe mit Status ab 400 (unbekannter
+  Pfad, fehlende Anmeldung) erscheinen mit Adresse, Pfad und Status im Live-Protokoll und in der
+  Protokolldatei — nicht mehr nur auf der Konsole des Containers.
+- **Behoben: Aktualisierung zeigt Fortschritt.** Solange ein Update läuft, dreht sich die Anzeige im
+  Kasten „Update läuft“ und endet bei Erfolg, Fehler oder Zeitüberschreitung im passenden Zustand. Die
+  Protokollzeile und „Letzter Vorgang“ sagen „läuft“ nur noch einmal.
+- **Behoben: Das Backup enthielt das Protokollende des Postfix** (Empfängeradressen, Antworten fremder
+  Server). Es wird nicht mehr gesichert; es entsteht von selbst neu.
+- **Geändert:** „Vorgeschaltete Weiche“ heißt jetzt „Vorgeschaltete Firewall“. Der Hilfetext bei „Erlaubte
+  Netze“ nennt die Trennzeichen (Komma oder Leerzeichen, kein Semikolon).
+
+**Zu tun:** Nichts. Die Zustellungen erscheinen, sobald der Postfix-Container das nächste Mal sein
+Protokollende schreibt.
+
 ## 0.3.15-beta — 2026-12-08 — Fehlgeschlagene Webzugriffe im Protokoll
 
 - **Behoben: Zugriffe auf die Weboberfläche fehlten im Protokoll.** Wer von außen Pfade wie

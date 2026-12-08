@@ -15,9 +15,10 @@
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
     an den Direktversand übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
     Message-ID <code>{{ l.mid }}</code>{% if l.antwort %} · Antwort des eigenen Postfix: <code>{{ l.antwort }}</code>{% endif %}<br>
-    Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung. Die Antwort des fremden Mailservers
-    steht im Zustellprotokoll des Postfix-Containers (<code>docker logs exo-smtp-relay-mta</code>, Zeile mit
-    <code>status=sent</code>) und im Mailkopf der angekommenen Mail.</div>
+    Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung. Die Zustellung steht darunter
+    und in der Liste „Letzte Zustellungen“ (Einstellungen → Direktversand); den Mailkopf der angekommenen Mail
+    prüfst du selbst.</div>
+  <div id="{{ p }}-zustellung" data-testmail-zustellung style="margin-bottom:10px"></div>
   {% elif l.ok %}
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
     an Exchange übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
@@ -66,4 +67,38 @@ if (!window.testmailSenden) window.testmailSenden = async function (btn, p) {
                               : (r.fehler || errText(r)), !!r.ok);
   if (r.zeit) setTimeout(function () { location.reload(); }, 1200);   // Ergebnis bleibt stehen
 };
+// Was der Postfix aus der Testmail gemacht hat: fragt das Zustellprotokoll (Ausschnitt aus dem Protokollende,
+// vom Container alle 30 s aktualisiert), bis die Mail zugestellt oder abgewiesen ist. Zurückgestellt (4xx)
+// heißt „der Postfix versucht es weiter“ — kein Fehler.
+if (!window.testmailZustellungVerfolgen) window.testmailZustellungVerfolgen = async function (p) {
+  const el = document.getElementById(p + '-zustellung');
+  if (!el) return;
+  statusZeigen(el, 'laedt', 'Der Postfix stellt zu … das Zustellprotokoll wird alle 30 Sekunden aktualisiert.');
+  for (let i = 0; i < 30; i++) {
+    const r = await getJSON('/api/testmail/zustellung');
+    const v = r.versuch || {};
+    const wo = v.relay && v.relay !== 'none' ? ' bei ' + v.relay : '';   // „none“: nie verbunden
+    if (r.zustand === 'kein_direktversand') { el.hidden = true; return; }
+    if (r.zustand === 'zugestellt') {
+      statusZeigen(el, 'ok', 'Zugestellt' + wo + ' (' + (v.zeit_text || '') + '): ' + v.antwort); return;
+    }
+    if (r.zustand === 'abgewiesen') {
+      statusZeigen(el, 'fehler', 'Abgewiesen' + wo + ': ' + v.antwort + (v.deutung ? ' — ' + v.deutung : '')); return;
+    }
+    if (r.zustand === 'nicht_im_ausschnitt') {
+      statusZeigen(el, 'aus', 'Die Mail steht nicht mehr im Ausschnitt des Zustellprotokolls (Stand ' + (r.stand || '?')
+                   + '). Ob sie ankam, zeigt der Mailkopf der angekommenen Mail.'); return;
+    }
+    if (r.zustand === 'kein_protokoll') {
+      statusZeigen(el, 'aus', 'Kein Zustellprotokoll vom Postfix-Container vorhanden (läuft er?).'); return;
+    }
+    if (r.zustand === 'zurueckgestellt') {
+      statusZeigen(el, 'laedt', 'Zurückgestellt' + wo + ', der Postfix versucht es weiter: ' + v.antwort
+                   + (v.deutung ? ' — ' + v.deutung : ''));
+    }
+    await new Promise(function (ok) { setTimeout(ok, 4000); });
+  }
+  statusZeigen(el, 'warnung', 'Nach zwei Minuten noch kein Endergebnis im Zustellprotokoll. Später unter „Letzte Zustellungen“ nachsehen.');
+};
 </script>
+{% if l.ok and direkt_weg %}<script>testmailZustellungVerfolgen('{{ p }}');</script>{% endif %}

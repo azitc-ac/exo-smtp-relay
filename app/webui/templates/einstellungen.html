@@ -189,6 +189,16 @@
       <button class="btn secondary btn-sm" onclick="direktDnsPruefen(this)">DNS prüfen</button>
     </div>
     <div id="direkt-dns" style="font-size:13px;margin:6px 0 0"></div>
+    <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="direkt-zustellungen-karte">
+      <h3 style="margin:0 0 6px">Letzte Zustellungen</h3>
+      <p class="hint" style="margin:0 0 8px;max-width:720px">Die letzten Zustellversuche des eigenen Postfix mit der
+        Antwort des fremden Mailservers — ein Ausschnitt aus dem Protokollende, nicht alle Versuche. Ältere fallen
+        heraus. Der Container aktualisiert den Ausschnitt alle 30 Sekunden.</p>
+      <div id="direkt-zustellungen" style="font-size:13px"></div>
+      <div class="actions">
+        <button class="btn secondary btn-sm" id="direkt-zustellungen-btn" onclick="direktZustellungenLaden(this)">Aktualisieren</button>
+      </div>
+    </div>
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="direkt-testmail-karte">
       <h3 style="margin:0 0 6px">Testmail</h3>
       <p class="hint" style="margin:0 0 8px;max-width:720px">Zum Prüfen des Direktversands: ein Gerät wählen, das
@@ -808,6 +818,27 @@ async function dkimVerwerfen(btn, domain) {
   showMsg('dkim-result', r.ok ? 'verworfen' : (r.error || 'nicht verworfen'), !!r.ok);
   if (r.ok) await dkimLaden();
 }
+// Letzte Zustellungen des Postfix (zustellprotokoll.py): neueste zuerst, Fehler hervorgehoben.
+const ZUSTELL_TEXT = {zugestellt: ['ok', 'zugestellt'], zurueckgestellt: ['aus', 'zurückgestellt, der Postfix versucht es weiter'],
+                      abgewiesen: ['fehler', 'abgewiesen']};
+async function direktZustellungenLaden(knopf) {
+  const ziel = document.getElementById('direkt-zustellungen');
+  const r = await knopfAktion(knopf || null, 'lädt …', () => getJSON('/api/direkt/zustellungen?n=20'));
+  if (!r.ok) { ziel.textContent = 'Zustellprotokoll nicht lesbar: ' + (r.error || 'Fehler'); return; }
+  if (!(r.eintraege || []).length) {
+    ziel.innerHTML = '<span class="hint">Noch keine Zustellung im Protokoll des Postfix.</span>'; return;
+  }
+  const kopf = '<p class="hint" style="margin:0 0 6px">Die letzten ' + r.eintraege.length
+    + ' Versuche aus dem Protokollende, Stand ' + esc(r.stand || '?') + '.</p>';
+  ziel.innerHTML = kopf + r.eintraege.map(function (v) {
+    const z = ZUSTELL_TEXT[v.status] || ['aus', v.status];
+    return '<div class="statuszeile" data-zustand="' + z[0] + '" style="margin-bottom:4px"><span class="statuszeile-text">'
+      + esc(v.zeit_text) + ' · ' + esc(z[1]) + ' · an <code>' + esc(v.an) + '</code>'
+      + (v.relay && v.relay !== 'none' ? ' bei ' + esc(v.relay) : '') + ': '
+      + esc(v.antwort) + (v.deutung ? '<br><strong>' + esc(v.deutung) + '</strong>' : '') + '</span></div>';
+  }).join('');
+}
+direktZustellungenLaden();
 async function dkimLaden() {
   if (document.getElementById('dkim-felder').disabled) return;
   const r = await getJSON('/api/dkim');

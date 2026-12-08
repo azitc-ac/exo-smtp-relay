@@ -405,6 +405,35 @@ async def api_testmail(request: Request, user: str = Depends(_require_admin)):
     return JSONResponse(erg, status_code=200 if erg.get("ok") or erg.get("zeit") else 400)
 
 
+def _mit_ortszeit(v: dict) -> dict:
+    from webui.deps import ortszeit
+    return {**v, "zeit_text": ortszeit(v.get("zeit"))}
+
+
+@router.get("/api/direkt/zustellungen")
+async def api_direkt_zustellungen(n: int = 20, user: str = Depends(_require_admin)):
+    """Die jüngsten Zustellversuche des Postfix (zustellprotokoll.py), neueste zuerst."""
+    import zustellprotokoll
+    eintraege = await asyncio.to_thread(zustellprotokoll.letzte, max(1, min(n, 100)))
+    return JSONResponse({"ok": True, "eintraege": [_mit_ortszeit(v) for v in eintraege],
+                         "stand": _mit_ortszeit({"zeit": zustellprotokoll.stand()})["zeit_text"]})
+
+
+@router.get("/api/testmail/zustellung")
+async def api_testmail_zustellung(user: str = Depends(_require_admin)):
+    """Was der Postfix aus der letzten Testmail gemacht hat (über die Message-ID)."""
+    import testmail
+    import zustellprotokoll
+    lauf = testmail.zustand().get("lauf") or {}
+    if not lauf.get("ok") or not str(lauf.get("ziel") or "").startswith("Direktversand"):
+        return JSONResponse({"ok": True, "zustand": "kein_direktversand"})
+    erg = await asyncio.to_thread(zustellprotokoll.fuer_message_id, lauf.get("mid") or "", lauf.get("zeit") or "")
+    if erg.get("versuch"):
+        erg["versuch"] = _mit_ortszeit(erg["versuch"])
+    erg.pop("versuche", None)
+    return JSONResponse({"ok": True, **erg, "stand": _mit_ortszeit({"zeit": zustellprotokoll.stand()})["zeit_text"]})
+
+
 # ── Auth-Zertifikat (App-Registrierung) ──────────────────────────────────────
 
 @router.post("/api/auth-cert/erzeugen")
