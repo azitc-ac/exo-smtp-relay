@@ -415,9 +415,10 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
                                                    "staging": False, "lets_encrypt": True,
                                                    "aussteller": "CN=R11,O=Let's Encrypt,C=US"})
     seite = client.get("/einrichtung").text
-    status = re.search(r'<div class="alert success" id="le-status"[^>]*>(.*?)</div>', seite, re.S)
+    status = re.search(r'<div id="le-status" class="statuszeile" data-zustand="ok"[^>]*>(.*?)</div>', seite, re.S)
     assert status and "Ausgestellt von Let" in status.group(1) and "01.02.2027" in status.group(1)
-    assert "automatisch erneuert" in status.group(1)
+    erneuerung = re.search(r'<div id="le-erneuerung-status" class="statuszeile"[^>]*>(.*?)</div>', seite, re.S)
+    assert erneuerung and "automatisch erneuert" in erneuerung.group(1)
     assert re.search(r'<div class="alert success" id="conn-variante"', seite), "Schritt 4 nennt die Zertifikatsvariante nicht"
 
 

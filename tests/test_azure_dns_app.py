@@ -629,7 +629,7 @@ def test_browser_einrichten_vom_knopf_bis_zur_statuszeile(client, ms, monkeypatc
             assert not seite.locator("#DNS01_AZURE_CLIENT_SECRET").is_visible(), "nur bei Anmeldung app"
             status = seite.locator("#azure-app-status")
             assert status.is_visible() and "gültig bis" in status.inner_text()
-            assert status.get_attribute("data-state") == "ok"
+            assert status.get_attribute("data-zustand") == "ok"
             assert seite.locator("#DNS01_AZURE_ZERTIFIKAT").count() == 0
             html = seite.content()
             assert "PRIVATE KEY" not in html and "BEGIN CERTIFICATE" not in html

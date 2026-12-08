@@ -96,7 +96,7 @@ def test_direktversand_speichern_aendert_die_routing_statuszeile(client, lage):
             seite.wait_for_function("document.querySelector('#direkt-result').textContent.includes('gespeichert')")
             assert lage["DIREKT_ENABLED"] is True
             # Der Zustand steht oben in der Karte, in der geschaltet wurde — ohne Neuladen.
-            seite.wait_for_function("document.querySelector('#direkt-status').textContent.startsWith('✓ Direktversand läuft')",
+            seite.wait_for_function("document.querySelector('#direkt-status').textContent.startsWith('Direktversand läuft') && document.querySelector('#direkt-status').dataset.zustand === 'ok'",
                                     timeout=5000)
             seite.wait_for_function("document.querySelector('#routing-stand').textContent.includes('gelten, solange')",
                                     timeout=5000)
@@ -121,7 +121,7 @@ def test_hostname_speichern_hebt_die_sperre_ohne_neuladen_auf(client, lage):
             assert seite.is_visible("#direkt-sperre") and seite.inner_text("#direkt-helo") == "—"
             seite.fill("#PUBLIC_HOSTNAME", "relay.firma.at")
             seite.click("#relay-btn")
-            seite.wait_for_function("document.querySelector('#direkt-status').textContent.startsWith('✓ Direktversand läuft')",
+            seite.wait_for_function("document.querySelector('#direkt-status').textContent.startsWith('Direktversand läuft') && document.querySelector('#direkt-status').dataset.zustand === 'ok'",
                                     timeout=5000)
             assert lage["PUBLIC_HOSTNAME"] == "relay.firma.at"
             seite.wait_for_selector("#direkt-sperre", state="hidden")
@@ -148,9 +148,10 @@ def test_relay_schalter_zeigt_seinen_stand_ohne_neuladen(client, lage):
             seite = b.new_page(viewport={"width": 1280, "height": 900})
             seite.route("https://testserver/**", weiter)
             seite.goto("https://testserver/einstellungen#relay")
-            assert seite.inner_text("#relay-stand").startswith("✓ Relay nimmt Post an")
+            assert seite.inner_text("#relay-stand").startswith("Relay nimmt Post an")
+            assert seite.get_attribute("#relay-stand", "data-zustand") == "ok"
             seite.uncheck("#SMTP_RELAY_ENABLED")
-            assert seite.inner_text("#relay-stand").startswith("✓"), "zeigt den GESPEICHERTEN Stand, nicht das Kästchen"
+            assert seite.get_attribute("#relay-stand", "data-zustand") == "ok", "zeigt den GESPEICHERTEN Stand, nicht das Kästchen"
             seite.click("#relay-btn")
             seite.wait_for_function("document.querySelector('#relay-stand').textContent.includes('ausgeschaltet')",
                                     timeout=5000)

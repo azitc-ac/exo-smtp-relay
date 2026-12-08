@@ -1,3 +1,4 @@
+{% from "_statuszeile.html" import statuszeile %}
 {#- Let's Encrypt — EIN Block für Einstellungen → TLS und den Einrichtungsassistenten (Schritt 2).
     Dieselben Felder (LE_*, DNS01_*), dieselben Endpunkte (/api/einstellungen, /api/letsencrypt,
     /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik. Braucht im Kontext
@@ -99,7 +100,7 @@
       {#- Nie ein Eingabefeld (der Inhalt ist ein privater Schlüssel): nur die Statuszeile. -#}
       <div class="settings-row" data-statt-feld="{{ f.id }}" data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="zertifikat" {% if s[auth_id] != 'zertifikat' %}style="display:none"{% endif %}>
         <label>{{ f.titel }}</label>
-        <span id="azure-app-status" class="wert" style="font-size:12px" {% if le.azure_app.art %}data-state="{{ 'ok' if le.azure_app.art == 'success' else 'err' }}"{% endif %}>{{ le.azure_app.text or 'Noch nicht eingerichtet — „Azure DNS einrichten“ legt App und Zertifikat an.' }}</span>
+        {{ statuszeile('azure-app-status', 'aus' if not le.azure_app.art else ('ok' if le.azure_app.art == 'success' else 'fehler'), le.azure_app.text or 'Noch nicht eingerichtet — „Azure DNS einrichten“ legt App und Zertifikat an.') }}
       </div>
       {% else %}
       <div class="settings-row" {% if f.nur_bei_anmeldung %}data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="{{ f.nur_bei_anmeldung }}" {% if s[auth_id] != f.nur_bei_anmeldung %}style="display:none"{% endif %}{% endif %}>
@@ -204,11 +205,7 @@ async function erneuerungAktualisieren() {
   if (!felder.length) return;
   const z = await getJSON('/api/tls/erneuerung');
   if (!z.ok) return;
-  felder.forEach(function (el) {
-    el.textContent = z.text;
-    const kasten = el.closest('.alert');
-    if (kasten) { kasten.classList.remove('success', 'warn'); kasten.classList.add(z.art); }
-  });
+  felder.forEach(function (el) { statusZeigen(el, z.art === 'success' ? 'ok' : 'warnung', z.text); });
 }
 function leFertig(box, r) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler')); return; }
@@ -222,7 +219,7 @@ function leFertig(box, r) {
     + esc(datumDe(r.not_after));
   tlsStatusSetzen(r);   // Statuszeilen der Seite gleich mit, nicht erst nach dem Neuladen
   if (r.umschalten) {   // erstes Zertifikat: das Relay startet von selbst neu und läuft danach über HTTPS
-    showAlert(box, 'success', kopf + ' — das Relay startet neu und wechselt auf HTTPS.');
+    showAlert(box, 'success', kopf + ' — das Relay wechselt gleich auf HTTPS; den Neustart zeigt das Band oben.');
     tlsWechseln(r.umschalten.ziel, function (h) { showAlert(box, 'success', kopf + '. ' + h); });
     return;
   }
@@ -357,7 +354,7 @@ async function azureEinrichten(btn) {
   }
   if (r.status) {
     const st = document.getElementById('azure-app-status');
-    if (st) { st.textContent = r.status.text; st.dataset.state = r.status.art === 'success' ? 'ok' : 'err'; }
+    if (st) statusZeigen(st, r.status.art === 'success' ? 'ok' : 'fehler', r.status.text);
   }
   if (r.app_id) {
     document.getElementById('azure-zonen').style.display = 'none';

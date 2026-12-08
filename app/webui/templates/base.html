@@ -48,10 +48,11 @@
             + esc(d.aussteller_anzeige || d.aussteller_name || d.aussteller || '');
           el.removeAttribute('data-state');
         });
-        const le = document.getElementById('le-status');
-        if (le && d.lets_encrypt) {
-          le.className = 'alert success';
-          le.innerHTML = 'Ausgestellt von Let\'s Encrypt für <code>' + namen + '</code>, gültig bis ' + bis + '.';
+        if (document.getElementById('le-status') && d.lets_encrypt) {
+          statusZeigen('le-status', 'ok', 'Ausgestellt von Let\'s Encrypt für ' + (d.hostnames || []).join(', ')
+            + ', gültig bis ' + datumDe(d.not_after) + '.');
+          const hinweis = document.getElementById('le-hinweis');
+          if (hinweis) hinweis.hidden = true;
         }
       }
     </script>

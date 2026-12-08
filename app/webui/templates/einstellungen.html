@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_pfx.html" as pfx %}
+{% from "_statuszeile.html" import statuszeile %}
 {% block content %}
 {# Kennzeichen für Funktionen im Vorschau-Stand. #}
 {% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Fassungen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
@@ -9,7 +10,7 @@
 <!-- ── Relay ─────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="relay">
   <h2 style="margin-top:0">Relay</h2>
-  <div class="hint" id="relay-stand" data-statuszeile="SMTP_RELAY_ENABLED" style="margin:0 0 12px">{{ '✓ Relay nimmt Post an' if s.SMTP_RELAY_ENABLED else '✗ Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen' }}</div>
+  {{ statuszeile('relay-stand', 'ok' if s.SMTP_RELAY_ENABLED else 'warnung', 'Relay nimmt Post an' if s.SMTP_RELAY_ENABLED else 'Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen', kennung='SMTP_RELAY_ENABLED') }}
   <div class="settings-row">
     <label for="SMTP_RELAY_ENABLED">Relay eingeschaltet</label>
     <input type="checkbox" id="SMTP_RELAY_ENABLED" data-schalter {% if s.SMTP_RELAY_ENABLED %}checked{% endif %}>
@@ -129,7 +130,7 @@
   </p>
   <div class="alert warn" id="direkt-sperre" style="margin:0 0 12px" {% if not direkt.sperre %}hidden{% endif %}><span data-sperre-text>{{ direkt.sperre }}</span>{% if direkt.docker %} <a href="#relay">Zum Hostnamen</a>{% endif %}</div>
   <fieldset id="direkt-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
-    <div class="hint" id="direkt-status" data-statuszeile="direkt-aktiv" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    {{ statuszeile('direkt-status', 'laedt', 'Wird geladen …', kennung='direkt-aktiv', versteckt=not direkt.docker) }}
     <div class="settings-row">
       <label for="direkt-aktiv">Selbst zustellen</label>
       <input type="checkbox" id="direkt-aktiv" data-schalter {% if direkt.aktiv %}checked{% endif %}
@@ -226,7 +227,7 @@
   <div class="alert warn" id="routing-sperre" style="margin:0 0 12px">{{ direkt.sperre }}</div>
   {% endif %}
   <fieldset id="routing-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
-    <div class="hint" id="routing-stand" style="margin:0 0 12px">{% if direkt.docker %}Wird geladen …{% endif %}</div>
+    {{ statuszeile('routing-stand', 'laedt', 'Wird geladen …', versteckt=not direkt.docker, quelle_text='Direktversand', quelle_href='#direkt') }}
     <div class="alert warn" id="routing-ausgang-warnung" data-ausgang-warnung {% if not direkt.ausgang_warnung %}hidden{% endif %}>{{ direkt.ausgang_warnung }}</div>
     <div class="settings-row">
       <label for="routing-extern">Externe Empfänger</label>
@@ -436,7 +437,7 @@
       Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
     {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. Auch ohne
         Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
-    <div class="alert {{ le.erneuerung.art }}" id="erneuerung-status" data-statuszeile="LE_AUTO_RENEW" style="margin:6px 0 0"><span data-erneuerung>{{ le.erneuerung.text }}</span></div>
+    {{ statuszeile('erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
   </div>
   <h3 style="margin:14px 0 6px;font-size:14px">Eigenes Zertifikat (PFX)</h3>
   {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
@@ -635,13 +636,13 @@ async function direktStatusLaden() {
   const box = document.getElementById('direkt-status');
   if (!box || document.getElementById('direkt-felder').disabled) return;
   const st = await getJSON('/api/direkt/status');
-  if (!st.ok) { box.textContent = st.error || 'Zustand nicht abrufbar'; return; }
+  if (!st.ok) { statusZeigen(box, 'fehler', st.error || 'Zustand nicht abrufbar'); return; }
   const b = st.bericht;
   // Zuerst der Gesamtzustand des Schalters „Selbst zustellen“ — hier, wo er geschaltet wird.
-  let text = st.bereit ? '✓ Direktversand läuft'
-    : (st.aktiv ? '✗ Direktversand eingeschaltet, aber gesperrt: ' + (st.sperre || '') : 'Direktversand ist aus');
+  let text = st.bereit ? 'Direktversand läuft'
+    : (st.aktiv ? 'Direktversand eingeschaltet, aber gesperrt: ' + (st.sperre || '') : 'Direktversand ist aus');
   text += st.erreichbar ? ' · Postfix-Container erreichbar'
-                        : ' · ✗ Postfix-Container nicht erreichbar — „docker compose up -d“ im Verzeichnis des Relays startet ihn mit.';
+                        : ' · Postfix-Container nicht erreichbar — „docker compose up -d“ im Verzeichnis des Relays startet ihn mit.';
   if (b) {
     const h = b.heute || {};
     text += ' · seit Mitternacht (UTC): ' + (h.gesendet || 0) + ' zugestellt, ' + (h.zurueckgestellt || 0)
@@ -649,7 +650,7 @@ async function direktStatusLaden() {
   } else if (st.erreichbar) {
     text += ' · noch kein Zustandsbericht';
   }
-  box.textContent = text;
+  statusZeigen(box, !st.erreichbar || (st.aktiv && !st.bereit) ? 'fehler' : (st.bereit ? 'ok' : 'aus'), text);
   ausgangZeigen(st.ausgang, st.ausgang_warnung || '');
 }
 zustandsKarte(direktStatusLaden);
@@ -672,8 +673,8 @@ zustandsKarte(direktZustandLaden);
 async function schalterZustandLaden() {
   const z = await getJSON('/api/einstellungen/schalter');
   if (!z.ok) return;
-  document.getElementById('relay-stand').textContent = z.SMTP_RELAY_ENABLED
-    ? '✓ Relay nimmt Post an' : '✗ Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen';
+  statusZeigen('relay-stand', z.SMTP_RELAY_ENABLED ? 'ok' : 'warnung', z.SMTP_RELAY_ENABLED
+    ? 'Relay nimmt Post an' : 'Relay ist ausgeschaltet — jede Einlieferung wird abgewiesen');
   document.getElementById('adressen-abruf').textContent = z.EXO_ABFRAGE_AN
     ? 'Stündlicher Abruf an' : 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“';
 }
@@ -684,10 +685,10 @@ function routingZeichnen(r) {
   const sel = document.getElementById('routing-extern');
   if (document.activeElement !== sel) sel.value = r.extern === 'direkt' ? 'direkt' : 'exo';
   // Kein eigener Zustand: Ob der Direktversand läuft, zeigt seine Karte. Hier nur der Verweis.
-  document.getElementById('routing-stand').innerHTML = (r.bereit
+  statusZeigen('routing-stand', r.bereit ? 'ok' : 'warnung', r.bereit
     ? 'Die Regeln unten gelten, solange der Direktversand läuft'
-    : 'Die Regeln unten wirken erst, wenn der Direktversand läuft — bis dahin geht alle Post über Exchange Online')
-    + ' (<a href="#direkt">→ Direktversand</a>).';
+    : 'Die Regeln unten wirken erst, wenn der Direktversand läuft — bis dahin geht alle Post über Exchange Online',
+    {quelle: {text: 'Direktversand', href: '#direkt'}});
   document.getElementById('routing-stand').dataset.bereit = r.bereit ? '1' : '';
   document.querySelectorAll('[data-ausgang-warnung]').forEach(function (el) {
     el.textContent = r.ausgang_warnung || ''; el.hidden = !r.ausgang_warnung;

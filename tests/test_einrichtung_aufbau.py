@@ -209,7 +209,7 @@ def test_beispiel_platzhalter_beginnen_mit_z_b():
 BLEIBEND = {
     "passwortSetzen": ["Eigenes Passwort gesetzt"],
     "hostnameSpeichern": ['<span class="step-status done">{{ e.hostname }}</span>'],
-    "dnsPruefen": ['id="dns-status"', "{{ e.dns.hinweis }}"],
+    "dnsPruefen": ["statuszeile('dns-status'", "e.dns.hinweis"],
     "anmelden": ['App-Registrierung <strong>{{ s.APP_NAME or s.GATEWAY_NAME }}</strong>', 'id="rechte-ergebnis"'],
     "einfuegen": ['App-Registrierung <strong>{{ s.APP_NAME or s.GATEWAY_NAME }}</strong>'],
     "connectorEinrichten": ['id="conn-ergebnis"'],
@@ -220,14 +220,14 @@ BLEIBEND = {
     "lernStarten": ['id="lern-ergebnis"'],
     "geraetHinzufuegen": ["{{ e.geraete }} Gerät"],
     "abschliessen": ['<span class="step-status done">Erledigt</span>'],
-    "leHttp": ['id="le-status"'],
-    "dns01Auto": ['id="le-status"'],
-    "dns01Fertig": ['id="le-status"'],
+    "leHttp": ["statuszeile('le-status'"],
+    "dns01Auto": ["statuszeile('le-status'"],
+    "dns01Fertig": ["statuszeile('le-status'"],
     "dns01Start": ['id="dns01-offen"', "{{ le.dns01.record_value if le.dns01 else '' }}"],
     "dns01Verwerfen": ['id="dns01-start"'],
     "speichern": ['value="{{ s.LE_EMAIL }}"'],
     "testmailSenden": ['id="{{ p }}-ergebnis"'],
-    "azureEinrichten": ['id="azure-app-status"', "{{ le.azure_app.text"],
+    "azureEinrichten": ["statuszeile('azure-app-status'", "le.azure_app.text"],
 }
 OHNE_BLEIBEND = {
     "exoPruefen": "Prüfung ohne Zustandsänderung — die Antwort steht am Knopf bis zum Neuladen",

@@ -121,15 +121,15 @@ def test_browser_erneuerungskasten_nach_speichern(client, monkeypatch):  # noqa:
                            "DNS01_PROVIDER": "ionos", "LE_AUTO_RENEW": True})
 
     def schritte(seite):
-        vorher = seite.evaluate("() => document.getElementById('erneuerung-status').className")
+        vorher = seite.evaluate("() => document.getElementById('erneuerung-status').dataset.zustand")
         seite.evaluate("""() => { const s = document.getElementById('DNS01_PROVIDER'); s.value = '';
             s.dispatchEvent(new Event('change')); }""")
         seite.evaluate("() => speichern('le-btn', LE_FELDER)")
-        seite.wait_for_function("() => document.getElementById('erneuerung-status').classList.contains('warn')",
+        seite.wait_for_function("() => document.getElementById('erneuerung-status').dataset.zustand === 'warnung'",
                                 timeout=5000)
         return vorher, seite.evaluate("() => document.getElementById('erneuerung-status').textContent")
     vorher, text = _browser(monkeypatch, "/einstellungen", schritte)
-    assert "success" in vorher, vorher
+    assert vorher == "ok", vorher
     assert "NICHT automatisch" in text, text
 
 

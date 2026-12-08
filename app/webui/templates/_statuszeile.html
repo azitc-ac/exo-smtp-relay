@@ -1,0 +1,8 @@
+{#- Serverseitiger Baustein der Statuszeile — das Gegenstück zu statusZeigen() in common.js.
+    Jede Anzeige, deren id auf -stand oder -status endet, entsteht hier (tests/test_statuszeile_baustein.py).
+    kennung: data-statuszeile des Schalters, dessen gespeicherten Zustand die Zeile zeigt.
+    erneuerung: Zeile folgt dem Zustand der automatischen Erneuerung (erneuerungAktualisieren).
+    quelle_text/quelle_href: „aus <Karte>“ mit Verweis, wenn der Zustand in einer anderen Karte geschaltet wird. -#}
+{% macro statuszeile(id, zustand, text, kennung='', versteckt=false, erneuerung=false, quelle_text='', quelle_href='') -%}
+<div id="{{ id }}" class="statuszeile" data-zustand="{{ zustand }}" role="status" aria-live="polite"{% if kennung %} data-statuszeile="{{ kennung }}"{% endif %}{% if erneuerung %} data-erneuerung{% endif %}{% if versteckt %} hidden{% endif %}><span class="statuszeile-text">{{ text }}</span>{% if quelle_text %}<span class="statuszeile-quelle">aus <a href="{{ quelle_href }}">{{ quelle_text }}</a></span>{% endif %}</div>
+{%- endmacro %}

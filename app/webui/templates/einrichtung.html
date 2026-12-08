@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_pfx.html" as pfx %}
+{% from "_statuszeile.html" import statuszeile %}
 {#- EINE Fassung der Anleitung für die localhost-Fehlerseite, an jeder Stelle, an der
     der Browser beim Login auf localhost landet: erster Login (#paste) und Rechte (#paste-rechte).
     Als Warnkasten, weil ein Satz im Fließtext leicht übersehen wird. Keine Farbe inline, weil sie den
@@ -92,7 +93,7 @@
           und „Speichern“ wäre (Wache, Wert unverändert) gesperrt. -#}
       <button class="btn {{ 'primary' if e.hostname and not e.dns.ok else 'secondary' }}" id="dns-btn" onclick="dnsPruefen(this)"{% if not e.hostname %} style="display:none"{% endif %}>DNS erneut prüfen</button>
     </div>
-    <div id="dns-status" class="alert {{ 'success' if e.dns.ok else 'warn' }}" style="margin-top:8px{% if not e.hostname %};display:none{% endif %}">{{ e.dns.hinweis }}</div>
+    {{ statuszeile('dns-status', 'ok' if e.dns.ok else 'warnung', e.dns.hinweis, versteckt=not e.hostname) }}
     {% if e.tls.vorhanden %}
     <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · gültig bis {{ e.tls.not_after|datum }} · Aussteller: {{ e.tls.aussteller_anzeige or e.tls.aussteller_name or e.tls.aussteller }}</span>
       {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Browser und prüfende Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“ (z. B. per Gruppenrichtlinie verteilen).
@@ -121,12 +122,12 @@
       {% endif %}
       {% if le_ok %}
       {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
-      <div class="alert {{ le.erneuerung.art }}" id="le-status" style="margin-bottom:8px">Ausgestellt von Let's Encrypt für
-        <code>{{ e.tls.hostnames|join(', ') }}</code>. <span data-erneuerung data-statuszeile="LE_AUTO_RENEW">{{ le.erneuerung.text }}</span>
-        Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</div>
+      {{ statuszeile('le-status', 'ok', "Ausgestellt von Let's Encrypt für " ~ e.tls.hostnames|join(', ') ~ ", gültig bis " ~ (e.tls.not_after|datum) ~ ".") }}
+      {{ statuszeile('le-erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
+      <p class="hint" id="le-hinweis" style="margin:0 0 8px">Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</p>
       {% else %}
-      <p class="hint" id="le-status" style="margin:0 0 8px">Noch {% if e.tls.staging %}ein Testzertifikat (Staging){% else %}kein Zertifikat{% endif %} von Let's Encrypt.
-        Mit ihm erkennt Exchange Online das Relay am Namen — ohne feste öffentliche IP, und
+      {{ statuszeile('le-status', 'aus', 'Noch ' ~ ('ein Testzertifikat (Staging)' if e.tls.staging else 'kein Zertifikat') ~ " von Let's Encrypt.") }}
+      <p class="hint" id="le-hinweis" style="margin:0 0 8px">Mit ihm erkennt Exchange Online das Relay am Namen — ohne feste öffentliche IP, und
         Clients sehen keine Zertifikatswarnung. Methode HTTP-01 (Port 80) oder DNS-01 über deinen
         DNS-Provider: Methode wählen und Felder ausfüllen, bei einem DNS-Provider erst „DNS-Provider testen“,
         dann unten ausstellen. Gespeichert wird beim Ausstellen von selbst.</p>
@@ -522,10 +523,7 @@ async function passwortSetzen(btn) {
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 function dnsZeigen(dns) {
-  const box = document.getElementById('dns-status');
-  box.className = 'alert ' + (dns.ok ? 'success' : 'warn');
-  box.textContent = dns.hinweis || '';
-  box.style.display = 'block';
+  statusZeigen('dns-status', dns.ok ? 'ok' : 'warnung', dns.hinweis || '');
 }
 async function hostnameSpeichern() {
   // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
@@ -547,7 +545,7 @@ async function hostnameSpeichern() {
 }
 async function dnsPruefen(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/setup/dns-pruefen', {}));
-  if (!r.ok) { showAlert(document.getElementById('dns-status'), 'error', esc(r.error || 'Fehler')); return; }
+  if (!r.ok) { statusZeigen('dns-status', 'fehler', r.error || 'Fehler'); return; }
   dnsZeigen(r.dns);
   if (r.dns.ok && !document.getElementById('step-2').dataset.dnsOk) setTimeout(function () { location.reload(); }, 1500);
 }
