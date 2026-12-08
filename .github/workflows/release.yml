@@ -119,6 +119,35 @@ jobs:
         shell: powershell
         run: Get-Content C:\ProgramData\exo-smtp-relay\data\logs\app.log -Tail 60 -ErrorAction SilentlyContinue
 
+  # Durchsicht der Oberfläche: rendert ALLE Seiten (hell/dunkel, 1440/390 px, laufende Zustände) mit fester
+  # Schrift und vergleicht mit docs/durchsicht/<Version>.txt (von Hand nach dem Ansehen der Bilder
+  # festgehalten). Fehlt die Datei oder wich eine Seite danach ab, wird NICHTS veröffentlicht.
+  durchsicht:
+    name: Durchsicht der Oberfläche gegen die Abnahme
+    needs: pakete
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Abhängigkeiten, feste Schrift, Browser
+        run: |
+          pip install --require-hashes --only-binary :all: -r app/requirements.lock
+          pip install -r tests/requirements.txt
+          pip install playwright==1.65.2
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core fontconfig
+          python -m playwright install --with-deps chromium-headless-shell
+      - name: Rendern und mit der Abnahme vergleichen
+        run: python tools/durchsicht_gate.py pruefen "${{ needs.pakete.outputs.version }}" durchsicht-bilder
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durchsicht-bilder
+          path: durchsicht-bilder/
+
   # Freigabe durch einen Menschen: Stable-Releases warten im Environment
   # „release“ auf die Bestätigung eines Pflicht-Prüfers,
   # Betas laufen über „beta“ ohne Prüfer. Davor wird nur gebaut und signiert,
@@ -127,7 +156,7 @@ jobs:
     name: Freigabe (${{ needs.pakete.outputs.kanal }})
     # Auch vom Offline-Test abhaengig: ist er rot, wird NICHTS veroeffentlicht - auch kein
     # Image.
-    needs: [pakete, offline]
+    needs: [pakete, offline, durchsicht]
     runs-on: ubuntu-latest
     environment: ${{ needs.pakete.outputs.kanal == 'stable' && 'release' || 'beta' }}
     steps:

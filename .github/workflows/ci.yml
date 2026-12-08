@@ -132,6 +132,45 @@ jobs:
           ulimit -n
           pytest tests/ -q
 
+  # Durchsicht-Bilder: alle Seiten, hell/dunkel, 1440/390 px, mit fester Schrift. Zweimal gerendert —
+  # die Summen müssen gleich sein (sonst wären sie keine Grundlage einer Abnahme). Die Bilder liegen als
+  # Artefakt bereit; docs/durchsicht/<Version>.txt entsteht aus den Summen DIESES Laufs, nach dem Ansehen.
+  # Gibt es schon eine Abnahme zur aktuellen Fassung, steht die Liste der geänderten Bilder im Protokoll
+  # (Information, kein Fehlschlag — den Abbruch macht der Release-Lauf).
+  durchsicht:
+    name: Durchsicht-Bilder (feste Schrift)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Abhängigkeiten, feste Schrift, Browser
+        run: |
+          pip install --require-hashes --only-binary :all: -r app/requirements.lock
+          pip install -r tests/requirements.txt
+          pip install playwright==1.65.2
+          sudo apt-get update && sudo apt-get install -y fonts-dejavu-core fontconfig
+          python -m playwright install --with-deps chromium-headless-shell
+      - name: Rendern (zweimal) und Stabilität prüfen
+        run: |
+          python tools/durchsicht_gate.py rendern bilder
+          python tools/durchsicht_gate.py rendern bilder-zweitlauf
+          python tools/durchsicht_gate.py vergleichen bilder bilder-zweitlauf/summen.txt
+      - name: Gegen die Abnahme der aktuellen Fassung (Information)
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          if [ -f "docs/durchsicht/$v.txt" ]; then
+            python tools/durchsicht_gate.py vergleichen bilder "docs/durchsicht/$v.txt" || true
+          else
+            echo "Zu $v gibt es noch keine Abnahme (docs/durchsicht/$v.txt)."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: durchsicht-bilder
+          path: bilder/
+
   windows:
     name: Tests unter Windows
     runs-on: windows-latest

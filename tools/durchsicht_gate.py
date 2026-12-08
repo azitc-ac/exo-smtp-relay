@@ -1,0 +1,380 @@
+#!/usr/bin/env python3
+"""Durchsicht-Gate: rendert ALLE Seiten der Weboberfläche und vergleicht mit der Abnahme.
+
+Jedes Release rendert jede Seite (hell/dunkel × 1440/390 px) samt laufender Zustände (Aktualisierung,
+Suche im Protokoll) und bildet je Bild zwei Werte:
+  T  Prüfsumme des sichtbaren Textes (exakt: jede Textänderung schlägt an, schriftunabhängig),
+  S  grobes Raster des Bildes (Helligkeit je Zelle, 16 Stufen, zlib+base64) — vergleicht mit kleiner
+     Toleranz, damit Schriftglättung nicht rot färbt, jede Änderung des Aufbaus oder der Farben aber schon.
+„Geändert“ heißt: weicht von docs/durchsicht/<version>.txt ab. Eine Seite, die nach der Abnahme
+verändert wurde, ist damit rot; ohne Datei ist es ebenfalls rot.
+
+Aufruf:
+    durchsicht_gate.py rendern <ordner>                 Bilder + summen.txt
+    durchsicht_gate.py abnahme <ordner> <version>       schreibt docs/durchsicht/<version>.txt aus summen.txt
+                                                       (erst NACH dem Ansehen der Bilder)
+    durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
+    durchsicht_gate.py vergleichen <ordner> <datei>     nur Vergleich, Liste der Abweichungen
+
+Feste Schrift: DejaVu Sans (fonts-dejavu). Fehlt sie, bricht der Lauf ab (Umgebungsvariable
+DURCHSICHT_VORSCHAU=1 erlaubt eine Vorschau mit anderer Schrift; sie ist nie Grundlage einer Abnahme).
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zlib
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+ABNAHME = WURZEL / "docs" / "durchsicht"
+BREITEN = {"breit": (1440, 900), "schmal": (390, 844)}
+RASTER = (32, 48)            # Zellen (Breite, Höhe)
+STUFEN = 16
+# Toleranz: Anteil der Zellen, die um mehr als eine Stufe abweichen dürfen, und Höhe des Bildes (px).
+TOLERANZ_ZELLEN = 0.01
+TOLERANZ_HOEHE = 2
+KOPF = "# Abnahme der Durchsicht — Bilder angesehen, Summen vom Lauf mit fester Schrift (tools/durchsicht_gate.py)\n"
+
+STIL = ("*{animation:none!important;transition:none!important;caret-color:transparent!important;"
+        "font-family:'DejaVu Sans',sans-serif!important}")
+VERSION_MASKE = re.compile(r"\bv?\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?\b")
+
+
+# ───────────────────────────── Vergleich (ohne Browser) ─────────────────────────────
+
+def signatur_packen(stufen: bytes) -> str:
+    return base64.b64encode(zlib.compress(stufen, 9)).decode("ascii")
+
+
+def signatur_lesen(s: str) -> bytes:
+    return zlib.decompress(base64.b64decode(s))
+
+
+def zeile(name: str, hoehe: int, text: str, sig: str) -> str:
+    return f"{name}\tH={hoehe}\tT={text}\tS={sig}"
+
+
+def zeilen_lesen(inhalt: str) -> dict[str, dict]:
+    aus = {}
+    for z in inhalt.splitlines():
+        if not z.strip() or z.startswith("#"):
+            continue
+        teile = z.rstrip().split("\t")
+        werte = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in teile[1:] if "=" in t}
+        aus[teile[0]] = {"H": int(werte["H"]), "T": werte["T"], "S": werte["S"], "ok": teile[-1] == "ok"}
+    return aus
+
+
+def vergleichen(neu: dict[str, dict], alt: dict[str, dict], ok_pflicht: bool = True) -> list[str]:
+    """Liste der Abweichungen (leer = abgenommener Stand). ok_pflicht=False: zwei Läufe untereinander."""
+    meldungen = []
+    for name in sorted(set(neu) | set(alt)):
+        if name not in alt:
+            meldungen.append(f"{name}: nicht abgenommen (neues Bild)")
+            continue
+        if name not in neu:
+            meldungen.append(f"{name}: in der Abnahme, aber nicht mehr gerendert")
+            continue
+        a, n = alt[name], neu[name]
+        if ok_pflicht and not a.get("ok"):
+            meldungen.append(f"{name}: in der Abnahme nicht mit „ok“ bestätigt")
+        if a["T"] != n["T"]:
+            meldungen.append(f"{name}: Text geändert")
+        if abs(a["H"] - n["H"]) > TOLERANZ_HOEHE:
+            meldungen.append(f"{name}: Höhe {a['H']} → {n['H']}")
+        sa, sn = signatur_lesen(a["S"]), signatur_lesen(n["S"])
+        if len(sa) != len(sn):
+            meldungen.append(f"{name}: Raster anders")
+            continue
+        abweichend = sum(1 for x, y in zip(sa, sn) if abs(x - y) > 1)
+        if abweichend / len(sa) > TOLERANZ_ZELLEN:
+            meldungen.append(f"{name}: Aussehen geändert ({abweichend} von {len(sa)} Zellen)")
+    return meldungen
+
+
+def _kurz(pfad: Path) -> str:
+    try:
+        return str(pfad.relative_to(WURZEL))
+    except ValueError:
+        return str(pfad)
+
+
+def abnahme_pfad(version: str) -> Path:
+    return ABNAHME / f"{version}.txt"
+
+
+def pruefen_gegen(version: str, neu: dict[str, dict]) -> list[str]:
+    pfad = abnahme_pfad(version)
+    if not pfad.exists():
+        return [f"Keine Abnahme: {_kurz(pfad)} fehlt — Bilder rendern, ansehen, mit "
+                f"`durchsicht_gate.py abnahme <ordner> {version}` festhalten."]
+    return vergleichen(neu, zeilen_lesen(pfad.read_text(encoding="utf-8")))
+
+
+# ───────────────────────────── Rendern (Browser) ─────────────────────────────
+
+def _schrift_vorhanden() -> bool:
+    if os.environ.get("DURCHSICHT_VORSCHAU") == "1":
+        return True
+    try:
+        aus = subprocess.run(["fc-list"], capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "DejaVu Sans" in aus
+
+
+def _umgebung() -> None:
+    # Fester Pfad: Das Datenverzeichnis steht in Seiten (Backup, Fußzeile, Protokollpfad) — ein
+    # zufälliger Name änderte Text und Zeilenumbruch bei jedem Lauf.
+    daten = Path(tempfile.gettempdir()) / "durchsicht-gate-daten"
+    shutil.rmtree(daten, ignore_errors=True)
+    daten.mkdir(parents=True)
+    os.environ["DATA_DIR"] = str(daten)
+    os.environ["RELAY_BETRIEBSART"] = "docker"
+    os.environ.setdefault("PWSH", "pwsh-gibt-es-hier-nicht")
+    sys.path.insert(0, str(WURZEL / "app"))
+    import settings_store
+    import direktversand
+    settings_store.update({
+        "PUBLIC_HOSTNAME": "relay.firma.at", "TENANT_DOMAIN": "firma.at", "GATEWAY_NAME": "Relay Firma",
+        "SMTP_QUELL_NETZE": ["192.168.1.0/24"], "DIREKT_ENABLED": True, "DIREKT_MODUS": "mx",
+        "DIREKT_AUSSEN_IP": "192.0.2.10", "DKIM_DOMAINS": {}, "DOMAIN_ROUTES": {"partner.example": "exo"},
+        "SETUP_COMPLETE": True, "UPDATE_KANAL": "beta",
+    })
+    import relay_hosts
+    relay_hosts.speichern("192.168.1.50", kommentar="Scanner", extern=True)
+    direktversand.status = lambda: {"erreichbar": True, "bericht": {
+        "heute": {"gesendet": 12, "zurueckgestellt": 1, "abgewiesen": 0}, "warteschlange": 1}}
+    direktversand.port25_test = lambda: {"ok": True, "host": "mx.example.com",
+                                         "antwort": "220 mx.example.com ESMTP"}
+    import aktualisierung
+    import config
+    aktualisierung.zustand = lambda: _akt(config.VERSION, "ruhe", "")
+
+
+def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1") -> dict:
+    return {"ok": True, "aktuell": aktuell, "betriebsart": "docker", "bereit": True, "hinweis": "", "offline": False,
+            "ruecknahme_offen": False, "paket": "x", "schluessel": True, "kanal": "beta", "intervall": 24,
+            "stand": {"neueste": "9.9.9-beta", "verfuegbar": True, "geprueft": "2026-12-01T10:00:00Z"},
+            "status": {"zustand": zustand, "text": text, "zeit": "2026-12-01T10:00:00Z", "von": aktuell, "nach": nach},
+            "docker": {"image": "x", "befehl": "x", "installationsart": "ghcr"}, "zeit": 0}
+
+
+MASKE_JS = """() => {
+  const re = new RegExp(%s, 'g');
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const uhr = /\\b\\d\\d:\\d\\d(:\\d\\d)?\\b/g;      // Uhrzeiten im Protokoll des Lauf-Kastens
+  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue.replace(re, 'vX').replace(uhr, 'hh:mm');
+  return document.body.innerText;
+}""" % json.dumps(VERSION_MASKE.pattern)
+
+RASTER_JS = """async ([b64, bw, bh, stufen]) => {
+  const bild = new Image(); bild.src = 'data:image/png;base64,' + b64; await bild.decode();
+  const c = document.createElement('canvas'); c.width = bw; c.height = bh;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(bild, 0, 0, bw, bh);
+  const d = g.getImageData(0, 0, bw, bh).data, aus = [];
+  for (let i = 0; i < d.length; i += 4) {
+    const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    aus.push(Math.min(stufen - 1, Math.floor(y / 256 * stufen)));
+  }
+  return [aus, bild.height];
+}"""
+
+
+def _ruhe(seite, versuche: int = 30) -> None:
+    """Wartet, bis die Seite fertig nachgeladen hat: Schriften da und die Höhe dreimal hintereinander gleich."""
+    seite.evaluate("() => document.fonts.ready")
+    gleich, letzte = 0, -1
+    for _ in range(versuche):
+        h = seite.evaluate("() => document.documentElement.scrollHeight")
+        gleich = gleich + 1 if h == letzte else 0
+        letzte = h
+        if gleich >= 3:
+            return
+        seite.wait_for_timeout(300)
+
+
+def rendern(ziel: Path) -> dict[str, dict]:
+    if not _schrift_vorhanden():
+        sys.exit("Feste Schrift fehlt: DejaVu Sans (Paket fonts-dejavu). Ohne sie sind Prüfsummen nicht vergleichbar.")
+    ziel.mkdir(parents=True, exist_ok=True)
+    _umgebung()
+    from fastapi.testclient import TestClient
+    from playwright.sync_api import sync_playwright
+    from webui.app import app
+    from webui.deps import _check_auth
+    import config
+
+    angemeldet = {"ja": True}
+    app.dependency_overrides[_check_auth] = lambda: "admin"
+    client = TestClient(app, base_url="https://testserver")
+    sums: dict[str, dict] = {}
+    gehalten: list = []
+
+    def weiter(route):
+        a = route.request
+        pfad = a.url.replace("https://testserver", "")
+        if pfad.split("?")[0] == "/api/aktualisierung" and ZUSTAND.get("api"):
+            route.fulfill(status=200, body=json.dumps(ZUSTAND["api"]), headers={"content-type": "application/json"})
+            return
+        if pfad.startswith("/log/stream"):
+            route.abort()                      # Dauerverbindung: der TestClient wartete ewig auf ihr Ende
+            return
+        if pfad.startswith("/api/logs/search") and ZUSTAND.get("suche_halten"):
+            gehalten.append(route)             # Antwort bleibt aus: die Suche läuft mitten im Bild
+            return
+        if angemeldet["ja"]:
+            app.dependency_overrides[_check_auth] = lambda: "admin"
+        else:
+            app.dependency_overrides.pop(_check_auth, None)
+        try:
+            r = client.request(a.method, pfad, content=a.post_data_buffer,
+                               headers={"content-type": a.headers.get("content-type", "")}, follow_redirects=False)
+            route.fulfill(status=r.status_code, body=r.content,
+                          headers={"content-type": r.headers.get("content-type", "text/html"),
+                                   **({"location": r.headers["location"]} if "location" in r.headers else {})})
+        except Exception as exc:                                  # noqa: BLE001
+            route.fulfill(status=599, body=str(exc))
+
+    ZUSTAND: dict = {}
+    import aktualisierung
+    # Seite und Abfrage melden denselben Zustand: sonst startet der Lauf-Kasten gar nicht erst.
+    aktualisierung.zustand = lambda: ZUSTAND.get("seite") or ZUSTAND.get("api") or _akt(config.VERSION, "ruhe", "")
+
+    def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
+        _ruhe(seite)
+        text = seite.evaluate(MASKE_JS)
+        png = seite.screenshot(full_page=True)
+        pfad = ziel / f"{name}-{thema}-{breite}.png"
+        pfad.write_bytes(png)
+        pfad.with_suffix(".txt").write_text(text, encoding="utf-8")      # zum Nachsehen, was sich geändert hat
+        stufen, hoehe = hilfsseite.evaluate(RASTER_JS, [base64.b64encode(png).decode("ascii"),
+                                                         RASTER[0], RASTER[1], STUFEN])
+        sums[pfad.stem] = {"H": hoehe, "T": hashlib.sha256(text.encode("utf-8")).hexdigest()[:12],
+                           "S": signatur_packen(bytes(stufen))}
+
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        hilfsseite = b.new_page()
+        hilfsseite.goto("about:blank")
+        # Seitenliste aus der Navigation der Startseite, nicht von Hand gepflegt.
+        k0 = b.new_context(viewport={"width": 1440, "height": 900})
+        s0 = k0.new_page(); s0.route("https://testserver/**", weiter)
+        s0.goto("https://testserver/")
+        hrefs = s0.eval_on_selector_all("#main-nav a[href^='/']", "e => e.map(a => a.getAttribute('href'))")
+        k0.close()
+        seiten = [("dashboard" if h == "/" else h.strip("/").replace("/", "-"), h) for h in dict.fromkeys(hrefs)
+                  if "logout" not in h]
+        for thema in ("light", "dark"):
+            for breite, (w, h) in BREITEN.items():
+                k = b.new_context(viewport={"width": w, "height": h}, color_scheme=thema, reduced_motion="reduce")
+                k.add_init_script("window.LOG_TEST = {takt: 3600000};")   # Protokollseite lädt sich sonst selbst neu
+                s = k.new_page()
+                s.on("pageerror", lambda e: sys.stderr.write(f"JS-Fehler: {e}\n"))
+                s.route("https://testserver/**", weiter)
+                for name, pfad in seiten:
+                    ZUSTAND.clear()
+                    s.goto("https://testserver" + pfad)
+                    s.add_style_tag(content=STIL)
+                    s.wait_for_timeout(1500)       # Seiten laden ihre Zustände nach (kein networkidle: /log hält eine Verbindung)
+                    aufnehmen(s, name, thema, breite)
+                # Laufende Zustände mittendrin
+                ZUSTAND.clear()
+                ZUSTAND["api"] = _akt(config.VERSION, "laeuft", "Paket wird geprüft", nach="9.9.9-beta")
+                s.goto("https://testserver/aktualisierung")
+                s.add_style_tag(content=STIL)
+                s.wait_for_selector("#akt-lauf-titel[data-zustand=laedt]")
+                s.wait_for_timeout(300)
+                aufnehmen(s, "aktualisierung-lauf", thema, breite)
+                ZUSTAND["seite"] = _akt(config.VERSION, "laeuft", "läuft", nach="9.9.9-beta")      # Seite startet das Verfolgen …
+                ZUSTAND["api"] = _akt(config.VERSION, "zurueckgerollt", "neue Fassung kam nicht hoch", nach="9.9.9-beta")  # … Abfrage meldet das Ende
+                s.goto("https://testserver/aktualisierung")
+                s.add_style_tag(content=STIL)
+                s.wait_for_selector("#akt-lauf-titel[data-zustand=fehler]", timeout=15000)
+                s.wait_for_timeout(300)
+                aufnehmen(s, "aktualisierung-fehler", thema, breite)
+                ZUSTAND.clear()
+                ZUSTAND["suche_halten"] = True
+                s.goto("https://testserver/log")
+                s.add_style_tag(content=STIL)
+                s.evaluate("() => { document.getElementById('searchInput').value = 'fehler'; }")   # Feld ist bis zum Fokus schreibgeschützt
+                s.evaluate("() => { doSearch(); }")        # ohne Rückgabe: evaluate wartete sonst auf die zurückgehaltene Antwort
+                s.wait_for_selector("#searchStats[data-zustand=laedt]")
+                s.wait_for_timeout(300)
+                aufnehmen(s, "log-suche-laeuft", thema, breite)
+                for r in gehalten:
+                    try:
+                        r.abort()
+                    except Exception:                              # noqa: BLE001
+                        pass
+                gehalten.clear()
+                # Anmeldeseite (ohne Anmeldung)
+                ZUSTAND.clear()
+                angemeldet["ja"] = False
+                s.goto("https://testserver/login")
+                s.add_style_tag(content=STIL)
+                s.wait_for_timeout(300)
+                aufnehmen(s, "login", thema, breite)
+                angemeldet["ja"] = True
+                k.close()
+        b.close()
+    (ziel / "summen.txt").write_text(
+        "".join(zeile(n, v["H"], v["T"], v["S"]) + "\n" for n, v in sorted(sums.items())), encoding="utf-8")
+    return sums
+
+
+# ───────────────────────────── Aufruf ─────────────────────────────
+
+def _lesen(ordner: Path) -> dict[str, dict]:
+    return zeilen_lesen((ordner / "summen.txt").read_text(encoding="utf-8"))
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    befehl = argv[1]
+    if befehl == "rendern" and len(argv) == 3:
+        n = rendern(Path(argv[2]))
+        print(f"{len(n)} Bilder in {argv[2]}")
+        return 0
+    if befehl == "abnahme" and len(argv) == 4:
+        ordner, version = Path(argv[2]), argv[3]
+        neu = _lesen(ordner)
+        ABNAHME.mkdir(parents=True, exist_ok=True)
+        abnahme_pfad(version).write_text(
+            KOPF + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok\n" for n, v in sorted(neu.items())),
+            encoding="utf-8")
+        print(f"{len(neu)} Bilder festgehalten in {_kurz(abnahme_pfad(version))}")
+        return 0
+    if befehl == "pruefen" and len(argv) in (3, 4):
+        version = argv[2]
+        ordner = Path(argv[3]) if len(argv) == 4 else Path(tempfile.mkdtemp(prefix="durchsicht-bilder-"))
+        neu = rendern(ordner)
+        abw = pruefen_gegen(version, neu)
+        for a in abw:
+            print("ABWEICHUNG", a)
+        print("Durchsicht:", "bestanden" if not abw else f"{len(abw)} Abweichung(en)")
+        return 1 if abw else 0
+    if befehl == "vergleichen" and len(argv) == 4:
+        abw = vergleichen(_lesen(Path(argv[2])), zeilen_lesen(Path(argv[3]).read_text(encoding="utf-8")),
+                          ok_pflicht="summen.txt" not in argv[3])
+        for a in abw:
+            print("ABWEICHUNG", a)
+        print(f"{len(abw)} Abweichung(en)")
+        return 1 if abw else 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
