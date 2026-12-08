@@ -695,3 +695,5 @@ tr td[data-relay-tls="ja"]    { color: #15803d; }
 [data-theme="dark"] .statuszeile[data-zustand="fehler"]  { background: #241416; border-color: #7f1d1d; border-left-color: #f87171; color: #fca5a5; }
 [data-theme="dark"] .statuszeile[data-zustand="aus"]     { background: #1a1d29; border-color: #2a2d3e; border-left-color: #64748b; color: #cbd5e1; }
 [data-theme="dark"] .statuszeile[data-zustand="laedt"]   { background: #0a1827; border-color: #1e3a5f; border-left-color: #38bdf8; color: #bfdbfe; }
+
+[data-theme="dark"] .tls-wechsel-hinweis { background: #2a1f05; border-bottom-color: #92400e; color: #fcd34d; }

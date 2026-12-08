@@ -246,8 +246,8 @@
         hinweis.id = 'tls-wechsel-hinweis';
         hinweis.setAttribute('role', 'status');
         const navUnten = document.querySelector('nav') ? Math.ceil(document.querySelector('nav').getBoundingClientRect().bottom) : 0;
-        hinweis.style.cssText = 'position:fixed;left:0;right:0;top:' + navUnten + 'px;z-index:99;'
-          + 'background:#fffbeb;border-bottom:2px solid #fcd34d;color:#92400e;padding:9px 16px;font-size:13px';
+        hinweis.className = 'tls-wechsel-hinweis';       // Farben im CSS (hell und dunkel)
+        hinweis.style.top = navUnten + 'px';
         document.body.appendChild(hinweis);
       }
       function polstern() {
