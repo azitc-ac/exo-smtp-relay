@@ -168,11 +168,11 @@ def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1") -> dict:
             "docker": {"image": "x", "befehl": "x", "installationsart": "ghcr"}, "zeit": 0}
 
 
-MASKE_JS = """() => {
+MASKE_JS = """(ver) => {
   const re = new RegExp(%s, 'g');
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const uhr = /\\b\\d\\d:\\d\\d(:\\d\\d)?\\b/g;      // Uhrzeiten im Protokoll des Lauf-Kastens
-  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue.replace(re, 'vX').replace(uhr, 'hh:mm');
+  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue.split(ver).join('vX').replace(re, 'vX').replace(uhr, 'hh:mm');
   return document.body.innerText;
 }""" % json.dumps(VERSION_MASKE.pattern)
 
@@ -252,7 +252,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
 
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
-        text = seite.evaluate(MASKE_JS)
+        text = seite.evaluate(MASKE_JS, config.VERSION)
         if config.VERSION in text:
             sys.exit(f"{name}: die Fassung {config.VERSION} steht unmaskiert im Text — jede Fassung änderte sonst alle Bilder")
         png = seite.screenshot(full_page=True)
