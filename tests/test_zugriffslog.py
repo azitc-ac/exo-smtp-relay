@@ -22,9 +22,16 @@ from webui.app import app                                  # noqa: E402
 
 @pytest.fixture
 def uvicorn_logger_zurueck():
+    """Ausgangszustand wie beim echten Start (nach `log_config=None`): keine eigenen Handler, an den
+    Root-Logger weitergeben. Andere Tests starten uvicorn mit dessen Standardlogging, das
+    prozessweit gilt und `uvicorn.access` von der Weitergabe abhängt — danach bleibt der Zustand
+    verstellt. Nach dem Test wird wiederhergestellt, was vorher war."""
     namen = ("uvicorn", "uvicorn.error", "uvicorn.access")
     alt = {n: (logging.getLogger(n).handlers[:], logging.getLogger(n).propagate,
                logging.getLogger(n).filters[:]) for n in namen}
+    for n in namen:
+        lg = logging.getLogger(n)
+        lg.handlers[:], lg.propagate, lg.filters[:] = [], True, []
     yield
     for n, (h, p, f) in alt.items():
         lg = logging.getLogger(n)
@@ -61,6 +68,20 @@ def test_gegenprobe_mit_dem_standardlogging_fehlen_die_zugriffe(uvicorn_logger_z
     """Ohne log_config=None (alter Stand) erreicht keine Zugriffszeile das Protokoll."""
     zugriffslog.anschliessen()
     assert "/.env" not in _lauf()
+
+
+@pytest.fixture
+def verstellt():
+    """Wie nach einem Test, der uvicorn mit dem Standardlogging startete (z. B. test_https_weiche)."""
+    import logging.config
+    import uvicorn.config as uc
+    logging.config.dictConfig(uc.LOGGING_CONFIG)
+    assert logging.getLogger("uvicorn.access").propagate is False
+
+
+def test_verstellter_logger_zustand_anderer_tests_stoert_nicht(verstellt, uvicorn_logger_zurueck):
+    zugriffslog.anschliessen()
+    assert "/.env" in _lauf(log_config=None)
 
 
 def test_erfolgreiche_zugriffe_verdraengen_das_protokoll_nicht():

@@ -29,6 +29,7 @@ def server(tmp_path):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     cfg = uvicorn.Config(_app, host="127.0.0.1", port=port, log_level="warning", lifespan="off",
+                         log_config=None,        # Standardlogging gilt prozessweit und stellt die Logger anderer Tests um
                          ssl_certfile=str(tmp_path / "c.pem"), ssl_keyfile=str(tmp_path / "k.pem"))
     srv = https_weiche.server_klasse(f"relay.firma.at:{port}")(cfg)
     t = threading.Thread(target=srv.run, daemon=True)
