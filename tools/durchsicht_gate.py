@@ -172,7 +172,7 @@ MASKE_JS = """(ver) => {
   const re = new RegExp(%s, 'g');
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   const uhr = /\\b\\d\\d:\\d\\d(:\\d\\d)?\\b/g;      // Uhrzeiten im Protokoll des Lauf-Kastens
-  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue.split(ver).join('vX').replace(re, 'vX').replace(uhr, 'hh:mm');
+  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeValue = n.nodeValue.replace(re, 'vX').split(ver).join('vX').replace(uhr, 'hh:mm');
   return document.body.innerText;
 }""" % json.dumps(VERSION_MASKE.pattern)
 
