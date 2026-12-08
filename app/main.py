@@ -329,13 +329,8 @@ def _run_webui() -> None:
     import tls_stand
     tls_stand.merken_beim_start(bool(ssl_kwargs))
 
-    class _OhneRauschen(logging.Filter):
-        _still = ("/health", "/api/whoami", "/static/", "/favicon")
-
-        def filter(self, satz: logging.LogRecord) -> bool:
-            return not any(p in satz.getMessage() for p in self._still)
-
-    logging.getLogger("uvicorn.access").addFilter(_OhneRauschen())
+    import zugriffslog
+    zugriffslog.anschliessen()
     if ssl_kwargs:
         # Den TLS-Kontext festhalten, um ein ERNEUERTES Zertifikat ohne Neustart nachzuladen
         # (_webui_tls_nachladen). Gilt nur, solange die Oberfläche schon über HTTPS läuft; der
@@ -354,7 +349,9 @@ def _run_webui() -> None:
     import https_weiche
     uv_config = uvicorn.Config(fastapi_app, host=config.WEBUI_BIND, port=config.WEBUI_PORT,
                                log_level=(settings_store.get("LOG_LEVEL") or "info").lower(),
-                               access_log=True, **ssl_kwargs)
+                               access_log=True,
+                               log_config=None,   # sonst erreichen Zugriffszeilen das Protokoll nie (zugriffslog)
+                               **ssl_kwargs)
     rueckfall = f"{settings_store.get('PUBLIC_HOSTNAME') or socket.gethostname()}:{config.WEBUI_PORT}"
     https_weiche.server_klasse(rueckfall)(uv_config).run()
 

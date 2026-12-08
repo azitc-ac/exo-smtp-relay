@@ -1,5 +1,18 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.15-beta — 2026-12-08 — Fehlgeschlagene Webzugriffe im Protokoll
+
+- **Behoben: Zugriffe auf die Weboberfläche fehlten im Protokoll.** Wer von außen Pfade wie
+  `/.env` oder `/admin.php` abfragte, hinterließ nur eine Zeile auf der Konsole des Containers,
+  aber nichts im Live-Protokoll und in der Protokolldatei. Jetzt stehen fehlschlagende Zugriffe
+  (unbekannter Pfad, fehlende Anmeldung, Status ab 400) mit Adresse, Pfad und Status dort. Erfolgreiche
+  Abrufe der Oberfläche selbst bleiben draußen, sonst würden sie das Protokoll füllen.
+- **Geändert: „Vorgeschaltete Weiche“ heißt jetzt „Vorgeschaltete Firewall“** (Einstellungen,
+  PROXY-Protokoll) und ebenso in den Protokollmeldungen.
+
+**Zu tun:** Nichts. Die Oberfläche gehört nicht ins offene Netz: Wer das Relay aus dem Internet
+erreichbar hat, sollte den Web-Port per Firewall auf die eigenen Netze beschränken.
+
 ## 0.3.14-beta — 2026-12-07 — Neues Zeichen, Leitfaden Direktversand
 
 - **Neu: eigenes Zeichen für das Relay.** Anmeldeseite und Browser-Tab zeigen einen Umschlag, in den
