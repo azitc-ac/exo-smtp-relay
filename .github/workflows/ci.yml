@@ -171,6 +171,25 @@ jobs:
           name: durchsicht-bilder
           path: bilder/
 
+  # Spiegelprüfung gegen den aktuellen öffentlichen Stand der Gegenseite. Ohne diesen Job würde
+  # tests/test_spiegel.py die Prüfung hier überspringen (kein zweiter Baum neben dem Checkout), und eine
+  # Änderung an einer gespiegelten Datei bliebe auf dieser Seite unbemerkt. Eine Abweichung ist rot,
+  # keine Warnung: Beide Seiten ziehen eine Änderung an einer gespiegelten Datei gemeinsam nach.
+  spiegel:
+    name: Spiegel (gespiegelte Dateien gegen die Gegenseite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: azitc-ac/EXO-Signature-Gateway
+          path: gateway
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Gespiegelte Dateien vergleichen
+        run: python3 tools/driftcheck.py --gateway gateway
+
   windows:
     name: Tests unter Windows
     runs-on: windows-latest
