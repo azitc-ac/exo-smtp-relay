@@ -147,6 +147,65 @@ def test_zurueckgerollt_ist_ein_fehler_kein_erfolg(monkeypatch):
     assert fehler and "kam nicht hoch" in fehler, fehler
 
 
+_LAUFKASTEN = """() => { const t = document.getElementById('akt-lauf-titel');
+  const log = document.getElementById('akt-lauf-log').textContent;
+  if (!log) return null;
+  const v = getComputedStyle(t, '::before');
+  return {zustand: t.dataset.zustand, klasse: t.className, zeichen: v.content, bewegung: v.animationName,
+          text: t.textContent.trim(), log: log}; }"""
+
+
+def test_waehrend_des_laufs_dreht_die_zustandszeile_und_das_protokoll_verdoppelt_nichts(monkeypatch):
+    """Laufender Tausch: Zeile des gemeinsamen Musters im Zustand „laedt“ (⟳ dreht), und die
+    Protokollzeile sagt „läuft“ nur einmal, auch wenn die API als Ersatztext selbst „läuft“ liefert."""
+    box, _, _ = _ablauf(monkeypatch, [_json(_zustand(ALT, "laeuft", "läuft"))], _LAUFKASTEN, frist_s=4)
+    assert box, "Lauf-Kasten blieb leer"
+    assert box["zustand"] == "laedt" and "statuszeile" in box["klasse"], box
+    assert "⟳" in box["zeichen"] and box["bewegung"] == "spin", box
+    assert "läuft — läuft" not in box["log"] and "] läuft" in box["log"], box["log"]
+
+
+def test_protokollzeile_nennt_den_schritt_des_tauschers(monkeypatch):
+    box, _, _ = _ablauf(monkeypatch, [_json(_zustand(ALT, "laeuft", "Paket wird geprüft"))], _LAUFKASTEN, frist_s=4)
+    assert box and "läuft — Paket wird geprüft" in box["log"], box
+
+
+def test_endet_der_lauf_mit_fehler_steht_die_zeile_auf_fehler(monkeypatch):
+    box, _, _ = _ablauf(monkeypatch, [_json(_zustand(ALT, "zurueckgerollt", "neue Fassung kam nicht hoch"))],
+                        """() => { const t = document.getElementById('akt-lauf-titel');
+                          return t.dataset.zustand === 'fehler' ? {z: t.dataset.zustand, text: t.textContent} : null; }""")
+    assert box and "nicht bestätigt" in box["text"], box
+
+
+def test_nach_der_frist_ohne_fortschritt_steht_die_zeile_auf_fehler(monkeypatch):
+    """Zeitüberschreitung (laufFrist 3 s im Test): nicht für immer „läuft“."""
+    box, _, _ = _ablauf(monkeypatch, [_json(_zustand(ALT, "laeuft", "Paket wird geprüft"))],
+                        """() => { const t = document.getElementById('akt-lauf-titel');
+                          return t.dataset.zustand === 'fehler' ? t.dataset.zustand : null; }""", frist_s=8)
+    assert box == "fehler"
+
+
+def test_neue_fassung_setzt_die_zeile_auf_ok(monkeypatch):
+    box, _, _ = _ablauf(monkeypatch, [_json(_zustand(NEU, "ok", "fertig"))],
+                        """() => { const t = document.getElementById('akt-lauf-titel');
+                          return t.dataset.zustand === 'ok' ? t.textContent : null; }""")
+    assert box and "Update erfolgreich" in box, box
+
+
+def test_letzter_vorgang_sagt_laeuft_nur_einmal(client, monkeypatch):
+    """Die API liefert als Ersatztext selbst „läuft“ — die Zeile darf das Wort nicht verdoppeln."""
+    import aktualisierung
+    from test_oberflaeche import _anmelden
+    _anmelden(client)
+    st = {"zustand": "laeuft", "text": "läuft", "zeit": "2026-12-08T10:00:00Z", "von": ALT, "nach": NEU}
+    monkeypatch.setattr(aktualisierung, "status", lambda: st)
+    seite = " ".join(client.get("/aktualisierung").text.split())
+    assert "läuft</strong>" in seite and "läuft</strong> — läuft" not in seite
+    st["text"] = "Paket wird geprüft"
+    seite = " ".join(client.get("/aktualisierung").text.split())
+    assert "läuft</strong> — Paket wird geprüft" in seite
+
+
 def test_api_behaelt_die_felder_die_auch_aeltere_seiten_lesen():
     """Die Seite einer ÄLTEREN Fassung pollt nach dem Tausch gegen die NEUE API. Sie liest
     ok, aktuell, status.zustand, status.text — fällt eines weg, hängt sie wieder."""

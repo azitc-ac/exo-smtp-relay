@@ -99,13 +99,14 @@ sudo linux/docker-update/install.sh</pre>
   <!-- Lauf-Kasten: Zustand mit vergangener Zeit und fortlaufendem
        Protokoll. Ein Abbrechen-Knopf fehlt bewusst: Der Tauscher lässt sich mitten im Tausch nicht
        anhalten — er nimmt selbst zurück, wenn die neue Fassung nicht hochkommt. -->
-  <div id="akt-lauf" hidden style="margin-top:12px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:6px;padding:12px;font-size:12px">
-    <strong style="color:#0369a1" id="akt-lauf-titel">Update läuft…</strong>
+  <div id="akt-lauf" hidden style="margin-top:12px;font-size:12px">
+    {#- Zustandszeile des gemeinsamen Musters (common.js statusZeigen): „laedt“ dreht, am Ende ok oder fehler. -#}
+    <div id="akt-lauf-titel" class="statuszeile" data-zustand="laedt"><span class="statuszeile-text">Update läuft…</span></div>
     <pre id="akt-lauf-log" style="margin:8px 0 0;white-space:pre-wrap;font-size:11px;max-height:200px;overflow-y:auto;color:#374151"></pre>
   </div>
   <div id="status" class="hint" style="margin-top:12px">
     {% if z.status.zustand and z.status.zustand != 'ruhe' %}
-    Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): <strong>{{ {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) }}</strong> — {{ z.status.text }}
+    Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): {% set _zw = {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) %}<strong>{{ _zw }}</strong>{% if z.status.text and (z.status.text|lower) != (_zw|lower) %} — {{ z.status.text }}{% endif %}
     {% endif %}
   </div>
 </div>
@@ -218,6 +219,13 @@ let _aktTimer = null, _aktStart = 0, _aktLetzterKontakt = 0, _aktLetzteZeile = '
 let _aktFassung = '';
 const _aktZeilen = [];
 
+// Protokollzeile eines laufenden Vorgangs: der Schritt des Tauschers. Fehlt er, liefert die API als
+// Ersatz selbst das Wort „läuft“ — dann steht das Wort nur einmal da, nicht „läuft — läuft“.
+function _aktSchritt(st) {
+  const wort = _aktZustand(st.zustand), text = String(st.text || '').trim();
+  return !text || text.toLowerCase() === wort.toLowerCase() ? wort : wort + ' — ' + text;
+}
+
 function _aktUhr() { return new Date().toLocaleTimeString('de-DE'); }
 
 function _aktProtokoll(text) {
@@ -227,11 +235,12 @@ function _aktProtokoll(text) {
   _aktLaufZeigen();
 }
 
-function _aktLaufZeigen(titel) {
+// Zustand der Zeile oben im Kasten: „laedt“ (dreht, solange etwas läuft), am Ende „ok“ oder „fehler“.
+function _aktLaufZeigen(titel, zustand) {
   const box = document.getElementById('akt-lauf');
   box.hidden = false;
-  document.getElementById('akt-lauf-titel').textContent =
-    (titel || 'Update läuft — das Relay startet dabei kurz neu.');   // kein Sekundenzähler
+  statusZeigen('akt-lauf-titel', zustand || 'laedt',
+               titel || 'Update läuft — das Relay startet dabei kurz neu.');   // kein Sekundenzähler
   const pre = document.getElementById('akt-lauf-log');
   pre.textContent = _aktZeilen.join('\n');
   pre.scrollTop = pre.scrollHeight;
@@ -315,7 +324,7 @@ async function _aktPoll() {
       _aktFehler('Nach ' + Math.round(AKT_LAUF_FRIST_MS / 60000) + ' Minuten noch „' + _aktZustand(st.zustand)
                  + '“: ' + (st.text || ''));
     } else {
-      _aktProtokoll(_aktZustand(st.zustand) + ' — ' + (st.text || ''));
+      _aktProtokoll(_aktSchritt(st));
     }
     return;
   }
@@ -325,7 +334,7 @@ async function _aktPoll() {
 
 function _aktFehler(text) {
   _aktProtokoll('FEHLER: ' + text);
-  _aktLaufZeigen('Update nicht bestätigt');
+  _aktLaufZeigen('Update nicht bestätigt', 'fehler');
   const el = document.getElementById('status');
   el.className = 'alert error';
   el.hidden = false; el.style.display = 'block';
@@ -347,6 +356,7 @@ let _aktDialogText = '';
 function _aktErfolg(vorher, nachher, text) {
   const geaendert = vorher !== nachher;
   const titel = geaendert ? 'Update erfolgreich!' : 'Vorgang abgeschlossen — Fassung unverändert.';
+  _aktLaufZeigen(titel, 'ok');
   document.getElementById('akt-lauf').hidden = true;
   document.getElementById('akt-dialog-titel').textContent = titel;
   document.getElementById('akt-dialog-version').innerHTML = geaendert
