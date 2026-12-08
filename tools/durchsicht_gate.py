@@ -11,7 +11,7 @@ verändert wurde, ist damit rot; ohne Datei ist es ebenfalls rot.
 
 Aufruf:
     durchsicht_gate.py rendern <ordner>                 Bilder + summen.txt
-    durchsicht_gate.py abnahme <ordner> <version>       schreibt docs/durchsicht/<version>.txt aus summen.txt
+    durchsicht_gate.py abnahme <ordner> <version> [bekannt …]  schreibt docs/durchsicht/<version>.txt aus summen.txt
                                                        (erst NACH dem Ansehen der Bilder)
     durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
     durchsicht_gate.py vergleichen <ordner> <datei>     nur Vergleich, Liste der Abweichungen
@@ -350,12 +350,12 @@ def main(argv: list[str]) -> int:
         n = rendern(Path(argv[2]))
         print(f"{len(n)} Bilder in {argv[2]}")
         return 0
-    if befehl == "abnahme" and len(argv) == 4:
+    if befehl == "abnahme" and len(argv) >= 4:
         ordner, version = Path(argv[2]), argv[3]
         neu = _lesen(ordner)
         ABNAHME.mkdir(parents=True, exist_ok=True)
         abnahme_pfad(version).write_text(
-            KOPF + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok\n" for n, v in sorted(neu.items())),
+            KOPF + "".join(f"# bekannt: {hinweis}\n" for hinweis in argv[4:]) + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok\n" for n, v in sorted(neu.items())),
             encoding="utf-8")
         print(f"{len(neu)} Bilder festgehalten in {_kurz(abnahme_pfad(version))}")
         return 0

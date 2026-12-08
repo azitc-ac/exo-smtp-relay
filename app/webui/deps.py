@@ -202,6 +202,11 @@ def _gateway_name() -> str:
     return settings_store.get("GATEWAY_NAME") or "EXO SMTP Relay"
 
 
+# Der Name im Kopf der Seite kommt für JEDE Vorlage von hier, nicht aus dem Kontext der einzelnen Route:
+# Eine Route, die ihn vergisst, zeigte sonst den Standardnamen statt des eingestellten.
+templates.context_processors.append(lambda request: {"gateway_name": _gateway_name()})
+
+
 class _NotAuthenticated(Exception):
     def __init__(self, is_api: bool = False):
         self.is_api = is_api

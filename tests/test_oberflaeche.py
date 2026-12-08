@@ -431,3 +431,17 @@ def test_adressquelle_nennt_den_fehlenden_grund_nur_einmal(client):  # noqa: F81
     exo_mailboxes.list_mailboxes(True)                       # setzt den Grund als letzten Fehler
     block = client.get("/einstellungen").text.split('id="adressen-zustand"', 1)[1].split("</div>", 1)[0]
     assert block.count("App-ID (CLIENT_ID) fehlt") == 1, block
+
+
+def test_kopfname_steht_auf_jeder_seite_nicht_nur_dort_wo_die_route_ihn_mitgibt(client):
+    """Der eingestellte Name steht im Kopf jeder Seite — auch der, deren Route ihn nicht im Kontext nennt."""
+    import settings_store
+    settings_store.update({"GATEWAY_NAME": "Relay Beispiel"})
+    try:
+        _anmelden(client)
+        for pfad in ("/", "/relay", "/einrichtung", "/einstellungen", "/backup", "/aktualisierung", "/log"):
+            seite = client.get(pfad).text
+            kopf = seite.split('class="nav-brand"', 1)[1].split("</a>", 1)[0]
+            assert "Relay Beispiel" in kopf, f"{pfad}: Kopfname fehlt: {kopf[:80]!r}"
+    finally:
+        settings_store.update({"GATEWAY_NAME": ""})

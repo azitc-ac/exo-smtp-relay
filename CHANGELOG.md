@@ -21,6 +21,7 @@
 - **Behoben: Während eines Updates ist „Einspielen“ gesperrt** — auch nach dem Neuladen der Seite —, und
   „Letzter Vorgang“ zeigt den laufenden Vorgang nicht ein zweites Mal. Eine Fehlermeldung steht nur noch
   an einer Stelle (mit Folge und Handlung), nicht dreimal.
+- **Behoben: Der Name im Kopf der Seite „Relay“** zeigte den Standardnamen statt des eingestellten.
 - **Behoben: Weitere Laufanzeigen** (DKIM-Prüfung, Suche im Protokoll, „Verbinde…“, Einrichten der
   Anmeldung) zeigen jetzt wie alle anderen den drehenden Pfeil statt nur Text.
 - **Behoben: Das Backup enthielt das Protokollende des Postfix** (Empfängeradressen, Antworten fremder
