@@ -110,7 +110,7 @@ def test_gegenprobe_jede_art_abweichung_wird_gefunden():
     mutationen = {
         "Beschriftung": ("„Port 25 prüfen“", "„Port 25 testen“"),
         "Pfad": ("Einstellungen → Direktversand. Oben", "Einstellungen → Versandkarte. Oben"),
-        "Statuszeile": ("✓ Direktversand läuft ·", "✓ Direktversand arbeitet ·"),
+        "Statuszeile": ("Direktversand läuft ·", "Direktversand arbeitet ·"),
         "Meldung": ("Relay nur an Empfänger im eigenen Tenant\n", "Relay nur an Empfänger im Tenant\n"),
         "Abschnitt": ("\n## Rückbau\n", "\n## Zurück\n"),
         "Reihenfolge": ("\n## So prüfst du es\n", "\n## So prüfst du es\n\n## Ziel\n"),

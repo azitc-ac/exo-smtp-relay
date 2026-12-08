@@ -104,13 +104,13 @@ andere Gerät: seine IP-Adresse unter Relay → Geräte, mit „Extern erlaubt�
 ## Was du danach siehst
 
 Die Statuszeile oben in der Karte Direktversand ist die eine Stelle, an der du siehst, ob der
-Direktversand läuft. Möglich sind:
+Direktversand läuft (grün ✓ läuft, rot ✕ gesperrt oder nicht erreichbar, grau ○ aus). Möglich sind:
 
 ```oberflaeche
-✓ Direktversand läuft · Postfix-Container erreichbar · seit Mitternacht (UTC): 0 zugestellt, 0 zurückgestellt, 0 abgewiesen · Warteschlange 0
+Direktversand läuft · Postfix-Container erreichbar · seit Mitternacht (UTC): 0 zugestellt, 0 zurückgestellt, 0 abgewiesen · Warteschlange 0
 Direktversand ist aus
-✗ Direktversand eingeschaltet, aber gesperrt:
-✗ Postfix-Container nicht erreichbar
+Direktversand eingeschaltet, aber gesperrt:
+Postfix-Container nicht erreichbar
 ```
 
 - „Direktversand ist aus“: Der Schalter „Selbst zustellen“ ist nicht gespeichert.
@@ -215,7 +215,7 @@ swaks --server relay.example.com:25 --from test@example.com --to du@example.net
 | Einlieferung wird mit 554 abgewiesen, das Gerät steht nicht unter „Abgewiesen“ | Die Adresse liegt nicht in den „Erlaubte Netze“ | Schritt 7, Punkt 2 |
 | Mail kommt im Spam an | PTR passt nicht zum Hostnamen, SPF ohne Ausgangsadresse oder DKIM fehlt | „DNS prüfen“ (Schritt 4), DKIM (Schritt 5), PTR beim Anschlussanbieter |
 | `451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen` | Postfix-Container nicht erreichbar | `docker compose up -d`; das Gerät wiederholt von selbst, niemand bekommt doppelt |
-| Statuszeile zeigt „✗ Postfix-Container nicht erreichbar“ | Container gestoppt | wie oben |
+| Statuszeile zeigt „Postfix-Container nicht erreichbar“ | Container gestoppt | wie oben |
 | `status=deferred` im Postfix-Protokoll | Der fremde Server weist vorläufig ab, häufig wegen PTR oder fehlendem SPF | Grund in der Zeile lesen, DNS prüfen; Postfix versucht es über Tage weiter |
 
 Die genauen Texte, die die Oberfläche und das Relay dazu zeigen:
