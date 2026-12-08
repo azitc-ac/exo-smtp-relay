@@ -11,9 +11,16 @@ import datetime as dt
 import re
 from pathlib import Path
 
-import direktversand
+import config
 
 DATEI = "postfix.tail"
+
+
+def mta_verzeichnis() -> Path:
+    """Gemeinsames Verzeichnis mit dem Postfix-Container (wie direktversand.mta_verzeichnis). Nur lesend;
+    außerhalb von Docker gibt es die Datei nicht, die Liste bleibt leer."""
+    return Path(config.DATA_DIR) / "mta"
+
 _ZEILE = re.compile(r"^([A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d) \S+ postfix/(\w+)(?:/\w+)?\[\d+\]: ([0-9A-Za-z]+): (.*)$")
 _MID = re.compile(r"\bmessage-id=<([^>]*)>")
 _ZUSTELLUNG = re.compile(r"\bto=<([^>]*)>, (?:orig_to=<[^>]*>, )?relay=([^,]*), .*?\bdsn=([\d.]+), "
@@ -59,7 +66,7 @@ def _zeit(text: str, jetzt: dt.datetime) -> str:
 
 def lesen(pfad: Path | None = None, jetzt: dt.datetime | None = None) -> list[dict]:
     """Alle Zustellversuche aus dem Protokollende, älteste zuerst. Leer, solange die Datei fehlt."""
-    pfad = pfad or direktversand.mta_verzeichnis() / DATEI
+    pfad = pfad or mta_verzeichnis() / DATEI
     jetzt = jetzt or dt.datetime.now(dt.timezone.utc)
     try:
         zeilen = pfad.read_text("utf-8", errors="replace").splitlines()
@@ -91,7 +98,7 @@ def lesen(pfad: Path | None = None, jetzt: dt.datetime | None = None) -> list[di
 def stand() -> str:
     """Zeitpunkt (ISO, UTC), zu dem der Container das Protokollende zuletzt schrieb; leer ohne Datei."""
     try:
-        t = (direktversand.mta_verzeichnis() / DATEI).stat().st_mtime
+        t = (mta_verzeichnis() / DATEI).stat().st_mtime
     except OSError:
         return ""
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

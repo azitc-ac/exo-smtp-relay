@@ -10,7 +10,6 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
-import direktversand        # noqa: E402
 import zustellprotokoll as zp  # noqa: E402
 from test_oberflaeche import _anmelden, client  # noqa: E402,F401  (Fixture)
 
@@ -29,7 +28,7 @@ Dec 01 12:30:01 relay postfix/smtp[1704]: DDD444: to=<x@example.net>, relay=mx.e
 
 @pytest.fixture
 def protokoll(tmp_path, monkeypatch):
-    monkeypatch.setattr(direktversand, "mta_verzeichnis", lambda: tmp_path)
+    monkeypatch.setattr(zp, "mta_verzeichnis", lambda: tmp_path)
     (tmp_path / zp.DATEI).write_text(LOG, encoding="utf-8")
     return tmp_path
 
