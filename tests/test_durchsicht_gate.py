@@ -72,3 +72,24 @@ def test_release_ruft_das_gate_und_die_freigabe_haengt_daran():
     assert re.search(r"fonts-dejavu", wf), "Der Release-Lauf installiert die feste Schrift nicht"
     freigabe = re.search(r"\n  freigabe:.*?needs:\s*\[([^\]]*)\]", wf, re.S)
     assert freigabe and "durchsicht" in freigabe.group(1), "Die Freigabe wartet nicht auf die Durchsicht"
+
+
+def test_hinweistext_haengt_nicht_von_der_adresse_des_rechners_ab(tmp_path):
+    """Die Namensprüfung nennt die eigene Adresse des Rechners; das Gate setzt sie fest, sonst
+    wäre der Text auf jedem Läufer ein anderer (Abweichung nur im Release-Lauf)."""
+    import subprocess
+    import sys
+    skript = (
+        "import socket, sys, importlib.util\n"
+        f"spec = importlib.util.spec_from_file_location('g', r'{WURZEL / 'tools' / 'durchsicht_gate.py'}')\n"
+        "g = importlib.util.module_from_spec(spec); spec.loader.exec_module(g)\n"
+        "g._umgebung()\n"
+        "import dns_pruefung\n"
+        "dns_pruefung._aufloesen = lambda n: []\n"
+        "dns_pruefung.socket.socket = type('S', (), {'__init__': lambda s, *a: None, 'connect': lambda s, z: None,\n"
+        "    'getsockname': lambda s: ('203.0.113.77', 0), '__enter__': lambda s: s, '__exit__': lambda s, *a: None})\n"
+        "print(sorted(dns_pruefung.eigene_adressen()), sorted(dns_pruefung.ausgangsadressen()))\n"
+    )
+    aus = subprocess.run([sys.executable, "-c", skript], capture_output=True, text=True, timeout=60)
+    assert "203.0.113.77" not in aus.stdout, aus.stdout + aus.stderr
+    assert "10.99.0.7" in aus.stdout, aus.stdout + aus.stderr

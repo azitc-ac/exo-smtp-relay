@@ -158,6 +158,11 @@ def _umgebung() -> None:
     import aktualisierung
     import config
     aktualisierung.zustand = lambda: _akt(config.VERSION, "ruhe", "")
+    # Die eigene Adresse des Rechners steht im Hinweis der Namensprüfung und ist je Rechner anders:
+    # eine feste Adresse, sonst änderte jeder Läufer den Text.
+    import dns_pruefung
+    dns_pruefung.eigene_adressen = lambda: {"10.99.0.7"}
+    dns_pruefung.ausgangsadressen = lambda: {"10.99.0.7"}
 
 
 def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1") -> dict:
