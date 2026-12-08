@@ -41,7 +41,7 @@ STUFEN = 16
 # Toleranz: Anteil der Zellen, die um mehr als eine Stufe abweichen dürfen, und Höhe des Bildes (px).
 TOLERANZ_ZELLEN = 0.01
 TOLERANZ_HOEHE = 2
-KOPF = "# Abnahme der Durchsicht — Bilder angesehen, Summen vom Lauf mit fester Schrift (tools/durchsicht_gate.py)\n"
+KOPF = "# Referenzsummen der Oberflächenbilder (erzeugt mit tools/durchsicht_gate.py, feste Schrift DejaVu Sans)\n"
 
 STIL = ("*{animation:none!important;transition:none!important;caret-color:transparent!important;"
         "font-family:'DejaVu Sans',sans-serif!important}")
