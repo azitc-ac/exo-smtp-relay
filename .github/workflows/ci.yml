@@ -47,19 +47,23 @@ jobs:
         run: pytest tests/ -v -rs | tee pytest.log; test ${PIPESTATUS[0]} -eq 0
       - name: Browser-Tests liefen wirklich (nicht übersprungen)
         run: |
-          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
+          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite|test_mobil_alle_seiten|test_kaestchen_zeile)" pytest.log; then
             echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
           fi
       - name: Prüfung der Knöpfe lief wirklich (nicht übersprungen)
         run: |
-          if grep -E "SKIPPED.*test_spinnercheck" pytest.log; then
-            echo "tests/test_spinnercheck.py übersprungen — node/acorn fehlt"; exit 1
+          if grep -E "SKIPPED.*(test_spinnercheck|test_doppelte_skriptnamen)" pytest.log; then
+            echo "Prüfung der Knöpfe/Skriptnamen übersprungen — node/acorn fehlt"; exit 1
           fi
 
       # Knöpfe mit Serveraufruf sperren und zeigen den Pfeil (knopfAktion),
       # geprüft am Aufrufgraphen; Ausnahmen mit Grund in AUSNAHMEN.
       - name: Knöpfe mit Abruf über knopfAktion
         run: node tools/spinnercheck.js app/webui/templates app/webui/static/common.js
+
+      # Kein globaler Name zweimal in dem, was eine Seite lädt (common.js, base.html, Seite, Bausteine).
+      - name: Keine doppelten globalen Skriptnamen
+        run: node tools/doppelte_skriptnamen.js app/webui
 
       # Standardwerkzeuge, Fassungen gepinnt wie
       # alles andere. pip-audit prüft GENAU den Baum, der installiert wird
@@ -215,7 +219,7 @@ jobs:
       - name: Browser-Tests liefen wirklich (nicht übersprungen)
         shell: bash
         run: |
-          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite)" pytest.log; then
+          if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite|test_mobil_alle_seiten|test_kaestchen_zeile)" pytest.log; then
             echo "Browser-Tests übersprungen — Playwright/Chromium fehlt"; exit 1
           fi
       - name: PowerShell 5.1 parst die Skripte
