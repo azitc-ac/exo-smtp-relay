@@ -226,7 +226,7 @@
   {% if not direkt.docker %}
   <div class="alert warn" id="routing-sperre" style="margin:0 0 12px">{{ direkt.sperre }}</div>
   {% endif %}
-  <fieldset id="routing-felder" style="border:0;padding:0;margin:0;min-width:0" {% if not direkt.docker %}disabled{% endif %}>
+  <fieldset id="routing-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
     {{ statuszeile('routing-stand', 'laedt', 'Wird geladen …', versteckt=not direkt.docker, quelle_text='Direktversand', quelle_href='#direkt') }}
     <div class="alert warn" id="routing-ausgang-warnung" data-ausgang-warnung {% if not direkt.ausgang_warnung %}hidden{% endif %}>{{ direkt.ausgang_warnung }}</div>
     <div class="settings-row">
@@ -274,7 +274,7 @@
   {% if not direkt.docker %}
   <div class="alert warn" id="dkim-sperre" style="margin:0 0 12px">{{ direkt.sperre }}</div>
   {% endif %}
-  <fieldset id="dkim-felder" style="border:0;padding:0;margin:0;min-width:0" {% if not direkt.docker %}disabled{% endif %}>
+  <fieldset id="dkim-felder" style="border:0;padding:0;margin:0" {% if not direkt.docker %}disabled{% endif %}>
     <ol class="hint" id="dkim-ablauf" style="margin:0 0 12px;padding-left:18px;max-width:720px">
       <li>Domäne hinzufügen — das Relay erzeugt dabei den Schlüssel.</li>
       <li>Den angezeigten TXT-Eintrag beim DNS-Anbieter der Domäne veröffentlichen.</li>
