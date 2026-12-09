@@ -131,6 +131,15 @@ def _schrift_vorhanden() -> bool:
     return "DejaVu Sans" in aus
 
 
+# Feste Zeilen für das Protokoll: kurz, mittel und eine sehr lange (Umbruch bzw. Überlauf des Kastens).
+LOG_ZEILEN = [
+    "2026-12-01 10:00:01 INFO  Einlieferung von 192.168.1.50 angenommen",
+    "2026-12-01 10:00:02 WARNING Gerät 192.168.1.77 nicht in der Liste, Mail abgewiesen",
+    "2026-12-01 10:00:03 ERROR Zustellung an partner@example.com abgelehnt: 550 5.7.1 " + "Antwort des fremden Servers " * 8,
+    "2026-12-01 10:00:04 INFO  Verbindung beendet",
+]
+
+
 def _umgebung() -> None:
     # Fester Pfad: Das Datenverzeichnis steht in Seiten (Backup, Fußzeile, Protokollpfad) — ein
     # zufälliger Name änderte Text und Zeilenumbruch bei jedem Lauf.
@@ -325,6 +334,13 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     except Exception:                              # noqa: BLE001
                         pass
                 gehalten.clear()
+                # Protokoll mit festen Beispielzeilen, darunter eine sehr lange: Umbruch und Überlauf werden sichtbar
+                ZUSTAND.clear()
+                s.goto("https://testserver/log")
+                s.add_style_tag(content=STIL)
+                s.evaluate("(zeilen) => { zeilen.forEach(z => appendLine(z)); }", LOG_ZEILEN)
+                s.wait_for_timeout(300)
+                aufnehmen(s, "log-mit-zeilen", thema, breite)
                 # Anmeldeseite (ohne Anmeldung)
                 ZUSTAND.clear()
                 angemeldet["ja"] = False

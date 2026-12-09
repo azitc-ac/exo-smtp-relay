@@ -93,3 +93,12 @@ def test_hinweistext_haengt_nicht_von_der_adresse_des_rechners_ab(tmp_path):
     aus = subprocess.run([sys.executable, "-c", skript], capture_output=True, text=True, timeout=60)
     assert "203.0.113.77" not in aus.stdout, aus.stdout + aus.stderr
     assert "10.99.0.7" in aus.stdout, aus.stdout + aus.stderr
+
+
+def test_protokollszene_hat_eine_sehr_lange_zeile():
+    """Die Szene „Protokoll“ zeigt feste Zeilen, darunter eine lange — sonst bliebe der Kasten leer
+    und Umbruch oder Überlauf blieben in den Bildern unsichtbar."""
+    assert len(gate.LOG_ZEILEN) >= 3
+    assert max(len(z) for z in gate.LOG_ZEILEN) > 200
+    quelle = (WURZEL / "tools" / "durchsicht_gate.py").read_text("utf-8")
+    assert 'aufnehmen(s, "log-mit-zeilen"' in quelle

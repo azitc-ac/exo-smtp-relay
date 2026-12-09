@@ -55,7 +55,7 @@
     <input type="text" id="liveFilter" aria-label="Live-Filter" placeholder="Live-Filter…"
         style="flex:1;min-width:140px;padding:5px 10px;font-size:13px;border:1px solid #ccc;border-radius:6px"
         oninput="applyFilter()">
-    <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;flex-wrap:wrap">
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;max-width:100%">
         <button id="btnKopieren" class="btn secondary btn-sm" data-titel="Protokoll kopieren" onclick="kopiereProtokoll(this, pre)">Protokoll kopieren</button>
         <button class="btn secondary btn-sm" onclick="clearLog()">Anzeige leeren</button>
         <button id="btnScroll"   class="btn-toggle active" onclick="toggleScroll()">Mitlaufen ✓</button>
