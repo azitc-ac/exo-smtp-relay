@@ -5,7 +5,7 @@
 {% block content %}
 <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px">
   <h1 style="margin:0">Dashboard</h1>
-  <span class="hint" style="margin-left:auto">Zeitraum</span>
+  <label class="hint" for="db-tage" style="margin-left:auto">Zeitraum</label>
   <select id="db-tage" onchange="laden(false)" style="font-size:13px">
     <option value="1">heute</option><option value="7">7 Tage</option>
     <option value="30" selected>30 Tage</option><option value="90">90 Tage</option>

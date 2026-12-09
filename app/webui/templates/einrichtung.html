@@ -174,7 +174,7 @@
         <div class="actions"><button class="btn secondary" onclick="anmelden(this, 'paste-retry')">Jetzt anmelden →</button>
           <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste-retry');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a></div>
         <div id="paste-retry" data-fortsetzung style="display:none;margin-top:10px">
-          <input type="text" id="paste-retry-url" placeholder="{{ e.erstlogin_uri }}/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px" autocapitalize="off" spellcheck="false">
+          <input type="text" id="paste-retry-url" aria-label="Adresse aus der Adressleiste des Anmeldefensters" placeholder="{{ e.erstlogin_uri }}/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px" autocapitalize="off" spellcheck="false">
           <div id="paste-retry-result" style="display:none;margin-top:8px"></div>
           <div class="actions" style="margin-top:8px" data-fortsetzen-knopf><button class="btn primary" onclick="einfuegen('paste-retry')">Einrichtung fortsetzen</button></div>
         </div>
