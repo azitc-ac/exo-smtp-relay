@@ -1,6 +1,6 @@
 # Changelog — EXO SMTP Relay
 
-## 0.3.16-beta — 2026-12-08 — Zustellprotokoll des Direktversands, Fortschritt beim Update
+## 0.3.17-beta — 2026-12-09 — Zustellprotokoll des Direktversands, Fortschritt beim Update
 
 - **Neu: Karte „Letzte Zustellungen“ im Direktversand.** Sie zeigt, was der eigene Postfix aus jeder
   Mail gemacht hat: Zeit, Empfänger, Zielserver, zugestellt, zurückgestellt oder abgewiesen — mit der

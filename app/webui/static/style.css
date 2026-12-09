@@ -955,11 +955,8 @@ input[type="number"] {
     white-space: pre;
     min-height: 100%;
 }
-/* Auf dem Telefon brechen lange Zeilen um: seitliches Rollen in einem
-   300 px hohen Kasten ist dort kaum zu bedienen. */
-@media (max-width: 600px) {
-    .log-pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-}
+/* Nur auf Wunsch (Knopf „Umbrechen“ im Protokoll, im Browser gemerkt). */
+.log-pre[data-umbruch="1"] { white-space: pre-wrap; overflow-wrap: anywhere; }
 .log-pre .log-error    { color: #ff7b72; }
 .log-pre .log-critical { color: #ff7b72; font-weight: 700; }
 .log-pre .log-warn     { color: #e3b341; }
