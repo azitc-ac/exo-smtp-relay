@@ -47,7 +47,7 @@ def ortszeit(wert) -> str:
     try:
         t = _dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError:
-        return text[:16].replace("T", " ")
+        return text                                           # kein Zeitpunkt: unverändert anzeigen
     if t.tzinfo is None:
         t = t.replace(tzinfo=_dt.timezone.utc)
     name = settings_store.get("LOG_TIMEZONE") or "UTC"

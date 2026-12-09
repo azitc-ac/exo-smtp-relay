@@ -279,7 +279,10 @@ def rendern(ziel: Path) -> dict[str, dict]:
                            "S": signatur_packen(bytes(stufen))}
 
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        # Datumsfelder und Zahlen folgen der UMGEBUNG des Browsers, nicht dem Kontext (locale=…) und nicht
+        # --lang: ohne diese Variablen zeigt jedes Datumsfeld „mm/dd/yyyy“, eine Ansicht, die kein Kunde sieht.
+        b = p.chromium.launch(args=["--lang=de-DE"],
+                              env={**os.environ, "LC_ALL": "de_DE.UTF-8", "LANG": "de_DE.UTF-8", "LANGUAGE": "de"})
         hilfsseite = b.new_page()
         hilfsseite.goto("about:blank")
         # Seitenliste aus der Navigation der Startseite, nicht von Hand gepflegt.

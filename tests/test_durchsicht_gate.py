@@ -102,3 +102,10 @@ def test_protokollszene_hat_eine_sehr_lange_zeile():
     assert max(len(z) for z in gate.LOG_ZEILEN) > 200
     quelle = (WURZEL / "tools" / "durchsicht_gate.py").read_text("utf-8")
     assert 'aufnehmen(s, "log-mit-zeilen"' in quelle
+
+
+def test_gate_browser_startet_mit_deutscher_umgebung():
+    """Datumsfelder folgen der Umgebung des Browsers: ohne LC_ALL/LANG zeigt jedes „mm/dd/yyyy“."""
+    quelle = (WURZEL / "tools" / "durchsicht_gate.py").read_text("utf-8")
+    assert '"LC_ALL": "de_DE.UTF-8"' in quelle and '"LANG": "de_DE.UTF-8"' in quelle
+    assert 'timezone_id="Europe/Vienna"' in quelle and 'locale="de-DE"' in quelle

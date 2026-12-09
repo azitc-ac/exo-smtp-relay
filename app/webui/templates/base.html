@@ -63,6 +63,26 @@
       })();
     </script>
     <script>
+      // Zeitangaben für den Betreiber: Zeitzone aus Einstellungen → Betrieb (wie der Filter „ortszeit“),
+      // nie die des Browsers. Jede Seite nutzt diese Funktionen; toLocale*String ohne timeZone ist verboten.
+      const ZEITZONE = {{ zeitzone() | tojson }};
+      function ortszeitJs(iso, sekunden, kurz) {   // kurz: zweistelliges Jahr, für enge Tabellenspalten
+        if (!iso) return '';
+        const t = new Date(iso);
+        if (isNaN(t)) return String(iso);
+        const f = {timeZone: ZEITZONE, day: '2-digit', month: '2-digit', year: kurz ? '2-digit' : 'numeric', hour: '2-digit', minute: '2-digit'};
+        if (sekunden) f.second = '2-digit';
+        try {
+          return new Intl.DateTimeFormat('de-DE', f).format(t).replace(',', '')
+            + (/^(UTC|Etc\/UTC|GMT)$/i.test(ZEITZONE) ? ' UTC' : '');
+        } catch (e) { return String(iso); }
+      }
+      function uhrzeitJs(t) {
+        try { return new Intl.DateTimeFormat('de-DE', {timeZone: ZEITZONE, hour: '2-digit', minute: '2-digit', second: '2-digit'}).format(t || new Date()); }
+        catch (e) { return ''; }
+      }
+    </script>
+    <script>
       // Zweite Schicht: Polster schon beim Parsen — der Browser springt zum Anker,
       // bevor ankersprungEinrichten am Seitenende die echte Navhöhe misst.
       document.documentElement.style.scrollPaddingTop = '56px';

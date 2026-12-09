@@ -230,7 +230,7 @@ function _aktSchritt(st) {
   return !text || text.toLowerCase() === wort.toLowerCase() ? wort : wort + ' — ' + text;
 }
 
-function _aktUhr() { return new Date().toLocaleTimeString('de-DE'); }
+function _aktUhr() { return uhrzeitJs(); }
 
 function _aktProtokoll(text) {
   if (text === _aktLetzteZeile) { _aktLaufZeigen(); return; }
