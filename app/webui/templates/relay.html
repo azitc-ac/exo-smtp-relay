@@ -42,7 +42,7 @@
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:6px">
         <input type="checkbox" id="lern-extern"><span style="font-size:13px">neue Geräte: Extern erlaubt</span>
       </label>
-      <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
+      <button class="btn secondary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
     <div id="lern-result" style="display:none;margin-top:10px"></div>
   </div>
@@ -167,7 +167,7 @@ function zeichneGeraete(liste) {
       + '<td style="text-align:right;white-space:nowrap;font-size:12px">' + esc(zahlen) + '</td>'
       + '<td style="white-space:nowrap">'
         + '<button class="btn secondary btn-sm" onclick="sperreUmschalten(\'' + escAttr(g.ip) + '\', ' + (g.gesperrt ? 'false' : 'true') + ', this)">' + (g.gesperrt ? 'Entsperren' : 'Sperren') + '</button> '
-        + '<button class="btn secondary btn-sm" onclick="geraetLoeschen(\'' + escAttr(g.ip) + '\', this)">Löschen</button>'
+        + '<button class="btn danger btn-sm" onclick="geraetLoeschen(\'' + escAttr(g.ip) + '\', this)">Löschen</button>'
       + '</td>';
     tb.appendChild(tr);
   });

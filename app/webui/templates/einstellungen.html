@@ -27,7 +27,7 @@
     <span class="hint">Name des Relays — Geräte und Browser erreichen es darunter (interner DNS-Eintrag); er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat erkennt, im Connector.</span>
   </div>
   <div class="actions">
-    <button class="btn primary" id="relay-btn" data-wache="SMTP_RELAY_ENABLED,GATEWAY_NAME,PUBLIC_HOSTNAME"
+    <button class="btn secondary" id="relay-btn" data-wache="SMTP_RELAY_ENABLED,GATEWAY_NAME,PUBLIC_HOSTNAME"
             onclick="speichern('relay-btn', ['SMTP_RELAY_ENABLED','GATEWAY_NAME','PUBLIC_HOSTNAME'])">Speichern</button>
   </div>
   <div class="settings-row" style="margin-top:14px">
@@ -107,7 +107,7 @@
     </div>
   </div>
   <div class="actions">
-    <button class="btn primary" id="rueckweg-btn"
+    <button class="btn secondary" id="rueckweg-btn"
             data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
             onclick="rueckwegSpeichern()">Speichern</button>
     <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
@@ -177,7 +177,7 @@
       </div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="direkt-btn" data-wache-label="Direktversand"
+      <button class="btn secondary" id="direkt-btn" data-wache-label="Direktversand"
               data-wache="direkt-aktiv,direkt-modus,direkt-ip,direkt-sh-host,direkt-sh-port,direkt-sh-user,direkt-sh-pw"
               onclick="direktSpeichern()">Speichern</button>
       <button class="btn secondary" onclick="port25Pruefen(this)">Port 25 prüfen</button>
@@ -330,7 +330,7 @@
     <input type="text" id="CLIENT_ID" value="{{ s.CLIENT_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:320px">
   </div>
   <div class="actions">
-    <button class="btn primary" id="tenant-btn" data-wache="TENANT_DOMAIN,CLIENT_ID"
+    <button class="btn secondary" id="tenant-btn" data-wache="TENANT_DOMAIN,CLIENT_ID"
             onclick="speichern('tenant-btn', ['TENANT_DOMAIN','CLIENT_ID'])">Speichern</button>
   </div>
 
@@ -392,7 +392,7 @@
     <span class="hint">Durch Komma oder Zeile getrennt. Für Verteiler, Kontakte — oder als einzige Quelle, wenn du keine App-Registrierung willst. Ihre Domänen gelten als deine eigenen. Ein Eintrag <code>@example.com</code> lässt die ganze Domäne als internes Ziel gelten — eine Zeile statt jeder einzelnen Adresse, dafür etwas gröber: auch Adressen, die es nicht gibt, gelten dann als intern (Exchange weist sie selbst ab).</span>
   </div>
   <div class="actions">
-    <button class="btn primary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
+    <button class="btn secondary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
             onclick="speichern('adressen-btn', ['EXO_ABFRAGE_AN','ADRESSEN_ZUSAETZLICH'])">Speichern</button>
     <span id="adressen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
@@ -470,7 +470,7 @@
     <input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password">
   </div>
   <div class="actions">
-    <button class="btn primary" onclick="passwortAendern(this)">Passwort ändern</button>
+    <button class="btn secondary" onclick="passwortAendern(this)">Passwort ändern</button>
     <span id="pw-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
@@ -495,7 +495,7 @@
     <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
   </div>
   <div class="actions">
-    <button class="btn primary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
             onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
   </div>
   <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
