@@ -27,7 +27,8 @@ SEITE = VORLAGEN / "einstellungen.html"
 PRIMARY_ERLAUBT = {
     "login.html": "*",                        # Anmelden
     "einrichtung.html": "*",                  # Einrichtungsassistent: jeder Schritt
-    "_letsencrypt.html": {"azureAnmelden", "azureEinrichten", "leHttp", "dns01Auto", "dns01Fertig"},
+    "_letsencrypt.html": {"azureAnmelden", "leHttp", "dns01Auto", "dns01Fertig"},
+    "_dns_provider.html": {"azureEinrichten"},
                                               # Baustein im Assistenten: der eine Schritt je Weg (Azure-App, Zertifikat)
     "aktualisierung.html": {"einspielen", "_aktSchliessen"},   # Update einspielen; Dialog nach dem Neustart
     "einstellungen.html": {"connectorEinrichten"},             # Verbindung zu Exchange Online herstellen

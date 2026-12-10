@@ -7,6 +7,13 @@
 <h1>Einstellungen</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Alles, was der Assistent unter <a href="/einrichtung">Einrichtung</a> automatisch setzt, änderst du hier von Hand.</p>
 
+<ul class="nav-sub-tabs" id="einst-reiter" role="tablist" aria-label="Einstellungen">
+  <li><a href="#reiter-allgemein" class="nav-sub-tab active" role="tab" data-reiter="allgemein" aria-controls="reiter-allgemein">Allgemein</a></li>
+  <li><a href="#reiter-routing" class="nav-sub-tab" role="tab" data-reiter="routing" aria-controls="reiter-routing">Mail-Routing</a></li>
+  <li><a href="#reiter-exo" class="nav-sub-tab" role="tab" data-reiter="exo" aria-controls="reiter-exo">EXO-Anbindung</a></li>
+</ul>
+
+<div class="reiter-fenster" id="reiter-allgemein" data-reiter="allgemein" role="tabpanel">
 <!-- ── Relay ─────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="relay">
   <h2 style="margin-top:0">Relay</h2>
@@ -50,62 +57,96 @@
   <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
-<!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="rueckweg">
-  <h2 style="margin-top:0">Rückweg zu Exchange Online</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Angenommene Post wird unverändert an Exchange Online übergeben. Der
-    <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
-    Dienst über den Inbound-Connector und nimmt Post für beliebige Absender der
-    eigenen Domänen an. <strong>Port 587 mit Konto</strong> ist die Ausnahme für
-    Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
-    Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
-  </p>
-  <div class="settings-row">
-    <label>Weg</label>
-    <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
-    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Konto</label>
+<!-- ── TLS ───────────────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="tls">
+  <h2 style="margin-top:0">TLS-Zertifikat</h2>
+  <p class="hint" style="margin-top:0">Gilt für SMTP (STARTTLS) und die Weboberfläche (HTTPS). Nur Zertifikate einer CA —
+    Let's Encrypt oder PFX-Import, auch von einer internen CA; selbstsignierte nimmt das Relay nicht an.</p>
+  <div style="font-size:13px;margin-bottom:10px">
+    {% if tls.vorhanden and not tls.fehler %}
+      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
+      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a></p>{% endif %}
+    {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
+    {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
+      Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
+    {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. Auch ohne
+        Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
+    {{ statuszeile('erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
   </div>
-  <div id="teil-smarthost">
-    <div class="settings-row">
-      <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
-      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma.mail.protection.outlook.com" style="width:320px">
-      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Für <code>contoso.com</code>: <code>contoso-com.mail.protection.outlook.com</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#smarthost-adresse" target="_blank" rel="noopener">Mehr dazu</a></span>
-    </div>
-    <div class="settings-row">
-      <label for="EXO_PORT">Smarthost-Port</label>
-      <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
-    </div>
-  </div>
-  <div id="teil-submit" style="display:none">
-    <div class="settings-row">
-      <label for="SUBMIT_HOST">Server</label>
-      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
-      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
-    </div>
-    <div class="settings-row">
-      <label for="SUBMIT_USER">SMTP-Konto</label>
-      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
-    </div>
-    <div class="settings-row">
-      <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
-      <input type="password" id="SUBMIT_PASSWORD" value="{{ s.SUBMIT_PASSWORD }}" style="width:260px" autocomplete="new-password">
-      <span class="hint">SMTP AUTH muss am Konto freigeschaltet sein (Exchange Online: „Authentifiziertes SMTP").</span>
-    </div>
-  </div>
-  <div class="actions">
-    <button class="btn secondary" id="rueckweg-btn"
-            data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
-            onclick="rueckwegSpeichern()">Speichern</button>
-    <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
-    <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
-  </div>
-  <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="testmail">
-    <h3 style="margin:0 0 6px">Testmail</h3>
-    {% include "_testmail.html" %}
-  </div>
+  <details id="tls-pfx-box" style="margin:14px 0 6px"><summary class="hint" style="cursor:pointer">Eigenes Zertifikat (PFX) hochladen</summary>
+  {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
+  </details>
+
+  <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
+  <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lets-encrypt-voraussetzungen" target="_blank" rel="noopener">Mehr dazu</a></p>
+  {% set le_dns_getrennt = true %}
+  {% include "_letsencrypt.html" %}
+  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung. Die Weboberfläche übernimmt es selbst; ein Banner oben weist auf einen nötigen Neustart hin. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikatswechsel-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
+<!-- ── DNS-Provider (für Let's Encrypt mit DNS-01) ───────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px{% if le.methode != 'dns01' %};display:none{% endif %}" id="dns-provider">
+  <h2 style="margin-top:0">DNS-Provider</h2>
+  <p class="hint" style="margin-top:0">Für Let's Encrypt mit DNS-01 unter TLS-Zertifikat: Das Relay legt den TXT-Record über den Provider selbst an.</p>
+  {% include "_dns_provider.html" %}
+</div>
+
+<!-- ── Passwort ──────────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="passwort">
+  <h2 style="margin-top:0">Anmeldung</h2>
+  <div class="settings-row">
+    <label for="WEBUI_USERNAME">Benutzername</label>
+    <input type="text" id="WEBUI_USERNAME" value="{{ s.WEBUI_USERNAME }}" style="width:200px" autocomplete="off">
+    <button class="btn secondary" id="user-btn" data-wache="WEBUI_USERNAME" onclick="speichern('user-btn', ['WEBUI_USERNAME'])">Speichern</button>
+  </div>
+  <div class="settings-row">
+    <label for="pw-alt">Aktuelles Passwort</label>
+    <input type="password" id="pw-alt" style="width:200px" autocomplete="current-password">
+  </div>
+  <div class="settings-row">
+    <label for="pw-neu">Neues Passwort</label>
+    <input type="password" id="pw-neu" style="width:200px" autocomplete="new-password">
+    <span class="hint">Mindestens 10 Zeichen.</span>
+  </div>
+  <div class="settings-row">
+    <label for="pw-neu2">Wiederholung des neuen Passworts</label>
+    <input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password">
+  </div>
+  <div class="actions">
+    <button class="btn secondary" onclick="passwortAendern(this)">Passwort ändern</button>
+    <span id="pw-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+  <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
+</div>
+
+<!-- ── Betrieb ───────────────────────────────────────────────────────────── -->
+<div class="settings-card" id="betrieb">
+  <h2 style="margin-top:0">Betrieb</h2>
+  <div class="settings-row">
+    <label for="LOG_LEVEL">Protokollstufe</label>
+    <select id="LOG_LEVEL">
+      {% for l in ('DEBUG','INFO','WARNING','ERROR') %}<option {% if s.LOG_LEVEL == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="settings-row">
+    <label for="LOG_RETENTION_DAYS">Aufbewahrung (Tage)</label>
+    <input type="number" id="LOG_RETENTION_DAYS" value="{{ s.LOG_RETENTION_DAYS }}" min="1" style="width:90px">
+    <span class="hint">Für Protokolldateien und das Mail-Protokoll.</span>
+  </div>
+  <div class="settings-row">
+    <label for="LOG_TIMEZONE">Zeitzone</label>
+    <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
+            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
+  </div>
+  <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
+</div>
+
+</div>
+
+<div class="reiter-fenster" id="reiter-routing" data-reiter="routing" role="tabpanel" hidden>
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
   <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
@@ -170,7 +211,8 @@
       <button class="btn secondary" onclick="port25Pruefen(this)">Port 25 prüfen</button>
       <span id="direkt-result" style="font-size:12px;margin-left:8px"></span>
     </div>
-    <div class="settings-row" style="margin-top:14px">
+    <details id="direkt-pruefen" style="margin-top:14px"><summary class="hint" style="cursor:pointer">Prüfen und testen: DNS, letzte Zustellungen, Testmail</summary>
+    <div class="settings-row" style="margin-top:10px">
       <label for="direkt-domain">Absenderdomäne</label>
       <input type="text" id="direkt-domain" value="{{ s.TENANT_DOMAIN if s.TENANT_DOMAIN and not s.TENANT_DOMAIN.endswith('.onmicrosoft.com') else '' }}"
              placeholder="z. B. example.com" style="width:260px" autocomplete="off">
@@ -193,6 +235,7 @@
         „(extern erlaubt)“ ist, und als Empfänger ein Postfach bei einem fremden Anbieter eintragen.</p>
       {% with tm_p = 'direkt-testmail' %}{% include "_testmail.html" %}{% endwith %}
     </div>
+    </details>
   </fieldset>
   <p class="hint" style="margin:12px 0 0;max-width:720px">
     Damit Empfänger die Post annehmen, braucht jede Absenderdomäne die Ausgangsadresse im
@@ -289,6 +332,65 @@
     </div>
     <div id="dkim-result" style="font-size:12px;margin:6px 0 0"></div>
   </fieldset>
+</div>
+
+</div>
+
+<div class="reiter-fenster" id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>
+<!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="rueckweg">
+  <h2 style="margin-top:0">Rückweg zu Exchange Online</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 14px">
+    Angenommene Post wird unverändert an Exchange Online übergeben. Der
+    <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
+    Dienst über den Inbound-Connector und nimmt Post für beliebige Absender der
+    eigenen Domänen an. <strong>Port 587 mit Konto</strong> ist die Ausnahme für
+    Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
+    Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
+  </p>
+  <div class="settings-row">
+    <label>Weg</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
+    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Konto</label>
+  </div>
+  <div id="teil-smarthost">
+    <div class="settings-row">
+      <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
+      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. contoso.mail.protection.outlook.com" style="width:320px">
+      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Für <code>contoso.com</code>: <code>contoso-com.mail.protection.outlook.com</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#smarthost-adresse" target="_blank" rel="noopener">Mehr dazu</a></span>
+    </div>
+    <div class="settings-row">
+      <label for="EXO_PORT">Smarthost-Port</label>
+      <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
+    </div>
+  </div>
+  <div id="teil-submit" style="display:none">
+    <div class="settings-row">
+      <label for="SUBMIT_HOST">Server</label>
+      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
+      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
+    </div>
+    <div class="settings-row">
+      <label for="SUBMIT_USER">SMTP-Konto</label>
+      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
+    </div>
+    <div class="settings-row">
+      <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
+      <input type="password" id="SUBMIT_PASSWORD" value="{{ s.SUBMIT_PASSWORD }}" style="width:260px" autocomplete="new-password">
+      <span class="hint">SMTP AUTH muss am Konto freigeschaltet sein (Exchange Online: „Authentifiziertes SMTP").</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="rueckweg-btn"
+            data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
+            onclick="rueckwegSpeichern()">Speichern</button>
+    <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
+    <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+  <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="testmail">
+    <h3 style="margin:0 0 6px">Testmail</h3>
+    {% include "_testmail.html" %}
+  </div>
 </div>
 
 <!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
@@ -404,83 +506,50 @@
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
 </div>
 
-<!-- ── TLS ───────────────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="tls">
-  <h2 style="margin-top:0">TLS-Zertifikat</h2>
-  <p class="hint" style="margin-top:0">Gilt für SMTP (STARTTLS) und die Weboberfläche (HTTPS). Nur Zertifikate einer CA —
-    Let's Encrypt oder PFX-Import, auch von einer internen CA; selbstsignierte nimmt das Relay nicht an.</p>
-  <div style="font-size:13px;margin-bottom:10px">
-    {% if tls.vorhanden and not tls.fehler %}
-      <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
-      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a></p>{% endif %}
-    {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
-    {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
-      Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
-    {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. Auch ohne
-        Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
-    {{ statuszeile('erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
-  </div>
-  <h3 style="margin:14px 0 6px;font-size:14px">Eigenes Zertifikat (PFX)</h3>
-  {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
-
-  <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
-  <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lets-encrypt-voraussetzungen" target="_blank" rel="noopener">Mehr dazu</a></p>
-  {% include "_letsencrypt.html" %}
-  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung. Die Weboberfläche übernimmt es selbst; ein Banner oben weist auf einen nötigen Neustart hin. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikatswechsel-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
-<!-- ── Passwort ──────────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="passwort">
-  <h2 style="margin-top:0">Anmeldung</h2>
-  <div class="settings-row">
-    <label for="WEBUI_USERNAME">Benutzername</label>
-    <input type="text" id="WEBUI_USERNAME" value="{{ s.WEBUI_USERNAME }}" style="width:200px" autocomplete="off">
-    <button class="btn secondary" id="user-btn" data-wache="WEBUI_USERNAME" onclick="speichern('user-btn', ['WEBUI_USERNAME'])">Speichern</button>
-  </div>
-  <div class="settings-row">
-    <label for="pw-alt">Aktuelles Passwort</label>
-    <input type="password" id="pw-alt" style="width:200px" autocomplete="current-password">
-  </div>
-  <div class="settings-row">
-    <label for="pw-neu">Neues Passwort</label>
-    <input type="password" id="pw-neu" style="width:200px" autocomplete="new-password">
-    <span class="hint">Mindestens 10 Zeichen.</span>
-  </div>
-  <div class="settings-row">
-    <label for="pw-neu2">Wiederholung des neuen Passworts</label>
-    <input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password">
-  </div>
-  <div class="actions">
-    <button class="btn secondary" onclick="passwortAendern(this)">Passwort ändern</button>
-    <span id="pw-result" style="font-size:12px;margin-left:8px"></span>
-  </div>
-  <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
-</div>
 
-<!-- ── Betrieb ───────────────────────────────────────────────────────────── -->
-<div class="settings-card" id="betrieb">
-  <h2 style="margin-top:0">Betrieb</h2>
-  <div class="settings-row">
-    <label for="LOG_LEVEL">Protokollstufe</label>
-    <select id="LOG_LEVEL">
-      {% for l in ('DEBUG','INFO','WARNING','ERROR') %}<option {% if s.LOG_LEVEL == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
-    </select>
-  </div>
-  <div class="settings-row">
-    <label for="LOG_RETENTION_DAYS">Aufbewahrung (Tage)</label>
-    <input type="number" id="LOG_RETENTION_DAYS" value="{{ s.LOG_RETENTION_DAYS }}" min="1" style="width:90px">
-    <span class="hint">Für Protokolldateien und das Mail-Protokoll.</span>
-  </div>
-  <div class="settings-row">
-    <label for="LOG_TIMEZONE">Zeitzone</label>
-    <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
-  </div>
-  <div class="actions">
-    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
-  </div>
-  <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
-</div>
+<script>
+// ── Reiter ──
+// Eine Karte liegt in genau einem Reiter (tests/test_einstellungen_reiter.py). Der gewählte Reiter
+// steht in der Adresse (#reiter-…): Neuladen nach dem Speichern bleibt im Reiter. Alte Anker
+// (#direkt, #tls, #letsencrypt …) und Verweise anderer Seiten öffnen den Reiter der Karte und
+// rollen dorthin — der Browser selbst findet ein verstecktes Ziel nicht.
+(function () {
+  var leiste = document.getElementById('einst-reiter');
+  var fenster = Array.prototype.slice.call(document.querySelectorAll('.reiter-fenster'));
+  function zeigen(name) {
+    fenster.forEach(function (f) { f.hidden = f.dataset.reiter !== name; });
+    Array.prototype.forEach.call(leiste.querySelectorAll('.nav-sub-tab'), function (a) {
+      var an = a.dataset.reiter === name;
+      a.classList.toggle('active', an);
+      a.setAttribute('aria-selected', an ? 'true' : 'false');
+    });
+  }
+  function ankerOeffnen(mitRollen) {
+    var id = '';
+    try { id = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) { return false; }
+    var el = id ? document.getElementById(id) : null;
+    var f = el && el.closest('.reiter-fenster');
+    if (!f) return false;
+    zeigen(f.dataset.reiter);
+    for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+    if (mitRollen && el !== f) el.scrollIntoView();
+    return true;
+  }
+  leiste.addEventListener('click', function (e) {
+    var a = e.target.closest('.nav-sub-tab');
+    if (!a) return;
+    e.preventDefault();
+    zeigen(a.dataset.reiter);
+    history.replaceState(null, '', '#reiter-' + a.dataset.reiter);
+  });
+  window.addEventListener('hashchange', function () { ankerOeffnen(true); });
+  if (!ankerOeffnen(false)) zeigen('allgemein');
+  // Beim Laden springt der Browser nicht zu einem Ziel, das noch versteckt war.
+  window.addEventListener('load', function () { ankerOeffnen(true); });
+})();
+</script>
 
 <script>
 // ── Zustandskarten ──

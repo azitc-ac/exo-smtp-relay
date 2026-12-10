@@ -77,7 +77,7 @@ def test_geschwister_nutzen_die_meldung(laeufe, monkeypatch):
         assert "vorübergehender Netzfehler" in r["text"] and "HttpRequestException" not in r["text"], (fn, r)
 
 
-@pytest.mark.parametrize("pfad", ["/einstellungen", "/einrichtung"])
+@pytest.mark.parametrize("pfad", ["/einstellungen#connector", "/einrichtung"])
 def test_browser_rohausgabe_nur_aufklappbar(client, monkeypatch, pfad):  # noqa: F811
     import exo_setup
     import settings_store

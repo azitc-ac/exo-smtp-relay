@@ -4,6 +4,9 @@
     /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik. Braucht im Kontext
     `s` (settings_store.public_view) und `le` (routen/einstellungen._le_zustand). -#}
   {% set ns = namespace(felder=['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY','DNS01_PROVIDER','DNS01_WARTEN_S']) %}
+  {#- Mit eigener DNS-Karte (Einstellungen) speichert dieser Knopf nur die Felder dieser Karte; die
+      DNS-Felder speichert der Knopf der DNS-Karte. Kein Feld hat zwei Knöpfe (Speicherleiste). -#}
+  {% set le_knopf_felder = ['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY'] %}
   {#- Felder, die die Einrichtung setzt (von_einrichtung, z. B. das PEM der Azure-DNS-App), haben kein
       Eingabefeld und gehen nicht in LE_FELDER: „Speichern“ fasst sie nie an. -#}
   {% for p in le.katalog %}{% for f in p.felder %}{% if not f.von_einrichtung %}{% set ns.felder = ns.felder + [f.id] %}{% endif %}{% endfor %}{% endfor %}
@@ -35,6 +38,7 @@
     <input type="checkbox" id="LE_AUTO_RENEW" data-schalter data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
     <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
+  {% if le_dns_getrennt %}<details id="le-weitere" style="margin:4px 0 8px"><summary class="hint" style="cursor:pointer">Weitere Einstellungen: Erneuerungsfrist, Proxy</summary>{% endif %}
   <div class="settings-row">
     <label for="LE_RENEW_DAYS">Tage vor Ablauf</label>
     <input type="number" id="LE_RENEW_DAYS" value="{{ s.LE_RENEW_DAYS }}" min="1" max="60" style="width:90px">
@@ -45,91 +49,19 @@
     <input type="text" id="ACME_HTTP_PROXY" value="{{ s.ACME_HTTP_PROXY }}" placeholder="z. B. http://proxy.example.com:8080" style="width:260px" autocomplete="off">
     <span class="hint">Nur für Let's Encrypt.</span>
   </div>
+  {% if le_dns_getrennt %}</details>{% endif %}
 
-  <div id="le-teil-dns01" {% if le.methode != 'dns01' %}style="display:none"{% endif %}>
-    <div class="settings-row">
-      <label for="DNS01_PROVIDER">DNS-Provider</label>
-      <select id="DNS01_PROVIDER" onchange="dns01ProviderZeigen()">
-        <option value="" {% if not le.provider %}selected{% endif %}>keiner — TXT-Record von Hand setzen</option>
-        {% for p in le.katalog %}<option value="{{ p.name }}" {% if le.provider == p.name %}selected{% endif %}>{{ p.titel }}{% if p.vorbereitet %} (vorbereitet, nicht erprobt){% endif %}</option>{% endfor %}
-      </select>
-      <span class="hint">Mit Provider legt das Relay den TXT-Record selbst an, wartet auf alle autoritativen Nameserver und räumt ihn danach wieder ab — auch bei der automatischen Erneuerung. Fremde TXT-Records bleiben unberührt.</span>
-    </div>
-    {% for p in le.katalog %}
-    <div class="dns01-felder" id="dns01-felder-{{ p.name }}" {% if le.provider != p.name %}style="display:none"{% endif %}>
-      {%- if p.name == 'azure' %}
-      {#- Empfohlen: Das Relay richtet den Zugang selbst ein (azure_dns_app.py, routen/azure_dns.py).
-          Der Weg mit App-Registrierung von Hand bleibt als Alternative darunter. -#}
-      <div id="azure-einrichten" style="margin:0 0 10px">
-        <p class="hint" style="margin:0 0 6px"><strong>Empfohlen: „Azure DNS einrichten“.</strong> Du meldest dich einmal bei
-          Microsoft an und wählst die Zone; den Rest richtet das Relay ein und erneuert es selbst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Mehr dazu</a></p>
-        <p class="hint" style="margin:0 0 6px">Dafür brauchst du in Microsoft Entra die Rolle „Anwendungsentwickler“ oder
-          „Cloudanwendungsadministrator“ und auf der Zone „Besitzer“ oder „Administrator für Benutzerzugriff“.</p>
-        <div class="actions" style="gap:8px">
-          <button class="btn {{ 'secondary' if le.azure_app.eingerichtet else 'primary' }}" id="azure-einrichten-btn" onclick="azureAnmelden(this)">{{ 'Azure DNS erneut einrichten' if le.azure_app.eingerichtet else 'Azure DNS einrichten' }}</button>
-          <a href="#" class="paste-notweg" style="font-size:12px" onclick="azurePasteZeigen();return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
-        </div>
-        <div id="azure-paste" data-fortsetzung style="display:none;margin-top:8px">
-          <div class="alert warn" style="margin:0 0 8px"><strong>Jetzt:</strong> Im Anmeldefenster nach der Anmeldung die
-            Adresse kopieren (<kbd>Strg</kbd>+<kbd>L</kbd>, dann <kbd>Strg</kbd>+<kbd>C</kbd>) und hier einfügen
-            (<kbd>Strg</kbd>+<kbd>V</kbd>) — es geht dann von selbst weiter.</div>
-          <label for="azure-paste-url" style="font-size:12px">Rückadresse aus dem Anmeldefenster</label>
-          <input type="text" id="azure-paste-url" placeholder="http://localhost/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px;margin-top:3px" autocapitalize="off" spellcheck="false" autocomplete="off">
-          <div class="actions" style="margin-top:8px"><button class="btn secondary" id="azure-paste-btn" onclick="azureEinloesen(this)">Weiter</button></div>
-        </div>
-        <div id="azure-zonen" style="display:none;margin-top:8px">
-          <div class="settings-row">
-            <label for="azure-zone">Azure-DNS-Zone</label>
-            <select id="azure-zone" style="max-width:420px"></select>
-            <span class="hint" id="azure-zone-hinweis"></span>
-          </div>
-          <div class="actions"><button class="btn primary" id="azure-einrichten-los" onclick="azureEinrichten(this)">App anlegen, Rolle vergeben und testen</button></div>
-        </div>
-        <div id="azure-meldung" style="display:none;font-size:12px;margin-top:6px"></div>
-        <details id="azure-output-box" style="display:none;margin-top:6px"><summary class="hint" style="cursor:pointer">Antwort von Azure</summary>
-          <pre id="azure-output" class="log-wrap log-pre" style="margin-top:6px;max-height:200px;overflow:auto;font-size:11px"></pre></details>
-      </div>
-      <p class="hint" id="dns01-azure-vorbereitung" style="margin:0 0 8px">Alternative: App-Registrierung von Hand (Geheimnis,
-        Rolle nur auf die Zone) und die Felder unten selbst ausfüllen — <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Anleitung</a>.</p>
-      {%- endif %}
-      {% set auth_id = 'DNS01_' ~ p.name|upper ~ '_AUTH' %}
-      {% for f in p.felder %}
-      {% if f.von_einrichtung %}
-      {#- Nie ein Eingabefeld (der Inhalt ist ein privater Schlüssel): nur die Statuszeile. -#}
-      <div class="settings-row" data-statt-feld="{{ f.id }}" data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="zertifikat" {% if s[auth_id] != 'zertifikat' %}style="display:none"{% endif %}>
-        <label>{{ f.titel }}</label>
-        {{ statuszeile('azure-app-status', 'aus' if not le.azure_app.art else ('ok' if le.azure_app.art == 'success' else 'fehler'), le.azure_app.text or 'Noch nicht eingerichtet — „Azure DNS einrichten“ legt App und Zertifikat an.') }}
-      </div>
-      {% else %}
-      <div class="settings-row" {% if f.nur_bei_anmeldung %}data-anmeldung-feld="{{ auth_id }}" data-nur-bei-anmeldung="{{ f.nur_bei_anmeldung }}" {% if s[auth_id] != f.nur_bei_anmeldung %}style="display:none"{% endif %}{% endif %}>
-        <label for="{{ f.id }}">{{ f.titel }}</label>
-        {% if f.auswahl %}
-        <select id="{{ f.id }}" onchange="dns01AnmeldungZeigen()">{% for a in f.auswahl %}<option {% if s[f.id] == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
-        {% elif f.geheim %}
-        <input type="password" id="{{ f.id }}" value="{{ s[f.id] }}" style="width:260px" autocomplete="new-password">
-        {% else %}
-        <input type="text" id="{{ f.id }}" value="{{ s[f.id] }}" style="width:260px" autocomplete="off">
-        {% endif %}
-        {% if f.hinweis or f.geheim %}<span class="hint">{{ f.hinweis }}{% if f.geheim %}{% if f.hinweis %} · {% endif %}gespeichert geschützt in data/, angezeigt nur maskiert{% endif %}</span>{% endif %}
-      </div>
-      {% endif %}
-      {% endfor %}
-    </div>
-    {% endfor %}
-    <div class="settings-row" id="dns01-warten-zeile" {% if not le.provider %}style="display:none"{% endif %}>
-      <label for="DNS01_WARTEN_S">Warten auf DNS (s)</label>
-      <input type="number" id="DNS01_WARTEN_S" value="{{ s.DNS01_WARTEN_S }}" min="30" max="3600" style="width:90px">
-      <span class="hint">So lange wartet das Relay, bis der TXT-Record auf allen autoritativen Nameservern steht.</span>
-    </div>
-  </div>
+  {% if not le_dns_getrennt %}{% include "_dns_provider.html" %}{% endif %}
 
   <div class="actions" style="flex-wrap:wrap;gap:8px">
     {#- data-wache-label: Ohne ihn nennt der schwebende Hinweis die Überschrift des Schritts
         („Noch nicht gespeichert: Hostname“). -#}
-    <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}" data-wache-label="Let's Encrypt"
-            onclick="speichern('le-btn', LE_FELDER)">Speichern</button>
+    <button class="btn secondary" id="le-btn" data-wache="{{ (le_knopf_felder if le_dns_getrennt else ns.felder)|join(',') }}" data-wache-label="Let's Encrypt"
+            onclick="speichern('le-btn', {{ (le_knopf_felder if le_dns_getrennt else ns.felder)|tojson|forceescape }})">Speichern</button>
+    {% if not le_dns_getrennt %}
     <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
     <span id="dns01-test-result" style="font-size:12px"></span>
+    {% endif %}
   </div>
   {% if le.lauf.zeit %}
   <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf_anzeige.weg }}, {{ le.lauf.zeit | ortszeit }}):
@@ -228,6 +160,8 @@ function leMethodeZeigen() {
   const dns = wert('LE_METHODE') === 'dns01';
   document.getElementById('le-teil-http01').style.display = dns ? 'none' : '';
   document.getElementById('le-teil-dns01').style.display = dns ? '' : 'none';
+  const dnsKarte = document.getElementById('dns-provider');   // eigene Karte in den Einstellungen
+  if (dnsKarte) dnsKarte.style.display = dns ? '' : 'none';
   document.getElementById('le-teil-dns01-aktion').style.display = dns ? '' : 'none';
   dns01ProviderZeigen();
 }
@@ -384,6 +318,7 @@ async function leVorherSpeichern() {
   const g = await postJSON('/api/einstellungen', daten);
   if (!g.ok) { showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return false; }
   wacheFertig('le-btn', true);
+  wacheFertig('dns-btn', true);                 // nur mit eigener DNS-Karte vorhanden
   erneuerungAktualisieren();
   return true;
 }

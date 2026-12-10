@@ -1,0 +1,237 @@
+"""Einstellungen sind in Reiter geteilt; jede Karte liegt in genau einem Reiter, jeder Anker öffnet ihn.
+
+Regeln:
+* Jede Karte (`settings-card`) der Einstellungsseite liegt in genau einem Reiterfenster
+  (`reiter-fenster`); keine Karte steht daneben, keine zweimal.
+* Jedes Reiterfenster hat genau einen Eintrag in der Reiterleiste (`#reiter-…`) und umgekehrt.
+* Jeder Anker, der auf die Einstellungen zeigt (`/einstellungen#x` aus anderen Seiten, `#x` auf der
+  Seite selbst), hat sein Ziel — und ein Ziel auf der Seite selbst liegt in einem Reiterfenster,
+  sonst bliebe es versteckt oder fände sich nie.
+* Im Browser: ein alter Anker (`#direkt`) öffnet den Reiter der Karte; ein Reiterwechsel steht in
+  der Adresse, damit Neuladen im Reiter bleibt.
+
+Gegenprobe: jede Regel wird an einer veränderten Seite vorgeführt."""
+import json
+import re
+from html.parser import HTMLParser
+from pathlib import Path
+
+import pytest
+
+from test_layout_breite import anlage  # noqa: F401 — Beispieldaten, entstehen vor Playwrights Schleife
+
+WURZEL = Path(__file__).resolve().parent.parent
+VORLAGEN = WURZEL / "app" / "webui" / "templates"
+STATIC = WURZEL / "app" / "webui" / "static"
+SEITE = (VORLAGEN / "einstellungen.html").read_text("utf-8")
+
+# Die gewollte Zuordnung. Ändert sie sich, ändert sich dieser Test mit — bewusst.
+ERWARTET = {
+    "allgemein": ["relay", "tls", "dns-provider", "passwort", "betrieb"],
+    "routing": ["direkt", "routing", "dkim"],
+    "exo": ["rueckweg", "tenant", "adressen", "connector"],
+}
+
+
+class _Baum(HTMLParser):
+    """Ordnet jeder Karte und jeder Kennung das Reiterfenster zu, in dem sie steht (nur `div`
+    zählt für die Verschachtelung)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stapel: list[str | None] = []      # je offenem <div>: Name des Reiters oder None
+        self.karten: list[tuple[str, str | None]] = []   # (Kennung, Reiter)
+        self.kennungen: dict[str, str | None] = {}
+        self.fenster: list[str] = []
+        self.leiste: list[str] = []
+
+    def _reiter(self):
+        for r in reversed(self.stapel):
+            if r:
+                return r
+        return None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        klassen = (a.get("class") or "").split()
+        if tag == "a" and "nav-sub-tab" in klassen:
+            self.leiste.append((a.get("href") or "").removeprefix("#reiter-"))
+        if a.get("id"):
+            self.kennungen.setdefault(a["id"], self._reiter())
+        if tag != "div":
+            return
+        name = None
+        if "reiter-fenster" in klassen:
+            name = a.get("data-reiter") or "?"
+            self.fenster.append(name)
+        elif "settings-card" in klassen:
+            self.karten.append((a.get("id") or "?", self._reiter()))
+        self.stapel.append(name)
+
+    def handle_endtag(self, tag):
+        if tag == "div" and self.stapel:
+            self.stapel.pop()
+
+
+def _lesen(text: str) -> _Baum:
+    b = _Baum()
+    b.feed(text)
+    return b
+
+
+def verstoesse(text: str, andere: dict[str, str] | None = None) -> list[str]:
+    b = _lesen(text)
+    f: list[str] = []
+    for kennung, reiter in b.karten:
+        if reiter is None:
+            f.append(f"Karte „{kennung}“ steht in keinem Reiterfenster")
+    zaehler: dict[str, int] = {}
+    for kennung, _ in b.karten:
+        zaehler[kennung] = zaehler.get(kennung, 0) + 1
+    for kennung, n in zaehler.items():
+        if n > 1:
+            f.append(f"Karte „{kennung}“ steht {n}-mal da")
+    if sorted(b.fenster) != sorted(set(b.fenster)):
+        f.append("ein Reiterfenster kommt doppelt vor")
+    if sorted(b.leiste) != sorted(b.fenster):
+        f.append(f"Reiterleiste {sorted(b.leiste)} passt nicht zu den Fenstern {sorted(b.fenster)}")
+    # Seiten-Anker: Ziel vorhanden und in einem Reiterfenster
+    for m in re.finditer(r'href="#([A-Za-z][\w-]*)"', text):
+        ziel = m.group(1)
+        if ziel not in b.kennungen:
+            f.append(f"Anker #{ziel} hat auf der Seite kein Ziel")
+        elif b.kennungen[ziel] is None and not ziel.startswith("reiter-"):
+            f.append(f"Anker #{ziel} liegt in keinem Reiterfenster")
+    # Verweise anderer Seiten
+    for quelle, inhalt in (andere or {}).items():
+        for m in re.finditer(r"/einstellungen#([A-Za-z][\w-]*)", inhalt):
+            ziel = m.group(1)
+            if ziel not in b.kennungen and f'id="{ziel}"' not in _teilvorlagen():
+                f.append(f"{quelle}: /einstellungen#{ziel} hat kein Ziel")
+    return f
+
+
+def _teilvorlagen() -> str:
+    return "".join((VORLAGEN / n).read_text("utf-8")
+                   for n in ("_letsencrypt.html", "_testmail.html", "_pfx.html"))
+
+
+def _verweise() -> dict[str, str]:
+    d = {}
+    for p in sorted(VORLAGEN.glob("*.html")) + sorted(STATIC.glob("*.js")):
+        if p.name != "einstellungen.html":
+            d[p.name] = p.read_text("utf-8")
+    return d
+
+
+def test_seite_ist_in_ordnung():
+    assert verstoesse(SEITE, _verweise()) == []
+
+
+def test_zuordnung_wie_geplant():
+    b = _lesen(SEITE)
+    ist: dict[str, list[str]] = {}
+    for kennung, reiter in b.karten:
+        ist.setdefault(reiter, []).append(kennung)
+    assert ist == ERWARTET
+
+
+def test_dns_felder_haben_genau_einen_speichernknopf(anlage):  # noqa: F811
+    """Let's Encrypt und DNS-Provider sind getrennte Karten mit je einem Knopf: kein Feld hat zwei
+    (die Speicherleiste würde sonst doppelt klicken), und zusammen sind es alle Felder des Blocks."""
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    try:
+        html = TestClient(app, base_url="https://testserver").get("/einstellungen").text
+    finally:
+        app.dependency_overrides.pop(_check_auth, None)
+    le = set(re.search(r'id="le-btn" data-wache="([^"]*)"', html).group(1).split(","))
+    dns = set(re.search(r'id="dns-btn" data-wache="([^"]*)"', html).group(1).split(","))
+    alle = set(json.loads(re.search(r"const LE_FELDER = (\[.*?\]);", html).group(1)))
+    assert not le & dns, le & dns
+    assert le | dns == alle, (alle - (le | dns), (le | dns) - alle)
+    assert {"DNS01_PROVIDER", "DNS01_WARTEN_S"} <= dns and "LE_DOMAIN" in le
+
+
+# ── Gegenprobe ───────────────────────────────────────────────────────────────
+
+def test_gegenprobe_karte_ausserhalb():
+    kaputt = SEITE.replace('<div class="reiter-fenster" id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>',
+                           '<div id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>')
+    assert kaputt != SEITE
+    assert any("in keinem Reiterfenster" in s for s in verstoesse(kaputt))
+
+
+def test_gegenprobe_karte_doppelt():
+    kaputt = SEITE.replace('<div class="settings-card" id="betrieb">',
+                           '<div class="settings-card" id="relay"><div class="settings-card" id="betrieb">', 1)
+    assert kaputt != SEITE
+    assert any("-mal da" in s for s in verstoesse(kaputt))
+
+
+def test_gegenprobe_reiter_ohne_eintrag():
+    kaputt = SEITE.replace('href="#reiter-routing"', 'href="#reiter-woanders"')
+    assert kaputt != SEITE
+    assert any("Reiterleiste" in s for s in verstoesse(kaputt))
+
+
+def test_gegenprobe_anker_ohne_ziel():
+    kaputt = SEITE.replace('href="#relay"', 'href="#gibtsnicht"')
+    assert kaputt != SEITE
+    assert any("#gibtsnicht" in s for s in verstoesse(kaputt))
+
+
+def test_gegenprobe_verweis_anderer_seite():
+    f = verstoesse(SEITE, {"x.html": '<a href="/einstellungen#gibtsnicht">x</a>'})
+    assert any("x.html" in s for s in f)
+
+
+# ── Im Browser ───────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def client(anlage):  # noqa: F811
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    try:
+        yield TestClient(app, base_url="https://testserver")
+    finally:
+        app.dependency_overrides.pop(_check_auth, None)
+
+
+@pytest.mark.parametrize("anker,reiter", [("#direkt", "routing"), ("#tls", "allgemein"),
+                                           ("#rueckweg", "exo"), ("#letsencrypt", "allgemein"),
+                                           ("#reiter-exo", "exo"), ("", "allgemein")])
+def test_anker_oeffnet_reiter(client, anker, reiter):
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def weiter(route):
+        anfrage = route.request
+        r = client.request(anfrage.method, anfrage.url.replace("https://testserver", ""),
+                           content=anfrage.post_data_buffer,
+                           headers={"content-type": anfrage.headers.get("content-type", "")})
+        route.fulfill(status=r.status_code, body=r.content,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:
+            pytest.skip(f"Chromium fehlt: {exc}")
+        try:
+            seite = b.new_page(viewport={"width": 1280, "height": 900})
+            seite.route("https://testserver/**", weiter)
+            seite.goto("https://testserver/einstellungen" + anker)
+            sichtbar = seite.eval_on_selector_all(
+                ".reiter-fenster", "els => els.filter(e => !e.hidden).map(e => e.dataset.reiter)")
+            assert sichtbar == [reiter]
+            assert seite.get_attribute(".nav-sub-tab.active", "data-reiter") == reiter
+            # Reiterwechsel steht in der Adresse
+            seite.click('.nav-sub-tab[data-reiter="exo"]')
+            assert seite.url.endswith("#reiter-exo")
+            assert seite.is_visible("#rueckweg") and seite.is_hidden("#relay")
+        finally:
+            b.close()

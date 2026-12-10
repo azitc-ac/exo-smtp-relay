@@ -116,11 +116,13 @@ def test_hostname_speichern_hebt_die_sperre_ohne_neuladen_auf(client, lage):
         try:
             seite = b.new_page(viewport={"width": 1280, "height": 900})
             seite.route("https://testserver/**", weiter)
-            seite.goto("https://testserver/einstellungen#relay")
+            seite.goto("https://testserver/einstellungen#direkt")
             seite.wait_for_function("document.querySelector('#direkt-status').textContent.includes('aber gesperrt')")
             assert seite.is_visible("#direkt-sperre") and seite.inner_text("#direkt-helo") == "—"
+            seite.click('.nav-sub-tab[data-reiter="allgemein"]')      # der Hostname steht im Reiter Allgemein
             seite.fill("#PUBLIC_HOSTNAME", "relay.firma.at")
             seite.click("#relay-btn")
+            seite.click('.nav-sub-tab[data-reiter="routing"]')        # zurück: die Karte hat sich ohne Neuladen aktualisiert
             seite.wait_for_function("document.querySelector('#direkt-status').textContent.startsWith('Direktversand läuft') && document.querySelector('#direkt-status').dataset.zustand === 'ok'",
                                     timeout=5000)
             assert lage["PUBLIC_HOSTNAME"] == "relay.firma.at"

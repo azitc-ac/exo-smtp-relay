@@ -344,6 +344,13 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.evaluate("(zeilen) => { zeilen.forEach(z => appendLine(z)); }", LOG_ZEILEN)
                 s.wait_for_timeout(300)
                 aufnehmen(s, "log-mit-zeilen", thema, breite)
+                # Einstellungen: jeder Reiter einzeln (der erste ist die Seite „einstellungen“ selbst)
+                for reiter in ("routing", "exo"):
+                    ZUSTAND.clear()
+                    s.goto(f"https://testserver/einstellungen#reiter-{reiter}")
+                    s.add_style_tag(content=STIL)
+                    s.wait_for_timeout(1500)
+                    aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
                 # Anmeldeseite (ohne Anmeldung)
                 ZUSTAND.clear()
                 angemeldet["ja"] = False

@@ -247,7 +247,7 @@ def _vorlagen_text():
     from pathlib import Path
     v = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
     return "\n".join((v / n).read_text(encoding="utf-8") for n in ("einrichtung.html", "_letsencrypt.html",
-                                                                     "_testmail.html"))
+                                                                     "_dns_provider.html", "_testmail.html"))
 
 
 def test_jede_aktion_hat_eine_bleibende_ergebnisanzeige():

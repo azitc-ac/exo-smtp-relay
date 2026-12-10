@@ -369,6 +369,25 @@ def _le_teil(seite: str) -> str:
     return m.group(0)
 
 
+def _le_gesamt(seite: str) -> str:
+    """Block aus _letsencrypt.html samt Karte „DNS-Provider“ (nur in den Einstellungen eigene Karte)."""
+    teil = _le_teil(seite)
+    karte = re.search(r'<div class="settings-card"[^>]*id="dns-provider">.*?(?=<!-- ── Passwort)', seite, re.S)
+    return teil + (karte.group(0) if karte else "")
+
+
+def _kennungen(html: str) -> set:
+    """Kennungen ohne die der Speichern-Knöpfe: Einstellungen führen zwei (Let's Encrypt, DNS-Provider)."""
+    return set(re.findall(r'\bid="([^"]+)"', html)) - {"le-btn", "dns-btn", "dns-provider", "le-weitere"}
+
+
+def _le_skript(seite: str) -> str:
+    """Die beiden Skripte des Blocks (Feldliste, Funktionen) ohne die Feldlisten der Knöpfe."""
+    ab = seite[seite.index('<label for="LE_DOMAIN">'):]
+    skripte = re.findall(r"<script>(.*?)</script>", ab, re.S)[:2]
+    return re.sub(r"const LE_FELDER = [^;]*;", "", "".join(skripte))
+
+
 def _le_endpunkte(text: str) -> set:
     return set(re.findall(r"'(/api/(?:letsencrypt|tls/dns01/[a-z]+|einstellungen))'", text))
 
@@ -390,7 +409,10 @@ def test_assistent_bietet_lets_encrypt_als_empfohlenen_weg_auf_denselben_wegen(c
     assert "feste" in block and "IP" in block.split('id="le-alternative"', 1)[1], "IP-Variante nicht als Alternative"
     # Ein Pfad: derselbe Block, dieselben Felder, dieselben Endpunkte wie unter Einstellungen.
     einst = client.get("/einstellungen").text
-    assert _le_teil(assistent) == _le_teil(einst), "Assistent und Einstellungen weichen ab"
+    # Der Aufbau darf abweichen (Einstellungen: eigene Karte „DNS-Provider“, Seltenes aufklappbar), die
+    # Felder, Knöpfe und das Skript nicht: dieselben Kennungen, dasselbe JavaScript.
+    assert _kennungen(_le_gesamt(assistent)) == _kennungen(_le_gesamt(einst)), "Assistent und Einstellungen weichen ab"
+    assert _le_skript(assistent) == _le_skript(einst), "Assistent und Einstellungen: verschiedenes Skript"
     vorlage = (WURZEL / "app" / "webui" / "templates" / "_letsencrypt.html").read_text(encoding="utf-8")
     assert _le_endpunkte(vorlage) >= {"/api/letsencrypt", "/api/tls/dns01/auto", "/api/tls/dns01/start",
                                       "/api/tls/dns01/finish", "/api/tls/dns01/test", "/api/einstellungen"}
