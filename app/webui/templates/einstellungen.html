@@ -19,12 +19,12 @@
 <p class="hint" style="max-width:720px;margin:0 0 16px">Alles, was der Assistent unter <a href="/einrichtung">Einrichtung</a> automatisch setzt, änderst du hier von Hand.</p>
 
 <ul class="nav-sub-tabs" id="einst-reiter" role="tablist" aria-label="Einstellungen">
-  <li><a href="#reiter-allgemein" class="nav-sub-tab active" role="tab" data-reiter="allgemein" aria-controls="reiter-allgemein">Allgemein</a></li>
-  <li><a href="#reiter-routing" class="nav-sub-tab" role="tab" data-reiter="routing" aria-controls="reiter-routing">Mail-Routing</a></li>
-  <li><a href="#reiter-exo" class="nav-sub-tab" role="tab" data-reiter="exo" aria-controls="reiter-exo">EXO-Anbindung</a></li>
+  <li><a href="#reiter-allgemein" class="nav-sub-tab active" role="tab" data-reiter="allgemein" aria-controls="fenster-allgemein">Allgemein</a></li>
+  <li><a href="#reiter-routing" class="nav-sub-tab" role="tab" data-reiter="routing" aria-controls="fenster-routing">Mail-Routing</a></li>
+  <li><a href="#reiter-exo" class="nav-sub-tab" role="tab" data-reiter="exo" aria-controls="fenster-exo">EXO-Anbindung</a></li>
 </ul>
 
-<div class="reiter-fenster" id="reiter-allgemein" data-reiter="allgemein" role="tabpanel">
+<div class="reiter-fenster" id="fenster-allgemein" data-reiter="allgemein" role="tabpanel">
 <!-- ── Relay ─────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="relay">
   <h2 style="margin-top:0">Relay</h2>
@@ -157,7 +157,7 @@
 
 </div>
 
-<div class="reiter-fenster" id="reiter-routing" data-reiter="routing" role="tabpanel" hidden>
+<div class="reiter-fenster" id="fenster-routing" data-reiter="routing" role="tabpanel" hidden>
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
   <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
@@ -347,7 +347,7 @@
 
 </div>
 
-<div class="reiter-fenster" id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>
+<div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>
 <!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="rueckweg">
   <h2 style="margin-top:0">Rückweg</h2>
@@ -540,15 +540,20 @@
   function ankerOeffnen(mitRollen) {
     var id = '';
     try { id = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) { return false; }
+    // #reiter-<name> wählt einen Reiter. Es gibt absichtlich KEIN Element mit dieser Kennung: Der
+    // Browser sprang sonst zum Fenster, und die Reiterleiste verschwand unter der Kopfleiste.
+    if (id.indexOf('reiter-') === 0) {
+      var w = document.getElementById('fenster-' + id.slice(7));
+      if (!w) return false;
+      zeigen(w.dataset.reiter);
+      return true;
+    }
     var el = id ? document.getElementById(id) : null;
     var f = el && el.closest('.reiter-fenster');
     if (!f) return false;
     zeigen(f.dataset.reiter);
     for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
-    if (mitRollen && el !== f) el.scrollIntoView();
-    // Ein Reiter-Anker (#reiter-…) rollt nirgends hin: Der Browser springt sonst zum Fenster und die
-    // Reiterleiste verschwindet unter der Kopfleiste.
-    else if (mitRollen) setTimeout(function () { window.scrollTo(0, 0); }, 0);
+    if (mitRollen) el.scrollIntoView();
     return true;
   }
   leiste.addEventListener('click', function (e) {

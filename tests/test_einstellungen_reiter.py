@@ -98,9 +98,12 @@ def verstoesse(text: str, andere: dict[str, str] | None = None) -> list[str]:
     # Seiten-Anker: Ziel vorhanden und in einem Reiterfenster
     for m in re.finditer(r'href="#([A-Za-z][\w-]*)"', text):
         ziel = m.group(1)
-        if ziel not in b.kennungen:
+        if ziel.startswith("reiter-"):          # wählt einen Reiter, hat bewusst kein Element (kein Sprung)
+            if ziel.removeprefix("reiter-") not in b.fenster:
+                f.append(f"Anker #{ziel} nennt keinen Reiter")
+        elif ziel not in b.kennungen:
             f.append(f"Anker #{ziel} hat auf der Seite kein Ziel")
-        elif b.kennungen[ziel] is None and not ziel.startswith("reiter-"):
+        elif b.kennungen[ziel] is None:
             f.append(f"Anker #{ziel} liegt in keinem Reiterfenster")
     # Verweise anderer Seiten
     for quelle, inhalt in (andere or {}).items():
@@ -158,8 +161,8 @@ def test_dns_felder_haben_genau_einen_speichernknopf(anlage):  # noqa: F811
 # ── Gegenprobe ───────────────────────────────────────────────────────────────
 
 def test_gegenprobe_karte_ausserhalb():
-    kaputt = SEITE.replace('<div class="reiter-fenster" id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>',
-                           '<div id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>')
+    kaputt = SEITE.replace('<div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>',
+                           '<div id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>')
     assert kaputt != SEITE
     assert any("in keinem Reiterfenster" in s for s in verstoesse(kaputt))
 
