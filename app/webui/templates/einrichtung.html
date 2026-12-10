@@ -6,10 +6,7 @@
     Als Warnkasten, weil ein Satz im Fließtext leicht übersehen wird. Keine Farbe inline, weil sie den
     Dunkelmodus bräche: .alert.warn hat in dark-mode.css eine eigene Fassung. -#}
 {% macro adressleiste_hinweis() -%}
-<div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein.
-  <br><span class="adressleiste-warum">Warum: Microsoft leitet nach der Anmeldung an <code>localhost</code> zurück — dort antwortet nichts, deshalb
-  „Die Website ist nicht erreichbar“. Die Adresse enthält einen einmaligen Anmeldecode. Er gilt nur wenige Minuten und lässt
-  sich nur von diesem Relay einlösen (es hält den passenden Prüfschlüssel, PKCE) — das Kopieren ist deshalb sicher.</span></div>
+<div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> (<code>localhost</code> antwortet nicht.) Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#fehlerseite-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></div>
 {%- endmacro %}
 {#- Vor JEDEM Anmeldeknopf (einrichtung, herabstufen, hochstufen): Microsoft fragt nach einer
     Zustimmung. Die eigene reicht — der Haken für die Organisation gäbe die Rechte der Login-App
@@ -17,12 +14,7 @@
 {% macro zustimmung_hinweis() -%}
 {#- Beide Sprachen: Microsoft zeigt die Sprache des Browsers bzw. Kontos.
     Deutsche Beschriftungen wörtlich aus dem Dialog. -#}
-<p class="hint zustimmung-hinweis" style="margin:0 0 8px">Fragt Microsoft nach einer Zustimmung
-  („Angeforderte Berechtigungen“ / „Permissions requested“), klicke <strong>Akzeptieren</strong> (Accept)
-  und setze den Haken <strong>„Zustimmung im Namen Ihrer Organisation“</strong>
-  („Consent on behalf of your organization“) <strong>nicht</strong>: Deine eigene Zustimmung reicht —
-  mit dem Haken erteilst du sie für alle Benutzer des Tenants. Hast du schon einmal zugestimmt,
-  fragt Microsoft nicht noch einmal.</p>
+<p class="hint zustimmung-hinweis" style="margin:0 0 8px">Fragt Microsoft nach einer Zustimmung („Angeforderte Berechtigungen“ / „Permissions requested“), klicke <strong>Akzeptieren</strong> (Accept). Den Haken „Zustimmung im Namen Ihrer Organisation“ („Consent on behalf of your organization“) lass <strong>leer</strong>. Schon zugestimmt? Dann fragt Microsoft nicht noch einmal. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zustimmung-im-namen-der-organisation" target="_blank" rel="noopener">Mehr dazu</a></p>
 {%- endmacro %}
 {% block content %}
 <h1>Einrichtung</h1>
@@ -74,14 +66,7 @@
     {% if e.hostname and e.dns.ok and zert_da %}<span class="step-status done">{{ e.hostname }}</span>{% elif e.hostname and e.dns.ok %}<span class="step-status pending" title="{{ e.hostname }}">Zertifikat fehlt</span>{% elif e.hostname %}<span class="step-status pending">DNS-Eintrag fehlt</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">
-      Der Name des Relays (z. B. <code>relay.example.com</code>): Unter ihm erreichen Geräte und dein
-      Browser das Relay; er steht im TLS-Zertifikat und, wenn Exchange das Relay am Zertifikat
-      erkennt, auch im Inbound-Connector.
-      <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers —
-      der Name wird beim Speichern geprüft. Von außen angesprochen wird das Relay nur bei Let's Encrypt
-      über HTTP-01; alle anderen Verbindungen baut es selbst nach außen auf.
-    </p>
+    <p class="hint" style="margin:0 0 10px">Der Name, unter dem Geräte und dein Browser das Relay erreichen (z. B. <code>relay.example.com</code>). <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#name-des-relays-und-dns" target="_blank" rel="noopener">Mehr dazu</a></p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
       <input type="text" id="hostname" value="{{ e.hostname }}" placeholder="z. B. relay.example.com" style="width:280px" autocapitalize="off" spellcheck="false">
@@ -96,8 +81,7 @@
     {{ statuszeile('dns-status', 'ok' if e.dns.ok else 'warnung', e.dns.hinweis, versteckt=not e.hostname) }}
     {% if e.tls.vorhanden %}
     <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · gültig bis {{ e.tls.not_after|datum }} · Aussteller: {{ e.tls.aussteller_anzeige or e.tls.aussteller_name or e.tls.aussteller }}</span>
-      {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Browser und prüfende Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“ (z. B. per Gruppenrichtlinie verteilen).
-      Bis dahin warnt der Browser; vergleiche im Zertifikat den SHA-256-Fingerabdruck <code class="fingerabdruck">{{ e.tls.fingerabdruck }}</code> — stimmt er, kannst du für die Einrichtung fortfahren.{% endif %}</p>
+      {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ e.tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a>{% endif %}</p>
     {% else %}
     <p class="hint" style="margin-top:8px" id="tls-ohne"><span data-tls-status>Noch kein TLS-Zertifikat: Geräte liefern ohne STARTTLS (im Klartext) ein, die Weboberfläche läuft über HTTP.</span></p>
     {% endif %}
@@ -127,10 +111,7 @@
       <p class="hint" id="le-hinweis" style="margin:0 0 8px">Exchange Online erkennt das Relay damit am Zertifikat (Schritt 4, ohne feste IP).</p>
       {% else %}
       {{ statuszeile('le-status', 'aus', 'Noch ' ~ ('ein Testzertifikat (Staging)' if e.tls.staging else 'kein Zertifikat') ~ " von Let's Encrypt.") }}
-      <p class="hint" id="le-hinweis" style="margin:0 0 8px">Mit ihm erkennt Exchange Online das Relay am Namen — ohne feste öffentliche IP, und
-        Clients sehen keine Zertifikatswarnung. Methode HTTP-01 (Port 80) oder DNS-01 über deinen
-        DNS-Provider: Methode wählen und Felder ausfüllen, bei einem DNS-Provider erst „DNS-Provider testen“,
-        dann unten ausstellen. Gespeichert wird beim Ausstellen von selbst.</p>
+      <p class="hint" id="le-hinweis" style="margin:0 0 8px">Mit dem Namen erkennt Exchange Online das Relay ohne feste öffentliche IP, und Clients sehen keine Zertifikatswarnung. Methode wählen, Felder ausfüllen, ausstellen. Gespeichert wird beim Ausstellen von selbst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-methode-wählen" target="_blank" rel="noopener">Mehr dazu</a></p>
       {% endif %}
       <details id="le-details" data-baustein {% if not le_ok and e.name_oeffentlich %}open{% endif %}>
         <summary style="cursor:pointer;font-size:13px">{% if le_ok %}Einstellungen und neu ausstellen{% else %}Let's Encrypt einrichten{% endif %}</summary>
@@ -139,13 +120,7 @@
       <div id="pfx-weg" data-alternative style="margin-top:14px;border-top:1px dashed #e2e8f0;padding-top:12px">
         <p style="font-weight:600;font-size:13px;margin:0 0 6px">Zertifikat der internen CA (PFX)
           <span class="conn-badge conn-wait" id="pfx-zweite-wahl">2. Wahl</span></p>
-        <p class="hint" id="le-alternative" style="margin:0 0 8px"><strong>Nur wenn kein öffentlicher DNS-Name möglich ist:</strong>
-          Exchange Online erkennt das Relay dann nicht am Zertifikat, sondern an einer <strong>festen
-          öffentlichen IP</strong> (Schritt 4). Welche öffentliche IP der Server hat, zeigt z. B.
-          <code>https://ifconfig.me</code>, auf dem Server geöffnet; sie muss fest sein. Browser und prüfende
-          Geräte brauchen außerdem die CA. Ein gekauftes Zertifikat einer öffentlichen CA lädst du ebenfalls
-          hier hoch — dann erkennt Exchange das Relay am Namen wie bei Let's Encrypt.
-          Das Zertifikat muss <code>{{ e.hostname }}</code> enthalten.</p>
+        <p class="hint" id="le-alternative" style="margin:0 0 8px"><strong>Nur wenn kein öffentlicher DNS-Name möglich ist:</strong> Exchange Online erkennt das Relay dann an einer <strong>festen öffentlichen IP</strong> (Schritt 4). Das Zertifikat muss <code>{{ e.hostname }}</code> enthalten. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-ohne-öffentlichen-dns-namen" target="_blank" rel="noopener">Mehr dazu</a></p>
         {{ pfx.feld('ass-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', e.hostname) }}
       </div>
     </div>
@@ -194,14 +169,12 @@
       <p style="font-weight:600;font-size:13px;margin:0 0 6px">Als Entra-Administrator anmelden</p>
       <p class="hint" style="margin-bottom:8px">Dieser Login läuft über Microsofts Graph-CLI-App; die späteren Logins für die Rechte der App laufen über die Login-App des Relays.</p>
       {#- data-clamp="nie": Die Rechte will ein Admin VOR der Zustimmung lesen, nicht hinter „mehr“. -#}
-      <div class="hint" id="login-rechte" data-clamp="nie" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten (beim ersten Mal, danach nur, wenn sich die Rechte ändern).
-        Das Relay nutzt sie nur für die Einrichtung; das Token hält es befristet im Arbeitsspeicher, nie auf der Platte:
+      <div class="hint" id="login-rechte" data-clamp="nie" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten. Das Relay nutzt sie nur für die Einrichtung und hält das Token nur im Arbeitsspeicher:
         <ul style="margin:4px 0 0 18px">
           {% for recht, dialog, zweck in e.login_rechte %}<li><code>{{ recht }}</code> (im Dialog: „{{ dialog }}“) — {{ zweck }}</li>{% endfor %}
         </ul>
-        <p style="margin:4px 0 0" id="login-standardrechte">Dazu zeigt Microsoft bei jeder Anmeldung drei Standardeinträge:
-          {% for t in e.login_standard %}„{{ t }}“{{ ', ' if not loop.last else '' }}{% endfor %}. Die gehören
-          zur Anmeldung selbst; das Relay nutzt sie nicht.</p></div>
+        <p style="margin:4px 0 0" id="login-standardrechte">Dazu zeigt Microsoft drei Standardeinträge:
+          {% for t in e.login_standard %}„{{ t }}“{{ ', ' if not loop.last else '' }}{% endfor %}. Das Relay nutzt sie nicht. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></p></div>
       <ol style="margin:0 0 10px 16px;line-height:1.9;font-size:13px">
         <li><strong>Jetzt anmelden</strong> öffnet den Microsoft-Login in einem neuen Fenster (MFA wird unterstützt).</li>
         <li>Danach landet der Browser auf <code>localhost</code> mit einer Fehlerseite.
@@ -229,15 +202,7 @@
     {% if e.connector_created %}<span class="step-status done">Eingerichtet</span>{% elif e.azure_app_created %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status waiting">Nach Schritt 3</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">
-      Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
-      erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen; braucht ein Zertifikat
-      einer öffentlichen CA, z. B. <a href="#le-block">Let's Encrypt aus Schritt 2</a>) oder — als
-      Alternative — <strong>an der öffentlichen IP</strong> (feste Adresse nötig; ohne
-      Zertifikat einer CA der einzige Weg).
-      Den Connector legt das Relay selbst an, per Klick unten. Intern nutzt es dafür PowerShell mit dem
-      Modul ExchangeOnlineManagement ({{ e.pwsh }}); du tippst nichts.
-    </p>
+    <p class="hint" style="margin:0 0 10px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Den legt das Relay selbst an, per Klick unten — du tippst nichts. Er erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen, siehe <a href="#le-block">Schritt 2</a>) oder <strong>an der öffentlichen IP</strong>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if not e.azure_app_created %}
     <div class="alert warn" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
     {% else %}
@@ -278,10 +243,7 @@
     <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
       Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
     {% else %}
-    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen
-      CA (z. B. Let's Encrypt; ein PFX einer öffentlichen CA geht auch) — dann erkennt Exchange das Relay nur
-      an seiner öffentlichen IP: trag sie unten ein. Empfohlen: erst in <a href="#le-block">Schritt 2</a>
-      ausstellen, dann den Connector ohne IP anlegen.</div>
+    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen CA — dann erkennt Exchange das Relay nur an seiner öffentlichen IP: trag sie unten ein. Besser: erst in <a href="#le-block">Schritt 2</a> ausstellen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
     {% endif %}
     {% if r.eigene_app and r.lauf.text %}
     <div class="alert {{ 'success' if r.lauf.ok else 'warn' }}" style="margin-bottom:10px">{{ r.lauf.text }}
@@ -330,10 +292,7 @@
         <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
           Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
     {% else %}
-        <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen
-          CA (z. B. Let's Encrypt; ein PFX einer öffentlichen CA geht auch) — dann erkennt Exchange das Relay nur
-          an seiner öffentlichen IP: trag sie unten ein. Empfohlen: erst in <a href="#le-block">Schritt 2</a>
-          ausstellen, dann den Connector ohne IP anlegen.</div>
+        <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen CA — dann erkennt Exchange das Relay nur an seiner öffentlichen IP: trag sie unten ein. Besser: erst in <a href="#le-block">Schritt 2</a> ausstellen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
     {% endif %}
         <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
           <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
@@ -349,16 +308,7 @@
         {% if not r.eigene_app %}
         <p class="hint" style="margin:0">{{ r.hinweis }}</p>
         {% else %}
-        <p class="hint" style="margin:0 0 8px">
-          Exchange-Administrator braucht die App nur zum Anlegen des Connectors; danach liest sie
-          nur noch die Postfachliste — über die Rollengruppe <code>{{ r.lesegruppe or (s.GATEWAY_NAME ~ ' - nur lesen') }}</code>
-          (<em>View-Only Recipients</em> + <em>View-Only Configuration</em>). Sie meldet sich mit dem
-          Auth-Zertifikat dieses Servers an; dessen privater Schlüssel liegt geschützt auf diesem Server
-          (lesbar nur für den Dienst und lokale Administratoren). Das Herabstufen sichert zusätzlich ab.
-          {% if r.herabgestuft %}Herabgestuft — Exchange übernimmt das erst nach einiger Zeit (bis zu
-          einigen Stunden); das Relay misst stündlich und zeigt oben, ab wann es wirkt.{% else %}Noch
-          mit Admin-Rechten — nach dem Connector herabstufen.{% endif %}
-        </p>
+        <p class="hint" style="margin:0 0 8px">Exchange-Administrator braucht die App nur zum Anlegen des Connectors. {% if r.herabgestuft %}Herabgestuft — Exchange übernimmt das erst nach einiger Zeit; das Relay zeigt oben, ab wann es wirkt.{% else %}Noch mit Admin-Rechten — nach dem Connector herabstufen.{% endif %} <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
         {% if r.messung.zeit %}
         <p class="hint" id="messung-ergebnis" style="margin:0 0 8px">Letzte Messung: {{ r.messung.text }}
           <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span></p>
@@ -437,16 +387,7 @@
     {% if e.geraete %}<span class="step-status done">{{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}</span>{% else %}<span class="step-status pending">Noch keines</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">
-      Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den
-      <strong>Lernmodus</strong>: Du gibst einen Bereich für höchstens zwei Stunden frei,
-      und jedes Gerät, das darin gültig einliefert, wird eingetragen. Löse dann an jedem
-      Gerät eine Test-E-Mail oder einen Scan an eine Mailadresse (Scan-to-Mail) aus. Stell die Geräte ein auf: Server
-      <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>,
-      keine Anmeldung, STARTTLS wenn möglich. Hier gelernte und eingetragene Geräte dürfen nur an
-      interne Empfänger senden. „Extern erlaubt“ setzt du je Gerät unter <a href="/relay">Relay</a> — dort
-      kannst du es beim Lernmodus auch gleich für alle neuen Geräte wählen.
-    </p>
+    <p class="hint" style="margin:0 0 10px">Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den <strong>Lernmodus</strong>: Jedes Gerät, das in den nächsten zwei Stunden gültig einliefert, wird eingetragen. Einstellen auf: Server <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>, keine Anmeldung. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lernmodus" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.

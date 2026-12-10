@@ -6,18 +6,13 @@
 {% set p = tm_p | default('testmail') %}
 {% set direkt_weg = (l.ziel or '').startswith('Direktversand') %}
 <div id="{{ p }}-block">
-  <p class="hint" style="margin:0 0 8px">Schickt eine echte Nachricht über denselben Weg wie ein Gerät:
-    Annahme, Prüfung mit den Regeln des gewählten Geräts, dann Zustellung: an Empfänger deines Tenants über
-    Exchange Online, an externe Empfänger über den Direktversand, sobald er läuft (Einstellungen → Direktversand).
-    Kommt sie an, funktioniert der ganze Weg.</p>
+  <p class="hint" style="margin:0 0 8px">Schickt eine echte Nachricht über denselben Weg wie ein Gerät. Kommt sie an, funktioniert der ganze Weg. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-was-geprüft-wird" target="_blank" rel="noopener">Mehr dazu</a></p>
   {% if l.zeit %}
   {% if l.ok and direkt_weg %}
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
     an den Direktversand übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
     Message-ID <code>{{ l.mid }}</code>{% if l.antwort %} · Antwort des eigenen Postfix: <code>{{ l.antwort }}</code>{% endif %}<br>
-    Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung. Die Zustellung steht darunter
-    und in der Liste „Letzte Zustellungen“ (Einstellungen → Direktversand); den Mailkopf der angekommenen Mail
-    prüfst du selbst.</div>
+    Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung. Die steht darunter. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-was-geprüft-wird" target="_blank" rel="noopener">Mehr dazu</a></div>
   <div id="{{ p }}-zustellung" data-testmail-zustellung style="margin-bottom:10px"></div>
   {% elif l.ok %}
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
@@ -31,10 +26,7 @@
   {% endif %}
   {% endif %}
   {% if not tm.geraete %}
-  <p class="hint" style="margin:0" id="{{ p }}-ohne-geraet">Erst ein Gerät freigeben (<a href="/relay">Relay</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft.
-    Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die Adresse <code>192.0.2.10</code> ein. Der Bereich ist für Beispiele
-    reserviert, kein Gerät sendet von dort. Die Testmail schickt das Relay selbst; der Eintrag liefert nur die Regeln.
-    Nach dem Test kannst du ihn wieder löschen.</p>
+  <p class="hint" style="margin:0" id="{{ p }}-ohne-geraet">Erst ein Gerät freigeben (<a href="/relay">Relay</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft. Noch kein Gerät? Trag in Schritt 5 von Hand <code>192.0.2.10</code> ein (Beispieladresse); danach kannst du ihn löschen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-ohne-gerät" target="_blank" rel="noopener">Mehr dazu</a></p>
   {% else %}
   <div class="settings-row">
     <label for="{{ p }}-von">Absender</label>

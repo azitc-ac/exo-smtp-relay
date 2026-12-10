@@ -23,10 +23,12 @@ _ANGESCHNITTEN = """async () => {
 }"""
 
 
-@pytest.mark.parametrize("pfad", ["/einrichtung", "/einstellungen"])
-def test_gekuerzter_text_ohne_angeschnittene_zeile(anlage, einstellungen, pfad):
+# /einrichtung hat seit den Kurzfassungen der Hinweise (Langfassung in docs/hintergruende.md) keinen
+# gekürzten Text mehr; es bleibt die Prüfung, dass nichts angeschnitten ist.
+@pytest.mark.parametrize("pfad, mindestens", [("/einrichtung", 0), ("/einstellungen", 2)])
+def test_gekuerzter_text_ohne_angeschnittene_zeile(anlage, einstellungen, pfad, mindestens):
     einstellungen["PUBLIC_HOSTNAME"] = "relay.firma-mit-langem-namen.de"
     einstellungen["SETUP_COMPLETE"] = False
     m = _messen(pfad, 1366, "document.readyState === 'complete'", _ANGESCHNITTEN)
-    assert m["gekuerzt"] >= 2, m
+    assert m["gekuerzt"] >= mindestens, m
     assert not m["funde"], m["funde"]

@@ -7,13 +7,7 @@
 <!-- ── Backup erstellen ────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="backup-erstellen">
   <h2 style="margin-top:0">Backup erstellen</h2>
-  <div class="alert warn" style="margin-bottom:16px">
-    <strong>Vertraulich:</strong> Das Archiv enthält alle Geheimnisse des Relays — den privaten
-    Schlüssel des TLS-Zertifikats, den privaten Schlüssel des Auth-Zertifikats für Exchange Online,
-    die Zugangsdaten des Rückwegs und des DNS-Providers sowie den Hash des Anmeldepassworts. <strong>Ohne Passwort liegen sie im Klartext
-    im ZIP.</strong> Bewahre ein unverschlüsseltes Archiv so sicher auf wie die Schlüssel selbst,
-    also nicht in einem geteilten Ordner oder Postfach.
-  </div>
+  <div class="alert warn" style="margin-bottom:16px"><strong>Vertraulich:</strong> Das Archiv enthält alle Geheimnisse des Relays. <strong>Ohne Passwort liegen sie im Klartext im ZIP</strong> — bewahre es so sicher auf wie die Schlüssel selbst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#backup-geheimnisse-im-archiv" target="_blank" rel="noopener">Mehr dazu</a></div>
 
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:16px;max-width:640px">
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px">
@@ -65,12 +59,7 @@
 <!-- ── Backup wiederherstellen ─────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="backup-wiederherstellen">
   <h2 style="margin-top:0">Backup wiederherstellen</h2>
-  <div class="alert warn" style="margin-bottom:16px">
-    <strong>Achtung:</strong> Ausgewählte Elemente überschreiben die vorhandenen. Mit den
-    Einstellungen gilt auch das <strong>Anmeldepasswort des gesicherten Relays</strong> — du wirst
-    abgemeldet. Danach {% if neustart %}den Dienst neu starten (<code id="neustart-befehl">{{ neustart }}</code>){% else %}das Relay neu starten{% endif %},
-    damit Listener und Zertifikat den neuen Stand nutzen.
-  </div>
+  <div class="alert warn" style="margin-bottom:16px"><strong>Achtung:</strong> Ausgewählte Elemente überschreiben die vorhandenen, mit den Einstellungen auch das Anmeldepasswort — du wirst abgemeldet. Danach {% if neustart %}den Dienst neu starten (<code id="neustart-befehl">{{ neustart }}</code>){% else %}das Relay neu starten{% endif %}. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#wiederherstellen-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></div>
   <p style="font-size:13px;color:#555;margin-bottom:14px;line-height:1.6">
     Backup-Datei auswählen. Der Inhalt wird zunächst nur <em>angezeigt</em>; erst danach
     entscheidest du, was zurückgeholt wird. Das TLS-Zertifikat wird an den Pfad geschrieben,

@@ -338,9 +338,13 @@ def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(clien
     assert len(kasten) == 1, "Anleitung beim ersten Login nicht im Warnkasten"
     assert "<strong>komplette Adresse aus der Adressleiste</strong>" in kasten[0]
     assert "<strong>Die Fehlerseite ist normal.</strong>" in kasten[0]
-    # WARUM die Fehlerseite kommt und warum das Kopieren sicher ist.
-    for teil in ("localhost", "einmaligen Anmeldecode", "nur wenige Minuten", "PKCE", "sicher"):
-        assert teil in kasten[0], teil
+    # Im Kasten nur die Kurzfassung; WARUM die Fehlerseite kommt und warum das Kopieren sicher ist,
+    # steht in der Doku, auf die der Kasten verweist.
+    assert "localhost" in kasten[0] and "hintergruende.md#fehlerseite-bei-der-anmeldung" in kasten[0]
+    doku = (WURZEL / "docs" / "hintergruende.md").read_text(encoding="utf-8")
+    abschnitt = doku.split("## Fehlerseite bei der Anmeldung", 1)[1].split("\n## ", 1)[0]
+    for teil in ("localhost", "einmaligen Anmeldecode", "wenige Minuten", "PKCE", "sicher"):
+        assert teil in abschnitt, teil
     assert "<em>das ist normal</em>" not in seite, "alte, unauffällige Fassung steht noch da"
     # Dieselbe Fassung dort, wo das Rechte-Login auf localhost landet.
     settings_store.update({"SETUP_COMPLETE": True, "AZURE_APP_CREATED": True, "APP_EIGEN": True,

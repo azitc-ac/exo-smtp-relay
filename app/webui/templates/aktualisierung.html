@@ -86,10 +86,7 @@ sudo linux/docker-update/install.sh</pre>
     Das Relay ist dabei kurz nicht erreichbar.</p>
   <div class="actions">
     {% if z.ruecknahme_offen %}
-    <div class="alert warn" id="ruecknahme-offen">Bei der letzten Aktualisierung ließ sich die vorige
-      Fassung nicht vollständig zurückspielen (Dateien waren gesperrt, z. B. durch einen Virenscanner).
-      Das Relay holt das beim nächsten Dienststart nach und spielt die vorige Fassung zurück — auch wenn
-      die neue gerade läuft. Sofort: „Rücknahme nachholen“.</div>
+    <div class="alert warn" id="ruecknahme-offen">Die vorige Fassung ließ sich bei der letzten Aktualisierung nicht vollständig zurückspielen. Das Relay holt das beim nächsten Dienststart nach — oder sofort mit „Rücknahme nachholen“. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rücknahme-nachholen" target="_blank" rel="noopener">Mehr dazu</a></div>
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
             {% if lauf_aktiv or not (z.bereit and z.schluessel) %}disabled{% endif %}>Rücknahme nachholen</button>
     {% else %}

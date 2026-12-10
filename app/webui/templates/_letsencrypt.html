@@ -62,9 +62,7 @@
           Der Weg mit App-Registrierung von Hand bleibt als Alternative darunter. -#}
       <div id="azure-einrichten" style="margin:0 0 10px">
         <p class="hint" style="margin:0 0 6px"><strong>Empfohlen: „Azure DNS einrichten“.</strong> Du meldest dich einmal bei
-          Microsoft an und wählst die Zone. Das Relay legt eine eigene App mit Zertifikat an (kein Geheimnis), gibt ihr die
-          Rolle „DNS Zone Contributor“ nur auf dieser Zone, trägt die Felder unten ein und testet. Das Zertifikat der App
-          erneuert das Relay vor Ablauf selbst.</p>
+          Microsoft an und wählst die Zone; den Rest richtet das Relay ein und erneuert es selbst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Mehr dazu</a></p>
         <p class="hint" style="margin:0 0 6px">Dafür brauchst du in Microsoft Entra die Rolle „Anwendungsentwickler“ oder
           „Cloudanwendungsadministrator“ und auf der Zone „Besitzer“ oder „Administrator für Benutzerzugriff“.</p>
         <div class="actions" style="gap:8px">
@@ -141,7 +139,7 @@
   <div id="le-teil-http01" {% if le.methode != 'http01' %}style="display:none"{% endif %}>
   <h4 style="margin:14px 0 4px;font-size:13px">HTTP-01 (Port 80, automatische Erneuerung)</h4>
   {% if le.certbot %}
-  <p class="hint" style="margin-top:0">Let's Encrypt ruft <code>http://&lt;Name&gt;/.well-known/acme-challenge/…</code> auf. Das Relay öffnet Port 80 nur während der Ausstellung bzw. Erneuerung; er muss aus dem Internet erreichbar sein (Docker: <code>80:80</code>).{% if le.verwaltet %} <strong>Das aktuelle Zertifikat wird so verwaltet und automatisch erneuert.</strong>{% endif %}</p>
+  <p class="hint" style="margin-top:0">Let's Encrypt ruft <code>http://&lt;Name&gt;/.well-known/acme-challenge/…</code> auf. Port 80 muss dafür aus dem Internet erreichbar sein (Docker: <code>80:80</code>). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#port-80-und-lets-encrypt-http-01" target="_blank" rel="noopener">Mehr dazu</a>{% if le.verwaltet %} <strong>Das aktuelle Zertifikat wird so verwaltet und automatisch erneuert.</strong>{% endif %}</p>
   <div class="actions">
     <button class="btn primary" onclick="leHttp(this)">Zertifikat über HTTP-01 ausstellen</button>
   </div>

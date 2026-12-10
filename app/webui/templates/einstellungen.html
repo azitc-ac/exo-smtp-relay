@@ -38,13 +38,7 @@
             onclick="quellNetzeSpeichern()">Speichern</button>
     <span id="quell-netze-result" style="font-size:12px;margin-left:8px"></span>
   </div>
-  <p class="hint" style="margin:0 0 4px">
-    Nur aus diesen Netzen darf überhaupt jemand an Port 25 einliefern — zusätzlich muss das Gerät
-    in der Geräteliste stehen. <strong>Leer = niemand.</strong> Üblich ist das eigene LAN, z. B.
-    192.0.2.0/24. Mehrere Netze trennst du mit Komma oder Leerzeichen (kein Semikolon), eine
-    einzelne Adresse gilt als ein Gerät. Andere Adressen werden mit 554 abgewiesen, ohne in der Liste der
-    abgewiesenen Geräte zu erscheinen.
-  </p>
+  <p class="hint" style="margin:0 0 4px">Nur aus diesen Netzen darf jemand an Port 25 einliefern, und das Gerät muss in der Geräteliste stehen. <strong>Leer = niemand.</strong> Mehrere Netze trennst du mit Komma oder Leerzeichen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zulässige-netze" target="_blank" rel="noopener">Mehr dazu</a></p>
   <div class="settings-row" style="margin-top:14px">
     <label for="proxy-quellen">Vorgeschaltete Firewall (PROXY-Protokoll)</label>
     <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
@@ -53,14 +47,7 @@
             onclick="proxyQuellenSpeichern()">Speichern</button>
     <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
-  <p class="hint" style="margin:0 0 4px">
-    Läuft das Relay hinter einer Firewall (oder einem Load Balancer), die bei Port 25 die Absenderadresse auf
-    ihre eigene umschreibt, sieht die Geräteliste nur diese Adresse. Unterstützt sie das
-    PROXY-Protokoll (v1 oder v2), trage hier ihre Adresse ein und schalte es dort ein; das Relay
-    prüft dann die mitgelieferte Ursprungsadresse. Von hier eingetragenen Adressen muss der
-    Vorspann kommen, sonst wird die Verbindung geschlossen. Geräte, die direkt einliefern, sind
-    nicht betroffen. Leer = aus.
-  </p>
+  <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
 <!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
@@ -83,7 +70,7 @@
     <div class="settings-row">
       <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
       <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. firma.mail.protection.outlook.com" style="width:320px">
-      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Ebenso geht der MX-Eintrag einer eigenen Domäne bei Exchange Online, für contoso.com also <code>contoso-com.mail.protection.outlook.com</code> (Punkte der Domäne werden zu Bindestrichen).</span>
+      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Für <code>contoso.com</code>: <code>contoso-com.mail.protection.outlook.com</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#smarthost-adresse" target="_blank" rel="noopener">Mehr dazu</a></span>
     </div>
     <div class="settings-row">
       <label for="EXO_PORT">Smarthost-Port</label>
@@ -281,13 +268,7 @@
       <li>„DNS prüfen“. Signiert wird nur, wenn Schlüssel und Domäne passen; ohne Schlüssel geht
         Post dieser Domäne unsigniert hinaus.</li>
     </ol>
-    <p class="hint" id="dkim-wechsel-hinweis" data-einstellung="DKIM_WECHSEL" style="margin:0 0 12px;max-width:720px">
-      „Neu erzeugen“ wechselt den Schlüssel ohne Lücke: Der neue liegt zunächst nur bereit, signiert wird
-      weiter mit dem bisherigen. Sobald sein Eintrag im DNS steht, stellt das Relay um — stündlich von
-      selbst oder sofort mit „Jetzt umstellen“.
-      <span data-einstellung="DKIM_ALT">Den bisherigen Eintrag erst {{ direkt.dkim_alt_tage }} Tage nach dem
-      Umstellen löschen; das Datum steht dann bei der Domäne.</span>
-    </p>
+    <p class="hint" id="dkim-wechsel-hinweis" data-einstellung="DKIM_WECHSEL" style="margin:0 0 12px;max-width:720px">„Neu erzeugen“ wechselt den Schlüssel ohne Lücke: Sobald sein Eintrag im DNS steht, stellt das Relay um — stündlich von selbst oder sofort mit „Jetzt umstellen“. <span data-einstellung="DKIM_ALT">Den bisherigen Eintrag erst {{ direkt.dkim_alt_tage }} Tage nach dem Umstellen löschen.</span> <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#dkim-schlüsselwechsel" target="_blank" rel="noopener">Mehr dazu</a></p>
     <div class="tabellen-rollbereich">
       <table class="config-table" style="min-width:640px">
         <thead>
@@ -389,7 +370,7 @@
   <div class="settings-row">
     <label for="ADRESSEN_ZUSAETZLICH">Adressen von Hand</label>
     <textarea id="ADRESSEN_ZUSAETZLICH" rows="4" style="width:100%;max-width:520px" placeholder="z. B. buchhaltung@example.com, scanner@example.com, @example.com">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
-    <span class="hint">Durch Komma oder Zeile getrennt. Für Verteiler, Kontakte — oder als einzige Quelle, wenn du keine App-Registrierung willst. Ihre Domänen gelten als deine eigenen. Ein Eintrag <code>@example.com</code> lässt die ganze Domäne als internes Ziel gelten — eine Zeile statt jeder einzelnen Adresse, dafür etwas gröber: auch Adressen, die es nicht gibt, gelten dann als intern (Exchange weist sie selbst ab).</span>
+    <span class="hint">Durch Komma oder Zeile getrennt, für Verteiler und Kontakte. Ihre Domänen gelten als deine eigenen. <code>@example.com</code> lässt die ganze Domäne als intern gelten. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#adressen-zusätzlich" target="_blank" rel="noopener">Mehr dazu</a></span>
   </div>
   <div class="actions">
     <button class="btn secondary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
@@ -419,7 +400,7 @@
   </div>
   <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
   <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:260px;overflow:auto;font-size:11px"></pre></details>
-  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App schon herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück (der Knopf „Admin-Recht für Änderungen holen“ steht dort, sobald herabgestuft ist) und stufe danach dort wieder herab.</p>
+  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
 </div>
 
@@ -431,7 +412,7 @@
   <div style="font-size:13px;margin-bottom:10px">
     {% if tls.vorhanden and not tls.fehler %}
       <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
-      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist (z. B. per Gruppenrichtlinie). Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA. SHA-256-Fingerabdruck zum Vergleich mit der Browseranzeige: <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>.</p>{% endif %}
+      {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a></p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
     {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
       Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
@@ -443,9 +424,9 @@
   {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
 
   <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
-  <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). Über HTTP-01 muss der Name von außen erreichbar sein, über DNS-01 nicht. Microsoft verlangt für das Weiterleiten ins Internet, dass der Zertifikatsname zu einer akzeptierten Domäne passt <em>oder</em> alle Absenderdomänen akzeptierte Domänen sind.</p>
+  <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lets-encrypt-voraussetzungen" target="_blank" rel="noopener">Mehr dazu</a></p>
   {% include "_letsencrypt.html" %}
-  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso der Rückweg zu Exchange (dort dient es als Client-Zertifikat). Die Weboberfläche wechselt beim ersten Zertifikat von selbst auf HTTPS (das Relay startet dazu neu); ein erneuertes mit denselben Namen übernimmt sie ohne Neustart, eines mit anderen Namen nach einem Neustart (ein Banner oben auf der Seite weist darauf hin).</p>
+  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung. Die Weboberfläche übernimmt es selbst; ein Banner oben weist auf einen nötigen Neustart hin. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikatswechsel-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
 <!-- ── Passwort ──────────────────────────────────────────────────────────── -->
@@ -784,8 +765,8 @@ function _dkimWechselHtml(d, js) {
     html += '<div data-wechsel style="margin-top:10px;padding-top:8px;border-top:1px solid #e2e8f0">'
       + '<strong>Neuer Schlüssel bereit</strong> (Selektor <code>' + esc(w.selektor) + '</code>' + (w.seit ? ', seit ' + esc(w.seit) : '') + ')'
       + '<div class="hint">Diesen Eintrag <strong>zusätzlich</strong> als TXT ins DNS setzen und den bisherigen stehen lassen. '
-      + 'Signiert wird weiter mit dem bisherigen Schlüssel. Sobald der neue Eintrag im DNS zu finden ist, stellt das Relay '
-      + 'von selbst um (stündliche Prüfung) — oder sofort mit „Jetzt umstellen“.</div>'
+      + 'Sobald der neue Eintrag im DNS steht, stellt das Relay von selbst um — oder sofort mit „Jetzt umstellen“. '
+      + '<a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#dkim-schlüsselwechsel" target="_blank" rel="noopener">Mehr dazu</a></div>'
       + '<div>Name: <code data-wechsel-name>' + esc(w.name) + '</code> '
       + '<button class="btn secondary btn-sm" onclick="dkimKopieren(this, ' + escAttr(JSON.stringify(w.name)) + ')">Name kopieren</button></div>'
       + '<div style="margin-top:4px">Wert: <code data-wechsel-wert>' + esc(w.wert) + '</code> '

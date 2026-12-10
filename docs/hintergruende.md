@@ -1,0 +1,187 @@
+# Hintergründe zur Oberfläche
+
+Die Hinweise in der Oberfläche sind kurz gehalten. Hier steht die Langfassung. Jede Überschrift
+gehört zu einem „Mehr dazu“-Link in der Oberfläche (geprüft in `tests/test_hinweise_kurz.py`).
+
+## Testmail: was geprüft wird
+
+Die Testmail nimmt denselben Weg wie ein Gerät: Annahme, Prüfung mit den Regeln des gewählten Geräts,
+dann Zustellung. Empfänger deines Tenants erreicht sie über Exchange Online, externe Empfänger über den
+Direktversand, sobald er läuft (Einstellungen → Direktversand). Kommt sie an, funktioniert der ganze Weg.
+
+Nach dem Senden steht dort nur, dass der eigene Postfix die Mail übernommen hat. Das ist noch nicht die
+Zustellung. Die Zustellung steht darunter und in der Liste „Letzte Zustellungen“ (Einstellungen →
+Direktversand). Den Mailkopf der angekommenen Mail prüfst du selbst.
+
+## Testmail ohne Gerät
+
+Die Testmail wird mit den Regeln eines freigegebenen Geräts geprüft. Gibt es noch kein echtes Gerät,
+trägst du in Schritt 5 der Einrichtung (oder unter Relay) von Hand eine Beispieladresse ein, etwa
+`192.0.2.10`. Dieser Bereich ist für Beispiele reserviert, kein Gerät sendet von dort. Die Testmail
+schickt das Relay selbst; der Eintrag liefert nur die Regeln. Nach dem Test kannst du ihn löschen.
+
+## Rücknahme nachholen
+
+Bei einer Aktualisierung wird die vorige Fassung gesichert. Lässt sie sich nach einem Fehlschlag nicht
+vollständig zurückspielen (etwa weil ein Virenscanner Dateien sperrt), merkt sich das Relay das. Es holt
+die Rücknahme beim nächsten Dienststart nach, auch wenn die neue Fassung gerade läuft. Sofort geht es mit
+dem Knopf „Rücknahme nachholen“.
+
+## Backup: Geheimnisse im Archiv
+
+Das Archiv enthält alle Geheimnisse des Relays: den privaten Schlüssel des TLS-Zertifikats, den
+privaten Schlüssel des Auth-Zertifikats für Exchange Online, die Zugangsdaten des Rückwegs und des
+DNS-Providers sowie den Hash des Anmeldepassworts. Ohne Passwort liegen sie im Klartext im ZIP. Ein
+unverschlüsseltes Archiv bewahrst du so sicher auf wie die Schlüssel selbst, also nicht in einem
+geteilten Ordner oder Postfach.
+
+## Wiederherstellen und Neustart
+
+Ausgewählte Elemente überschreiben die vorhandenen. Mit den Einstellungen gilt auch das Anmeldepasswort
+des gesicherten Relays, du wirst abgemeldet. Danach den Dienst neu starten, damit Listener und
+Zertifikat den neuen Stand nutzen.
+
+## Fehlerseite bei der Anmeldung
+
+Microsoft leitet nach der Anmeldung an `localhost` zurück. Dort antwortet nichts, deshalb erscheint „Die
+Website ist nicht erreichbar“. Das ist normal. Die Adresse in der Adressleiste enthält einen
+einmaligen Anmeldecode. Er gilt nur wenige Minuten und lässt sich nur von diesem Relay einlösen, denn es hält den
+passenden Prüfschlüssel (PKCE). Das Kopieren der Adresse ist deshalb sicher.
+
+## Zustimmung im Namen der Organisation
+
+Fragt Microsoft nach einer Zustimmung („Angeforderte Berechtigungen“ / „Permissions requested“), klickst
+du „Akzeptieren“ (Accept). Den Haken „Zustimmung im Namen Ihrer Organisation“ („Consent on behalf of your
+organization“) setzt du nicht: Deine eigene Zustimmung reicht, mit dem Haken erteilst du sie für alle
+Benutzer des Tenants. Hast du schon einmal zugestimmt, fragt Microsoft nicht noch einmal.
+
+## Name des Relays und DNS
+
+Unter dem Namen erreichen Geräte und dein Browser das Relay. Er steht im TLS-Zertifikat und, wenn
+Exchange das Relay am Zertifikat erkennt, auch im Inbound-Connector. Lege vorher im internen DNS einen
+Eintrag auf die Adresse dieses Servers an, der Name wird beim Speichern geprüft. Von außen wird das
+Relay nur bei Let's Encrypt über HTTP-01 angesprochen, alle anderen Verbindungen baut es selbst nach
+außen auf.
+
+Der Name muss in deiner öffentlichen Domain liegen. Über DNS-01 genügt die öffentliche DNS-Zone für den
+TXT-Record, ein öffentlicher A-Record ist nicht nötig. Nur HTTP-01 braucht einen öffentlichen A-Record
+und Port 80 von außen.
+
+## Zertifikat: Methode wählen
+
+Mit einem Zertifikat auf den Namen erkennt Exchange Online das Relay ohne feste öffentliche IP, und
+Clients sehen keine Zertifikatswarnung. Die Methode ist HTTP-01 (Port 80) oder DNS-01 über deinen
+DNS-Provider. Bei DNS-01 erst „DNS-Provider testen“, dann ausstellen. Gespeichert wird beim Ausstellen
+von selbst.
+
+## Port 80 und Lets Encrypt HTTP-01
+
+Let's Encrypt ruft `http://<Name>/.well-known/acme-challenge/…` auf. Das Relay öffnet Port 80 nur
+während der Ausstellung bzw. Erneuerung. Der Port muss aus dem Internet erreichbar sein, unter Docker
+mit `80:80`.
+
+## Zertifikat ohne öffentlichen DNS-Namen
+
+Geht kein öffentlicher DNS-Name, erkennt Exchange Online das Relay nicht am Zertifikat, sondern an einer
+festen öffentlichen IP (Schritt 4). Welche öffentliche IP der Server hat, zeigt etwa `https://ifconfig.me`,
+auf dem Server geöffnet; sie muss fest sein. Browser und prüfende Geräte brauchen außerdem die CA. Ein
+gekauftes Zertifikat einer öffentlichen CA lädst du ebenfalls hoch, dann erkennt Exchange das Relay am
+Namen wie bei Let's Encrypt. Das Zertifikat muss den Namen des Relays enthalten.
+
+## Rechte bei der Anmeldung
+
+Microsoft fragt für dich als Administrator nach diesen Rechten, beim ersten Mal und danach nur, wenn sich
+die Rechte ändern. Das Relay nutzt sie nur für die Einrichtung. Das Token hält es befristet im
+Arbeitsspeicher, nie auf der Platte. Dazu zeigt Microsoft bei jeder Anmeldung drei Standardeinträge. Sie
+gehören zur Anmeldung selbst, das Relay nutzt sie nicht.
+
+## Inbound-Connector
+
+Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er erkennt den Dienst am
+TLS-Zertifikat (empfohlen; braucht ein Zertifikat einer öffentlichen CA, zum Beispiel von Let's Encrypt)
+oder als Alternative an der öffentlichen IP (feste Adresse nötig; ohne Zertifikat einer CA der einzige
+Weg). Den Connector legt das Relay selbst an, per Klick. Intern nutzt es dafür PowerShell mit dem Modul
+ExchangeOnlineManagement; du tippst nichts.
+
+Gibt es noch kein Zertifikat einer öffentlichen CA (ein PFX einer öffentlichen CA geht auch), erkennt
+Exchange das Relay nur an seiner öffentlichen IP. Empfohlen ist, erst das Zertifikat auszustellen und den
+Connector danach ohne IP anzulegen.
+
+## Rechte herabstufen
+
+Die Rolle Exchange-Administrator braucht die App nur zum Anlegen des Connectors. Danach liest sie nur
+noch die Postfachliste, über eine eigene Rollengruppe mit „View-Only Recipients“ und „View-Only
+Configuration“. Sie meldet sich mit dem Auth-Zertifikat dieses Servers an; dessen privater Schlüssel
+liegt geschützt auf diesem Server (lesbar nur für den Dienst und lokale Administratoren). Das
+Herabstufen sichert zusätzlich ab. Exchange übernimmt es erst nach einiger Zeit, bis zu einigen Stunden.
+Das Relay misst stündlich und zeigt, ab wann es wirkt.
+
+Für Änderungen am Connector, die Admin-Rechte brauchen, holst du das Recht unter Einrichtung, Schritt 4
+mit „Admin-Recht für Änderungen holen“ zurück und stufst danach dort wieder herab.
+
+## Lernmodus
+
+Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, startest du den Lernmodus: Du gibst
+einen Bereich für höchstens zwei Stunden frei, und jedes Gerät, das darin gültig einliefert, wird
+eingetragen. Löse dann an jedem Gerät eine Test-E-Mail oder einen Scan an eine Mailadresse aus. Die
+Geräte stellst du ein auf den Namen des Relays, den SMTP-Port, keine Anmeldung und STARTTLS wenn möglich.
+Gelernte Geräte dürfen nur an interne Empfänger senden. „Extern erlaubt“ setzt du je Gerät unter Relay,
+beim Lernmodus auch gleich für alle neuen Geräte.
+
+## Zulässige Netze
+
+Nur aus diesen Netzen darf überhaupt jemand an Port 25 einliefern, zusätzlich muss das Gerät in der
+Geräteliste stehen. Leer heißt: niemand. Üblich ist das eigene LAN, etwa `192.0.2.0/24`. Mehrere Netze
+trennst du mit Komma oder Leerzeichen (kein Semikolon), eine einzelne Adresse gilt als ein Gerät. Andere
+Adressen werden mit 554 abgewiesen, ohne in der Liste der abgewiesenen Geräte zu erscheinen.
+
+## PROXY-Protokoll
+
+Läuft das Relay hinter einer Firewall oder einem Load Balancer, die bei Port 25 die Absenderadresse auf
+ihre eigene umschreibt, sieht die Geräteliste nur diese Adresse. Unterstützt sie das PROXY-Protokoll
+(Version 1 oder 2), trägst du hier ihre Adresse ein und schaltest es dort ein. Das Relay prüft dann die
+mitgelieferte Ursprungsadresse. Von hier eingetragenen Adressen muss der Vorspann kommen, sonst wird die
+Verbindung geschlossen. Geräte, die direkt einliefern, sind nicht betroffen. Leer heißt: aus.
+
+## Smarthost-Adresse
+
+Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus `contoso.onmicrosoft.com` wird
+`contoso.mail.protection.outlook.com`. Ebenso lautet der MX-Eintrag einer eigenen Domäne bei Exchange
+Online, für `contoso.com` also `contoso-com.mail.protection.outlook.com` (Punkte der Domäne werden zu
+Bindestrichen).
+
+## DKIM-Schlüsselwechsel
+
+„Neu erzeugen“ wechselt den Schlüssel ohne Lücke. Der neue liegt zunächst nur bereit, signiert wird
+weiter mit dem bisherigen. Sobald sein Eintrag im DNS steht, stellt das Relay um, stündlich von selbst
+oder sofort mit „Jetzt umstellen“. Den bisherigen Eintrag löschst du erst einige Tage nach dem
+Umstellen; das Datum steht dann bei der Domäne. Post, die vorher signiert wurde, kann verzögert
+ankommen und wird dann noch gegen den alten Eintrag geprüft.
+
+## Adressen zusätzlich
+
+Die Adressen stehen durch Komma oder Zeile getrennt. Sie sind für Verteiler und Kontakte gedacht oder
+als einzige Quelle, wenn du keine App-Registrierung willst. Ihre Domänen gelten als deine eigenen. Ein
+Eintrag `@example.com` lässt die ganze Domäne als internes Ziel gelten. Das ist eine Zeile statt jeder
+einzelnen Adresse, dafür etwas gröber: Auch Adressen, die es nicht gibt, gelten dann als intern
+(Exchange weist sie selbst ab).
+
+## Zertifikat von einer nicht öffentlichen CA
+
+Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die ausstellende CA bei ihnen verteilt ist,
+zum Beispiel per Gruppenrichtlinie. Bis dahin warnt der Browser. Vergleiche im Zertifikat den
+SHA-256-Fingerabdruck. Für den Connector ohne IP braucht Exchange ein Zertifikat einer öffentlichen CA.
+
+## Lets Encrypt: Voraussetzungen
+
+Let's Encrypt stellt kostenlose Zertifikate einer öffentlichen CA aus. Sie sind nötig, wenn Exchange
+Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). Über HTTP-01 muss der Name von
+außen erreichbar sein, über DNS-01 nicht. Microsoft verlangt für das Weiterleiten ins Internet, dass der
+Zertifikatsname zu einer akzeptierten Domäne passt oder alle Absenderdomänen akzeptierte Domänen sind.
+
+## Zertifikatswechsel und Neustart
+
+Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso der Rückweg zu Exchange
+(dort dient es als Client-Zertifikat). Die Weboberfläche wechselt beim ersten Zertifikat von selbst auf
+HTTPS, das Relay startet dazu neu. Ein erneuertes Zertifikat mit denselben Namen übernimmt sie ohne
+Neustart, eines mit anderen Namen nach einem Neustart. Ein Banner oben auf der Seite weist darauf hin.
