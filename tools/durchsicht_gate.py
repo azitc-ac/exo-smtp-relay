@@ -349,6 +349,13 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     ZUSTAND.clear()
                     s.goto(f"https://testserver/einstellungen#reiter-{reiter}")
                     s.add_style_tag(content=STIL)
+                    # Karten laden ihren Zustand nach: erst aufnehmen, wenn keine mehr „lädt“ (auf einem
+                    # langsamen Rechner reichte die feste Wartezeit allein nicht — das Bild wechselte
+                    # zwischen zwei Läufen).
+                    try:
+                        s.wait_for_function("!document.querySelector('[data-zustand=laedt]')", timeout=15000)
+                    except Exception:                              # noqa: BLE001
+                        pass
                     s.wait_for_timeout(1500)
                     aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
                 # Anmeldeseite (ohne Anmeldung)
