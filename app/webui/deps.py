@@ -242,8 +242,7 @@ def _vorgabe_kennwort_sperre(request: Request, user: str) -> None:
     if request.url.path in NUR_MIT_VORGABE_KENNWORT:
         return
     if _password_change_required():
-        path = request.url.path
-        raise _KennwortZuerst(is_api=path.startswith("/api/") or path.startswith("/log/"))
+        raise _KennwortZuerst(is_api=ist_api_anfrage(request))
 
 
 # ── Passwörter ────────────────────────────────────────────────────────────────
@@ -296,6 +295,21 @@ def _get_session_user(request: Request) -> str | None:
     return payload.get("u") if payload else None
 
 
+def ist_api_anfrage(request: Request) -> bool:
+    """EINE Entscheidung: Antwort mit Statuscode (401/403) statt Weiterleitung zur Anmeldeseite?
+
+    Ja bei /api/ und /log/, bei jeder schreibenden Methode (alles außer GET/HEAD/OPTIONS) und bei
+    `Accept: application/json`. Die Weiterleitung bleibt für Seitenaufrufe per GET. ⚠️ Eine
+    Weiterleitung bei einer schreibenden Anfrage endet bei einem Client, der ihr folgt, mit 200 und
+    dem HTML der Anmeldeseite — ein Skript meldet dann einen Erfolg, der keiner war."""
+    path = request.url.path
+    if path.startswith("/api/") or path.startswith("/log/"):
+        return True
+    if request.method.upper() not in ("GET", "HEAD", "OPTIONS"):
+        return True
+    return "application/json" in request.headers.get("accept", "").lower()
+
+
 def _check_auth(request: Request,
                 credentials: HTTPBasicCredentials = Depends(security)) -> str:
     """Sitzungskeks → HTTP-Basic (Notzugang, gedrosselt) → 401 bzw. Weiterleitung."""
@@ -316,8 +330,7 @@ def _check_auth(request: Request,
             return credentials.username
         login_drossel.fehlversuch(ip)
         log.warning("Fehlgeschlagene Basic-Anmeldung von %s", ip)
-    path = request.url.path
-    raise _NotAuthenticated(is_api=path.startswith("/api/") or path.startswith("/log/"))
+    raise _NotAuthenticated(is_api=ist_api_anfrage(request))
 
 
 # Es gibt nur eine Rolle; der Name sagt in den Routen, was verlangt wird.
