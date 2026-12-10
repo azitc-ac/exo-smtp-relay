@@ -51,7 +51,7 @@ def eigene_adressen() -> set[str]:
     """Adressen dieses Rechners, ohne Zusatzpaket: über den eigenen Namen und die Quelladresse,
     die das System für eine Verbindung ins Netz wählen würde (UDP-connect sendet nichts)."""
     eigene: set[str] = set()
-    for name in {socket.gethostname(), socket.getfqdn()}:
+    for name in {socket.gethostname()}:      # nie getfqdn(): wartet bei langsamer Namensauflösung
         try:
             eigene.update(_aufloesen(name))
         except OSError:

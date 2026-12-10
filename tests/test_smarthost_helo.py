@@ -41,7 +41,7 @@ def server(einstellungen, monkeypatch):
     import smarthost
     m = _Mitschrift()
     port = _freier_port()
-    ctl = Controller(m, hostname="127.0.0.1", port=port)   # ohne TLS: STARTTLS scheitert NACH dem EHLO
+    ctl = Controller(m, hostname="127.0.0.1", server_hostname="localhost", port=port)   # ohne TLS: STARTTLS scheitert NACH dem EHLO
     ctl.start()
     einstellungen.update({"EXO_SMARTHOST": "127.0.0.1", "EXO_PORT": port, "SUBMIT_HOST": "127.0.0.1",
                           "SUBMIT_PORT": port, "SUBMIT_USER": "konto@firma.at", "SUBMIT_PASSWORD": "x",
@@ -69,18 +69,22 @@ def test_jeder_weg_meldet_sich_mit_dem_eingestellten_hostnamen(server):
     assert set(m.helo) == {NAME}, m.helo
 
 
-def test_ohne_hostnamen_bleibt_es_beim_rechnernamen(server):
+def test_ohne_hostnamen_bleibt_es_beim_rechnernamen(server, monkeypatch):
     import smarthost
+    import socket
+
+    def verboten(*a, **k):
+        raise AssertionError("socket.getfqdn() aufgerufen — wartet bei langsamem DNS bis zu 35 s")
+    monkeypatch.setattr(socket, "getfqdn", verboten)
     m, einstellungen = server
     einstellungen.update({"PUBLIC_HOSTNAME": "  "})
     _alle_wege(smarthost, einstellungen)
-    # smtplibs eigener Rückfall (getfqdn nur mit Punkt, sonst „[127.0.0.1]“ — etwa im Container)
-    import smtplib
-    assert len(m.helo) == 4 and set(m.helo) == {smtplib.SMTP().local_hostname}, m.helo
+    # Rückfall: Rechnername mit Punkt, sonst „[127.0.0.1]“ (etwa im Container) — ohne DNS-Frage
+    assert len(m.helo) == 4 and set(m.helo) == {smarthost.rechnername()}, m.helo
 
 
 def test_nur_verbinden_oeffnet_smtp_verbindungen():
     treffer = [f"{p.relative_to(APP)}:{n}" for p in APP.rglob("*.py")
                for n, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                if re.search(r"smtplib\.SMTP(_SSL)?\(", z)]
-    assert treffer == ["smarthost.py:53"], treffer
+    assert [t.split(":")[0] for t in treffer] == ["smarthost.py"], treffer

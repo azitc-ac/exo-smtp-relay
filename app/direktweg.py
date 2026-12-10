@@ -386,7 +386,7 @@ def _ehlo(host: str, timeout: float = 8.0, port: int = 25) -> str:
         gruss = _smtp_antwort(datei)
         if not gruss.startswith("220"):
             raise OSError(f"unerwartete Begrüßung {gruss[:80]!r}")
-        s.sendall(f"EHLO {helo() or socket.getfqdn() or 'localhost'}\r\n".encode("ascii", "replace"))
+        s.sendall(f"EHLO {helo() or socket.gethostname() or 'localhost'}\r\n".encode("ascii", "replace"))
         antwort = _smtp_antwort(datei)
         try:
             s.sendall(b"QUIT\r\n")

@@ -37,7 +37,7 @@ def listener(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
     zert_hilfe.ablegen("alt.firma.at")
     port = _freier_port()
-    ctl = main._LenientController(_Still(), hostname="127.0.0.1", port=port,
+    ctl = main._LenientController(_Still(), hostname="127.0.0.1", server_hostname="localhost", port=port,
                                   tls_context=main._build_tls_context(), require_starttls=True)
     ctl.start()
     try:

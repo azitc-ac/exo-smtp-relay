@@ -229,6 +229,9 @@ def test_anker_oeffnet_reiter(client, anker, reiter):
                 ".reiter-fenster", "els => els.filter(e => !e.hidden).map(e => e.dataset.reiter)")
             assert sichtbar == [reiter]
             assert seite.get_attribute(".nav-sub-tab.active", "data-reiter") == reiter
+            if anker.startswith("#reiter-") or not anker:
+                seite.wait_for_timeout(200)
+                assert seite.evaluate("window.scrollY") == 0, "Reiterleiste wäre unter der Kopfleiste verschwunden"
             # Reiterwechsel steht in der Adresse
             seite.click('.nav-sub-tab[data-reiter="exo"]')
             assert seite.url.endswith("#reiter-exo")

@@ -76,7 +76,7 @@ def listener(monkeypatch, tmp_path):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    ctrl = main._LenientController(merker, hostname="127.0.0.1", port=port,
+    ctrl = main._LenientController(merker, hostname="127.0.0.1", server_hostname="localhost", port=port,
                                    tls_context=_tls_kontext(tmp_path),
                                    require_starttls=False)
     ctrl.start()

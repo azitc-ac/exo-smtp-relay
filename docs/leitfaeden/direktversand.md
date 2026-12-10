@@ -28,7 +28,7 @@ Direktversand aus („Direktversand ist aus“ ist der Normalzustand).
 | **Port 25 ausgehend** offen | Empfänger nehmen Post nur auf Port 25 an. Viele Cloud-Anbieter und manche Internetanschlüsse sperren ihn. | „Port 25 prüfen“ (Schritt 3) |
 | **PTR** (Reverse-DNS) der Ausgangsadresse | Er sollte auf den Hostnamen zeigen, und der Hostname auf dieselbe Adresse. Große Anbieter bewerten sonst als Spam. Setzen kann ihn nur der Anbieter des Anschlusses. | „DNS prüfen“ (Schritt 4) |
 | **SPF** der Absenderdomäne | Die Ausgangsadresse muss im SPF-Eintrag stehen. | „DNS prüfen“ (Schritt 4) |
-| **DKIM** der Absenderdomäne | Das Relay signiert jede Mail; der öffentliche Schlüssel steht im DNS. | Einstellungen → DKIM-Schlüssel (Schritt 5) |
+| **DKIM** der Absenderdomäne | Das Relay signiert jede Mail; der öffentliche Schlüssel steht im DNS. | Einstellungen → DKIM (Schritt 5) |
 | **DMARC** der Absenderdomäne | Sagt Empfängern, was bei fehlendem SPF/DKIM geschehen soll. Für den Anfang genügt `p=none`. | „DNS prüfen“ (Schritt 4) |
 
 Wer die DNS-Einträge der Absenderdomäne nicht selbst ändern kann, braucht dafür jemanden mit Zugriff.
@@ -67,7 +67,7 @@ Eintrag darunter. Er ersetzt den bestehenden SPF-Eintrag, es darf keinen zweiten
 
 ### 5. DKIM einrichten
 
-Einstellungen → DKIM-Schlüssel.
+Einstellungen → DKIM.
 
 1. Bei „DKIM-Domäne“ die Absenderdomäne eintragen, „Domäne hinzufügen“. Das Relay erzeugt den Schlüssel.
 2. Den angezeigten TXT-Eintrag beim DNS-Anbieter veröffentlichen.
@@ -139,7 +139,7 @@ Port 25 ausgehend gesperrt oder keine Gegenstelle erreichbar:
 ### Mit der Testmail der Oberfläche (bequemster Weg)
 
 Einstellungen → Direktversand, unten in der Karte „Testmail“ (dieselbe Testmail gibt es unter
-Einstellungen → Rückweg zu Exchange Online):
+Einstellungen → Rückweg):
 
 1. „Absender“: eine Adresse deiner Absenderdomäne.
 2. „Empfänger“: ein Postfach bei einem fremden Anbieter, z. B. ein Gmail-Konto von dir.

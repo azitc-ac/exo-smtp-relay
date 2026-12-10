@@ -12,7 +12,7 @@ def test_begruessung_ist_neutral():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    ctrl = main._LenientController(_H(), hostname="127.0.0.1", port=port)
+    ctrl = main._LenientController(_H(), hostname="127.0.0.1", server_hostname="localhost", port=port)
     ctrl.start()
     try:
         c = smtplib.SMTP()

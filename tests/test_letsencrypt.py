@@ -167,7 +167,7 @@ def listener(umgebung):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    ctl = main._LenientController(_Still(), hostname="127.0.0.1", port=port,
+    ctl = main._LenientController(_Still(), hostname="127.0.0.1", server_hostname="localhost", port=port,
                                   tls_context=main._build_tls_context(), require_starttls=True)
     ctl.start()
     try:

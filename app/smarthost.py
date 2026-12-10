@@ -47,10 +47,19 @@ def eigener_name() -> str | None:
     return (settings_store.get("PUBLIC_HOSTNAME") or "").strip() or None
 
 
+def rechnername() -> str:
+    """Rückfall ohne Hostnamen aus Schritt 2: der Rechnername, wenn er einen Punkt trägt, sonst
+    „[127.0.0.1]“ (smtplibs Form). Fragt nie das DNS: smtplib ruft sonst socket.getfqdn(), und das
+    wartet bei langsamer Namensauflösung bis zu einer halben Minute."""
+    import socket
+    name = socket.gethostname()
+    return name if "." in name else "[127.0.0.1]"
+
+
 def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
     """EINZIGER Weg zu einer SMTP-Verbindung (Exchange und Testmail an den eigenen Listener):
     meldet sich immer mit `eigener_name()`."""
-    return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name())
+    return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name() or rechnername())
 
 _SMTP_SCOPE = ["https://outlook.office365.com/.default"]
 

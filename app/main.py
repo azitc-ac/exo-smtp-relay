@@ -215,6 +215,13 @@ def _tls_stempel() -> tuple | None:
         return None
 
 
+def _smtp_servername() -> str:
+    """Name in der Begrüßung „220 <name> ESMTP“: der eingestellte Hostname, sonst der Rechnername.
+    Fragt nie das DNS (socket.getfqdn kann dort Sekunden warten)."""
+    import smarthost
+    return smarthost.eigener_name() or socket.gethostname() or "localhost"
+
+
 class _LenientController(Controller):
     """Controller, der ein geändertes TLS-Zertifikat ohne Neustart übernimmt.
 
@@ -260,7 +267,11 @@ class _LenientController(Controller):
         self.tls_auffrischen()
         # Neutrale Begrüßung „220 <name> ESMTP“ — aiosmtpd nennt sonst „Python SMTP 1.4.6“ und verrät so
         # Software und Fassung.
-        return _LenientSMTP(self.handler, **{"ident": "ESMTP", **self.SMTP_kwargs})
+        # ⚠️ `hostname` ausdrücklich setzen: ohne ihn fragt aiosmtpd bei JEDER neuen Verbindung
+        # socket.getfqdn() — auf einem Rechner mit langsamer Namensauflösung wartet der erste Client
+        # bis zu einer halben Minute auf die Begrüßung. Der Name kommt aus den Einstellungen (derselbe
+        # wie beim Rückweg), sonst der Rechnername — nie getfqdn(). tests/test_smtp_servername.py
+        return _LenientSMTP(self.handler, **{"ident": "ESMTP", "hostname": _smtp_servername(), **self.SMTP_kwargs})
 
     def _trigger_server(self):
         # aiosmtpd verbindet sich zur Bereitschaftspruefung mit dem Bind-Namen. Unter

@@ -296,7 +296,7 @@
 
 <!-- ── DKIM-Schlüssel (nur Docker) ───────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="dkim">
-  <h2 style="margin-top:0">DKIM-Schlüssel{{ vorschau }}</h2>
+  <h2 style="margin-top:0">DKIM{{ vorschau }}</h2>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Beim Direktversand signiert das Relay jede Mail mit dem Schlüssel der Domäne im
     <code>From:</code>-Kopf. Empfänger prüfen die Signatur gegen den TXT-Eintrag im DNS.
@@ -339,7 +339,7 @@
 <div class="reiter-fenster" id="reiter-exo" data-reiter="exo" role="tabpanel" hidden>
 <!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="rueckweg">
-  <h2 style="margin-top:0">Rückweg zu Exchange Online</h2>
+  <h2 style="margin-top:0">Rückweg</h2>
   <p style="font-size:13px;color:#555;margin:0 0 14px">
     Angenommene Post wird unverändert an Exchange Online übergeben. Der
     <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
@@ -395,7 +395,7 @@
 
 <!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="tenant">
-  <h2 style="margin-top:0">Exchange Online — Anmeldung als Anwendung</h2>
+  <h2 style="margin-top:0">App-Anmeldung</h2>
   <p style="font-size:13px;color:#555;margin:0 0 14px">
     Der Dienst holt die Postfachliste per PowerShell aus Exchange Online. Dafür braucht er
     eine App-Registrierung in Entra mit der Anwendungsberechtigung
@@ -483,7 +483,7 @@
 
 <!-- ── Connector ─────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="connector">
-  <h2 style="margin-top:0">Inbound-Connector in Exchange Online</h2>
+  <h2 style="margin-top:0">Connector</h2>
   <p style="font-size:13px;color:#555;margin:0 0 14px">
     Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
     erkennt den Dienst entweder am <strong>TLS-Zertifikat</strong> (nur mit einem
@@ -535,6 +535,9 @@
     zeigen(f.dataset.reiter);
     for (var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
     if (mitRollen && el !== f) el.scrollIntoView();
+    // Ein Reiter-Anker (#reiter-…) rollt nirgends hin: Der Browser springt sonst zum Fenster und die
+    // Reiterleiste verschwindet unter der Kopfleiste.
+    else if (mitRollen) setTimeout(function () { window.scrollTo(0, 0); }, 0);
     return true;
   }
   leiste.addEventListener('click', function (e) {

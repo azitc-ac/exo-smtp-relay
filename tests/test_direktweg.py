@@ -198,7 +198,7 @@ def postfix(lage, monkeypatch):
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     m = _Postfix()
-    ctl = Controller(m, hostname="127.0.0.1", port=port)
+    ctl = Controller(m, hostname="127.0.0.1", server_hostname="localhost", port=port)
     ctl.start()
     monkeypatch.setattr(direktversand, "MTA_HOST", "127.0.0.1")
     monkeypatch.setattr(direktversand, "MTA_PORT", port)

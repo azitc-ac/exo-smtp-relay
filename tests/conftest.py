@@ -97,6 +97,15 @@ def _zeitlimit_je_test(request):
 
 
 @pytest.fixture(autouse=True)
+def _kein_dns_fuer_den_rechnernamen(monkeypatch):
+    """socket.getfqdn() fragt das DNS und wartet auf manchen Rechnern 35 s — jeder smtplib-Client im
+    Test (ohne local_hostname) und jeder aiosmtpd-Server (ohne Servername) hinge daran. Der
+    Programmcode ruft es nirgends auf (tests/test_smtp_servername.py prüft das)."""
+    import socket
+    monkeypatch.setattr(socket, "getfqdn", lambda name="": "localhost")
+
+
+@pytest.fixture(autouse=True)
 def _windows_wege_aus(monkeypatch):
     """update_tausch.WINDOWS steht unter Windows auf True: data\\-Rechte per install.ps1 und
     Wrapper-Neustart per schtasks würden in jedem Ablauf-Test ECHT laufen. Aus — Tests, die genau

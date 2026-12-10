@@ -59,7 +59,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     exo = _Exchange()
     exo_port = _freier_port()
-    exo_ctl = Controller(exo, hostname="127.0.0.1", port=exo_port, tls_context=main._build_tls_context())
+    exo_ctl = Controller(exo, hostname="127.0.0.1", server_hostname="localhost", port=exo_port, tls_context=main._build_tls_context())
     exo_ctl.start()
     einstellungen.update({"EXO_SMARTHOST": "127.0.0.1", "EXO_PORT": exo_port})
     roh = ssl.create_default_context()
@@ -71,7 +71,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SMTP_PORT", relay_port)
     monkeypatch.setattr(config, "SMTP_BIND", "0.0.0.0")
     from handler import RelayHandler
-    relay_ctl = main._LenientController(RelayHandler(), hostname="127.0.0.1", port=relay_port,
+    relay_ctl = main._LenientController(RelayHandler(), hostname="127.0.0.1", server_hostname="localhost", port=relay_port,
                                         tls_context=main._build_tls_context(), require_starttls=True)
     relay_ctl.start()
     relay_hosts.speichern(GERAET, kommentar="Scanner")

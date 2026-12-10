@@ -52,7 +52,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     senke = _Senke()
     senke_port = _freier_port()
-    senke_ctl = Controller(senke, hostname="127.0.0.1", port=senke_port)
+    senke_ctl = Controller(senke, hostname="127.0.0.1", server_hostname="localhost", port=senke_port)
     senke_ctl.start()
     # Der Smarthost-Ersatz spricht kein STARTTLS — direkt einliefern.
     def _send(mail_from, rcpt_tos, content):
@@ -63,7 +63,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
     relay_port = _freier_port()
     tls_ctx = main._build_tls_context()
     from handler import RelayHandler
-    relay_ctl = main._LenientController(RelayHandler(), hostname="127.0.0.1", port=relay_port,
+    relay_ctl = main._LenientController(RelayHandler(), hostname="127.0.0.1", server_hostname="localhost", port=relay_port,
                                         tls_context=tls_ctx, require_starttls=True)
     relay_ctl.start()
     try:
