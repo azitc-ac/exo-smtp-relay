@@ -114,6 +114,10 @@ def zustand(st: dict | None = None) -> dict:
 
 def anzeige(z: dict) -> tuple[str, str]:
     """→ (Art ``success``/``warn``, Text) für den Statuskasten."""
+    if not z["ablauf"]:
+        # Kein (lesbares) Zertifikat: Es gibt kein Ablaufdatum und nichts zu erneuern. Der Satz „Zertifikat
+        # aktiv, gültig bis .“ stünde sonst neben „Kein Zertifikat“.
+        return "warn", "Nichts zu erneuern: Es gibt kein gültiges Zertifikat."
     kopf = f"Zertifikat aktiv, gültig bis {z['ablauf']}."
     if z["automatisch"] and z.get("dns_app_fehler") and not z["letzter_fehler"]:
         return "warn", (f"{kopf} Wird {z['tage_vorher']} Tage vor Ablauf automatisch erneuert, aber die "

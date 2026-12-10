@@ -145,3 +145,22 @@ def test_haken_kommt_mit_dem_provider_zurueck_und_gesperrt_wird_nicht_gespeicher
     assert "if (erneuerbar && haken.disabled) haken.checked = haken.dataset.gespeichert === '1';" in quelle
     assert "if (el && el.type === 'checkbox' && el.disabled) return;" in quelle
     assert 'data-gespeichert="{{ \'1\' if s.LE_AUTO_RENEW is not false else \'\' }}"' in quelle
+
+
+# ── Ohne Zertifikat: ein Zustand, kein leeres Datum ─────────────────────────
+
+import erneuerung  # noqa: E402
+import pytest as _pytest
+
+
+@_pytest.mark.parametrize("st", [{"vorhanden": False}, {"vorhanden": True, "fehler": "Datei nicht lesbar"}])
+def test_ohne_zertifikat_steht_kein_aktiv_und_kein_leeres_datum(st):
+    art, text = erneuerung.anzeige(erneuerung.zustand(st))
+    assert art == "warn" and "Nichts zu erneuern" in text, text
+    assert "aktiv" not in text and "gültig bis" not in text, text
+
+
+def test_gegenprobe_mit_zertifikat_bleibt_der_alte_text():
+    st = {"vorhanden": True, "not_after": "2027-03-01T00:00:00+00:00", "selbstsigniert": True}
+    art, text = erneuerung.anzeige(erneuerung.zustand(st))
+    assert "Zertifikat aktiv, gültig bis 01.03.2027." in text and "NICHT automatisch" in text, text
