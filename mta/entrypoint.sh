@@ -4,13 +4,26 @@
 set -u
 
 GW=/gw                       # = data/mta des Gateways
-LOG=/var/log/postfix.log
 UID_GW=1000                  # Gateway-Prozess (appuser) muss die Statusdatei lesen
+
+# Zustellprotokoll dauerhaft im eingebundenen Verzeichnis (überlebt ein Update des Containers).
+# Aufbewahrung in Tagen: POSTFIX_LOG_TAGE (Vorgabe 30) oder die Datei $GW/log_tage, die das Gateway
+# schreibt; 0 = nicht dauerhaft, das Protokoll bleibt wie früher im Container (nur die letzten 7 Tage).
+tage_lesen() {
+    t=$(tr -dc '0-9' < "$GW/log_tage" 2>/dev/null)
+    [ -n "$t" ] || t=$(printf '%s' "${POSTFIX_LOG_TAGE:-30}" | tr -dc '0-9')
+    echo "${t:-30}"
+}
+LOG_TAGE=$(tage_lesen)
+if [ "$LOG_TAGE" -gt 0 ]; then LOGDIR="$GW/log"; else LOGDIR=/var/log; fi
+LOG="$LOGDIR/postfix.log"
 
 mkdir -p "$GW"
 # Legt Docker das Verzeichnis beim ersten Start selbst an, gehört es root — das
 # Gateway (appuser) könnte dann seine Konfiguration nicht hineinschreiben.
 chown "$UID_GW:$UID_GW" "$GW" && chmod 700 "$GW"
+mkdir -p "$LOGDIR"
+[ "$LOGDIR" = /var/log ] || { chown "$UID_GW:$UID_GW" "$LOGDIR" && chmod 700 "$LOGDIR"; }
 
 anwenden() {
     # Immer vom Auslieferungsstand aus: Eine Einstellung, die das Gateway nicht
@@ -19,7 +32,7 @@ anwenden() {
     # Grundstellung, falls das Gateway (noch) nichts geschrieben hat: nichts
     # hinauslassen. Das Gateway schreibt beim Start und bei jeder Änderung.
     postconf -e "default_transport = error:5.3.0 Direktversand ist ausgeschaltet" \
-                "maillog_file = $LOG" "inet_protocols = ipv4" "mydestination =" \
+                "maillog_file = $LOG" "maillog_file_permissions = 0644" "inet_protocols = ipv4" "mydestination =" \
                 "smtpd_relay_restrictions = permit_mynetworks, reject" \
                 "mynetworks_style = subnet"
     if [ -f "$GW/postconf.cf" ]; then
@@ -67,7 +80,7 @@ status_schreiben() {
     # jüngsten rotierten Protokoll,
     # damit eine Probe kurz vor Mitternacht nicht verloren geht.
     ttmp="$GW/.postfix.tail.tmp"
-    { ls -1t /var/log/postfix.log.* 2>/dev/null | head -n 1 | xargs -r tail -n 1000
+    { ls -1t "$LOGDIR"/postfix.log.* 2>/dev/null | head -n 1 | xargs -r tail -n 1000
       tail -n 3000 "$LOG" 2>/dev/null; } > "$ttmp" \
       && chown "$UID_GW:$UID_GW" "$ttmp" && chmod 600 "$ttmp" && mv "$ttmp" "$GW/postfix.tail"
 }
@@ -92,7 +105,12 @@ while kill -0 "$PF" 2>/dev/null; do
     # Protokoll je Tag: Die Zähler der Statusdatei gelten damit für „heute“.
     if [ "$(date +%Y%m%d)" != "$tag" ]; then
         postfix logrotate >/dev/null 2>&1
-        ls -1t /var/log/postfix.log.* 2>/dev/null | tail -n +8 | xargs -r rm -f
+        LOG_TAGE=$(tage_lesen)
+        if [ "$LOGDIR" = /var/log ] || [ "$LOG_TAGE" -le 0 ]; then
+            ls -1t "$LOGDIR"/postfix.log.* 2>/dev/null | tail -n +8 | xargs -r rm -f
+        else
+            find "$LOGDIR" -name 'postfix.log.*' -mtime +"$LOG_TAGE" -exec rm -f {} + 2>/dev/null
+        fi
         tag=$(date +%Y%m%d)
     fi
     zaehler=$((zaehler + 1))

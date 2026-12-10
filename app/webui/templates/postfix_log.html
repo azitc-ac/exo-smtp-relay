@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{#- Weit: lange Protokollzeilen brauchen die Breite. -#}
+{% block main_klasse %}weit{% endblock %}
+{% block content %}
+<h1>Protokolle</h1>
+<ul class="nav-sub-tabs" aria-label="Protokolle">
+  <li><a href="/log" class="nav-sub-tab">Live-Protokoll</a></li>
+  <li><a href="/log/postfix" class="nav-sub-tab active" aria-current="page">Postfix-Protokoll</a></li>
+</ul>
+
+<div class="settings-card" style="margin-bottom:20px">
+  <h2 style="margin-top:0">Postfix-Protokoll</h2>
+  <p class="hint" style="margin-top:0">Jede Zustellung des Direktversands samt Antwort des fremden Servers; bleibt über Updates erhalten.
+    {% if tage %}Aufbewahrung: <strong>{{ tage }} Tage</strong> (Einstellungen → Betrieb).{% else %}Nicht dauerhaft: „Aufbewahrung (Tage)“ in den Einstellungen größer 0 setzen.{% endif %}</p>
+  <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+    <input type="text" id="pfSuche" aria-label="Suchbegriff" placeholder="Suchbegriff, z. B. Empfängeradresse, Warteschlangen-ID, status=bounced"
+      style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') pfLaden()">
+    <button class="btn secondary" id="pf-suchen-btn" onclick="pfLaden()">Suchen</button>
+    <button class="btn secondary" id="pf-neu-btn" onclick="document.getElementById('pfSuche').value=''; pfLaden()">Neueste Zeilen</button>
+  </div>
+  <div id="pfStand" class="hint" style="margin-top:8px"></div>
+  <div class="log-wrap" style="max-height:600px;margin-top:8px">
+    <pre id="pfPre" class="log-pre" aria-label="Postfix-Protokoll"></pre>
+  </div>
+</div>
+
+<script>
+async function pfLaden() {
+  const stand = document.getElementById('pfStand'), pre = document.getElementById('pfPre');
+  const q = feldWert('pfSuche');
+  statusZeigen(stand, 'laedt', 'Lade …');
+  const d = await knopfAktion(klickKnopf(), '', () => getJSON('/api/log/postfix?q=' + encodeURIComponent(q) + '&n=500'));
+  if (!d.ok) { statusZeigen(stand, 'fehler', 'Fehler beim Laden: ' + errText(d)); return; }
+  const z = d.zeilen || [];
+  if (!d.dateien) {
+    pre.textContent = '';
+    statusZeigen(stand, 'aus', 'Noch kein Postfix-Protokoll: Es entsteht, sobald der Direktversand-Container läuft (nur Docker-Variante).');
+    return;
+  }
+  pre.textContent = z.length ? z.join('\n') : '(keine Treffer)';
+  statusZeigen(stand, z.length ? 'ok' : 'aus',
+    z.length + (q ? ' Treffer' : ' neueste Zeilen') + (d.gekuerzt ? ' (ältere nicht gezeigt)' : '') + ' aus ' + d.dateien + ' Datei(en)');
+  const w = pre.parentElement; w.scrollTop = w.scrollHeight;
+}
+pfLaden();
+</script>
+{% endblock %}

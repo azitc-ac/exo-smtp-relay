@@ -1,0 +1,127 @@
+"""Postfix-Protokoll des Direktversands: lesen, Seite, Aufbewahrung, Backup-Ausschluss, Container-Skript."""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePath
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
+
+import postfix_protokoll as pp  # noqa: E402
+from test_oberflaeche import _anmelden, client  # noqa: E402,F401  (Fixture)
+
+WURZEL = Path(__file__).resolve().parent.parent
+Z1 = "Dec 01 12:00:02 relay postfix/smtp[1698]: AAA111: to=<ziel@example.net>, status=sent (250 OK)"
+Z2 = "Dec 01 12:10:31 relay postfix/smtp[1701]: BBB222: to=<spaet@example.net>, status=deferred (timeout)"
+Z3 = "Dec 02 09:00:00 relay postfix/smtp[1702]: CCC333: to=<weg@example.net>, status=bounced (550 5.1.1)"
+
+
+@pytest.fixture
+def protokoll(tmp_path, monkeypatch):
+    monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "mta")
+    d = tmp_path / "mta" / "log"
+    d.mkdir(parents=True)
+    (d / "postfix.log.20261201-000001").write_text(Z1 + "\n" + Z2 + "\n")
+    os.utime(d / "postfix.log.20261201-000001", (1, 1))
+    (d / "postfix.log").write_text(Z3 + "\n")
+    (d / "fremd.txt").write_text("gehört nicht zum Protokoll\n")
+    return d
+
+
+def test_lesen_aeltestes_zuerst_aktuelle_datei_zuletzt_fremdes_ignoriert(protokoll):
+    r = pp.lesen()
+    assert r["zeilen"] == [Z1, Z2, Z3] and r["dateien"] == 2 and not r["gekuerzt"], r
+
+
+def test_suche_und_begrenzung(protokoll):
+    assert pp.lesen("STATUS=BOUNCED")["zeilen"] == [Z3]
+    assert pp.lesen("spaet@example")["zeilen"] == [Z2]
+    assert pp.lesen("gibt-es-nicht")["zeilen"] == []
+    r = pp.lesen(max_zeilen=2)
+    assert r["zeilen"] == [Z2, Z3] and r["gekuerzt"], "die jüngsten bleiben, ältere fallen weg"
+
+
+def test_ohne_verzeichnis_leer(tmp_path, monkeypatch):
+    monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "nichts")
+    assert pp.lesen() == {"zeilen": [], "dateien": 0, "gekuerzt": False}
+
+
+def test_aufbewahrung_geht_an_den_container_bei_start_und_beim_speichern(client, tmp_path, monkeypatch):
+    import direktversand
+    import settings_store
+    monkeypatch.setattr(direktversand, "mta_verzeichnis", lambda: tmp_path / "mta")
+    monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "mta")
+    settings_store.update({"LOG_RETENTION_DAYS": 12})
+    direktversand.schreiben()
+    assert (tmp_path / "mta" / "log_tage").read_text().strip() == "12", "beim Schreiben der Postfix-Konfiguration"
+    _anmelden(client)
+    r = client.post("/api/einstellungen", json={"LOG_RETENTION_DAYS": 45})
+    assert r.status_code == 200, r.text
+    assert (tmp_path / "mta" / "log_tage").read_text().strip() == "45", "beim Speichern der Einstellung"
+    r = client.post("/api/einstellungen", json={"GATEWAY_NAME": "Relay Beispiel"})
+    assert r.status_code == 200
+    assert (tmp_path / "mta" / "log_tage").read_text().strip() == "45"
+
+
+def test_seite_und_api_nur_mit_anmeldung_und_zeigen_zeilen(client, protokoll):
+    for pfad in ("/log/postfix", "/api/log/postfix"):
+        assert client.get(pfad, follow_redirects=False).status_code in (302, 401), pfad
+    _anmelden(client)
+    seite = client.get("/log/postfix")
+    assert seite.status_code == 200 and "Postfix-Protokoll" in seite.text and "/log" in seite.text
+    d = client.get("/api/log/postfix?q=bounced").json()
+    assert d["zeilen"] == [Z3], d
+    assert "Postfix-Protokoll" in client.get("/log").text, "Reiter auch auf der Live-Seite"
+
+
+def test_backup_laesst_das_postfix_protokoll_weg_aber_nicht_die_konfiguration():
+    import backup_manager as bm
+    assert bm._ausgeschlossen(PurePath("mta/log/postfix.log"))
+    assert bm._ausgeschlossen(PurePath("mta/log/postfix.log.20261201-000001"))
+    assert not bm._ausgeschlossen(PurePath("mta/postconf.cf")), "gegenprobe: nur das Protokoll fällt weg"
+    assert not bm._ausgeschlossen(PurePath("settings.json"))
+
+
+# ── mta/entrypoint.sh (läuft nur im Container; hier die Shell-Logik) ─────────
+
+def _skript() -> str:
+    return (WURZEL / "mta" / "entrypoint.sh").read_text(encoding="utf-8")
+
+
+def _tage(tmp_path, datei=None, umgebung=None):
+    s = _skript()
+    funktion = re.search(r"^tage_lesen\(\) \{.*?^\}", s, re.S | re.M).group(0)
+    if datei is not None:
+        (tmp_path / "log_tage").write_text(datei)
+    env = {"PATH": os.environ["PATH"]}
+    if umgebung is not None:
+        env["POSTFIX_LOG_TAGE"] = umgebung
+    r = subprocess.run(["sh", "-c", f'GW="{tmp_path}"\n{funktion}\ntage_lesen'], env=env,
+                       capture_output=True, text=True, timeout=10)
+    return r.stdout.strip()
+
+
+def test_skript_tage_vorrang_datei_dann_umgebung_dann_30(tmp_path):
+    assert _tage(tmp_path) == "30"
+    assert _tage(tmp_path, umgebung="7") == "7"
+    assert _tage(tmp_path, datei="12\n", umgebung="7") == "12", "die Datei des Relays gilt vor der Umgebung"
+    assert _tage(tmp_path, datei="0\n") == "0", "0 bleibt 0 (nicht dauerhaft)"
+    assert _tage(tmp_path, datei="müll\n", umgebung="x;rm") == "30", "Unbrauchbares fällt auf 30 zurück"
+
+
+def test_skript_schreibt_dauerhaft_und_loescht_nach_tagen():
+    s = _skript()
+    assert 'LOGDIR="$GW/log"' in s and 'LOG="$LOGDIR/postfix.log"' in s
+    assert "maillog_file = $LOG" in s and "maillog_file_permissions = 0644" in s
+    assert '-mtime +"$LOG_TAGE"' in s
+    assert "/var/log/postfix.log.*" not in s, "kein fester Pfad außerhalb des Bind-Mounts mehr"
+    assert subprocess.run(["sh", "-n", str(WURZEL / "mta" / "entrypoint.sh")]).returncode == 0
+
+
+def test_speichern_ausserhalb_von_docker_legt_kein_mta_verzeichnis_an(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "gibt-es-nicht")
+    _anmelden(client)
+    assert client.post("/api/einstellungen", json={"LOG_RETENTION_DAYS": 20}).status_code == 200
+    assert not (tmp_path / "gibt-es-nicht").exists()

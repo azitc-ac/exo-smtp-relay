@@ -140,12 +140,26 @@ LOG_ZEILEN = [
 ]
 
 
+# Feste Zeilen für das Postfix-Protokoll: zugestellt, zurückgestellt, abgewiesen (mit langer Antwort).
+POSTFIX_ZEILEN = [
+    "Dec 01 12:00:01 relay postfix/smtpd[1492]: AAA111: client=relay[172.29.0.2]",
+    "Dec 01 12:00:02 relay postfix/smtp[1698]: AAA111: to=<ziel@example.net>, relay=mx.example.net[192.0.2.27]:25, "
+    "delay=1.1, dsn=2.0.0, status=sent (250 2.0.0 OK)",
+    "Dec 01 12:10:31 relay postfix/smtp[1701]: BBB222: to=<spaet@example.net>, relay=none, delay=30, dsn=4.4.1, "
+    "status=deferred (connect to mx.example.net[192.0.2.27]:25: Connection timed out)",
+    "Dec 01 12:20:02 relay postfix/smtp[1703]: CCC333: to=<weg@example.net>, relay=mx.example.net[192.0.2.27]:25, "
+    "delay=1, dsn=5.1.1, status=bounced (host mx.example.net said: " + "550-5.1.1 Antwort des fremden Servers " * 4 + ")",
+]
+
+
 def _umgebung() -> None:
     # Fester Pfad: Das Datenverzeichnis steht in Seiten (Backup, Fußzeile, Protokollpfad) — ein
     # zufälliger Name änderte Text und Zeilenumbruch bei jedem Lauf.
     daten = Path(tempfile.gettempdir()) / "durchsicht-gate-daten"
     shutil.rmtree(daten, ignore_errors=True)
     daten.mkdir(parents=True)
+    (daten / "mta" / "log").mkdir(parents=True)
+    (daten / "mta" / "log" / "postfix.log").write_text("\n".join(POSTFIX_ZEILEN) + "\n", encoding="utf-8")
     os.environ["DATA_DIR"] = str(daten)
     os.environ["RELAY_BETRIEBSART"] = "docker"
     os.environ.setdefault("PWSH", "pwsh-gibt-es-hier-nicht")
@@ -358,6 +372,16 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         pass
                     s.wait_for_timeout(1500)
                     aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
+                # Postfix-Protokoll mit festen Zeilen
+                ZUSTAND.clear()
+                s.goto("https://testserver/log/postfix")
+                s.add_style_tag(content=STIL)
+                try:
+                    s.wait_for_function("!document.querySelector('[data-zustand=laedt]')", timeout=15000)
+                except Exception:                                  # noqa: BLE001
+                    pass
+                s.wait_for_timeout(500)
+                aufnehmen(s, "postfix-protokoll", thema, breite)
                 # Anmeldeseite (ohne Anmeldung)
                 ZUSTAND.clear()
                 angemeldet["ja"] = False

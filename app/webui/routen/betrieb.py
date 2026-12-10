@@ -128,6 +128,20 @@ async def log_stream(request: Request, token: str = ""):
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
+@router.get("/log/postfix", response_class=HTMLResponse)
+async def postfix_log_page(request: Request, user: str = Depends(_require_admin)):
+    import postfix_protokoll
+    return templates.TemplateResponse(
+        request=request, name="postfix_log.html",
+        context={"active": "log", "gateway_name": _gateway_name(), "tage": postfix_protokoll.tage()})
+
+
+@router.get("/api/log/postfix")
+async def api_postfix_log(q: str = "", n: int = 200, user: str = Depends(_require_admin)):
+    import postfix_protokoll
+    return JSONResponse(postfix_protokoll.lesen(q, n))
+
+
 @router.get("/api/logs/search")
 async def api_logs_search(q: str = "", time_from: str = "", time_to: str = "",
                           user: str = Depends(_require_admin)):

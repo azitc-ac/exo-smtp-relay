@@ -218,6 +218,8 @@ def _ausgeschlossen(rel: PurePath) -> bool:
     teile = rel.parts
     if teile and teile[0] in _EXCLUDE_DATA_SUBDIRS:
         return True
+    if teile[:2] == ("mta", "log"):        # Postfix-Protokoll: groß, wächst täglich, kein Teil der Einrichtung
+        return True
     return rel.as_posix() in _EXCLUDE_DATA_FILES or rel.name.endswith(_EXCLUDE_ENDUNGEN)
 
 

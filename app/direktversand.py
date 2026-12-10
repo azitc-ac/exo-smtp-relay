@@ -210,6 +210,8 @@ def schreiben() -> None:
         + "\n".join(postconf_zeilen(e, _helo())) + "\n")
     pw = settings_store.get("DIREKT_SMARTHOST_PW") or ""
     secure_io.write_secret_text(d / "sasl_passwd", sasl_zeile(e, pw))
+    import postfix_protokoll
+    postfix_protokoll.tage_schreiben(d)
 
 
 def speichern(daten: dict) -> dict:
