@@ -4,6 +4,17 @@
 {% block content %}
 {# Kennzeichen für Funktionen im Vorschau-Stand. #}
 {% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Fassungen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
+<style>
+/* Die Tabellen von Mail-Routing und DKIM werden auf Telefonbreite zu Karten: Eine Zeile steht
+   untereinander, nichts rollt, kein Spaltenkopf ist angeschnitten. Farben neutral (hell und dunkel). */
+@media (max-width: 600px) {
+  .einst-tabelle { min-width: 0 !important; }
+  .einst-tabelle thead { display: none; }
+  .einst-tabelle tr { display: block; border-top: 1px solid rgba(128, 128, 128, .35); padding: 8px 0; }
+  .einst-tabelle td { display: block; border: 0; padding: 2px 0; overflow-wrap: anywhere; max-width: none !important; }
+  #dkim-body td:nth-child(3)::before { content: "TXT-Eintrag"; display: block; font-size: 11px; opacity: .7; }
+}
+</style>
 <h1>Einstellungen</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Alles, was der Assistent unter <a href="/einrichtung">Einrichtung</a> automatisch setzt, änderst du hier von Hand.</p>
 
@@ -273,7 +284,7 @@
       über Exchange Online, während alle übrigen externen Empfänger selbst zugestellt werden — oder umgekehrt.
     </p>
     <div class="tabellen-rollbereich">
-      <table class="config-table" style="min-width:420px">
+      <table class="config-table einst-tabelle" style="min-width:420px">
         <thead><tr><th>Empfängerdomäne</th><th>Weg</th><th></th></tr></thead>
         <tbody id="routing-body" data-einstellung="DOMAIN_ROUTES">
           <tr><td colspan="3" class="hint">{% if direkt.docker %}Wird geladen …{% else %}—{% endif %}</td></tr>
@@ -313,7 +324,7 @@
     </ol>
     <p class="hint" id="dkim-wechsel-hinweis" data-einstellung="DKIM_WECHSEL" style="margin:0 0 12px;max-width:720px">„Neu erzeugen“ wechselt den Schlüssel ohne Lücke: Sobald sein Eintrag im DNS steht, stellt das Relay um — stündlich von selbst oder sofort mit „Jetzt umstellen“. <span data-einstellung="DKIM_ALT">Den bisherigen Eintrag erst {{ direkt.dkim_alt_tage }} Tage nach dem Umstellen löschen.</span> <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#dkim-schlüsselwechsel" target="_blank" rel="noopener">Mehr dazu</a></p>
     <div class="tabellen-rollbereich">
-      <table class="config-table" style="min-width:640px">
+      <table class="config-table einst-tabelle" style="min-width:640px">
         <thead>
           <tr><th>Domäne und Selektor</th><th>Zustand</th><th>TXT-Eintrag</th><th></th></tr>
         </thead>

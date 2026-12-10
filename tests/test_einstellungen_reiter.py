@@ -238,3 +238,45 @@ def test_anker_oeffnet_reiter(client, anker, reiter):
             assert seite.is_visible("#rueckweg") and seite.is_hidden("#relay")
         finally:
             b.close()
+
+
+# ── Tabellen auf Telefonbreite ──────────────────────────────────────────────
+
+def _tabellen_ueberlauf(client, breite: int, rollen_erlaubt_ab: str | None = None) -> list[str]:
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def weiter(route):
+        anfrage = route.request
+        r = client.request(anfrage.method, anfrage.url.replace("https://testserver", ""),
+                           content=anfrage.post_data_buffer,
+                           headers={"content-type": anfrage.headers.get("content-type", "")})
+        koerper = r.content
+        if rollen_erlaubt_ab:                       # Gegenprobe: die Telefon-Regel greift nie
+            koerper = koerper.replace(b"@media (max-width: 600px)", b"@media (max-width: 1px)")
+        route.fulfill(status=r.status_code, body=koerper,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:
+            pytest.skip(f"Chromium fehlt: {exc}")
+        try:
+            seite = b.new_page(viewport={"width": breite, "height": 800})
+            seite.route("https://testserver/**", weiter)
+            seite.goto("https://testserver/einstellungen#direkt")
+            return seite.evaluate("""() => [...document.querySelectorAll('.einst-tabelle')].map(t => {
+                const r = t.closest('.tabellen-rollbereich');
+                return (r.scrollWidth > r.clientWidth + 1 ? 'rollt: ' : 'passt: ') + t.querySelector('tbody').id;
+            })""")
+        finally:
+            b.close()
+
+
+@pytest.mark.parametrize("breite", [393, 320])
+def test_tabellen_von_routing_und_dkim_passen_auf_telefonbreite(client, breite):
+    assert sorted(_tabellen_ueberlauf(client, breite)) == ["passt: dkim-body", "passt: routing-body"]
+
+
+def test_gegenprobe_ohne_telefonregel_rollen_die_tabellen(client):
+    assert all(s.startswith("rollt") for s in _tabellen_ueberlauf(client, 393, rollen_erlaubt_ab="ja"))
