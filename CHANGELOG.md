@@ -1,5 +1,34 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.18-beta — 2026-12-10 — Einstellungen in Reitern, schnellere erste Verbindung
+
+- **Neu: Die Einstellungen sind in drei Reiter geteilt.** „Allgemein“ (Relay, TLS-Zertifikat, DNS-Provider,
+  Anmeldung, Betrieb), „Mail-Routing“ (Direktversand, Mail-Routing, DKIM) und „EXO-Anbindung“ (Rückweg,
+  App-Anmeldung, Adressquelle, Connector). Jeder Reiter ist kurz genug, um ihn ohne langes Rollen zu überblicken. Der gewählte Reiter bleibt
+  nach dem Speichern und beim Neuladen stehen; Verweise aus Bannern und Assistent öffnen den richtigen
+  Reiter.
+- **Neu: Der DNS-Provider hat eine eigene Karte** im Reiter „Allgemein“ (sichtbar bei Let's Encrypt mit
+  DNS-01), mit eigenem Speichern und „DNS-Provider testen“.
+- **Geändert: Direktversand und TLS-Zertifikat sind kürzer.** Seltenes (DNS prüfen, letzte Zustellungen,
+  Testmail, eigenes PFX-Zertifikat, Erneuerungsfrist, Proxy) liegt hinter einem Aufklappbereich. Die Karten
+  heißen kürzer: Rückweg, App-Anmeldung, Connector, DKIM.
+- **Geändert: Speichern ist grau, Löschen rot,** Blau steht nur für den nächsten Schritt — auf allen Seiten.
+- **Geändert: Zeiten folgen der eingestellten Zeitzone** (Dashboard, Relay, Aktualisierung), Hinweise in der
+  Oberfläche sind Kurzfassungen mit Link „Mehr dazu“.
+- **Behoben: Die erste Verbindung zum SMTP-Listener konnte bis zu 35 Sekunden warten**, wenn die
+  Namensauflösung des Rechners langsam ist. Die Begrüßung nennt jetzt den eingestellten Hostnamen (sonst den
+  Rechnernamen) und fragt nie das DNS; dasselbe gilt für Rückweg über Smarthost und Direktversand.
+- **Behoben: Ohne Anmeldung gab es bei schreibenden Anfragen eine Weiterleitung** zur Anmeldeseite statt eines
+  Fehlers; ein Skript, das ihr folgte, sah „200“ mit der Anmeldeseite. Jetzt antwortet das Relay mit 401
+  (bzw. 403), Seiten per Browser leiten weiter wie bisher.
+- **Behoben: Ohne Zertifikat zeigte die Karte „TLS-Zertifikat“ zwei widersprüchliche Zeilen** („Kein Zertifikat“ und
+  „Zertifikat aktiv, gültig bis .“ mit leerem Datum). Jetzt steht dort „Nichts zu erneuern: Es gibt kein gültiges
+  Zertifikat.“
+- **Behoben: Mobile Ansicht.** Tabellen von Mail-Routing und DKIM, Auswahlgruppen, Filterzeile im Protokoll,
+  Dateifeld im Backup und lange Pfade in Code-Feldern ragen nicht mehr über den Rand.
+
+Es ist nichts zu tun.
+
 ## 0.3.17-beta — 2026-12-09 — Zustellprotokoll des Direktversands, Fortschritt beim Update
 
 - **Neu: Karte „Letzte Zustellungen“ im Direktversand.** Sie zeigt, was der eigene Postfix aus jeder
