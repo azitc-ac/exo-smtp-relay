@@ -187,6 +187,8 @@ def _umgebung() -> None:
         "SMTP_QUELL_NETZE": ["192.168.1.0/24"], "DIREKT_ENABLED": True, "DIREKT_MODUS": "mx",
         "DIREKT_AUSSEN_IP": "192.0.2.10", "DKIM_DOMAINS": {}, "DOMAIN_ROUTES": {"partner.example": "exo"},
         "SETUP_COMPLETE": True, "UPDATE_KANAL": "beta",
+        # Rückweg eingerichtet wie im Normalbetrieb: sonst trüge jedes Dashboard-Bild das Fehlerband „Kein Rückweg konfiguriert“.
+        "EXO_SMARTHOST": "firma-at.mail.protection.outlook.com",
     })
     import relay_hosts
     relay_hosts.speichern("192.168.1.50", kommentar="Scanner", extern=True)
