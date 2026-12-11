@@ -8,6 +8,10 @@ der Dokumentation steht (Groß-/Kleinschreibung egal). Fehlt jedes, ist der Lauf
 Ausnahmen stehen in docs/doku_ausnahmen.txt, je Zeile `Fassung | Anfang der Überschrift | Begründung`; eine Ausnahme
 ohne Begründung (mindestens 10 Zeichen) ist selbst ein Fehler.
 
+Zweite Regel: Eine ungefähre Zahl im Eintrag („etwa/ca./rund 5“, „etwa ein Zehntel“, „×“, „Faktor 3“) verlangt im selben
+Eintrag das Wort „gemessen“ oder „gerechnet“ — der Kunde liest sonst eine Zahl ohne Beleg. Gilt für alle Arten von
+Einträgen (auch „Behoben“); Ausnahmen wie oben.
+
 Aufruf: python tools/doku_folgt_stand.py [Anzahl Fassungen, Vorgabe 3]
 """
 from __future__ import annotations
@@ -30,6 +34,25 @@ def eintraege(changelog: str, fassungen: int = STANDARD_FASSUNGEN) -> list[dict]
         fassung = abschnitt.split(" ", 1)[0].strip()
         for block in re.split(r"(?m)^(?=- )", abschnitt):
             m = re.match(r"- \*\*(" + "|".join(ARTEN) + r"): (.*?)\*\*", block, re.S)
+            if m:
+                ergebnis.append({"fassung": fassung, "art": m.group(1),
+                                 "titel": " ".join(m.group(2).split()), "text": block})
+    return ergebnis
+
+
+ZAHL_UNGEFAEHR = re.compile(
+    r"\b(?:etwa|ca\.|circa|rund|ungefähr)\s+(?:\d|ein\s+(?:zehntel|fünftel|drittel|viertel|halb)|"
+    r"das\s+(?:zwei|drei|vier|fünf|zehn)fache)|×|\bfaktor\s*\d", re.I)
+BELEG = re.compile(r"\b(?:gemessen|gerechnet)\b", re.I)
+
+
+def alle_eintraege(changelog: str, fassungen: int = STANDARD_FASSUNGEN) -> list[dict]:
+    """Wie `eintraege`, aber auch „Behoben“ (für die Regel der belegten Zahlen)."""
+    ergebnis: list[dict] = []
+    for abschnitt in re.split(r"(?m)^## ", changelog)[1:fassungen + 1]:
+        fassung = abschnitt.split(" ", 1)[0].strip()
+        for block in re.split(r"(?m)^(?=- )", abschnitt):
+            m = re.match(r"- \*\*([A-Za-zÄÖÜäöüß]+): (.*?)\*\*", block, re.S)
             if m:
                 ergebnis.append({"fassung": fassung, "art": m.group(1),
                                  "titel": " ".join(m.group(2).split()), "text": block})
@@ -79,6 +102,14 @@ def pruefen(changelog: str, doku: str, ausnahmen_text: str = "", fassungen: int 
         elif not any(w in doku for w in woerter):
             fehler.append(f"{e['fassung']} „{e['art']}: {e['titel'][:60]}“: nichts davon steht in README/docs "
                           f"({', '.join(woerter[:4])})")
+    for e in alle_eintraege(changelog, fassungen):
+        voll = f"{e['art']}: {e['titel']}".lower()
+        if any(e["fassung"] == f and voll.startswith(a) for f, a in frei):
+            continue
+        treffer = ZAHL_UNGEFAEHR.search(e["text"])
+        if treffer and not BELEG.search(e["text"]):
+            fehler.append(f"{e['fassung']} „{e['art']}: {e['titel'][:60]}“: Zahl „{treffer.group(0)}“ ohne „gemessen“ "
+                          f"oder „gerechnet“ im Eintrag")
     return fehler
 
 

@@ -56,3 +56,25 @@ def test_ausnahme_mit_begruendung_gilt_ohne_begruendung_ist_sie_ein_fehler():
     ohne = "9.9.9-beta | Geändert: Kurz | ok"
     f = dfs.pruefen(LOG, "zwiebel_schale", ohne, fassungen=1)
     assert any("Begründung" in x for x in f) and any("kein Schlagwort" in x for x in f), f
+
+
+ZAHL_LOG = """# Changelog
+
+## 9.9.9-beta — 2026-01-01 — Test
+
+- **Geändert: Packen.** Die Dateien sind etwa ein Zehntel so groß.
+- **Behoben: Tempo.** Der Lauf ist ca. 5 Sekunden schneller (gemessen).
+- **Neu: Maß.** Faktor 3 weniger, gerechnet. Siehe `PACKEN`.
+"""
+
+
+def test_ungefaehre_zahl_ohne_beleg_wird_rot_mit_beleg_gruen_gegenprobe():
+    f = dfs.pruefen(ZAHL_LOG, "packen tempo", fassungen=1)
+    zahl = [x for x in f if "ohne „gemessen“" in x]
+    assert len(zahl) == 1 and "etwa ein Zehntel" in zahl[0], f      # nur der Eintrag ohne Beleg
+
+
+def test_zahl_ohne_beleg_darf_mit_begruendeter_ausnahme_stehen():
+    aus = "9.9.9-beta | Geändert: Packen | alter ausgelieferter Text, wird berichtigt"
+    f = dfs.pruefen(ZAHL_LOG, "packen tempo", aus, fassungen=1)
+    assert not any("ohne „gemessen“" in x for x in f), f
