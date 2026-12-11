@@ -284,27 +284,6 @@ def uebergeben_vergessen(schluessel: str) -> None:
             _uebergeben_sichern()
 
 
-# Köpfe, die Empfänger verraten, die dem Rest der Empfängerliste verborgen bleiben sollen. Exchange Online
-# entfernt sie beim Versand selbst; Postfix tut es nicht — ein vom Gerät mitgeliefertes Bcc stünde sonst
-# in der Post an alle direkten Empfänger.
-_VERBORGENE_KOEPFE = (b"bcc", b"resent-bcc")
-
-
-def bcc_entfernen(content: bytes) -> bytes:
-    """Bcc:/Resent-Bcc: samt Fortsetzungszeilen aus dem Kopf nehmen; Rumpf und übrige Zeilen byte-genau."""
-    zeilen, rumpf = direktversand._kopf_und_rumpf(content)
-    raus, weg = [], False
-    for z in zeilen:
-        if z[:1] in (b" ", b"\t"):                  # Fortsetzungszeile gehört zur Zeile davor
-            if not weg:
-                raus.append(z)
-            continue
-        weg = z.split(b":", 1)[0].strip().lower() in _VERBORGENE_KOEPFE and b":" in z
-        if not weg:
-            raus.append(z)
-    return b"".join(raus) + rumpf
-
-
 def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
     """An den eigenen Postfix übergeben: Kopf für den Weg
     hinaus herrichten (Date/Message-ID ergänzen, Exchange-interne Zeilen weg), DKIM-signieren,
@@ -316,7 +295,7 @@ def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
         raise RuntimeError(HINWEIS_HOSTNAME)
     import dkim_signatur
     import smarthost
-    inhalt, ergebnis = dkim_signatur.signieren(direktversand.kopf_bereinigen(bcc_entfernen(content)))
+    inhalt, ergebnis = dkim_signatur.signieren(direktversand.kopf_bereinigen(content))
     ziel = f"Direktversand ({direktversand.MTA_HOST}:{direktversand.MTA_PORT})"
     with smarthost.verbinden(direktversand.MTA_HOST, direktversand.MTA_PORT, 30) as smtp:
         smtp.ehlo()

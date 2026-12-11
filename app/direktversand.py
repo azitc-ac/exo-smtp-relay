@@ -339,6 +339,12 @@ def _kopf_und_rumpf(content: bytes) -> tuple[list[bytes], bytes]:
     return content.splitlines(keepends=True), b""
 
 
+# Köpfe, die verdeckte Empfänger verraten. Exchange Online entfernt sie beim Versand selbst; Postfix
+# nicht — ein von einem Gerät oder Client mitgeliefertes Bcc stünde sonst in der Post an alle direkten
+# Empfänger.
+_VERBORGENE_KOEPFE = (b"bcc", b"resent-bcc")
+
+
 def kopf_bereinigen(content: bytes) -> bytes:
     """Kopf für den Weg hinaus herrichten: Organisationsinterne
     Exchange-Kopfzeilen entfernen und fehlende `Date:`/`Message-ID:` ergänzen,
@@ -351,6 +357,9 @@ def kopf_bereinigen(content: bytes) -> bytes:
     DKIM-Signatur nennt `date` und `message-id` in h=, eine nachträglich
     eingefügte Zeile bräche sie. Deshalb hier, vor dem Signieren — sonst ginge
     etwa die ACME-Challenge-Antwort ohne Datum hinaus.
+
+    `Bcc:` und `Resent-Bcc:` (samt Fortsetzungszeilen) gehen ebenfalls: Der Umschlag trägt die
+    verdeckten Empfänger, der Kopf darf sie nicht nennen.
 
     `X-MS-Exchange-Organization-*` trägt Exchange nur innerhalb der Organisation
     (Spam-Bewertung, interne Kennungen, Absender-Metadaten) und entfernt es auf
@@ -365,7 +374,8 @@ def kopf_bereinigen(content: bytes) -> bytes:
             if not weg:
                 raus.append(z)
             continue
-        weg = z.lower().startswith(b"x-ms-exchange-organization-")
+        weg = (z.lower().startswith(b"x-ms-exchange-organization-")
+               or (b":" in z and z.split(b":", 1)[0].strip().lower() in _VERBORGENE_KOEPFE))
         if not weg:
             raus.append(z)
     return b"".join(_kopf_ergaenzen(raus, content)) + rumpf
