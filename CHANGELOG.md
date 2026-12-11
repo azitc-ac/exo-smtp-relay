@@ -1,5 +1,25 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.23-beta — 2026-12-11 — Smarthost für Exchange Online
+
+- **Neu: Das Relay kann Post aus deinem Exchange-Online-Mandanten annehmen und direkt ins Internet
+  zustellen** (nur Docker, ab Werk aus). Schalter „Post von Exchange Online annehmen“ im Reiter Mail-Routing;
+  er lässt sich nur mit bekannter Mandanten-ID und laufendem Direktversand nutzen. Exchange Online wird am
+  Zertifikat der Verbindung erkannt (`mail.protection.outlook.com`), dein Mandant am Kopf
+  `X-MS-Exchange-CrossTenant-Id`; fehlt er oder weicht er ab, antwortet das Relay mit 550. Ohne
+  verschlüsselte Verbindung mit Zertifikat von Exchange gilt alles wie bisher. Angenommen wird nur Post an
+  Empfänger außerhalb deines Mandanten, nichts geht zu Exchange Online zurück. Geräte der Geräteliste
+  sind nicht betroffen.
+- **Hinweis:** Der Absender wird am Umschlag geprüft, nicht am Kopf-From; Weiterleitungen aus Exchange
+  (SRS) werden angenommen. DMARC beim Empfänger richtet sich dann nach dem Kopf-From des ursprünglichen
+  Absenders, signiert wird mit der Domäne deines Mandanten.
+- **Behoben: Das Offline-Paket scheiterte, wenn die Quelle einen Download kurzzeitig sperrte (403, 429,
+  5xx).** Der Download wird jetzt mit wachsender Wartezeit wiederholt; nach dem letzten Versuch nennt die
+  Meldung Adresse, Grund und Zahl der Versuche. Eine falsche Prüfsumme wird nie übernommen.
+
+**Zu tun:** Es ist nichts zu tun. Wer die Annahme nutzen will, richtet in Exchange Online einen Connector
+(Partner → dieses Relay) mit Transportregel für externe Empfänger ein und schaltet sie im Reiter Mail-Routing ein.
+
 ## 0.3.22-beta — 2026-12-11 — Abgelehnte Empfänger gehen nicht mehr unter, Schleifenschutz
 
 - **Behoben: Lehnt ein Zielserver (Exchange Online oder der eigene Postfix) nur einzelne Empfänger ab,
