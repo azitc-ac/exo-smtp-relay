@@ -1,6 +1,7 @@
 """Die Betriebsart „Linux (systemd)“ läuft aus: Wer sie betreibt, sieht auf jeder Seite ein Band mit dem
 Weg zum Umstieg auf Docker; unter Docker und Windows erscheint nichts davon. Die Anleitung steht dauerhaft
 in der README, und die Adresse im Band muss auf genau diese Überschrift zeigen."""
+import os
 import re
 
 import pytest
@@ -98,8 +99,24 @@ def test_die_testumgebung_gilt_nicht_als_systemd_dienst(monkeypatch):
     import aktualisierung
     assert "INVOCATION_ID" not in os.environ
     monkeypatch.delenv("RELAY_BETRIEBSART", raising=False)
-    monkeypatch.setattr(aktualisierung.Path, "exists", lambda self: False if str(self) == "/.dockerenv" else True)
+    monkeypatch.setattr(aktualisierung.sys, "platform", "linux")      # auf jedem System dieselbe Prüfung
+    echt = aktualisierung.Path.exists
+    # Nur „/.dockerenv“ gibt es nicht; alles andere bleibt wie es ist (auch unter Windows, wo str(Path)
+    # Rückstriche hat — deshalb as_posix).
+    monkeypatch.setattr(aktualisierung.Path, "exists",
+                        lambda self: False if self.as_posix() == "/.dockerenv" else echt(self))
+    assert aktualisierung.betriebsart() != "systemd"
     assert aktualisierung.betriebsart() == "manuell"
     # Gegenprobe: mit der Kennung eines Dienstes wäre es systemd (so sah CI aus)
     monkeypatch.setenv("INVOCATION_ID", "abc")
     assert aktualisierung.betriebsart() == "systemd"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="die Erkennung unter Windows")
+def test_windows_ohne_ausdrueckliche_betriebsart_ist_weder_docker_noch_systemd(monkeypatch):
+    """Belegt für Windows: ohne RELAY_BETRIEBSART (der Dienst-Wrapper setzt sie sonst) gibt es hier
+    weder /.dockerenv noch zählt die INVOCATION_ID — die Erkennung liefert „manuell“, nie „docker“."""
+    import aktualisierung
+    monkeypatch.delenv("RELAY_BETRIEBSART", raising=False)
+    monkeypatch.setenv("INVOCATION_ID", "abc")
+    assert aktualisierung.betriebsart() == "manuell"
