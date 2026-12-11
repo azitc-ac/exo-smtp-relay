@@ -263,7 +263,7 @@ def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
     hinaus herrichten (Date/Message-ID ergänzen, Exchange-interne Zeilen weg), DKIM-signieren,
     im internen Docker-Netz ohne TLS einliefern. Zustellen, Wiederholen und
     Unzustellbarkeitsberichte macht Postfix. Wirft bei jedem Fehler (der Handler antwortet 451).
-    → {"ziel", "antwort"} wie smarthost.send."""
+    → {"ziel", "antwort", "abgelehnt"} wie smarthost.send."""
     nur_docker.pruefen()
     if helo() is None:
         raise RuntimeError(HINWEIS_HOSTNAME)
@@ -273,9 +273,9 @@ def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
     ziel = f"Direktversand ({direktversand.MTA_HOST}:{direktversand.MTA_PORT})"
     with smarthost.verbinden(direktversand.MTA_HOST, direktversand.MTA_PORT, 30) as smtp:
         smtp.ehlo()
-        antwort = smarthost._uebergeben(smtp, mail_from, rcpt_tos, inhalt)
+        antwort, abgelehnt = smarthost._uebergeben(smtp, mail_from, rcpt_tos, inhalt)
     log.info("Direktversand übergeben: from=%s to=%s (%s) — %s", mail_from, rcpt_tos, ergebnis, antwort)
-    return {"ziel": ziel, "antwort": antwort}
+    return {"ziel": ziel, "antwort": antwort, "abgelehnt": abgelehnt}
 
 
 def schreiben() -> None:

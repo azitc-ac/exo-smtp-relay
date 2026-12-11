@@ -182,23 +182,81 @@ class RelayHandler:
         # wiederholt, niemand bekommt doppelt. Scheitert danach Exchange, ist der direkte Teil
         # schon unterwegs: 451, damit der Exchange-Teil nicht verloren geht, und die schon
         # übergebenen Empfänger gemerkt — die Wiederholung geht nur noch an die übrigen.
+        #
+        # EMPFÄNGER-BILANZ (bilanz.py): Jeder Empfänger bekommt genau ein Ergebnis. Jeder Ausgang
+        # dieser Funktion geht durch `ende()`, das die Bilanz prüft. Lehnt ein Ziel einzelne
+        # Empfänger ab (smtp_senden), gilt: 5xx → abgewiesen (Bericht an den Absender, wenn andere
+        # zugestellt wurden), 4xx → zurückgehalten (451 an das Gerät, die Wiederholung geht nur an
+        # die Übrigen).
+        import ablehnung
+        import bilanz
         import direktweg
+        eindeutig = list(dict.fromkeys(r for r in recipients))
+        bil = bilanz.Bilanz(eindeutig)
+
+        def ende(antwort: str, art: str | None = None, grund: str = "") -> str:
+            """Einziger Ausgang nach der Zustellprüfung: offene Empfänger mit `art` buchen (nur bei
+            Ausgängen, die für ALLE gelten), dann Bilanz prüfen."""
+            if art:
+                for r in eindeutig:
+                    if bil.ergebnis(r) is None:
+                        bil.buche(r, art, grund)
+            p = bil.pruefen()
+            if p["luecke"] or p["doppelt"] or p["fremd"]:
+                log.error("EMPFÄNGER-BILANZ verletzt: Lücke=%s doppelt=%s fremd=%s (von %s, from=%s)",
+                          p["luecke"], p["doppelt"], p["fremd"], peer_ip, sender)
+                for name in ("luecke", "doppelt"):
+                    if p[name]:
+                        bilanz.zaehlen(name, len(p[name]))
+                _audit("bilanz_verletzt", subject=subject, mid=mid, extern=extern,
+                       error=f"Lücke {p['luecke']} doppelt {p['doppelt']}"[:300])
+                if antwort.startswith("2"):
+                    return "451 4.4.1 Verarbeitung unvollständig, bitte erneut versuchen"
+            return antwort
+
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
         erledigt = direktweg.schon_uebergeben(schluessel)
-        direkt, ueber_exo = direktweg.aufteilen([r for r in recipients if r not in erledigt])
+        offen = [r for r in eindeutig if r not in erledigt]
+        direkt, ueber_exo = direktweg.aufteilen(offen)
+        for r in eindeutig:
+            if r in erledigt:
+                bil.buche(r, bilanz.ZUGESTELLT, "früher übergeben")
         if erledigt:
-            log.info("Wiederholung: %s schon an den Direktversand übergeben, nicht noch einmal",
-                     sorted(erledigt))
+            log.info("Wiederholung: %s schon übergeben, nicht noch einmal", sorted(erledigt))
         teile = []
+        fest: dict[str, tuple] = {}
+        vorlaeufig: dict[str, tuple] = {}
+
+        def auswerten(empfaenger: list[str], z: dict) -> None:
+            ab = (z or {}).get("abgelehnt") or {}
+            for r in empfaenger:
+                a = ab.get(r.lower())
+                if a is None:
+                    bil.buche(r, bilanz.ZUGESTELLT)
+                elif 500 <= a[0] < 600:
+                    bil.buche(r, bilanz.ABGEWIESEN, f"{a[0]} {a[1]}"[:200])
+                    fest[r.lower()] = a
+                else:                                   # 4xx — und alles Unbekannte: lieber wiederholen
+                    bil.buche(r, bilanz.ZURUECKGEHALTEN, f"{a[0]} {a[1]}"[:200])
+                    vorlaeufig[r.lower()] = a
+
+        def fertige() -> list[str]:
+            return [r for r in eindeutig if bil.ergebnis(r) in (bilanz.ZUGESTELLT, bilanz.ABGEWIESEN)]
+
         weg = "Direktversand"
         try:
             # smtplib blockiert — nicht auf der Ereignisschleife des Listeners.
             if direkt:
-                teile.append(await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {})
-                direktweg.uebergeben_merken(schluessel, direkt)
+                z = await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {}
+                teile.append(z)
+                auswerten(direkt, z)
+                direktweg.uebergeben_merken(schluessel, [r for r in direkt
+                                                         if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN])
             weg = "Rückweg zu Exchange"
             if ueber_exo:
-                teile.append(await asyncio.to_thread(smarthost.send, sender, ueber_exo, inhalt) or {})
+                z = await asyncio.to_thread(smarthost.send, sender, ueber_exo, inhalt) or {}
+                teile.append(z)
+                auswerten(ueber_exo, z)
         except Exception as exc:                              # noqa: BLE001
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:
@@ -206,10 +264,37 @@ class RelayHandler:
             # 4xx: Das Gerät soll es erneut versuchen. Die Post ist NICHT (ganz)
             # angenommen — lieber ein Wiederversuch als ein stiller Verlust.
             if weg == "Direktversand":
-                return "451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen"
-            return "451 4.4.1 Zustellung an Exchange Online fehlgeschlagen, bitte erneut versuchen"
-        direktweg.uebergeben_vergessen(schluessel)
+                return ende("451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen",
+                            bilanz.ZURUECKGEHALTEN, "Direktversand gescheitert")
+            return ende("451 4.4.1 Zustellung an Exchange Online fehlgeschlagen, bitte erneut versuchen",
+                        bilanz.ZURUECKGEHALTEN, "Rückweg zu Exchange gescheitert")
         zustellung = {k: " · ".join(z.get(k, "") for z in teile if z.get(k)) for k in ("ziel", "antwort")}
+
+        if vorlaeufig:
+            # Einige nahmen die Ziele nicht an, vorläufig: Das Gerät wiederholt, die schon fertigen
+            # Empfänger (zugestellt oder endgültig abgewiesen) werden gemerkt und nicht noch einmal bedient.
+            direktweg.uebergeben_merken(schluessel, fertige())
+            if fest:
+                await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
+            _audit("relay_zurueckgehalten", subject=subject, mid=mid, extern=extern,
+                   error="; ".join(f"{r} → {c} {t}" for r, (c, t) in vorlaeufig.items())[:300])
+            if test:
+                testmail.merken(test, False, fehler="Empfänger vorläufig abgelehnt: " + ", ".join(vorlaeufig))
+            return ende("451 4.4.1 Ein Empfänger wurde vorläufig abgelehnt, bitte erneut versuchen")
+        if fest and not any(bil.ergebnis(r) == bilanz.ZUGESTELLT for r in eindeutig):
+            # Niemand hat die Post bekommen, jeder Empfänger endgültig abgelehnt: Antwort im Dialog
+            # statt eines Berichts; das Gerät erfährt es sofort.
+            ablehnung.audit(sender, fest, inhalt, quelle=peer_ip)
+            bilanz.zaehlen("abgewiesen", len(fest))
+            direktweg.uebergeben_vergessen(schluessel)
+            _audit("relay_abgelehnt", subject=subject, mid=mid, extern=extern,
+                   error="; ".join(f"{r} → {c} {t}" for r, (c, t) in fest.items())[:300])
+            if test:
+                testmail.merken(test, False, fehler="Alle Empfänger abgelehnt: " + ", ".join(fest))
+            return ende("550 5.1.1 Alle Empfänger wurden abgelehnt: " + ", ".join(sorted(fest))[:200])
+        direktweg.uebergeben_vergessen(schluessel)
+        if fest:
+            await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
 
         if test:
             # Keine Gerätezähler: Die Testmail kam nicht vom Gerät, sie galt nur seinen Regeln.
@@ -218,4 +303,18 @@ class RelayHandler:
             relay_hosts.merke_zustellung(peer_ip, tls=tls)
         _audit("relay", subject=subject, mid=mid, extern=extern)
         log.info("SMTP-Relay: %s → %s (von %s)", sender, ", ".join(recipients[:3]), peer_ip)
-        return "250 OK"
+        return ende("250 OK")
+
+    @staticmethod
+    def _ablehnung_melden(sender: str, fest: dict, inhalt: bytes, peer_ip: str) -> None:
+        """Audit je abgewiesenem Empfänger und höchstens ein Bericht an den Absender (ablehnung.py).
+        Der Bericht geht den normalen Weg: Absender intern → Exchange, sonst Direktversand."""
+        import ablehnung
+        import direktweg
+
+        def senden(bericht: bytes, an: str) -> None:
+            direkt, exo = direktweg.aufteilen([an])
+            z = direktweg.senden("", [an], bericht) if direkt else smarthost.send("", [an], bericht)
+            if z.get("abgelehnt"):
+                raise RuntimeError(f"Bericht von {an} abgelehnt: {z['abgelehnt']}")
+        ablehnung.behandeln(sender, fest, inhalt, senden, quelle=peer_ip)

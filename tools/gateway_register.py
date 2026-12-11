@@ -18,6 +18,8 @@ REGISTER = {
     "app/domain_routing.py": {"status": "portiert", "ziel": "app/direktweg.py", "grund": "Entscheidung je Empfänger über den gespiegelten routing_kern.py; Relay-Nähte in direktweg.aufteilen, Ziele nur exo und direkt"},
     "compose:mta":           {"status": "portiert", "ziel": "docker-compose.yml", "grund": "Postfix-Dienst mit Spool, nur Docker-Variante"},
     "app/smtp_acl.py":       {"status": "portiert", "ziel": "app/smtp_acl.py", "grund": "eigene Fassung: Netze der Geräte als Vorfilter, im Zweifel verweigern"},
+    "app/smtp_senden.py":    {"status": "portiert", "ziel": "app/smtp_senden.py", "grund": "eigene Fassung: gleiche Regel (sendmail-Rückgabe immer auswerten), aber ohne stats/ContextVar — liefert die Abgelehnten als Rückgabewert, der Relay-Handler bucht sie in der Empfänger-Bilanz; fängt zusätzlich SMTPRecipientsRefused (alle abgelehnt, 421) ab"},
+    "app/ablehnung.py":      {"status": "portiert", "ziel": "app/ablehnung.py", "grund": "eigene Fassung: gleiche Auflagen (5xx, nie an <>, nie auf Auto-Submitted, ein Bericht je Mail), zusätzlich nur an die geprüfte Absenderdomäne des Tenants; Zustellung über direktweg/smarthost statt handler._send_ndr"},
     "app/handler.py":        {"status": "portiert", "ziel": "app/handler.py", "grund": "Relay-eigener Handler; Relay-Zweig (Geräteliste, STARTTLS-Lockerung) von Hand nachziehen"},
     "app/main.py":           {"status": "portiert", "ziel": "app/main.py", "grund": "Listener; STARTTLS-Lockerung (_LenientSMTP) von Hand nachziehen"},
     "app/reinject.py":       {"status": "portiert", "ziel": "app/smarthost.py", "grund": "Smarthost-Rückweg an EXO; Graph/Notbetrieb nicht"},

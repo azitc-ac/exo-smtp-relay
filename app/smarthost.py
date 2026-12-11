@@ -34,6 +34,7 @@ import msal
 
 import config
 import settings_store
+import smtp_senden
 import tls_vertrauen
 
 log = logging.getLogger(__name__)
@@ -106,8 +107,8 @@ def _client_tls_context() -> ssl.SSLContext:
     return ctx
 
 
-def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
-    """`sendmail`, aber mit der Antwort auf DATA. Exchange nennt darin die interne
+def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple[str, dict]:
+    """`sendmail`, aber mit der Antwort auf DATA und den abgelehnten Empfängern (smtp_senden). Exchange nennt darin die interne
     Kennung („250 2.6.0 <…> [InternalId=…] Queued mail for delivery“) — damit
     findet man die Nachricht im Message Trace. smtplib verwirft sie sonst."""
     antwort: dict = {}
@@ -119,13 +120,13 @@ def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content
         return code, text
     smtp.data = _data_merkend
     try:
-        smtp.sendmail(mail_from, rcpt_tos, content)
+        abgelehnt = smtp_senden.senden(smtp, mail_from, rcpt_tos, content)
     finally:
         smtp.data = data
-    return antwort.get("text", "")
+    return antwort.get("text", ""), abgelehnt
 
 
-def _send_smarthost(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
+def _send_smarthost(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
     host = (settings_store.get("EXO_SMARTHOST") or "").strip()
     port = int(settings_store.get("EXO_PORT") or 25)
     if not host:
@@ -134,11 +135,11 @@ def _send_smarthost(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
         smtp.ehlo()
         smtp.starttls(context=_client_tls_context())
         smtp.ehlo()
-        antwort = _uebergeben(smtp, mail_from, rcpt_tos, content)
-    return f"{host}:{port}", antwort
+        antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
+    return f"{host}:{port}", antwort, abgelehnt
 
 
-def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
+def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
     host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
     port = int(settings_store.get("SUBMIT_PORT") or 587)
 
@@ -152,8 +153,8 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
                 smtp.ehlo()
                 auth_string = f"user=\r\nauth=Bearer {token}\r\n\r\n"
                 smtp.auth("XOAUTH2", lambda _: auth_string.encode("utf-8"))
-                antwort = _uebergeben(smtp, mail_from, rcpt_tos, content)
-            return f"{host}:{port} via XOAUTH2", antwort
+                antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
+            return f"{host}:{port} via XOAUTH2", antwort, abgelehnt
         except smtplib.SMTPAuthenticationError:
             log.warning("SMTP XOAUTH2 auth fehlgeschlagen, versuche Basic Auth")
         except Exception as exc:  # noqa: BLE001
@@ -170,21 +171,22 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> str:
         smtp.starttls(context=tls_vertrauen.client_kontext())
         smtp.ehlo()
         smtp.login(user, pw)
-        antwort = _uebergeben(smtp, mail_from, rcpt_tos, content)
-    return f"{host}:{port} als {user}", antwort
+        antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
+    return f"{host}:{port} als {user}", antwort, abgelehnt
 
 
 def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
     """Nachricht unverändert weiterreichen. Wirft bei jedem Fehler.
-    → {"ziel": Host:Port, "antwort": Antwort von Exchange auf DATA}."""
+    → {"ziel": Host:Port, "antwort": Antwort von Exchange auf DATA,
+       "abgelehnt": {adresse: (code, text)} der Empfänger, die Exchange nicht angenommen hat}."""
     modus = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
     try:
         if modus == "submit":
-            ziel, antwort = _send_submit(mail_from, rcpt_tos, content)
+            ziel, antwort, abgelehnt = _send_submit(mail_from, rcpt_tos, content)
         else:
-            ziel, antwort = _send_smarthost(mail_from, rcpt_tos, content)
+            ziel, antwort, abgelehnt = _send_smarthost(mail_from, rcpt_tos, content)
         log.info("Zustellung OK: from=%s to=%s via %s — %s", mail_from, rcpt_tos, ziel, antwort)
-        return {"ziel": ziel, "antwort": antwort}
+        return {"ziel": ziel, "antwort": antwort, "abgelehnt": abgelehnt}
     except Exception as exc:
         log.error("Zustellung fehlgeschlagen: from=%s to=%s: %s", mail_from, rcpt_tos, exc)
         raise

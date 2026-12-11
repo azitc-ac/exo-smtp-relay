@@ -148,7 +148,8 @@ def test_rueckweg_meldet_die_antwort_von_exchange_auch_fuer_geraete(dienst):
     nicht nur für die Testmail."""
     import smarthost
     erg = smarthost.send("scanner@firma.at", ["chefin@firma.at"], b"Subject: x\r\n\r\ny\r\n")
-    assert erg == {"ziel": f"127.0.0.1:{dienst['werte']['EXO_PORT']}", "antwort": "250 " + EXO_ANTWORT}
+    assert erg == {"ziel": f"127.0.0.1:{dienst['werte']['EXO_PORT']}", "antwort": "250 " + EXO_ANTWORT,
+                   "abgelehnt": {}}
 
 
 def test_kennung_gilt_nur_von_einer_eigenen_adresse(monkeypatch):

@@ -202,3 +202,16 @@ Laufwerk dieses Ordners frei ist, und die Größe des Postfix-Protokolls. Unter 
 „Speicher wird knapp“, unter 5 % oder unter 512 MB „Speicher fast voll“ — dann als Band auf jeder Seite.
 Abhilfe: „Aufbewahrung (Tage)“ in den Einstellungen verkürzen, alte Sicherungen löschen oder die Platte
 vergrößern. Das Postfix-Protokoll wächst mit der Zahl der Zustellungen (rund 540 Byte je Mail).
+
+## Empfänger-Bilanz
+
+Jeder Empfänger einer eingelieferten Mail bekommt genau ein Ergebnis: zugestellt, endgültig abgelehnt (5xx)
+oder vorläufig zurückgehalten (4xx). Lehnt Exchange Online oder der eigene Postfix nur einzelne Empfänger
+ab, gehen die übrigen weiter, und das Relay verfährt so: Ein 5xx-Empfänger erhält höchstens einen
+Unzustellbarkeitsbericht an den Absender (nie bei leerem Absender, nie auf automatische Post, nur an die
+eigene Absenderdomäne); ist niemand zugestellt worden, antwortet das Relay dem Gerät sofort mit 550. Ein
+4xx-Empfänger löst „451“ aus, das Gerät wiederholt, und die Wiederholung geht nur noch an die Übrigen.
+Das Relay rechnet am Ende jeder Verarbeitung nach. Stimmt die Bilanz nicht, steht „EMPFÄNGER-BILANZ“
+im Protokoll, das Dashboard zeigt einen Hinweis, und die Mail wird mit 451 zurückgewiesen statt
+bestätigt. Treffer in den letzten 30 Tagen zählt das Dashboard; ein Hinweis erscheint nur, wenn es
+welche gab.
