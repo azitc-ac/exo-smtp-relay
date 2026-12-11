@@ -305,3 +305,63 @@ def test_ci_installiert_offline_paket_ohne_netz():
     for muss in ("PIP_NO_INDEX", "New-NetFirewallRule", "-Direction Outbound", "Offline-Installation",
                  "phase_pip", "Gegenprobe: veraenderter Installer abgelehnt"):
         assert muss in probe, muss
+
+
+# ── Download: Sperren der Quelle wiederholen, falsche Prüfsumme nie ──────────
+
+def _quelle(inhalt: bytes):
+    import hashlib
+    return {"Datei": "x.nupkg", "Url": "https://quelle.example.com/x.nupkg", "Sha256": hashlib.sha256(inhalt).hexdigest()}
+
+
+def _http(code):
+    import urllib.error
+    return urllib.error.HTTPError("https://quelle.example.com/x.nupkg", code, "Forbidden", {}, None)
+
+
+def test_download_wiederholt_403_mit_wartezeit_und_gelingt(tmp_path):
+    inhalt, aufrufe, pausen = b"paket", [], []
+
+    def laden(url, tmp):
+        aufrufe.append(url)
+        if len(aufrufe) < 3:
+            raise _http(403)
+        tmp.write_bytes(inhalt)
+    offline_paket._laden_geprueft(_quelle(inhalt), tmp_path / "m" / "x.nupkg", laden=laden, warten=pausen.append)
+    assert len(aufrufe) == 3 and pausen == [5, 15]
+    assert (tmp_path / "m" / "x.nupkg").read_bytes() == inhalt
+
+
+def test_download_gibt_nach_den_versuchen_mit_adresse_auf(tmp_path):
+    pausen = []
+
+    def laden(url, tmp):
+        raise _http(403)
+    with pytest.raises(SystemExit) as e:
+        offline_paket._laden_geprueft(_quelle(b"x"), tmp_path / "x.nupkg", laden=laden, warten=pausen.append)
+    meldung = str(e.value)
+    assert "quelle.example.com/x.nupkg" in meldung and "403" in meldung and "Quelle" in meldung
+    assert len(pausen) == offline_paket.VERSUCHE - 1
+
+
+def test_download_wiederholt_404_nicht(tmp_path):
+    aufrufe = []
+
+    def laden(url, tmp):
+        aufrufe.append(1)
+        raise _http(404)
+    with pytest.raises(SystemExit):
+        offline_paket._laden_geprueft(_quelle(b"x"), tmp_path / "x.nupkg", laden=laden, warten=lambda s: None)
+    assert len(aufrufe) == 1
+
+
+def test_falsche_pruefsumme_wird_nie_uebernommen_und_nie_wiederholt(tmp_path):
+    aufrufe = []
+
+    def laden(url, tmp):
+        aufrufe.append(1)
+        tmp.write_bytes(b"fremd")
+    with pytest.raises(SystemExit) as e:
+        offline_paket._laden_geprueft(_quelle(b"echt"), tmp_path / "x.nupkg", laden=laden, warten=lambda s: None)
+    assert "NICHT übernommen" in str(e.value) and len(aufrufe) == 1
+    assert not (tmp_path / "x.nupkg").exists()

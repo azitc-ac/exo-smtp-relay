@@ -34,6 +34,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -71,12 +73,41 @@ def sha256(pfad: Path) -> str:
     return h.hexdigest()
 
 
-def _laden_geprueft(q: dict[str, str], ziel: Path) -> None:
-    ziel.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ziel.with_suffix(ziel.suffix + ".tmp")
-    with urllib.request.urlopen(q["Url"], timeout=300) as r, open(tmp, "wb") as f:   # nosec B310
+VERSUCHE = 5
+WARTEN_S = (5, 15, 45, 90)               # vor dem 2., 3., 4., 5. Versuch
+_VORUEBERGEHEND = {403, 408, 425, 429, 500, 502, 503, 504}   # 403: Drosselung/Sperre einzelner Läufer-Adressen
+
+
+def _herunterladen(url: str, tmp: Path) -> None:
+    anfrage = urllib.request.Request(url, headers={"User-Agent": "exo-smtp-relay-release/1.0 (+offline_paket)"})
+    with urllib.request.urlopen(anfrage, timeout=300) as r, open(tmp, "wb") as f:   # nosec B310
         while block := r.read(1 << 20):
             f.write(block)
+
+
+def _laden_geprueft(q: dict[str, str], ziel: Path, *, laden=_herunterladen, warten=time.sleep) -> None:
+    """Herunterladen und gegen die feste Prüfsumme prüfen. Netzfehler und Sperren der Quelle (403, 429, 5xx)
+    werden mit Wartezeit wiederholt und nennen am Ende die Adresse; eine FALSCHE Prüfsumme nie — sie wird
+    nicht übernommen und nicht erneut versucht."""
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ziel.with_suffix(ziel.suffix + ".tmp")
+    letzter = ""
+    for versuch in range(1, VERSUCHE + 1):
+        try:
+            laden(q["Url"], tmp)
+            break
+        except urllib.error.HTTPError as exc:
+            letzter = f"HTTP {exc.code} {exc.reason}"
+            vorlaeufig = exc.code in _VORUEBERGEHEND
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+            letzter, vorlaeufig = f"{type(exc).__name__}: {exc}", True
+        tmp.unlink(missing_ok=True)
+        if not vorlaeufig or versuch == VERSUCHE:
+            raise SystemExit(f"FEHLER: {q['Datei']}: Download von {q['Url']} fehlgeschlagen ({letzter}) "
+                             f"nach {versuch} Versuch(en)")
+        print(f"WARNUNG {q['Datei']}: {letzter} (Versuch {versuch}/{VERSUCHE}) — neuer Versuch in "
+              f"{WARTEN_S[versuch - 1]} s", file=sys.stderr)
+        warten(WARTEN_S[versuch - 1])
     ist = sha256(tmp)
     if ist != q["Sha256"]:
         tmp.unlink()
