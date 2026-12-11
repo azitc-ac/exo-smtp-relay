@@ -201,6 +201,8 @@ class RelayHandler:
                 for r in eindeutig:
                     if bil.ergebnis(r) is None:
                         bil.buche(r, art, grund)
+            if antwort.startswith("451"):
+                direktweg.versuch_zaehlen(schluessel)
             p = bil.pruefen()
             if p["luecke"] or p["doppelt"] or p["fremd"]:
                 log.error("EMPFÄNGER-BILANZ verletzt: Lücke=%s doppelt=%s fremd=%s (von %s, from=%s)",
@@ -215,6 +217,19 @@ class RelayHandler:
             return antwort
 
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
+        # Mailschleife: Post, die dieses Relay schon einmal Richtung Exchange Online verlassen hat (Stempel
+        # beim Übergeben, exo_quelle.py), kommt nicht noch einmal hinein.
+        import exo_quelle
+        if exo_quelle.ist_schleife(raw):
+            log.error("Mailschleife erkannt: Post von %s trägt den Durchlauf-Stempel dieses Relays — abgewiesen",
+                      peer_ip or "?")
+            bilanz.zaehlen("schleife")
+            _audit("schleife_abgewiesen", subject=subject, mid=mid, extern=extern,
+                   error="Durchlauf-Stempel dieses Relays bereits vorhanden")
+            if test:
+                testmail.merken(test, False, fehler="Mailschleife erkannt")
+            return ende("554 5.4.6 Mailschleife erkannt: Die Nachricht lief schon durch dieses Relay",
+                        bilanz.ABGEWIESEN, "Mailschleife")
         erledigt = direktweg.schon_uebergeben(schluessel)
         offen = [r for r in eindeutig if r not in erledigt]
         direkt, ueber_exo = direktweg.aufteilen(offen)
@@ -254,7 +269,8 @@ class RelayHandler:
                                                          if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN])
             weg = "Rückweg zu Exchange"
             if ueber_exo:
-                z = await asyncio.to_thread(smarthost.send, sender, ueber_exo, inhalt) or {}
+                z = await asyncio.to_thread(smarthost.send, sender, ueber_exo,
+                                              _received_header(peer_ip, tls) + exo_quelle.schleifen_kopf() + raw) or {}
                 teile.append(z)
                 auswerten(ueber_exo, z)
         except Exception as exc:                              # noqa: BLE001

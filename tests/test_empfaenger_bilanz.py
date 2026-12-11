@@ -50,7 +50,7 @@ AUSGAENGE = {
 class _Weg:
     """Mitschrift des Ersatz-Servers (Postfix und Exchange)."""
     def __init__(self):
-        self.regeln, self.angenommen, self.berichte = {}, [], []
+        self.regeln, self.angenommen, self.berichte, self.inhalte = {}, [], [], []
 
 
 @pytest.fixture
@@ -98,6 +98,7 @@ def lage(einstellungen, monkeypatch, tmp_path):
             if len(abgelehnt) == len(empf):
                 raise smtplib.SMTPRecipientsRefused(abgelehnt)
             self.data(inhalt)
+            weg.inhalte.append((self.host, list(empf), inhalt))
             for r in empf:
                 if r not in abgelehnt:
                     (weg.berichte if von == "" else weg.angenommen).append((r, inhalt if von == "" else b""))
@@ -112,13 +113,13 @@ def lage(einstellungen, monkeypatch, tmp_path):
         peer, ssl = ("192.0.2.30", 5000), None
 
     class _U:
-        def __init__(self, empf, absender):
+        def __init__(self, empf, absender, inhalt=None):
             self.mail_from, self.rcpt_tos = absender, list(empf)
-            self.content = b"Subject: Scan\r\nMessage-ID: <1@x>\r\n\r\nAnbei.\r\n"
+            self.content = inhalt or b"Subject: Scan\r\nMessage-ID: <1@x>\r\n\r\nAnbei.\r\n"
 
-    def lauf(empf, absender=ABSENDER):
+    def lauf(empf, absender=ABSENDER, inhalt=None):
         import handler
-        return asyncio.run(handler.RelayHandler().handle_DATA(None, _S(), _U(empf, absender)))
+        return asyncio.run(handler.RelayHandler().handle_DATA(None, _S(), _U(empf, absender, inhalt)))
     weg.lauf = lauf
     return weg
 
@@ -320,3 +321,46 @@ def test_kein_nacktes_sendmail_ausser_in_smtp_senden():
             if re.search(r"\.sendmail\(", zeile) and not zeile.lstrip().startswith(("#", '"', "`")):
                 treffer.append(f"{datei.relative_to(WURZEL)}:{nr}: {zeile.strip()}")
     assert not treffer, "sendmail nur über smtp_senden.senden:\n" + "\n".join(treffer)
+
+
+# ── Schleifen und Wiederholungen ─────────────────────────────────────────────
+
+def test_rueckweg_traegt_den_stempel_und_zweiter_durchlauf_wird_abgewiesen(lage):
+    import bilanz
+    assert lage.lauf([EXO_A]).startswith("250")
+    host, _empf, inhalt = lage.inhalte[-1]
+    assert b"X-Relay-Durchlauf:" in inhalt.split(b"\r\n\r\n")[0]
+    anzahl = len(lage.inhalte)
+    antwort = lage.lauf([EXO_A], inhalt=inhalt)                  # Exchange schickt sie zurück an das Relay
+    assert antwort.startswith("554 5.4.6") and len(lage.inhalte) == anzahl, "nichts mehr zugestellt"
+    assert bilanz.stand()["schleife"] == 1
+    assert any(e["action"] == "schleife_abgewiesen" for e in lage.audit)
+
+
+def test_gegenprobe_ohne_stempel_wird_die_schleife_nicht_erkannt(lage, monkeypatch):
+    import exo_quelle
+    monkeypatch.setattr(exo_quelle, "schleifen_kopf", lambda: b"")
+    lage.lauf([EXO_A])
+    inhalt = lage.inhalte[-1][2]
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250"), "ohne Stempel läuft die Schleife durch"
+
+
+def test_warnung_nach_zwanzig_wiederholungen_einmal(lage, monkeypatch):
+    import bilanz
+    import direktweg
+    lage.regeln = {EXO_A: V4}                     # bleibt dauerhaft vorläufig abgelehnt
+    for i in range(19):
+        assert lage.lauf([EXO_A]).startswith("451")
+    assert bilanz.stand()["wiederholungen"] == 0
+    for i in range(5):
+        assert lage.lauf([EXO_A]).startswith("451")
+    assert bilanz.stand()["wiederholungen"] == 1, "genau einmal, beim zwanzigsten Versuch"
+
+
+def test_wiederholungszaehler_ist_begrenzt(monkeypatch):
+    import direktweg
+    monkeypatch.setattr(direktweg, "_versuche", {})
+    monkeypatch.setattr(direktweg, "UEBERGEBEN_MAX", 5)
+    for i in range(50):
+        direktweg.versuch_zaehlen(f"k{i}")
+    assert len(direktweg._versuche) <= 5

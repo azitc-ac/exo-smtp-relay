@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 ZAEHLER_DATEI = "bilanz_zaehler.json"
 HALTEN_TAGE = 30
-NAMEN = ("luecke", "doppelt", "abgewiesen", "ndr", "ndr_unterdrueckt", "zurueckgehalten")
+NAMEN = ("luecke", "doppelt", "abgewiesen", "ndr", "ndr_unterdrueckt", "zurueckgehalten", "schleife", "wiederholungen")
 _lock = threading.Lock()
 
 

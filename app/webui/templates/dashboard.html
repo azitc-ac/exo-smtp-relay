@@ -143,6 +143,8 @@ function zeichneWarnungen(r) {
   // Empfänger-Bilanz (bilanz.py): nur sichtbar, wenn in den letzten 30 Tagen etwas war.
   const b = r.bilanz || {};
   if ((b.luecke || 0) + (b.doppelt || 0) > 0) w.push('<strong>Empfänger-Bilanz verletzt:</strong> In den letzten 30 Tagen hatten ' + ((b.luecke || 0) + (b.doppelt || 0)) + ' Empfänger kein oder mehr als ein Ergebnis. Die Post wurde nicht verworfen (das Gerät wiederholt), die Ursache steht im Protokoll unter „EMPFÄNGER-BILANZ“. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#empfänger-bilanz" target="_blank" rel="noopener">Mehr dazu</a>');
+  if ((b.schleife || 0) > 0) w.push('<strong>' + b.schleife + ' Mailschleife(n) erkannt</strong> (letzte 30 Tage): Post, die schon durch dieses Relay lief, wurde abgewiesen. Meist leitet eine Regel in Exchange sie zurück.');
+  if ((b.wiederholungen || 0) > 0) w.push('<strong>' + b.wiederholungen + ' Nachricht(en) wurden 20-mal oder öfter wiederholt</strong> (letzte 30 Tage): Ein Gerät sendet sie weiter, weil das Relay sie mit 451 zurückweist. Ursache im <a href="/log">Protokoll</a>.');
   if ((b.abgewiesen || 0) > 0) w.push('<strong>' + b.abgewiesen + ' Empfänger endgültig abgelehnt</strong> (letzte 30 Tage), ' + (b.ndr || 0) + ' Unzustellbarkeitsbericht(e) an Absender gesendet' + (b.ndr_unterdrueckt ? ', ' + b.ndr_unterdrueckt + ' ohne Bericht (leerer Absender, automatische Post oder fremde Domäne)' : '') + '. <a href="/log">Protokolle</a>');
   if (r.exo && r.exo.letzter_fehler) w.push('<strong>Postfachliste:</strong> ' + esc(r.exo.letzter_fehler) + (r.exo.postfaecher ? ' — es gilt der letzte Stand (' + r.exo.postfaecher + ' Postfächer).' : ''));
   document.getElementById('db-warnungen').innerHTML = w.map(function (t) {

@@ -229,6 +229,32 @@ def nachricht_schluessel(mail_from: str, rcpt_tos: list[str], raw: bytes) -> str
     return h.hexdigest()
 
 
+# Wiederholungen: Das Gerät wiederholt bei 451 selbst. Das Relay verwirft nichts, warnt aber, wenn dieselbe
+# Nachricht oft wiederkommt (Zähler je Nachricht, nur im Arbeitsspeicher: ein Neustart beginnt neu).
+WIEDERHOLUNG_WARNUNG = 20
+_versuche: dict[str, tuple[float, int]] = {}
+
+
+def versuch_zaehlen(schluessel: str) -> int:
+    """Einen 451-Versuch dieser Nachricht zählen; beim WIEDERHOLUNG_WARNUNG-ten (innerhalb von 24 h) einmal
+    warnen und in den Dashboard-Zähler. → Anzahl der Versuche."""
+    jetzt = time.time()
+    with _uebergeben_lock:
+        for k in [k for k, (t, _) in _versuche.items() if jetzt - t > UEBERGEBEN_HALTEN_S]:
+            del _versuche[k]
+        if schluessel not in _versuche and len(_versuche) >= UEBERGEBEN_MAX:
+            del _versuche[min(_versuche, key=lambda k: _versuche[k][0])]
+        erster, n = _versuche.get(schluessel, (jetzt, 0))
+        n += 1
+        _versuche[schluessel] = (erster, n)
+    if n == WIEDERHOLUNG_WARNUNG:
+        import bilanz
+        log.warning("Dieselbe Nachricht kam %d-mal und wurde jedes Mal mit 451 beantwortet — das Gerät "
+                    "wiederholt weiter; die Ursache steht im Protokoll", n)
+        bilanz.zaehlen("wiederholungen")
+    return n
+
+
 def schon_uebergeben(schluessel: str) -> frozenset[str]:
     jetzt = time.time()
     with _uebergeben_lock:

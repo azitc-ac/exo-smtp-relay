@@ -127,6 +127,7 @@ def _direktweg_gedaechtnis_frisch(monkeypatch, tmp_path):
     die Datei liegt je Test im tmp_path, nie im echten Datenverzeichnis."""
     import direktweg
     monkeypatch.setattr(direktweg, "_uebergeben", {})
+    monkeypatch.setattr(direktweg, "_versuche", {})
     monkeypatch.setattr(direktweg, "_uebergeben_pfad", lambda: tmp_path / direktweg.UEBERGEBEN_DATEI)
 
 
