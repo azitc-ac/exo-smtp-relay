@@ -172,6 +172,18 @@ def _update_verfuegbar() -> str | None:
 templates.env.globals["update_verfuegbar"] = _update_verfuegbar
 
 
+def _systemd_auslauf() -> str:
+    """Adresse der Umstiegsanleitung, wenn das Relay unter systemd läuft (Betriebsart läuft aus), sonst leer."""
+    try:
+        import aktualisierung
+        return aktualisierung.systemd_auslauf()
+    except Exception:                                         # noqa: BLE001
+        return ""
+
+
+templates.env.globals["systemd_auslauf"] = _systemd_auslauf
+
+
 def _tls_neustart() -> dict | None:
     """Liegt ein anderes Zertifikat auf der Platte, als die Oberfläche ausliefert? Dann das Band
     „Neustart nötig“ — mit dem Ziel danach (startmenue.ziel_url) und, von Hand gestartet, ohne Knopf.

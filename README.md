@@ -217,7 +217,7 @@ Jedes Release enthält:
 |---|---|
 | `exo-smtp-relay-<version>-windows.zip` | Windows-Dienst |
 | `exo-smtp-relay-<version>-windows-offline.zip` | Windows-Dienst auf einem Server ohne Internet |
-| `exo-smtp-relay-<version>-linux.tar.gz` | systemd (ohne Docker) |
+| `exo-smtp-relay-<version>-linux.tar.gz` | systemd (ohne Docker) — wird eingestellt |
 | `SHA256SUMS`, `SHA256SUMS.sig` | Prüfsummen aller Pakete und ihre Signatur |
 
 Für Docker gibt es das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` (siehe unten); es steht nicht
@@ -347,7 +347,10 @@ Für Linux gibt es noch kein Offline-Archiv (Debian braucht für die venv zudem 
 **Hinweis:** Ist Port 25 bereits belegt (IIS-SMTP, Virenscanner, anderer Mail-Relay), nennt dir
 der Installer den Prozess. Der Dienst startet erst, wenn der Port frei ist.
 
-### systemd (ohne Docker)
+### systemd (ohne Docker) — wird eingestellt
+
+> **Diese Betriebsart läuft aus.** Neue Installationen richtest du mit Docker ein; wer systemd
+> betreibt, steigt um: [Umstieg von systemd auf Docker](#umstieg-von-systemd-auf-docker).
 
 Für Debian/Ubuntu und Raspberry Pi OS, Python 3.11 bis 3.13 auf x86_64 oder aarch64. Debian
 braucht für die venv das Paket `python3-venv`.
@@ -397,6 +400,49 @@ Ein Port unter 1024 (z. B. 443) geht ebenfalls, `AmbientCapabilities` deckt
 ihn ab.
 
 ---
+
+### Umstieg von systemd auf Docker
+
+Die Betriebsart „Linux (systemd)“ wird eingestellt; danach gibt es für sie keine neuen Fassungen mehr.
+Beim Umstieg ziehen deine Einstellungen, Zertifikate, Schlüssel und Zustimmungsbelege mit: Alles liegt
+in `data/`, und dieser Ordner wird in die Docker-Installation kopiert. Zwischen Schritt 2 und Schritt 4
+können Geräte keine Mail einliefern; plane dafür ein kurzes Zeitfenster ein.
+
+1. **Docker-Installation vorbereiten**, ohne sie zu starten: das Abbild von `ghcr.io` verwenden, wie
+   unter [Docker](#docker-linux-raspberry-pi) beschrieben (Ordner aus dem Release holen, die beiden
+   Zeilen `RELAY_IMAGE=…` und `MTA_IMAGE=…` in die Datei `.env` neben `docker-compose.yml`).
+2. **Den alten Dienst anhalten.** Er gibt Port 25 und den Webport frei:
+
+   ```bash
+   sudo systemctl disable --now exo-smtp-relay exo-smtp-relay-update.path
+   ```
+
+3. **Die Daten kopieren**, mit ihren Rechten (`-a`). `/opt/exo-smtp-relay/data` ist der Datenordner
+   der systemd-Installation:
+
+   ```bash
+   sudo cp -a /opt/exo-smtp-relay/data/. exo-smtp-relay/data/
+   ```
+
+   Das Verzeichnis für die Postfix-Warteschlange (`mta-spool`) legt Docker selbst an; es wird nicht
+   kopiert.
+4. **Starten:**
+
+   ```bash
+   cd exo-smtp-relay
+   docker compose pull && docker compose up -d
+   ```
+
+5. **Prüfen:** Unter Docker läuft die Weboberfläche auf Port **8443** statt 8080
+   (`http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443`); Geräte liefern wie bisher an
+   Port 25. Stimmen die Anmeldung und deine Einstellungen, ist der Umstieg gelungen.
+6. **Update per Knopf einrichten** (einmal, auf dem Host): `sudo linux/docker-update/install.sh`,
+   siehe [Update per Knopf](#update-per-knopf-fertiges-abbild).
+7. **Aufräumen**, wenn alles läuft:
+   `sudo rm /etc/systemd/system/exo-smtp-relay*.service /etc/systemd/system/exo-smtp-relay-update.path && sudo systemctl daemon-reload`.
+   Den Ordner `/opt/exo-smtp-relay` hebst du am besten noch eine Weile als Sicherung auf.
+
+Neu unter Docker: der Direktversand über einen eigenen Postfix.
 
 ### Docker (Linux, Raspberry Pi)
 

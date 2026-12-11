@@ -55,6 +55,14 @@ NEUSTART_BEFEHL = {
     "docker": "docker compose restart",
 }
 SYSTEMD_TAUSCHER = "exo-smtp-relay-update.path"
+# Die Betriebsart „Linux (systemd)“ läuft aus: Wer sie betreibt, bekommt auf jeder Seite einen Hinweis auf
+# den Umstieg auf Docker. Die Anleitung bleibt dauerhaft in der README.
+UMSTIEG_SYSTEMD_ANKER = "https://github.com/azitc-ac/exo-smtp-relay#umstieg-von-systemd-auf-docker"
+
+
+def systemd_auslauf() -> str:
+    """Die Adresse der Umstiegsanleitung, wenn dieses Relay unter systemd läuft; sonst leer."""
+    return UMSTIEG_SYSTEMD_ANKER if betriebsart() == "systemd" else ""
 
 
 def _daten() -> Path:
@@ -507,4 +515,5 @@ def zustand() -> dict:
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
             "stand": stand(), "status": status(), "quittiert": quittiert(),
             "docker": _docker_zustand(kanal) if art == "docker" else {},
+            "umstieg": systemd_auslauf(),
             "zeit": time.time()}

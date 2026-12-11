@@ -22,7 +22,8 @@
   <h2 style="margin-top:0">Stand</h2>
   <div class="settings-row"><label>Laufende Fassung</label><span class="wert"><strong>v{{ z.aktuell }}</strong></span></div>
   <div class="settings-row"><label>Betriebsart</label>
-    <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd)', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span></div>
+    <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd) — wird eingestellt', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span>
+    {% if z.umstieg %}<span class="hint" id="umstieg-hinweis"><a href="{{ z.umstieg }}" target="_blank" rel="noopener">Umstieg auf Docker</a></span>{% endif %}</div>
   {% if z.betriebsart in ('windows', 'systemd') %}
   <div class="settings-row"><label>Installationsart</label>
     <span class="wert" id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Python-Pakete werden aus dem Internet (PyPI) geladen und nur mit bekannten Prüfsummen installiert{% endif %}
