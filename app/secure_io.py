@@ -24,6 +24,7 @@ import logging
 import os
 import stat
 import sys
+import tempfile
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -83,16 +84,30 @@ def _atomic_write(path: Path, data: bytes, mode: int) -> Path:
     """Atomar schreiben, Rechte auf der TEMP-Datei setzen (siehe Kopfkommentar)."""
     path = Path(path)
     ensure_dir(path.parent)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    tmp.chmod(mode)                              # ZWINGEND vor replace()
-    tmp.replace(path)
+    # EINE Temp-Datei je Aufruf: Mit festem Namen („<datei>.tmp“) überschreiben sich zwei gleichzeitige
+    # Schreiber (Zeitplaner-Thread und Oberfläche) gegenseitig, und der zweite scheitert, weil der erste
+    # die Datei schon umbenannt hat.
+    fd, name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        tmp.chmod(mode)                          # ZWINGEND vor replace()
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)              # kein Rest bei einem Fehler
+        raise
     return path
 
 
 def write_secret_bytes(path: Path | str, data: bytes) -> Path:
     """Privatschlüssel, PFX, Datenbanken — 600, Verzeichnis 700, atomar."""
     return _atomic_write(Path(path), data, FILE_MODE)
+
+
+def write_public_bytes(path: Path | str, data: bytes) -> Path:
+    """Öffentliches (Zertifikat) — 644, atomar über dieselbe eindeutige Temp-Datei wie die Geheimnisse."""
+    return _atomic_write(Path(path), data, 0o644)
 
 
 def write_secret_text(path: Path | str, text: str, encoding: str = "utf-8") -> Path:

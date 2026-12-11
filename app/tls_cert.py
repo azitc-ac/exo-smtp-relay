@@ -99,9 +99,7 @@ def _schreiben(cert_pem: bytes, key_pem: bytes) -> None:
     cert_pfad, key_pfad = Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)
     secure_io.ensure_dir(cert_pfad.parent)
     # Das Zertifikat ist öffentlich, der Schlüssel nicht — beide atomar.
-    tmp = cert_pfad.with_name(cert_pfad.name + ".tmp")
-    tmp.write_bytes(cert_pem)
-    tmp.replace(cert_pfad)
+    secure_io.write_public_bytes(cert_pfad, cert_pem)
     secure_io.write_secret_bytes(key_pfad, key_pem)
 
 
