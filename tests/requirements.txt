@@ -4,3 +4,6 @@ pytest==9.1.1
 httpx==0.28.1
 # Läufe auf mehrere Prozesse verteilen (CI: pytest -n auto)
 pytest-xdist==3.8.0
+# DKIM-Signatur gegen den gesendeten Inhalt prüfen (tests/test_integritaet.py, test_dkim_oberflaeche.py).
+# Nur Testabhängigkeit; das Abbild bekommt dkimpy aus app/requirements-docker.lock. Gleiche Fassung.
+dkimpy==1.1.8

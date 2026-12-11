@@ -60,6 +60,11 @@ jobs:
           if grep -E "SKIPPED.*(test_spinnercheck|test_doppelte_skriptnamen)" pytest.log; then
             echo "Prüfung der Knöpfe/Skriptnamen übersprungen — node/acorn fehlt"; exit 1
           fi
+      - name: DKIM-Prüfung lief wirklich (nicht übersprungen)
+        run: |
+          if grep -E "SKIPPED.*(test_integritaet|test_dkim_oberflaeche)" pytest.log; then
+            echo "DKIM-Tests übersprungen — dkimpy fehlt in tests/requirements.txt"; exit 1
+          fi
 
       # Knöpfe mit Serveraufruf sperren und zeigen den Pfeil (knopfAktion),
       # geprüft am Aufrufgraphen; Ausnahmen mit Grund in AUSNAHMEN.
