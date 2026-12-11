@@ -341,12 +341,10 @@ def test_entpacken_lehnt_pfadausbruch_und_links_ab(tmp_path):
     with pytest.raises(up.PaketFehler, match="Unzulässiger Pfad"):
         up.entpacken(z, tmp_path / "ziel1", NEU_V)
     assert not (tmp_path.parent / "aussen.txt").exists()
-    t = tmp_path / "boese.tar.gz"
+    t = tmp_path / "fremd.tar.gz"                     # es gibt nur noch ZIP-Pakete
     with tarfile.open(t, "w:gz") as f:
-        info = tarfile.TarInfo(f"{kopf}/app/link")
-        info.type, info.linkname = tarfile.SYMTYPE, "/etc/passwd"
-        f.addfile(info)
-    with pytest.raises(up.PaketFehler, match="reguläre Datei"):
+        f.addfile(tarfile.TarInfo(f"{kopf}/app/datei"))
+    with pytest.raises(up.PaketFehler, match="Unbekanntes Paketformat"):
         up.entpacken(t, tmp_path / "ziel2", NEU_V)
     z2 = tmp_path / "fremd.zip"
     with zipfile.ZipFile(z2, "w") as f:
@@ -470,18 +468,18 @@ def test_update_bereich_nicht_im_backup():
 
 def test_echtes_paket_enthaelt_lizenz_notice_und_installer(tmp_path):
     version = (WURZEL / "VERSION").read_text(encoding="utf-8").strip()
-    zip_p, tar_p = up.bauen(WURZEL, tmp_path, version)
+    (zip_p,) = up.bauen(WURZEL, tmp_path, version)
     kopf = f"exo-smtp-relay-{version}/"
     namen = zipfile.ZipFile(zip_p).namelist()
     for pflicht in ("LICENSE.md", "NOTICE", "VERSION", "app/main.py", "app/update_tausch.py",
                     "windows/install.ps1", "windows/service.py",
-                    "linux/exo-smtp-relay-update.path", "linux/exo-smtp-relay-update.service"):
+                    "linux/docker-update/install.sh"):
         assert kopf + pflicht in namen, pflicht
     assert not [n for n in namen if "__pycache__" in n or n.endswith(".pyc") or "/data/" in n]
-    assert sorted(tarfile.open(tar_p).getnames()) == sorted(namen)
+    assert not [n for n in namen if n.endswith((".service", ".path")) and "docker-update" not in n]
     # Reproduzierbar: zweimal gebaut, dieselben Bytes.
-    zip2, tar2 = up.bauen(WURZEL, tmp_path / "2", version)
-    assert zip2.read_bytes() == zip_p.read_bytes() and tar2.read_bytes() == tar_p.read_bytes()
+    (zip2,) = up.bauen(WURZEL, tmp_path / "2", version)
+    assert zip2.read_bytes() == zip_p.read_bytes()
 
 
 
@@ -496,13 +494,10 @@ def _offline_stufe(ziel: Path) -> Path:
 
 
 def _zeiten(pakete) -> set:
-    """Alle Zeitstempel aller Einträge, je Paket: ZIP als date_time, tar als mtime."""
+    """Alle Zeitstempel aller Einträge, je Paket als date_time."""
     zeiten = set()
     for p in pakete:
-        if p.suffix == ".zip":
-            zeiten |= {("zip", i.date_time) for i in zipfile.ZipFile(p).infolist()}
-        else:
-            zeiten |= {("tar", m.mtime) for m in tarfile.open(p).getmembers()}
+        zeiten |= {("zip", i.date_time) for i in zipfile.ZipFile(p).infolist()}
     return zeiten
 
 
@@ -512,8 +507,8 @@ def test_paket_traegt_source_date_epoch_und_bleibt_bytegleich(tmp_path, monkeypa
     quelle, stufe = _baum(tmp_path / "q", NEU_V), _offline_stufe(tmp_path / "stufe")
     a = up.bauen(quelle, tmp_path / "a", NEU_V, stufe)
     b = up.bauen(quelle, tmp_path / "b", NEU_V, stufe)
-    assert len(a) == 3 and [p.read_bytes() for p in a] == [p.read_bytes() for p in b]
-    assert _zeiten(a) == {("zip", (2026, 11, 27, 10, 15, 30)), ("tar", 1795774530)}
+    assert len(a) == 2 and [p.read_bytes() for p in a] == [p.read_bytes() for p in b]
+    assert _zeiten(a) == {("zip", (2026, 11, 27, 10, 15, 30))}
     assert up.zeitstempel(quelle) == (1795774530, "SOURCE_DATE_EPOCH")
 
 
@@ -528,7 +523,7 @@ def test_paket_traegt_commit_datum_ohne_source_date_epoch(tmp_path, monkeypatch)
         subprocess.run(["git", "-C", str(quelle), *befehl], check=True, env=umg)
     assert up.zeitstempel(quelle) == (1795143600, "git")
     a = up.bauen(quelle, tmp_path / "a", NEU_V)
-    assert _zeiten(a) == {("zip", (2026, 11, 20, 3, 0, 0)), ("tar", 1795143600)}
+    assert _zeiten(a) == {("zip", (2026, 11, 20, 3, 0, 0))}
     # Ein Baum OHNE eigenes .git (z. B. Testbaum) fällt auf den Ersatz — release.py lehnt den ab.
     assert up.zeitstempel(_baum(tmp_path / "ohne", NEU_V)) == (up.ZEIT_ERSATZ, "ersatz")
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "5")                    # vor 1980: ZIP-Untergrenze
@@ -596,7 +591,7 @@ def test_signieren_und_pruefen_rund(tmp_path, schluessel):
     pem = schluessel.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode()
     r = _release_tool("signieren", str(dist / up.SUMMEN), env={**os.environ, "RELEASE_SIGNING_KEY": pem})
     assert r.returncode == 0, r.stderr
-    up.paket_pruefen(dist / up.paket_name(NEU_V, "linux"), (dist / up.SUMMEN).read_bytes(),
+    up.paket_pruefen(dist / up.paket_name(NEU_V, "windows"), (dist / up.SUMMEN).read_bytes(),
                      (dist / up.SIGNATUR).read_bytes())
     # Gegenprobe der CI gegen die EINGEBAUTEN Schlüssel: Der Testschlüssel ist
     # keiner davon, also muss sie scheitern — ein Release, das mit einem nicht
@@ -743,7 +738,7 @@ def test_rueckfall_scheitert_ehrlich_und_wird_nachgeholt(anlage, schluessel, tmp
     monkeypatch.setattr(ut, "phase_zurueck", zurueck_mit_sperre)
     assert _ablauf(anlage, dienst) == "fehler"
     s = ut.json_lesen(ut.status_pfad(daten))
-    befehl = "install.ps1" if os.name == "nt" else "systemctl restart exo-smtp-relay"
+    befehl = "install.ps1"
     assert s["zustand"] == "fehler" and "Rücknahme UNVOLLSTÄNDIG" in s["text"] and befehl in s["text"], s
     assert "PermissionError" in s["text"] or "zugreifen" in s["text"], s
     assert f"Fassung {NEU_V}" in s["text"], s
@@ -855,25 +850,18 @@ def test_knopf_holt_offene_ruecknahme_nach_statt_abzulehnen(anlage, schluessel, 
 
 def test_dienststart_holt_nach_gemeinsamer_pfad(anlage, schluessel, tmp_path, monkeypatch):
     """Eine offene Rücknahme wird auf jeder Plattform beim Dienststart nachgeholt —
-    systemd über ExecStartPre (update_tausch.py nachholen), Windows über service.py — beide über
-    beim_dienststart()."""
+    Windows über service.py, über beim_dienststart()."""
     _offene_ruecknahme_anlegen(anlage, schluessel, tmp_path, monkeypatch)
     w, daten = anlage["wurzel"], anlage["daten"]
-    assert ut.main(["nachholen", "--wurzel", str(w), "--daten", str(daten)]) == 0
+    assert ut.beim_dienststart(w, daten) is True
     assert ut.aktuelle_version(w) == ALT_V and not ut.ruecknahme_offen_pfad(daten).exists()
     assert ut.beim_dienststart(w, daten) is None                  # nichts mehr offen
-    unit = (WURZEL / "linux" / "exo-smtp-relay.service").read_text(encoding="utf-8")
-    assert re.search(r"^ExecStartPre=-\+/opt/exo-smtp-relay/venv/bin/python /opt/exo-smtp-relay/app/update_tausch\.py nachholen ",
-                     unit, re.M)
     assert "tausch.beim_dienststart(WURZEL, DATA, WRAPPER_FASSUNG)" in (WURZEL / "windows" / "service.py").read_text(encoding="utf-8")
 
 
 def test_hinweis_plattformrichtig_und_kuendigt_ruecksprung_an(anlage):
     text = ut._offen_hinweis(anlage["wurzel"])
-    if os.name == "nt":
-        assert "Restart-Service ExoSmtpRelay" in text and "install.ps1" in text
-    else:
-        assert "systemctl restart exo-smtp-relay" in text and "install.ps1" not in text
+    assert "Restart-Service ExoSmtpRelay" in text and "install.ps1" in text and "systemctl" not in text
     assert "auch wenn die neue inzwischen läuft" in text
 
 
@@ -960,72 +948,6 @@ def test_unlesbarer_status_ist_nicht_ruhe(anlage):
     assert aktualisierung.status()["zustand"] == "fehler"
     ut.status_pfad(anlage["daten"]).write_bytes(b"\xef\xbb\xbf" + json.dumps({"zustand": "ok", "text": "x"}).encode())
     assert aktualisierung.status()["zustand"] == "ok"
-
-
-# ── systemd-Units ziehen mit ───────────────────────────────────────────────
-
-def _units_anlage(tmp_path, monkeypatch, schluessel):
-    """/etc/systemd/system nachgebaut: Dienst-Unit in bekannter alter Fassung, .path vom Betreiber
-    angepasst. Das neue Paket bringt beide in neuer Fassung."""
-    import hashlib
-    etc = tmp_path / "etc"
-    etc.mkdir()
-    (etc / "exo-smtp-relay.service").write_bytes(b"[Service]\nExecStart=alt\n")
-    (etc / "exo-smtp-relay-update.path").write_bytes(b"[Path]\n# vom Betreiber angepasst\n")
-    (etc / "exo-smtp-relay.service.d").mkdir()
-    (etc / "exo-smtp-relay.service.d" / "eigen.conf").write_text("[Service]\nNice=5\n")
-    monkeypatch.setattr(ut, "SYSTEMD_ZIEL", etc)
-    neu_laden = []
-    monkeypatch.setattr(ut, "systemd_neu_laden", lambda: neu_laden.append(1))
-    quelle = _baum(tmp_path / "q-units", NEU_V)
-    (quelle / "linux" / "exo-smtp-relay.service").write_bytes(b"[Service]\nExecStartPre=+nachholen\nExecStart=neu\n")
-    (quelle / "linux" / "exo-smtp-relay-update.path").write_bytes(b"[Path]\nneu\n")
-    (quelle / "linux" / "einheiten-bekannt.json").write_text(json.dumps({
-        "exo-smtp-relay.service": [hashlib.sha256(b"[Service]\nExecStart=alt\n").hexdigest()],
-        "exo-smtp-relay-update.path": [hashlib.sha256(b"[Path]\nalt\n").hexdigest()]}))
-    dist = tmp_path / "dist-units"
-    pakete = up.bauen(quelle, dist, NEU_V)
-    (dist / up.SUMMEN).write_text(up.summen_schreiben(pakete))
-    (dist / up.SIGNATUR).write_text(base64.b64encode(schluessel.sign((dist / up.SUMMEN).read_bytes())).decode())
-    return etc, neu_laden, dist
-
-
-@pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
-def test_units_werden_mitgezogen_angepasste_bleiben(anlage, schluessel, tmp_path, monkeypatch):
-    etc, neu_laden, dist = _units_anlage(tmp_path, monkeypatch, schluessel)
-    _auftrag_direkt(anlage, dist)
-    assert _ablauf(anlage, _Dienst(anlage["wurzel"], anlage["daten"])) == "ok"
-    assert (etc / "exo-smtp-relay.service").read_bytes() == b"[Service]\nExecStartPre=+nachholen\nExecStart=neu\n"
-    assert (etc / "exo-smtp-relay-update.path").read_bytes() == b"[Path]\n# vom Betreiber angepasst\n"
-    assert (etc / "exo-smtp-relay.service.d" / "eigen.conf").read_text() == "[Service]\nNice=5\n"
-    assert neu_laden == [1]
-    text = ut.json_lesen(ut.status_pfad(anlage["daten"]))["text"]
-    assert "Units aktualisiert: exo-smtp-relay.service" in text
-    assert "NICHT getauscht: exo-smtp-relay-update.path" in text
-
-
-@pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
-def test_ruecknahme_stellt_units_wieder_her(anlage, schluessel, tmp_path, monkeypatch):
-    etc, neu_laden, dist = _units_anlage(tmp_path, monkeypatch, schluessel)
-    _auftrag_direkt(anlage, dist)
-    assert _ablauf(anlage, _Dienst(anlage["wurzel"], anlage["daten"], defekt={NEU_V})) == "zurueckgerollt"
-    assert (etc / "exo-smtp-relay.service").read_bytes() == b"[Service]\nExecStart=alt\n"
-    assert neu_laden == [1, 1], "daemon-reload beim Einspielen UND bei der Rücknahme"
-    assert not [p for p in etc.iterdir() if p.name.endswith(".relay-neu")]
-
-
-def test_ohne_systemd_keine_units(anlage, monkeypatch, tmp_path):
-    monkeypatch.setattr(ut, "SYSTEMD_ZIEL", tmp_path / "gibt-es-nicht")
-    assert ut.systemd_ziel() is None
-
-
-def test_aktuelle_units_stehen_in_der_liste_bekannter_fassungen():
-    """Jede Änderung an einer Unit braucht `tools/einheiten_bekannt.py schreiben` — sonst hielte der
-    Updater die eigene neue Unit beim nächsten Mal für „vom Betreiber angepasst“."""
-    sys.path.insert(0, str(WURZEL / "tools"))
-    import einheiten_bekannt
-    assert einheiten_bekannt.fehlende() == []
-    assert set(einheiten_bekannt.EINHEITEN) == set(ut.EINHEITEN)
 
 
 # ── Windows — data\-Rechte und Dienst-Wrapper nach dem Knopf-Update ─────────
@@ -1180,38 +1102,28 @@ def test_wrapper_meldet_seine_fassung_beim_start():
 
 # ── Bootstrap — getauscht hat ein ÄLTERER Updater ──────────────────────────
 
-@pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
 def test_neue_fassung_bereitet_nach_wenn_ein_alter_updater_tauschte(anlage, schluessel, tmp_path, monkeypatch):
-    """Der Knopf-Tausch läuft aus dem INSTALLIERTEN Updater; 0.2.54 und älter kennen weder Units noch
+    """Der Knopf-Tausch läuft aus dem INSTALLIERTEN Updater; 0.2.54 und älter kennen weder
     data\\-Rechte noch Wrapper-Neustart. Die neue Fassung fordert beim ersten Start die Nachbereitung
     an; der Auftrag läuft mit NEUEM Code (Wrapper und Update-Service laden update_tausch.py frisch)."""
-    import hashlib
     import aktualisierung
     import config
-    etc, neu_laden, _ = _units_anlage(tmp_path, monkeypatch, schluessel)
     aufrufe = _windows(monkeypatch, "    OK: entfernt: BUILTIN\\Backup Operators Allow Read\n")
     _wrapper(anlage, b"# wrapper alt\n")
-    dist = _release_mit(tmp_path, schluessel, {
-        "windows/service.py": b"# wrapper neu\n",
-        "linux/exo-smtp-relay.service": b"[Service]\nExecStartPre=+nachholen\nExecStart=neu\n",
-        "linux/einheiten-bekannt.json": json.dumps({"exo-smtp-relay.service": [
-            hashlib.sha256(b"[Service]\nExecStart=alt\n").hexdigest()]}).encode()})
+    dist = _release_mit(tmp_path, schluessel, {"windows/service.py": b"# wrapper neu\n"})
     _auftrag_direkt(anlage, dist)
-    # Der ALTE Tauscher: ohne Units, Rechte, Wrapper-Abgleich und Merker.
-    for name in ("einheiten_tauschen", "daten_rechte_setzen", "wrapper_abgleichen"):
+    # Der ALTE Tauscher: ohne Rechte, Wrapper-Abgleich und Merker.
+    for name in ("daten_rechte_setzen", "wrapper_abgleichen"):
         monkeypatch.setattr(ut, name, (lambda *a, **k: ""))
     monkeypatch.setattr(ut, "_nachbereitet_merken", lambda *a, **k: None)
     w, daten = anlage["wurzel"], anlage["daten"]
     assert _ablauf(anlage, _Dienst(w, daten)) == "ok"
-    assert (etc / "exo-smtp-relay.service").read_bytes() == b"[Service]\nExecStart=alt\n"
     assert aufrufe["ps"] == [] and aufrufe["neustart"] == 0
     monkeypatch.undo()                                     # ab hier: der NEUE Code (Patches neu setzen)
-    monkeypatch.setattr(ut, "SYSTEMD_ZIEL", etc)
-    monkeypatch.setattr(ut, "systemd_neu_laden", lambda: neu_laden.append(1))
     aufrufe = _windows(monkeypatch, "    OK: entfernt: BUILTIN\\Backup Operators Allow Read\n")
     monkeypatch.setattr(config, "DATA_DIR", str(daten))
     monkeypatch.setattr(config, "VERSION", NEU_V)
-    monkeypatch.setenv("RELAY_BETRIEBSART", "systemd")
+    monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
     monkeypatch.setattr(aktualisierung, "tauscher_bereit", lambda art=None: (True, ""))
     assert aktualisierung.nachbereitung_anfordern() is True             # erster Start der neuen Fassung
     assert ut.json_lesen(ut.auftrag_pfad(daten))["nachbereiten"] is True
@@ -1220,10 +1132,9 @@ def test_neue_fassung_bereitet_nach_wenn_ein_alter_updater_tauschte(anlage, schl
     # Die Nachbereitung selbst hält die Anwendung nicht an; einmal angehalten wird sie nur für den
     # Neustart des Wrappers am Ende (der neue windows\\service.py).
     assert dienst.stopps == 1 and aufrufe["neustart"] == 1
-    assert (etc / "exo-smtp-relay.service").read_bytes() == b"[Service]\nExecStartPre=+nachholen\nExecStart=neu\n"
     assert any("-NurDatenRechte" in a for a in aufrufe["ps"])
     s = ut.json_lesen(ut.status_pfad(daten))
-    assert f"Nachbereitung {NEU_V}:" in s["text"] and "Units aktualisiert" in s["text"] and "Backup Operators" in s["text"], s
+    assert f"Nachbereitung {NEU_V}:" in s["text"] and "Backup Operators" in s["text"], s
     assert ut.json_lesen(ut.nachbereitet_pfad(daten))["version"] == NEU_V
     assert aktualisierung.nachbereitung_anfordern() is False             # idempotent: einmal je Fassung
 
@@ -1252,16 +1163,16 @@ def test_nachbereitung_nur_fuer_dienste_mit_tauscher(anlage, monkeypatch):
 def test_nachbereitung_fehler_sind_warnungen_app_laeuft(anlage, monkeypatch):
     def kaputt(*a, **k):
         raise RuntimeError("daemon-reload fehlgeschlagen")
-    monkeypatch.setattr(ut, "einheiten_tauschen", kaputt)
+    monkeypatch.setattr(ut, "daten_rechte_setzen", kaputt)
     text = ut.nachbereiten(anlage["wurzel"], anlage["daten"])
-    assert "WARNUNG: Units nicht nachgezogen (daemon-reload fehlgeschlagen)" in text
+    assert "WARNUNG: Nachbereitung unvollständig (daemon-reload fehlgeschlagen)" in text
     assert ut.json_lesen(ut.status_pfad(anlage["daten"]))["zustand"] == "ok"
 
 
 def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
     """Verzögert (ein laufender alter Tausch muss fertig sein, sonst hielte er den Auftrag für
     „unvollständig“) — und der Weg trägt: Der Wrapper älterer Installationen lädt update_tausch.py je Auftrag
-    frisch aus APP, die systemd-Update-Unit startet app/update_tausch.py."""
+    frisch aus APP."""
     import aktualisierung
     main = (WURZEL / "app" / "main.py").read_text(encoding="utf-8")
     assert "threading.Timer(_akt.NACHBEREITUNG_VERZOEGERUNG_S, _nachbereitung)" in main
@@ -1272,15 +1183,13 @@ def test_app_fordert_verzoegert_an_und_alter_wrapper_laedt_neuen_code():
         pytest.skip("Stand 0.2.54 nicht im Repository (flacher Checkout)")
     assert 'spec_from_file_location("_update_tausch", APP / "update_tausch.py")' in alt.stdout
     assert "if AUFTRAG.exists():" in alt.stdout
-    assert "app/update_tausch.py ablauf" in (WURZEL / "linux" / "exo-smtp-relay-update.service").read_text(encoding="utf-8")
 
 
 
-# ── Rücknahme unter systemd und Windows ────────────────────────────────────
+# ── Rücknahme: Arbeitsverzeichnis ────────────────────────────────────
 
 def test_pip_und_phasen_laufen_in_der_installationswurzel(tmp_path, monkeypatch):
-    """systemd startet ExecStartPre mit WorkingDirectory=app/. Die Rücknahme tauscht app/ weg, pip
-    scheitert dann an os.getcwd(). Deshalb cwd = Installationswurzel."""
+    """Die Rücknahme tauscht app/ weg, pip scheitert dann an os.getcwd(). Deshalb cwd = Installationswurzel."""
     aufrufe = []
 
     class _R:
@@ -1296,7 +1205,7 @@ def test_pip_und_phasen_laufen_in_der_installationswurzel(tmp_path, monkeypatch)
 
 
 def test_main_verlaesst_das_arbeitsverzeichnis(anlage, tmp_path):
-    """ExecStartPre läuft in app/ — main() wechselt sofort in die Wurzel, auch wenn das bisherige
+    """Die Phasen starten in app/ — main() wechselt sofort in die Wurzel, auch wenn das bisherige
     Arbeitsverzeichnis schon verschwunden ist."""
     weg = tmp_path / "app-alt"
     weg.mkdir()
@@ -1305,42 +1214,10 @@ def test_main_verlaesst_das_arbeitsverzeichnis(anlage, tmp_path):
     try:
         if os.name != "nt":
             weg.rmdir()
-        assert ut.main(["nachholen", "--wurzel", str(anlage["wurzel"]), "--daten", str(anlage["daten"])]) == 0
+        assert ut.main(["phase", "gibt-es-nicht", "--wurzel", str(anlage["wurzel"]), "--daten", str(anlage["daten"])]) == 1
         assert Path(os.getcwd()).resolve() == anlage["wurzel"].resolve()
     finally:
         os.chdir(vorher)
-
-
-@pytest.mark.skipif(os.name == "nt", reason="systemd-Units nur unter Linux")
-def test_teilweise_ruecknahme_laesst_die_neue_unit_stehen(anlage, schluessel, tmp_path, monkeypatch):
-    """Scheitert die Rücknahme teilweise, darf die ALTE Unit (ohne ExecStartPre) noch nicht zurück
-    sein — sonst holte ein Neustart nichts mehr nach. Die alten Units kommen erst nach VOLLSTÄNDIGER
-    Rücknahme; bis dahin bleibt die neue Unit stehen."""
-    etc, neu_laden, dist = _units_anlage(tmp_path, monkeypatch, schluessel)
-    w, daten = anlage["wurzel"], anlage["daten"]
-    _auftrag_direkt(anlage, dist)
-    gesperrt = _sperre(monkeypatch, w / "windows")
-    gesperrt["an"] = False
-    echt = ut.phase_zurueck
-
-    def zurueck_gesperrt(wurzel, lauf="", alt_entfernen=True):
-        gesperrt["an"] = True
-        try:
-            return echt(wurzel, lauf, alt_entfernen)
-        finally:
-            gesperrt["an"] = False
-    monkeypatch.setattr(ut, "phase_zurueck", zurueck_gesperrt)
-    assert _ablauf(anlage, _Dienst(w, daten, defekt={NEU_V})) == "fehler"
-    assert b"ExecStartPre=+nachholen" in (etc / "exo-smtp-relay.service").read_bytes(), "neue Unit bleibt"
-    monkeypatch.setattr(ut, "phase_zurueck", echt)                         # Sperre gelöst, Neustart
-    assert ut.beim_dienststart(w, daten) is True
-    assert (etc / "exo-smtp-relay.service").read_bytes() == b"[Service]\nExecStart=alt\n"
-    assert ut.aktuelle_version(w) == ALT_V
-
-
-def test_unit_ignoriert_fehlschlag_des_nachholens():
-    unit = (WURZEL / "linux" / "exo-smtp-relay.service").read_text(encoding="utf-8")
-    assert "ExecStartPre=-+/opt/exo-smtp-relay/venv/bin/python" in unit
 
 
 def test_neustart_wrapper_beendet_sich_nach_dem_ablauf(anlage, schluessel, tmp_path, monkeypatch):

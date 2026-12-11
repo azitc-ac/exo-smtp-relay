@@ -5,8 +5,8 @@ schließt es (und die DKIM-Verwaltung aus `dkim_signatur`) ans Relay an und ist 
 
 Regeln des Relays für den Direktversand:
 
-  * Nur in der Docker-Variante, mit dem Postfix-Container `mta` (nur_docker). Windows-Dienst und
-    systemd haben keinen Direktversand.
+  * Nur in der Docker-Variante, mit dem Postfix-Container `mta` (nur_docker). Der Windows-Dienst
+    hat keinen Direktversand.
   * HELO ist der Hostname des Relays (PUBLIC_HOSTNAME, Einstellungen → Relay). Ohne Hostname ist
     der Direktversand gesperrt — kein Rückfall auf localhost.localdomain. `DIREKT_HELO` steht
     deshalb im Relay fest auf leer (settings_store.FIXED_KEYS).

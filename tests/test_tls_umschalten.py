@@ -43,10 +43,10 @@ def _pruefen():
 def test_erstes_zertifikat_startet_neu_mit_code_3(client, ohne_tls_gestartet):
     assert _pruefen() == (False, []), "ohne Zertifikat nichts"
     zert_hilfe.ablegen("relay.firma.at")
-    assert _pruefen() == (True, [3]), "Code 3: Wrapper, systemd (on-failure) und Docker starten neu"
+    assert _pruefen() == (True, [3]), "Code 3: Wrapper und Docker starten neu"
 
 
-@pytest.mark.parametrize("art", ["windows", "systemd", "docker"])
+@pytest.mark.parametrize("art", ["windows", "docker"])
 def test_gilt_in_jeder_betriebsart_mit_neustarter(client, ohne_tls_gestartet, monkeypatch, art):
     monkeypatch.setenv("RELAY_BETRIEBSART", art)
     zert_hilfe.ablegen("relay.firma.at")

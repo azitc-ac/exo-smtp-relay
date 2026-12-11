@@ -269,7 +269,7 @@ def test_dns_pruefen_ohne_schluessel(client, lage):
 
 # ── Nur Docker ───────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("art", ["windows", "systemd"])
+@pytest.mark.parametrize("art", ["windows", "manuell"])
 def test_ohne_docker_karte_und_schnittstelle_gesperrt(client, lage, monkeypatch, tmp_path, art):
     monkeypatch.setenv("RELAY_BETRIEBSART", art)
     karte = _karte(client.get("/einstellungen").text)

@@ -82,7 +82,7 @@ def _empfaengerlisten():
 
 
 @pytest.mark.parametrize("aktiv,betrieb,hostname,liste", list(itertools.product(
-    [False, True], ["docker", "windows", "systemd"], [HOST, ""], ["gefuellt", "leer"])))
+    [False, True], ["docker", "windows", "manuell"], [HOST, ""], ["gefuellt", "leer"])))
 def test_goldtest_neue_aufteilung_wie_die_alte(lage, monkeypatch, caplog, aktiv, betrieb,
                                                hostname, liste):
     monkeypatch.setenv("RELAY_BETRIEBSART", betrieb)

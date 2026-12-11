@@ -70,8 +70,7 @@ def test_pruefung_erkennt_ungesperrten_aufruf(tmp_path):
     assert verletzungen(tmp_path, set(), frozenset({"versand"})) == []
 
 
-@pytest.mark.parametrize("art,gesperrt", [("windows", True), ("systemd", True), ("manuell", True),
-                                          ("docker", False)])
+@pytest.mark.parametrize("art,gesperrt", [("windows", True), ("manuell", True), ("docker", False)])
 def test_pruefen_je_betriebsart(monkeypatch, art, gesperrt):
     monkeypatch.setenv("RELAY_BETRIEBSART", art)
     if gesperrt:
@@ -81,7 +80,7 @@ def test_pruefen_je_betriebsart(monkeypatch, art, gesperrt):
         nur_docker.pruefen()
 
 
-@pytest.mark.parametrize("art,meldung", [("windows", "Docker-Variante"), ("systemd", "Docker-Variante"),
+@pytest.mark.parametrize("art,meldung", [("windows", "Docker-Variante"), ("manuell", "Docker-Variante"),
                                          ("docker", "eigenen Abschnitt")])
 def test_einstellungen_nur_im_container(monkeypatch, art, meldung):
     """Außerhalb von Docker gesperrt; im Container nur über /api/dkim/* (dort entsteht der Schlüssel)."""

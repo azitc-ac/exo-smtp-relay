@@ -2,7 +2,7 @@
 """lock_hashes — SHA-256-Prüfsummen in app/requirements.lock eintragen und prüfen.
 
 Installiert wird überall mit `pip install --require-hashes --only-binary :all: -r requirements.lock`
-(install.ps1, systemd-Einrichtung, Dockerfile, update_tausch.phase_pip, CI). pip
+(install.ps1, Dockerfile, update_tausch.phase_pip, CI). pip
 lädt dann nur Dateien, deren SHA-256 hier steht — ein ausgetauschtes Paket auf
 PyPI oder einem Spiegel fällt auf, statt installiert zu werden.
 

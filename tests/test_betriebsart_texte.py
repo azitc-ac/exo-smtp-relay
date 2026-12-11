@@ -1,7 +1,7 @@
 """Texte, die je Betriebsart anders sein müssen.
 
-Sonst stünde unter systemd „Wechsel: windows\\install.ps1 aus dem jeweils anderen Paket“ (für Linux gibt es
-kein Offline-Paket), und die Neustart-Hinweise der Backup-Seite würden nur Windows und Docker nennen.
+Sonst stünde unter Docker „Wechsel: windows\\install.ps1 aus dem jeweils anderen Paket“ (nur Windows hat ein
+Offline-Paket), und die Neustart-Hinweise der Backup-Seite würden eine Betriebsart auslassen.
 Geprüft wird an den ECHTEN Seiten je Betriebsart; die Neustart-Befehle kommen aus EINER Quelle
 (aktualisierung.NEUSTART_BEFEHL) — kein Template schreibt sie selbst hin.
 """
@@ -32,19 +32,17 @@ def _zustand(art):
             "docker": {"image": "x", "befehl": "x"}, "zeit": 0}
 
 
-@pytest.mark.parametrize("art", ["windows", "systemd", "docker", "manuell"])
+@pytest.mark.parametrize("art", ["windows", "docker", "manuell"])
 def test_aktualisierung_wechselhinweis_nur_unter_windows(seite, monkeypatch, art):
     import aktualisierung
     monkeypatch.setattr(aktualisierung, "zustand", lambda: _zustand(art))
     html = seite.get("/aktualisierung").text
     assert ("install.ps1" in html) == (art == "windows"), art
-    if art == "systemd":
-        assert "exo-smtp-relay-update.service" in html and "Dienst-Wrapper" not in html
     if art == "manuell":
         assert "exo-smtp-relay-update.service" not in html and "Dienst-Wrapper" not in html
 
 
-@pytest.mark.parametrize("art", ["windows", "systemd", "docker", "manuell"])
+@pytest.mark.parametrize("art", ["windows", "docker", "manuell"])
 def test_backup_nennt_den_neustart_dieser_betriebsart(seite, monkeypatch, art):
     import aktualisierung
     monkeypatch.setattr(aktualisierung, "betriebsart", lambda: art)

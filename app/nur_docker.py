@@ -2,7 +2,7 @@
 
 Grund für die harte Sperre statt eines bloßen Hinweises: dkimpy und
 pyspf liegen nur im Docker-Image (app/requirements-docker.lock, Quellpakete, beim Image-Bau
-gebaut). Unter Windows/systemd gäbe ein erreichbarer Pfad zur Laufzeit einen ImportError statt
+gebaut). Unter Windows gäbe ein erreichbarer Pfad zur Laufzeit einen ImportError statt
 einer klaren Meldung.
 
 Erzwungen an drei Stellen, alle über diese Datei:

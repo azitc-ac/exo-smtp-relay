@@ -259,8 +259,7 @@ def create_backup(passwort: str = "") -> tuple[bytes, str]:
                "Schlüssel und Zugangsdaten im Klartext. Aufbewahren wie die Schlüssel selbst.\n\n")
             + "Wiederherstellung:\n"
               "  Weboberfläche → Backup → Datei hochladen → Dienst neu starten\n"
-              f"  (Windows: {_neustart('windows')}, Linux: {_neustart('systemd')},\n"
-              f"   Docker: {_neustart('docker')}).\n"
+              f"  (Windows: {_neustart('windows')}, Docker: {_neustart('docker')}).\n"
         ))
 
         if DATA_DIR.exists():

@@ -22,9 +22,8 @@
   <h2 style="margin-top:0">Stand</h2>
   <div class="settings-row"><label>Laufende Fassung</label><span class="wert"><strong>v{{ z.aktuell }}</strong></span></div>
   <div class="settings-row"><label>Betriebsart</label>
-    <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'systemd': 'Linux (systemd) — wird eingestellt', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span>
-    {% if z.umstieg %}<span class="hint" id="umstieg-hinweis"><a href="{{ z.umstieg }}" target="_blank" rel="noopener">Umstieg auf Docker</a></span>{% endif %}</div>
-  {% if z.betriebsart in ('windows', 'systemd') %}
+    <span class="wert" id="betriebsart">{{ {'docker': 'Docker-Container', 'windows': 'Windows-Dienst', 'manuell': 'von Hand gestartet'}[z.betriebsart] }}</span></div>
+  {% if z.betriebsart == 'windows' %}
   <div class="settings-row"><label>Installationsart</label>
     <span class="wert" id="installationsart">{% if z.offline %}Offline-Paket — Aktualisierungen bringen ihre Wheels mit, pip ohne PyPI{% else %}online — Python-Pakete werden aus dem Internet (PyPI) geladen und nur mit bekannten Prüfsummen installiert{% endif %}
       <span class="hint">{% if z.paket %}(geladen wird <code>{{ z.paket }}</code>{% else %}(geladen wird das Paket der neuen Fassung{% endif %}{% if z.betriebsart == 'windows' %}; zwischen Online- und Offline-Installation wechselst du, indem du <code>windows\install.ps1</code> aus dem jeweils anderen Paket ausführst{% endif %})</span></span></div>
@@ -83,7 +82,7 @@ sudo linux/docker-update/install.sh</pre>
   <div class="alert warn" id="tauscher-hinweis">{{ z.hinweis }}</div>
   {% endif %}
   <p class="hint">Lädt das Paket, prüft Prüfsumme und Ed25519-Signatur und spielt es ein
-    ({{ {'windows': 'über den Windows-Dienst', 'systemd': 'über exo-smtp-relay-update.service'}.get(z.betriebsart, 'geht nur, wenn das Relay als Dienst unter Windows oder systemd läuft') }}).
+    ({{ {'windows': 'über den Windows-Dienst'}.get(z.betriebsart, 'geht nur, wenn das Relay als Dienst unter Windows läuft') }}).
     Das Relay ist dabei kurz nicht erreichbar.</p>
   <div class="actions">
     {% if z.ruecknahme_offen %}

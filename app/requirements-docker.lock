@@ -3,7 +3,7 @@
 #
 # dkimpy und pyspf gibt es auf PyPI nur als Quellpaket. Sie werden beim Image-Bau (CI) gebaut,
 # nie beim Kunden; die Prüfsummen gelten dem Quellpaket (tools/lock_hashes.py schreiben-docker,
-# SDIST_ERLAUBT). Windows/systemd installieren NUR app/requirements.lock (reine Wheels).
+# SDIST_ERLAUBT). Windows installiert NUR app/requirements.lock (reine Wheels).
 #
 # setuptools: Bau-Backend der beiden Quellpakete. Gebaut wird mit --no-build-isolation, sonst
 # lüde pip setuptools für die Bau-Umgebung OHNE Prüfsumme nach (--require-hashes greift dort nicht).

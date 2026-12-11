@@ -4,7 +4,7 @@ WARUM EIN KINDPROZESS UND NICHT `main.main()` IM DIENST
 --------------------------------------------------------
 Ein Windows-Dienst läuft in einer Umgebung ohne Konsole, mit eigener
 Signalbehandlung und einem Arbeitsverzeichnis, das nicht das der Anwendung
-ist. `main.py` soll aber ÜBERALL derselbe Aufruf sein (Container, systemd,
+ist. `main.py` soll aber ÜBERALL derselbe Aufruf sein (Container,
 Windows). Der Wrapper hält deshalb nur den Prozess: Start beim Dienststart,
 `terminate()` beim Stopp, Neustart bei einem Absturz. Alles Fachliche bleibt in
 `main.py`, und das läuft unverändert auch im Vordergrund zum Ausprobieren.
@@ -150,7 +150,7 @@ class RelayService(win32serviceutil.ServiceFramework):
             spec = importlib.util.spec_from_file_location("_update_tausch", APP / "update_tausch.py")
             tausch = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(tausch)
-            ok = tausch.beim_dienststart(WURZEL, DATA, WRAPPER_FASSUNG)   # derselbe Pfad wie systemd
+            ok = tausch.beim_dienststart(WURZEL, DATA, WRAPPER_FASSUNG)   # derselbe Pfad wie bei jedem Dienststart
             if ok is True:
                 servicemanager.LogInfoMsg("EXO SMTP Relay: offene Rücknahme nachgeholt")
             elif ok is False:

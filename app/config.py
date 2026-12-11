@@ -1,14 +1,14 @@
 """Feste Betriebsparameter — aus der Umgebung, mit plattformneutralen Vorgaben.
 
-Der Dienst läuft an drei Orten: im Container (Linux, amd64/arm64), als
-systemd-Dienst und als Windows-Dienst. Die Pfade dürfen deshalb nirgends als
+Der Dienst läuft an zwei Orten: im Container (Linux, amd64/arm64) und als
+Windows-Dienst. Die Pfade dürfen deshalb nirgends als
 Literal stehen — ein fester Containerpfad gälte sonst auch dort, wo es ihn
 nicht gibt.
 
 VORGABE FÜR DAS DATENVERZEICHNIS
 --------------------------------
 Ohne `DATA_DIR` liegt es NEBEN dem Anwendungsverzeichnis (`../data`). Das ist
-der Ort, den der Windows-Installer und die systemd-Unit anlegen; der Container
+der Ort, den der Windows-Installer anlegt; der Container
 setzt `DATA_DIR=/app/data` ausdrücklich. Ein Vorgabewert wie `/app/data` liefe
 unter Windows ins Leere und legte im besten Fall `C:\\app\\data` an.
 """

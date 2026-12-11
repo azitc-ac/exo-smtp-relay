@@ -482,7 +482,7 @@ async def api_tls_neustart(user: str = Depends(_require_admin)):
     """Den Dienst neu starten, damit die Oberfläche das neue Zertifikat ausliefert.
 
     Der Prozess beendet sich (Code 3) kurz nach der Antwort; neu starten ihn der Dienst-Wrapper
-    (Windows), systemd (Restart=on-failure) oder Docker (restart: unless-stopped). Von Hand
+    (Windows) oder Docker (restart: unless-stopped). Von Hand
     gestartet gibt es niemanden, der das tut — dann nur der Hinweis."""
     import aktualisierung
     import startmenue

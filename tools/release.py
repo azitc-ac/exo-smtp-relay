@@ -2,7 +2,7 @@
 """Release-Werkzeug — von .github/workflows/release.yml aufgerufen, lokal nutzbar.
 
     python tools/release.py kanal v0.2.40            Tag prüfen; version=/kanal= ausgeben
-    python tools/release.py bauen dist               Windows-ZIP, Linux-Archiv, SHA256SUMS
+    python tools/release.py bauen dist               Windows-ZIP, SHA256SUMS
     python tools/release.py bauen dist <stufe>       dazu das Windows-Offline-Paket aus der Stufe
                                                      von tools/offline_paket.py vorbereiten
     python tools/release.py notizen 0.2.40           Abschnitt aus CHANGELOG.md

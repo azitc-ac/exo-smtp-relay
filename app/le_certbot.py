@@ -31,7 +31,7 @@ BESONDERHEITEN:
 
 KEIN root nötig — alle Pfade liegen unter `DATA_DIR`. Port 80 braucht das Recht
 zum Binden niedriger Ports, das der Dienst für Port 25 ohnehin hat
-(Docker: NET_BIND_SERVICE, systemd: AmbientCapabilities).
+(Docker: NET_BIND_SERVICE).
 """
 from __future__ import annotations
 

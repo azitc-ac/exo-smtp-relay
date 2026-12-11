@@ -58,7 +58,7 @@ def test_naht_ersetzt_den_helo_des_gateways():
 
 # ── 1. Nur Docker ────────────────────────────────────────────────────────────
 
-@pytest.mark.parametrize("art", ["windows", "systemd", "manuell"])
+@pytest.mark.parametrize("art", ["windows", "manuell"])
 def test_ohne_docker_gesperrt(lage, monkeypatch, art):
     monkeypatch.setenv("RELAY_BETRIEBSART", art)
     assert direktweg.sperre() == nur_docker.MELDUNG
@@ -84,7 +84,7 @@ def client(lage):
         app.dependency_overrides.pop(_check_auth, None)
 
 
-@pytest.mark.parametrize("art", ["windows", "systemd"])
+@pytest.mark.parametrize("art", ["windows", "manuell"])
 def test_oberflaeche_und_schnittstelle_ohne_docker_gesperrt(client, lage, monkeypatch, art):
     monkeypatch.setenv("RELAY_BETRIEBSART", art)
     html = client.get("/einstellungen").text

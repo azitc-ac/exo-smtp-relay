@@ -1,6 +1,6 @@
 """Einstieg: SMTP-Listener auf Port 25, Weboberfläche, Zeitplaner.
 
-Läuft als Container-Prozess, systemd-Dienst oder Windows-Dienst (siehe
+Läuft als Container-Prozess oder Windows-Dienst (siehe
 `windows/service.py`) — überall derselbe Aufruf: `python main.py`.
 """
 from __future__ import annotations

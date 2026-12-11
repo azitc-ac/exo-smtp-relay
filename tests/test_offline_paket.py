@@ -205,8 +205,7 @@ def test_offline_paket_bauen_und_fuer_den_updater_entpacken(tmp_path):
     quelle = _baum(tmp_path / "q", NEU_V)
     pakete = up.bauen(quelle, tmp_path / "dist", NEU_V, _stufe(tmp_path / "stufe"))
     namen = [p.name for p in pakete]
-    assert namen == [up.paket_name(NEU_V, "windows"), up.paket_name(NEU_V, "windows-offline"),
-                     up.paket_name(NEU_V, "linux")]
+    assert namen == [up.paket_name(NEU_V, "windows"), up.paket_name(NEU_V, "windows-offline")]
     off = pakete[1]
     assert up.paket_name_gueltig(off.name)
     inhalt = zipfile.ZipFile(off).namelist()
@@ -221,7 +220,7 @@ def test_offline_paket_bauen_und_fuer_den_updater_entpacken(tmp_path):
     assert not (ziel / "offline" / "python").exists() and not (ziel / "offline" / "module").exists()
     # Ohne Stufe: kein Offline-Paket, und das normale enthält kein offline/.
     normal = up.bauen(quelle, tmp_path / "dist2", NEU_V)
-    assert len(normal) == 2 and not [n for n in zipfile.ZipFile(normal[0]).namelist() if "/offline/" in n]
+    assert len(normal) == 1 and not [n for n in zipfile.ZipFile(normal[0]).namelist() if "/offline/" in n]
 
 
 def test_offline_stufe_unvollstaendig(tmp_path):
@@ -278,7 +277,6 @@ def test_online_instanz_laedt_normales_paket(anlage, monkeypatch):
     import aktualisierung
     monkeypatch.setattr(aktualisierung, "WURZEL", anlage["wurzel"])
     assert aktualisierung.paket_art("windows") == "windows"
-    assert aktualisierung.paket_art("systemd") == "linux"
     assert aktualisierung.zustand()["offline"] is False
 
 

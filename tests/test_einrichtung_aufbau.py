@@ -634,17 +634,6 @@ def test_postfachliste_zeigt_die_ursache_nicht_das_ende_des_stacktraces():
     assert "Read-only file system" in kopf and "Frame39" not in kopf and kopf.endswith("…")
 
 
-def test_systemd_unit_gibt_pwsh_ein_beschreibbares_home():
-    """pwsh bricht unter ProtectSystem=strict ab, wenn $HOME (= /opt/exo-smtp-relay)
-    schreibgeschützt ist. HOME muss unter ReadWritePaths liegen."""
-    import pathlib
-    unit = (pathlib.Path(__file__).resolve().parents[1] / "linux" / "exo-smtp-relay.service").read_text(encoding="utf-8")
-    zeilen = [z for z in unit.splitlines() if not z.lstrip().startswith("#")]
-    home = next(z.split("=", 2)[2] for z in zeilen if z.startswith("Environment=HOME="))
-    rw = next(z.split("=", 1)[1] for z in zeilen if z.startswith("ReadWritePaths="))
-    assert any(home == p or home.startswith(p.rstrip("/") + "/") for p in rw.split()), (home, rw)
-
-
 def test_anmeldefenster_oeffnet_links_am_rand():
     """Das Anmeldefenster darf Anleitung und Einfügefeld nicht verdecken. common.js (aus dem Gateway)
     kennt dafür fensterImKlick(…, 'links'); EIN Aufruf im Relay, über den alle Logins laufen."""

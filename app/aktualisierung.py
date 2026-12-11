@@ -8,7 +8,7 @@ Es kommen FERTIGE, signierte Release-Pakete von GitHub. Der Webprozess
      `data/update/`, prüft Signatur und Prüfsumme (`update_paket`) und schreibt
      erst DANN den Auftrag (`einspielen`),
   3. tauscht SELBST NICHTS aus. Das macht `update_tausch.py` mit den nötigen
-     Rechten (Windows: Dienst-Wrapper; Linux: eigene systemd-Unit) und prüft
+     Rechten (Windows: Dienst-Wrapper) und prüft
      dabei ein zweites Mal.
 
 KANÄLE (es gibt nur Releases): `stable` nimmt nur Releases ohne Suffix, `beta` zusätzlich
@@ -45,24 +45,14 @@ IMAGE = f"ghcr.io/{REPO}"
 KANAELE = ("stable", "beta")
 INTERVALLE_H = (0, 6, 24, 168)          # 0 = keine planmässige Prüfung
 MAX_DOWNLOAD = 200 * 1024 * 1024        # Offline-Paket: Python, Modul, Wheels
-BETRIEBSARTEN = ("docker", "windows", "systemd", "manuell")
+BETRIEBSARTEN = ("docker", "windows", "manuell")
 
 # Dienst neu starten, je Betriebsart — EINE Quelle für Oberfläche und Backup-README, damit
 # keine Betriebsart fehlt. „manuell“: kein Dienst, kein Befehl.
 NEUSTART_BEFEHL = {
     "windows": "Restart-Service ExoSmtpRelay",
-    "systemd": "sudo systemctl restart exo-smtp-relay",
     "docker": "docker compose restart",
 }
-SYSTEMD_TAUSCHER = "exo-smtp-relay-update.path"
-# Die Betriebsart „Linux (systemd)“ läuft aus: Wer sie betreibt, bekommt auf jeder Seite einen Hinweis auf
-# den Umstieg auf Docker. Die Anleitung bleibt dauerhaft in der README.
-UMSTIEG_SYSTEMD_ANKER = "https://github.com/azitc-ac/exo-smtp-relay#umstieg-von-systemd-auf-docker"
-
-
-def systemd_auslauf() -> str:
-    """Die Adresse der Umstiegsanleitung, wenn dieses Relay unter systemd läuft; sonst leer."""
-    return UMSTIEG_SYSTEMD_ANKER if betriebsart() == "systemd" else ""
 
 
 def _daten() -> Path:
@@ -97,18 +87,15 @@ def _laden(url: str, accept: str = "application/vnd.github+json",
 # ── Betriebsart ──────────────────────────────────────────────────────────────
 
 def betriebsart() -> str:
-    """docker | windows | systemd | manuell.
+    """docker | windows | manuell.
 
-    Ausdrücklich gesetzt von Dockerfile, windows/service.py und der systemd-
-    Unit (RELAY_BETRIEBSART). Rückfall für ältere Installationen: /.dockerenv
-    bzw. die INVOCATION_ID, die systemd jedem Dienst mitgibt."""
+    Ausdrücklich gesetzt von Dockerfile und windows/service.py (RELAY_BETRIEBSART). Rückfall für ältere
+    Installationen: /.dockerenv. Alles andere läuft „von Hand“."""
     art = (os.environ.get("RELAY_BETRIEBSART") or "").strip().lower()
     if art in BETRIEBSARTEN:
         return art
     if Path("/.dockerenv").exists():
         return "docker"
-    if sys.platform != "win32" and os.environ.get("INVOCATION_ID"):
-        return "systemd"
     return "manuell"
 
 
@@ -161,25 +148,14 @@ def tauscher_bereit(art: str | None = None) -> tuple[bool, str]:
     if art == "docker":
         return _docker_bereit()
     if art == "manuell":
-        return False, ("Das Relay läuft weder als Windows-Dienst noch unter systemd — "
+        return False, ("Das Relay läuft weder als Windows-Dienst noch in Docker — "
                        "das Paket bitte von Hand einspielen.")
-    if art == "windows":
-        w = update_tausch.json_lesen(_bereich() / "waechter.json")
-        if int(w.get("protokoll") or 0) >= update_tausch.PROTOKOLL:
-            return True, ""
-        return False, ("Der Dienst-Wrapper ist älter als der Updater. Einmal "
-                       "`windows\\install.ps1` aus dem neuen Paket ausführen — danach "
-                       "geht es über diesen Knopf.")
-    try:
-        import subprocess
-        r = subprocess.run(["systemctl", "is-enabled", SYSTEMD_TAUSCHER],
-                           capture_output=True, text=True, timeout=10)
-        if r.stdout.strip() == "enabled":
-            return True, ""
-    except Exception:                                         # noqa: BLE001
-        pass
-    return False, (f"{SYSTEMD_TAUSCHER} ist nicht eingerichtet — siehe Kopf von "
-                   "linux/exo-smtp-relay-update.service.")
+    w = update_tausch.json_lesen(_bereich() / "waechter.json")
+    if int(w.get("protokoll") or 0) >= update_tausch.PROTOKOLL:
+        return True, ""
+    return False, ("Der Dienst-Wrapper ist älter als der Updater. Einmal "
+                   "`windows\\install.ps1` aus dem neuen Paket ausführen — danach "
+                   "geht es über diesen Knopf.")
 
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -192,10 +168,8 @@ def offline_installiert(wurzel: Path | None = None) -> bool:
 
 
 def paket_art(art: str | None = None, wurzel: Path | None = None) -> str:
-    """windows | windows-offline | linux. Eine offline installierte Windows-Instanz lädt das
+    """windows | windows-offline. Eine offline installierte Windows-Instanz lädt das
     Offline-Paket: dessen Wheels installiert update_tausch.phase_pip ohne Index."""
-    if (art or betriebsart()) != "windows":
-        return "linux"
     return "windows-offline" if offline_installiert(wurzel) else "windows"
 
 
@@ -368,11 +342,11 @@ NACHBEREITUNG_VERZOEGERUNG_S = 90     # nach dem Start; ein älterer Tauscher is
 def nachbereitung_anfordern() -> bool:
     """Beim ersten Start einer Fassung (main.py, verzögert): Hat ein ÄLTERER Updater getauscht, fehlen
     Units, data\\-Rechte und Wrapper-Neustart. Dann einen Auftrag „nachbereiten“ in den bestehenden
-    Auftragsweg legen — ausgeführt mit dem NEUEN update_tausch.py (Wrapper bzw. systemd-Update-Service).
+    Auftragsweg legen — ausgeführt mit dem NEUEN update_tausch.py (Dienst-Wrapper).
     Verzögert, damit ein laufender alter Tausch fertig ist (sonst läse er den Auftrag als „unvollständig“).
     True, wenn angefordert."""
     art = betriebsart()
-    if art not in ("windows", "systemd"):
+    if art != "windows":
         return False
     if not update_tausch.nachbereitung_noetig(_daten(), config.VERSION):
         return False
@@ -403,7 +377,7 @@ def einspielen(angefordert_von: str) -> dict:
         return {"ok": False, "error": "Eine Aktualisierung läuft bereits."}
     if ruecknahme_offen():
         # Bei offener Rücknahme beauftragt der Knopf das Nachholen, statt mit „Keine neuere Fassung
-        # bekannt“ abzulehnen (409) — sonst bliebe unter systemd nur ein Befehl von Hand. Der Tauscher
+        # bekannt“ abzulehnen (409) — sonst bliebe nur ein Befehl von Hand. Der Tauscher
         # macht nichts anderes, bis es gelang.
         update_tausch.status_setzen(_daten(), "wartet", "Rücknahme nachholen — an den Tauscher übergeben",
                                     angefordert_von=angefordert_von)
@@ -510,10 +484,9 @@ def zustand() -> dict:
             "ruecknahme_offen": ruecknahme_offen(),
             # Echter Name der angebotenen Fassung, kein Platzhalter.
             "paket": (update_paket.paket_name(stand().get("neueste") or "", paket_art(art))
-                      if art != "docker" and stand().get("neueste") else ""),
+                      if art == "windows" and stand().get("neueste") else ""),
             "schluessel": bool(update_paket.RELEASE_SCHLUESSEL),
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
             "stand": stand(), "status": status(), "quittiert": quittiert(),
             "docker": _docker_zustand(kanal) if art == "docker" else {},
-            "umstieg": systemd_auslauf(),
             "zeit": time.time()}

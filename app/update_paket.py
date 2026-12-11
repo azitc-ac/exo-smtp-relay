@@ -31,11 +31,9 @@ from __future__ import annotations
 import base64
 import binascii
 import hashlib
-import io
 import os
 import re
 import subprocess
-import tarfile
 import time
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -70,11 +68,10 @@ PFLICHT = ("app/main.py", "app/requirements.lock", "VERSION", "LICENSE.md", "NOT
 
 SUMMEN = "SHA256SUMS"
 SIGNATUR = "SHA256SUMS.sig"
-ART_ENDUNG = {"windows": "windows.zip", "windows-offline": "windows-offline.zip",
-              "linux": "linux.tar.gz"}
+ART_ENDUNG = {"windows": "windows.zip", "windows-offline": "windows-offline.zip"}
 
 _VERSION_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-beta(?:\.(\d+))?)?$")
-_PAKET_RE = re.compile(r"^exo-smtp-relay-(\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?)-(windows\.zip|windows-offline\.zip|linux\.tar\.gz)$")
+_PAKET_RE = re.compile(r"^exo-smtp-relay-(\d+\.\d+\.\d+(?:-beta(?:\.\d+)?)?)-(windows\.zip|windows-offline\.zip)$")
 # Obergrenze für ein entpacktes Paket — schützt vor Archivbomben.
 MAX_ENTPACKT = 300 * 1024 * 1024
 
@@ -269,24 +266,7 @@ def entpacken(paket: Path, ziel: Path, version: str) -> None:
                 (ziel / rest).parent.mkdir(parents=True, exist_ok=True)
                 (ziel / rest).write_bytes(z.read(info))
     else:
-        with tarfile.open(paket, "r:gz") as t:
-            for info in t.getmembers():
-                rest = _sicherer_name(info.name.rstrip("/"), wurzel)
-                if rest is None or _nur_installer(rest):
-                    continue
-                if info.isdir():
-                    (ziel / rest).mkdir(parents=True, exist_ok=True)
-                    continue
-                if not info.isfile():
-                    raise PaketFehler(f"Keine reguläre Datei im Paket: {info.name!r}")
-                gesamt += info.size
-                if gesamt > MAX_ENTPACKT:
-                    raise PaketFehler("Paket entpackt zu gross.")
-                (ziel / rest).parent.mkdir(parents=True, exist_ok=True)
-                quelle = t.extractfile(info)
-                (ziel / rest).write_bytes(quelle.read() if quelle else b"")
-                if info.mode & 0o111:
-                    (ziel / rest).chmod(0o755)
+        raise PaketFehler(f"Unbekanntes Paketformat: {paket.name!r}")
     for pflicht in PFLICHT:
         if not (ziel / pflicht).is_file():
             raise PaketFehler(f"Pflichtdatei fehlt im Paket: {pflicht}")
@@ -320,7 +300,7 @@ def _dateien(quelle: Path):
 #   3. sonst ZEIT_ERSATZ (01.01.2020) — nur für Testbäume ohne Git; tools/release.py
 #      lässt den Ersatz für echte Releases NICHT zu.
 # ZIP speichert Ortszeit ohne Zone, 2-Sekunden-Raster, ab 1980: also UTC, auf gerade
-# Sekunden abgerundet, frühestens ZEIT_MIN. Das Linux-Archiv bekommt denselben Wert.
+# Sekunden abgerundet, frühestens ZEIT_MIN.
 ZEIT_ERSATZ = 1577836800                         # 2020-01-01 00:00:00 UTC
 ZEIT_MIN = 315532800                             # 1980-01-01 00:00:00 UTC (ZIP-Untergrenze)
 
@@ -353,8 +333,8 @@ def _zip_zeit(epoch: int) -> tuple[int, int, int, int, int, int]:
 
 def bauen(quelle: Path, ziel: Path, version: str, offline: Path | None = None,
           zeit: int | None = None) -> list[Path]:
-    """Windows-ZIP und Linux-Archiv aus dem Baum `quelle` bauen (gleicher
-    Inhalt, Kopfordner exo-smtp-relay-<version>/). Alle Einträge tragen EINEN
+    """Windows-ZIP (und mit `offline` das Offline-ZIP) aus dem Baum `quelle` bauen
+    (Kopfordner exo-smtp-relay-<version>/). Alle Einträge tragen EINEN
     Zeitstempel (`zeit`, sonst zeitstempel(quelle)), damit zweimal Bauen dieselben
     Bytes ergibt."""
     if zeit is None:
@@ -382,20 +362,7 @@ def bauen(quelle: Path, ziel: Path, version: str, offline: Path | None = None,
     if offline is not None:
         pakete.append(_offline_zip(ziel, version, kopf, dateien, Path(offline), zeit))
 
-    tar_pfad = ziel / paket_name(version, "linux")
-    puffer = io.BytesIO()
-    with tarfile.open(fileobj=puffer, mode="w", format=tarfile.PAX_FORMAT) as t:
-        for f, rel in dateien:
-            daten = f.read_bytes()
-            info = tarfile.TarInfo(f"{kopf}/{rel}")
-            info.size, info.mtime, info.uid, info.gid = len(daten), zeit, 0, 0
-            info.mode = 0o755 if f.suffix in (".sh",) else 0o644
-            t.addfile(info, io.BytesIO(daten))
-    import gzip
-    with open(tar_pfad, "wb") as roh, gzip.GzipFile(fileobj=roh, mode="wb", mtime=0,
-                                                       filename="") as gz:
-        gz.write(puffer.getvalue())
-    return pakete + [tar_pfad]
+    return pakete
 
 
 OFFLINE_PFLICHT = ("inhalt.json", "wheels", "python", "module")

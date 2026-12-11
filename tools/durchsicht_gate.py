@@ -198,13 +198,12 @@ def _umgebung() -> None:
     dns_pruefung.ausgangsadressen = lambda: {"10.99.0.7"}
 
 
-def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1", art: str = "docker") -> dict:
-    return {"ok": True, "aktuell": aktuell, "betriebsart": art, "bereit": True, "hinweis": "", "offline": False,
+def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1") -> dict:
+    return {"ok": True, "aktuell": aktuell, "betriebsart": "docker", "bereit": True, "hinweis": "", "offline": False,
             "ruecknahme_offen": False, "paket": "x", "schluessel": True, "kanal": "beta", "intervall": 24,
             "stand": {"neueste": "9.9.9-beta", "verfuegbar": True, "geprueft": "2026-12-01T10:00:00Z"},
             "status": {"zustand": zustand, "text": text, "zeit": "2026-12-01T10:00:00Z", "von": aktuell, "nach": nach},
-            "docker": {"image": "x", "befehl": "x", "installationsart": "ghcr"}, "zeit": 0,
-            "umstieg": "https://github.com/azitc-ac/exo-smtp-relay#umstieg-von-systemd-auf-docker" if art == "systemd" else ""}
+            "docker": {"image": "x", "befehl": "x", "installationsart": "ghcr"}, "zeit": 0}
 
 
 MASKE_JS = """(ver) => {
@@ -355,20 +354,6 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.wait_for_selector("#akt-lauf-titel[data-zustand=fehler]", timeout=15000)
                 s.wait_for_timeout(300)
                 aufnehmen(s, "aktualisierung-fehler", thema, breite)
-                # Betriebsart systemd (läuft aus): Band auf jeder Seite, Hinweis in der Stand-Karte
-                import aktualisierung
-                echt_art = aktualisierung.betriebsart
-                aktualisierung.betriebsart = lambda: "systemd"
-                try:
-                    ZUSTAND.clear()
-                    ZUSTAND["seite"] = _akt(config.VERSION, "ruhe", "", art="systemd")
-                    for name, pfad in (("aktualisierung-systemd", "/aktualisierung"), ("dashboard-systemd", "/")):
-                        s.goto("https://testserver" + pfad)
-                        s.add_style_tag(content=STIL)
-                        s.wait_for_timeout(1500)
-                        aufnehmen(s, name, thema, breite)
-                finally:
-                    aktualisierung.betriebsart = echt_art
                 ZUSTAND.clear()
                 ZUSTAND["suche_halten"] = True
                 s.goto("https://testserver/log")

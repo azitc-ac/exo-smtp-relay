@@ -106,15 +106,6 @@ def _kein_dns_fuer_den_rechnernamen(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _laeuft_nicht_unter_systemd(monkeypatch):
-    """Ohne RELAY_BETRIEBSART erkennt aktualisierung.betriebsart() systemd an der INVOCATION_ID, die
-    systemd jedem Dienst mitgibt — und ein CI-Runner ist so ein Dienst. Dann erschiene auf jeder Seite
-    das Band „Linux (systemd) wird eingestellt“ und verschöbe jede Messung im Browser. Tests, die systemd
-    brauchen, setzen RELAY_BETRIEBSART oder INVOCATION_ID selbst (tests/test_systemd_auslauf.py)."""
-    monkeypatch.delenv("INVOCATION_ID", raising=False)
-
-
-@pytest.fixture(autouse=True)
 def _windows_wege_aus(monkeypatch):
     """update_tausch.WINDOWS steht unter Windows auf True: data\\-Rechte per install.ps1 und
     Wrapper-Neustart per schtasks würden in jedem Ablauf-Test ECHT laufen. Aus — Tests, die genau

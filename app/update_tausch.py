@@ -5,16 +5,12 @@ sind:
 
   * Windows: im Dienst-Wrapper `windows/service.py` (SYSTEM). Er hält den
     Anwendungsprozess ohnehin und kann ihn anhalten und neu starten.
-  * Linux/systemd: als `exo-smtp-relay-update.service` (root), ausgelöst von
-    `exo-smtp-relay-update.path`, sobald `data/update/auftrag.json` erscheint.
-    Der Dienst selbst darf `/opt/exo-smtp-relay/app` nicht beschreiben
-    (ProtectSystem=strict) — genau so soll es bleiben.
   * Docker: gar nicht. Ein Container tauscht sich nicht selbst aus; dort tauscht der
     Update-Dienst auf dem Host das Abbild (linux/docker-update/, update_auftrag.py).
 
-DER EINE ABLAUF (`ablauf`) — für beide Betriebsarten derselbe:
+DER EINE ABLAUF (`ablauf`):
 
-  1. Auftrag lesen und SOFORT löschen (sonst löst die Path-Unit erneut aus).
+  1. Auftrag lesen und SOFORT löschen (sonst würde er erneut ausgelöst).
   2. Phase `pruefen`: Signatur und Prüfsumme ein zweites Mal prüfen (dem
      Webprozess wird nicht vertraut), Paket nach `.update-neu/` entpacken,
      Version kontrollieren. Schlägt das fehl, läuft der Dienst unverändert
@@ -400,86 +396,6 @@ def wrapper_gestartet(daten: Path, fassung: str) -> None:
                   **{k: s[k] for k in ("von", "nach", "angefordert_von") if k in s})
 
 
-# ── systemd-Units mitziehen ──────────────────────────────────────────────────
-# Wer per Knopf aktualisiert, bekäme sonst nie eine neue Unit (z. B. ExecStartPre für das
-# Nachholen einer offenen Rücknahme). Der Tauscher läuft unter systemd als root.
-SYSTEMD_ZIEL = Path("/etc/systemd/system")
-EINHEITEN = ("exo-smtp-relay.service", "exo-smtp-relay-update.service", "exo-smtp-relay-update.path")
-EINHEITEN_ALT = "einheiten"                    # in .update-alt: die ersetzten Units
-
-
-def systemd_ziel() -> Path | None:
-    """/etc/systemd/system, wenn das Relay dort als Unit installiert ist (nicht Windows/Docker)."""
-    if os.name == "nt" or not (SYSTEMD_ZIEL / EINHEITEN[0]).is_file():
-        return None
-    return SYSTEMD_ZIEL
-
-
-def systemd_neu_laden() -> None:
-    if _systemctl("daemon-reload") != 0:
-        raise RuntimeError("systemctl daemon-reload fehlgeschlagen")
-
-
-def _datei_ersetzen(ziel: Path, inhalt: bytes) -> None:
-    tmp = ziel.with_name(ziel.name + ".relay-neu")
-    tmp.write_bytes(inhalt)
-    os.chmod(tmp, 0o644)
-    os.replace(tmp, ziel)
-
-
-def einheiten_tauschen(wurzel: Path, alt: Path, merker: dict) -> str:
-    """Units aus dem (schon getauschten) linux/ einspielen, die alten nach .update-alt/einheiten.
-    Nur Units, die einer BEKANNTEN Fassung entsprechen (linux/einheiten-bekannt.json); vom
-    Betreiber angepasste bleiben und werden gemeldet. Drop-ins (*.service.d) fasst das nie an.
-    Merker vor jedem Ersetzen fortgeschrieben (dieselbe Lauf-ID wie der Tausch)."""
-    import hashlib
-    ziel = systemd_ziel()
-    if ziel is None:
-        return ""
-    bekannt = json_lesen_streng(Path(wurzel) / "linux" / "einheiten-bekannt.json") or {}
-    getauscht, angepasst = [], []
-    for name in EINHEITEN:
-        neu, inst = Path(wurzel) / "linux" / name, ziel / name
-        if not neu.is_file() or not inst.is_file():
-            continue
-        vorhanden = inst.read_bytes()
-        if vorhanden == neu.read_bytes():
-            continue
-        if hashlib.sha256(vorhanden).hexdigest() not in bekannt.get(name, []):
-            angepasst.append(name)
-            continue
-        (alt / EINHEITEN_ALT).mkdir(exist_ok=True)
-        (alt / EINHEITEN_ALT / name).write_bytes(vorhanden)
-        merker.setdefault("einheiten", []).append(name)
-        json_schreiben(alt / MARKE, merker)
-        _datei_ersetzen(inst, neu.read_bytes())
-        getauscht.append(name)
-    if getauscht:
-        systemd_neu_laden()
-    teile = []
-    if getauscht:
-        teile.append("Units aktualisiert: " + ", ".join(getauscht))
-    if angepasst:
-        teile.append("Units vom Betreiber angepasst, NICHT getauscht: " + ", ".join(angepasst)
-                     + " (neue Fassung unter linux/ — von Hand abgleichen)")
-    return "; ".join(teile)
-
-
-def einheiten_zurueck(alt: Path, marke: dict) -> None:
-    """Gegenstück: die gesicherten Units zurück, daemon-reload. Wiederholbar."""
-    ziel = systemd_ziel() if marke.get("einheiten") else None
-    zurueck = False
-    for name in marke.get("einheiten", []):
-        gesichert = alt / EINHEITEN_ALT / name
-        if ziel is None or not gesichert.is_file():
-            continue
-        _datei_ersetzen(ziel / name, gesichert.read_bytes())
-        gesichert.unlink()
-        zurueck = True
-    if zurueck:
-        systemd_neu_laden()
-
-
 def phase_tauschen(wurzel: Path, version: str = "", lauf: str = "") -> str:
     """Verschoben wird nur mit os.replace (MoveFileExW unter Windows: ein Rename, scheitert ganz
     oder gar nicht — anders als PowerShells Move-Item)."""
@@ -510,11 +426,10 @@ def phase_tauschen(wurzel: Path, version: str = "", lauf: str = "") -> str:
                                      "nach": version, "lauf": lauf})
         os.replace(neu / teil, wurzel / teil)
     merker = {"verschoben": verschoben, "neu": neu_angelegt, "fertig": False, "nach": version, "lauf": lauf}
-    einheiten = einheiten_tauschen(wurzel, alt, merker)
     merker["fertig"] = True
     json_schreiben(alt / MARKE, merker)
     shutil.rmtree(neu, ignore_errors=True)
-    return f"{len(verschoben) + len(neu_angelegt)} Teile getauscht" + (f"; {einheiten}" if einheiten else "")
+    return f"{len(verschoben) + len(neu_angelegt)} Teile getauscht"
 
 
 def marke_gehoert_zu(wurzel: Path, lauf: str) -> bool:
@@ -561,9 +476,6 @@ def phase_zurueck(wurzel: Path, lauf: str = "", alt_entfernen: bool = True) -> s
             if not p.exists() and muell and muell[-1].name.startswith(p.name + ".relay-verworfen"):
                 os.replace(muell.pop(), p)          # lieber die neue Fassung als keine
             raise
-    # Die alten Units ERST, wenn alle Teile zurück sind: Solange die
-    # Rücknahme offen ist, bleibt die Unit mit ExecStartPre stehen — ein Neustart holt sie nach.
-    einheiten_zurueck(alt, marke)
     for w in muell:
         _weg(w)
     if alt_entfernen:
@@ -633,8 +545,7 @@ def phase_pip(wurzel: Path, lock: Path | None = None) -> str:
     if not python.is_file():
         return "keine venv — übersprungen"
     lock = lock or Path(wurzel) / "app" / "requirements.lock"
-    # cwd = Installationswurzel: systemd startet ExecStartPre mit WorkingDirectory=app/ — die
-    # Rücknahme tauscht app/ weg, pip scheiterte sonst an os.getcwd().
+    # cwd = Installationswurzel: Die Rücknahme tauscht app/ weg, pip scheiterte sonst an os.getcwd().
     r = subprocess.run([str(python), *pip_argumente(wurzel, lock)],
                        capture_output=True, text=True, timeout=900, cwd=str(wurzel))
     if r.returncode != 0:
@@ -756,7 +667,7 @@ def _ablauf(wurzel: Path, daten: Path, stoppen, starten, laeuft, phase=None,
     if auftrag.get("nachbereiten"):
         # Bootstrap: Getauscht hat ein ÄLTERER Updater (ohne Units/ACL/Wrapper). Die neue
         # Fassung fordert beim ersten Start die Nachbereitung an; ausgeführt wird sie hier, mit
-        # NEUEM Code — Wrapper und systemd-Update-Service laden update_tausch.py je Auftrag frisch.
+        # NEUEM Code — der Wrapper lädt update_tausch.py je Auftrag frisch.
         # Der Dienst läuft weiter.
         nachbereiten(wurzel, daten)
         return "ok"
@@ -841,13 +752,9 @@ def _ablauf(wurzel: Path, daten: Path, stoppen, starten, laeuft, phase=None,
 
 
 def _offen_hinweis(wurzel: Path) -> str:
-    """Plattformrichtig: unter Linux kein windows\\install.ps1."""
-    if os.name == "nt":
-        befehl = ("Sperre lösen und den Dienst neu starten (Restart-Service ExoSmtpRelay) — die Rücknahme "
-                  "wird beim Start nachgeholt — oder windows\\install.ps1 aus dem Paket der vorigen Fassung")
-    else:
-        befehl = ("Sperre lösen und sudo systemctl restart exo-smtp-relay — die Rücknahme wird beim Start "
-                  "nachgeholt (ExecStartPre)")
+    """Was zu tun ist, wenn die Rücknahme offen blieb (der Tausch läuft nur unter Windows)."""
+    befehl = ("Sperre lösen und den Dienst neu starten (Restart-Service ExoSmtpRelay) — die Rücknahme "
+              "wird beim Start nachgeholt — oder windows\\install.ps1 aus dem Paket der vorigen Fassung")
     return (f"am Platz: Fassung {aktuelle_version(wurzel) or '?'}; {befehl}, oder auf der Seite "
             "Aktualisierung „Rücknahme nachholen“. Der nächste Dienststart spielt die vorige Fassung "
             "zurück — auch wenn die neue inzwischen läuft")
@@ -925,22 +832,11 @@ def _nachbereitet_merken(daten: Path, version: str, text: str) -> None:
 
 def nachbereiten(wurzel: Path, daten: Path) -> str:
     """Was der Tausch nach dem Austausch tut, für eine Fassung, die ein ÄLTERER Updater getauscht hat
-    — DIESELBEN Funktionen (einheiten_tauschen, daten_rechte_setzen, wrapper_abgleichen), idempotent.
+    — DIESELBEN Funktionen (daten_rechte_setzen, wrapper_abgleichen), idempotent.
     Fehler sind Hinweise (WARNUNG) im Status, die Anwendung läuft weiter."""
     wurzel, daten = Path(wurzel), Path(daten)
     version = aktuelle_version(wurzel)
     teile = []
-    werkbank = wurzel / ".update-nachbereitung"
-    try:
-        shutil.rmtree(werkbank, ignore_errors=True)
-        werkbank.mkdir()
-        r = einheiten_tauschen(wurzel, werkbank, {"lauf": "nachbereitung"})
-        if r:
-            teile.append(r)
-    except Exception as exc:                                  # noqa: BLE001
-        teile.append(f"WARNUNG: Units nicht nachgezogen ({exc})")
-    finally:
-        shutil.rmtree(werkbank, ignore_errors=True)
     for schritt in (lambda: daten_rechte_setzen(wurzel), lambda: wrapper_abgleichen(wurzel, daten)):
         try:
             r = schritt()
@@ -960,7 +856,7 @@ def nachbereiten(wurzel: Path, daten: Path) -> str:
 
 def beim_dienststart(wurzel: Path, daten: Path, wrapper_fassung: str = "") -> bool | None:
     """DER gemeinsame Pfad beim Dienststart, bevor die Anwendung startet — Windows
-    (windows/service.py) und systemd (ExecStartPre=+… update_tausch.py nachholen). None, wenn
+    (windows/service.py). None, wenn
     nichts offen war; sonst das Ergebnis von ruecknahme_nachholen. Windows übergibt die eigene
     Wrapper-Fassung (bestätigt einen eingeplanten Neustart)."""
     status_nachtragen(daten)
@@ -974,23 +870,16 @@ def beim_dienststart(wurzel: Path, daten: Path, wrapper_fassung: str = "") -> bo
         _neustart_wenn_angefordert(lambda: None)        # beim Start läuft noch keine Anwendung
 
 
-# ── systemd ──────────────────────────────────────────────────────────────────
-
-def _systemctl(*args: str) -> int:
-    return subprocess.run(["systemctl", *args], capture_output=True, timeout=120, cwd="/").returncode
-
-
 def main(argv: list[str]) -> int:
     import argparse
     p = argparse.ArgumentParser(description="Austausch des EXO SMTP Relay")
-    p.add_argument("befehl", choices=("ablauf", "phase", "nachholen"))
+    p.add_argument("befehl", choices=("phase",))
     p.add_argument("name", nargs="?", default="")
     p.add_argument("--wurzel", required=True)
     p.add_argument("--daten", default="")
     p.add_argument("--version", default="")
     p.add_argument("--paket", default="")
     p.add_argument("--lauf", default="")
-    p.add_argument("--dienst", default="exo-smtp-relay")
     a = p.parse_args(argv)
     wurzel = Path(a.wurzel)
     try:
@@ -998,12 +887,6 @@ def main(argv: list[str]) -> int:
     except OSError:
         pass
     daten = Path(a.daten) if a.daten else wurzel / "data"
-    if a.befehl == "nachholen":
-        # systemd ExecStartPre (als root, vor dem Start der Anwendung). Nie den Start blockieren:
-        # scheitert es, steht es im Status, und das Relay läuft mit dem, was am Platz ist.
-        ergebnis = beim_dienststart(wurzel, daten)
-        print({None: "nichts offen", True: "Rücknahme nachgeholt", False: "Rücknahme weiter offen"}[ergebnis])
-        return 0
     if a.befehl == "phase":
         try:
             print(phase_ausfuehren(a.name, wurzel, daten, a.version, a.paket, a.lauf))
@@ -1011,20 +894,7 @@ def main(argv: list[str]) -> int:
         except Exception as exc:                              # noqa: BLE001
             print(str(exc), file=sys.stderr)
             return 1
-    # ablauf — systemd (Windows ruft `ablauf()` direkt aus service.py). Eine offene Rücknahme
-    # holt ablauf() vor dem Auftrag nach; ohne Auftrag hier (Aufruf ohne Auftrag, z. B. von Hand).
-    if not auftrag_pfad(daten).exists():
-        if ruecknahme_offen_pfad(daten).exists():
-            _systemctl("stop", a.dienst)
-            ruecknahme_nachholen(wurzel, daten)
-            _systemctl("start", a.dienst)
-        return 0
-    ende = ablauf(wurzel, daten,
-                  stoppen=lambda: _systemctl("stop", a.dienst),
-                  starten=lambda: _systemctl("start", a.dienst),
-                  laeuft=lambda: _systemctl("is-active", "--quiet", a.dienst) == 0)
-    print(ende)
-    return 0
+    return 2
 
 
 if __name__ == "__main__":

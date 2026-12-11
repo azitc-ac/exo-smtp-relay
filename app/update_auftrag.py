@@ -1,7 +1,7 @@
 """Docker-Update per Knopf — die Seite der Oberfläche im Dateiprotokoll mit dem Host-Dienst.
 
 Der Container tauscht sich nicht selbst aus. Ein kleiner Dienst auf dem Host
-(linux/docker-update/, systemd) wartet auf einen Auftrag in `data/`, holt das neue Abbild
+(linux/docker-update/) wartet auf einen Auftrag in `data/`, holt das neue Abbild
 nach seinem SIGNIERTEN Digest und startet neu. Verständigt wird nur über drei Dateien —
 dieselben Namen und Felder wie im EXO Signature Gateway:
 

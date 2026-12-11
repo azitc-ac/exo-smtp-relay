@@ -18,8 +18,8 @@ Kein automatischer Neustart (dann bleibt das Band „Neustart nötig“):
   * Zertifikat und Schlüssel passen (noch) nicht zusammen — der nächste Durchlauf prüft erneut,
     statt in einen Neustart zu laufen, nach dem die Oberfläche gar nicht mehr hochkäme.
 
-Exit-Code 3 wie die anderen Selbstneustarts: Windows-Dienst-Wrapper, systemd
-(Restart=on-failure) und Docker (restart: unless-stopped) starten den Prozess wieder.
+Exit-Code 3 wie die anderen Selbstneustarts: Windows-Dienst-Wrapper
+und Docker (restart: unless-stopped) starten den Prozess wieder.
 """
 from __future__ import annotations
 
