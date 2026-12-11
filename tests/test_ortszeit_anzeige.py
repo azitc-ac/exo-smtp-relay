@@ -7,7 +7,6 @@ Funktion (`ortszeitJs`, Skript in base.html). Wer an anderer Stelle formatiert, 
 Ausnahmen (begründet):
 * Zeilen des Live-Protokolls („2026-12-01 10:00:01 INFO …“) sind Inhalt des Protokolls, kein Anzeigetext.
 * `log_manager.py` normiert nur die EINGABE eines Zeitfilters.
-* `dkim_signatur.py` ist eine inhaltsgleiche Spiegeldatei (die UTC-Angabe dort ist ausgenommen).
 * `direktweg._ortszeit` fällt ohne Oberfläche auf „… UTC“ zurück (nur außerhalb der Weboberfläche).
 * `static/common.js` ist gespiegelt; seine `toLocaleString` formatiert eine Zahl (Betrag), keine Zeit.
 """
@@ -26,7 +25,7 @@ _PY_ROH = re.compile(r"""replace\(['"]T['"], ['"] ['"]\)|['"]%d\.%m\.%Y %H:%M(:%
 _WEB_ROH = re.compile(r"""replace\(['"]T['"],\s*['"] ['"]\)|\}\}\s*UTC\b|\[:10\]|\.(?:slice|substring|substr)\(\s*0\s*,\s*10\s*\)""")
 _LOCALE = re.compile(r"""\.toLocale(?:Date|Time)?String\(""")
 
-PY_AUSNAHMEN = {"log_manager.py", "dkim_signatur.py", "direktweg.py"}
+PY_AUSNAHMEN = {"log_manager.py", "direktweg.py"}
 JS_AUSNAHMEN = {"common.js"}
 
 
@@ -111,3 +110,37 @@ def test_ortszeitjs_rechnet_in_die_zone_und_deutsch():
     import json
     assert json.loads(r.stdout) == ["07.12.2026 20:18", "07.12.2026 20:18:22", "02.07.2026 01:30", "", "gestern",
                                     "07.12.26 20:18", "20:18:22"]
+
+
+def _dkim_liste(monkeypatch, seit):
+    import dkim_signatur as d
+    monkeypatch.setattr(d, "_domaenen", lambda: {"example.com": "s1"})
+    monkeypatch.setattr(d, "dns_eintrag", lambda dom: {"domain": dom, "selektor": "s1", "name": "n", "wert": "w"})
+    monkeypatch.setattr(d, "wechsel_eintrag", lambda dom: {"selektor": "s2", "name": "n2", "wert": "w2"})
+    monkeypatch.setattr(d, "_wechsel", lambda: {"example.com": {"seit": seit}})
+    monkeypatch.setattr(d, "_alt", lambda: {})
+    return d.liste()[0]["wechsel"]["seit"]
+
+
+def test_dkim_seit_steht_in_der_anzeige_zeitzone(monkeypatch):
+    import settings_store
+    monkeypatch.setattr(settings_store, "_data", {**settings_store._data, "LOG_TIMEZONE": "Europe/Berlin"})
+    assert _dkim_liste(monkeypatch, "2026-12-07T19:18:22+00:00") == "07.12.2026 20:18"
+    monkeypatch.setattr(settings_store, "_data", {**settings_store._data, "LOG_TIMEZONE": "America/New_York"})
+    assert _dkim_liste(monkeypatch, "2026-12-07T19:18:22+00:00") == "07.12.2026 14:18", "folgt der Einstellung"
+    assert _dkim_liste(monkeypatch, "kein Zeitpunkt") == "", "unlesbar: leer, kein Absturz"
+
+
+def test_dkim_zeit_hat_keinen_ausweichweg_auf_utc():
+    """Im App-Kontext gibt es EINE Funktion (settings_store.ortszeit) ohne Weiche: kein Import aus der
+    Oberfläche, kein `except`, kein UTC-Text — sonst fiele ein Repo ohne diese Oberfläche still auf UTC zurück."""
+    import ast
+    quelle = (APP / "dkim_signatur.py").read_text(encoding="utf-8")
+    baum = ast.parse(quelle)
+    fn = next(n for n in ast.walk(baum) if isinstance(n, ast.FunctionDef) and n.name == "_anzeige_zeit")
+    kurz = ast.get_source_segment(quelle, fn)
+    assert "settings_store.ortszeit(" in kurz, kurz
+    assert not [n for n in ast.walk(fn) if isinstance(n, (ast.Try, ast.Import, ast.ImportFrom))], \
+        "keine Weiche: weder try/except noch ein Import in der Funktion"
+    assert "UTC" not in kurz.split('"""')[2], "kein UTC-Rückfall im Code"
+    assert "webui" not in quelle, "die Spiegeldatei kennt die Oberfläche nicht"

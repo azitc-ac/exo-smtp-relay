@@ -94,6 +94,12 @@ def _zeit(wert: str) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def _anzeige_zeit(wert: str) -> str:
+    """Zeitpunkt für den Betreiber in der Anzeige-Zeitzone (Einstellungen → Betrieb): dieselbe Funktion
+    `settings_store.ortszeit` wie überall, ohne Ausweichweg. Unlesbar oder leer → ""."""
+    return settings_store.ortszeit(wert)
+
+
 def _schluesselpfad(domain: str, selektor: str) -> Path:
     return schluessel_verzeichnis() / f"{domain}.{selektor}.pem"
 
@@ -148,8 +154,7 @@ def liste() -> list[dict]:
                                           "name": "", "wert": "", "fehlt": True}
         neu = wechsel_eintrag(domain)
         if neu:
-            seit = _zeit((wechsel.get(domain) or {}).get("seit", ""))
-            eintrag["wechsel"] = {**neu, "seit": seit.strftime("%d.%m.%Y %H:%M UTC") if seit else ""}
+            eintrag["wechsel"] = {**neu, "seit": _anzeige_zeit((wechsel.get(domain) or {}).get("seit", ""))}
         a = alt.get(domain) or {}
         umgestellt = _zeit(a.get("umgestellt", ""))
         if a.get("selektor") and umgestellt:

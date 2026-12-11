@@ -210,6 +210,45 @@ def init(env_seed: dict | None = None) -> None:
         log.info("Einstellungen geladen (Datei vorhanden: %s)", SETTINGS_FILE.exists())
 
 
+def anzeige_zone():
+    """Zeitzone für Stunden- und Tagesangaben in der Oberfläche (`LOG_TIMEZONE`).
+    Ungültiger oder leerer Wert → UTC, nie eine Ausnahme."""
+    from zoneinfo import ZoneInfo
+    try:
+        return ZoneInfo(get("LOG_TIMEZONE") or "UTC")
+    except Exception:
+        return ZoneInfo("UTC")
+
+
+def ortszeit(wert, sekunden: bool = False) -> str:
+    """Zeitpunkt (ISO-Text oder datetime; ohne Zonenangabe gilt UTC) → „08.12.2026 01:18“
+    in der Anzeige-Zeitzone (LOG_TIMEZONE). Leer oder unlesbar → "".
+    Die EINE Stelle für Zeitpunkte, die ein Betreiber liest — nie `ts.replace('T',' ')`
+    mit angehängtem „UTC“ (tests/test_ortszeit_anzeige.py)."""
+    from datetime import datetime as _dt, timezone as _tz
+    if not wert:
+        return ""
+    if isinstance(wert, _dt):
+        t = wert
+    else:
+        try:
+            t = _dt.fromisoformat(str(wert).replace("Z", "+00:00"))
+        except ValueError:
+            return ""
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=_tz.utc)
+    return t.astimezone(anzeige_zone()).strftime("%d.%m.%Y %H:%M:%S" if sekunden else "%d.%m.%Y %H:%M")
+
+
+def ortsdatum(wert) -> str:
+    """„2026-12-08“ oder ISO-Zeitpunkt → „08.12.2026“; ein reines Datum bleibt das Datum
+    (keine Zonenumrechnung), ein Zeitpunkt zählt in der Anzeige-Zeitzone. Unlesbar → ""."""
+    t = str(wert or "")
+    if len(t) == 10 and t[4] == "-" and t[7] == "-":
+        return f"{t[8:10]}.{t[5:7]}.{t[0:4]}"
+    return ortszeit(wert)[:10]
+
+
 def get(key: str):
     with _lock:
         if not _data:
