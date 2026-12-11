@@ -118,8 +118,8 @@ jobs:
           python tools/release.py bauen dist-probe
           cd dist-probe && sha256sum -c --strict SHA256SUMS
 
-  # Python 3.13 mit dem Debian-Vorgabewert `ulimit -n 1024`. Die systemd-Installation
-  # nimmt das System-Python (Debian 13 = 3.13), das Image 3.11. Offen bleibende Dateien
+  # Python 3.13 mit dem Debian-Vorgabewert `ulimit -n 1024`. Ein System-Python unter
+  # Debian 13 ist 3.13, das Image bringt 3.11. Offen bleibende Dateien
   # (etwa SQLite-Verbindungen: `with sqlite3.connect() as c` schließt nicht) laufen unter 3.13
   # bei 1024 offenen Dateien in „Too many open files“; unter 3.11 und mit dem hohen Grenzwert
   # der Runner fällt das nicht auf. Jedes neue Leck wird hier rot.

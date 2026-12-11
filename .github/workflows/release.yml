@@ -78,7 +78,7 @@ jobs:
       # `pip download --require-hashes` gegen die Lock-Datei. Bricht bei jeder Abweichung ab.
       - name: Offline-Stufe (feste Quellen, Pruefsummen)
         run: python tools/offline_paket.py vorbereiten offline-stufe
-      - name: Windows-ZIP, Windows-Offline-ZIP, Linux-Archiv, SHA256SUMS
+      - name: Windows-ZIP, Windows-Offline-ZIP, SHA256SUMS
         run: python tools/release.py bauen dist offline-stufe
       - name: Prüfsummen signieren (Ed25519)
         env:
