@@ -1,7 +1,7 @@
 # Ein Release testen
 
 Checkliste für ein neues Release — vor allem vor dem Wechsel von `beta` nach
-`stable`. Geprüft wird auf drei Installationen: Windows-Dienst, systemd und
+`stable`. Geprüft wird auf zwei Installationen: Windows-Dienst und
 Docker. Nimm **frische** Systeme, auf denen noch nichts installiert ist:
 Manche Fehler zeigen sich nur dort.
 
@@ -15,13 +15,13 @@ nötig: Ohne Smarthost stellt das Relay nichts zu und antwortet mit 451.
 
 ```bash
 B=https://github.com/azitc-ac/exo-smtp-relay/releases/download/v<v>
-for f in SHA256SUMS SHA256SUMS.sig exo-smtp-relay-<v>-linux.tar.gz exo-smtp-relay-<v>-windows.zip \
+for f in SHA256SUMS SHA256SUMS.sig exo-smtp-relay-<v>-windows.zip \
          exo-smtp-relay-<v>-windows-offline.zip; do
   curl -sSfLO $B/$f; done
 sha256sum -c SHA256SUMS
 ```
 
-Erwartet: alle drei Pakete `OK`. Unter Windows:
+Erwartet: beide Pakete `OK`. Unter Windows:
 `(Get-FileHash .\exo-smtp-relay-<v>-windows.zip).Hash` mit `SHA256SUMS` vergleichen.
 
 ## 1 Neuinstallation
@@ -29,7 +29,6 @@ Erwartet: alle drei Pakete `OK`. Unter Windows:
 | Plattform | Weg | Weboberfläche |
 |---|---|---|
 | Windows-Dienst | ZIP entpacken, `windows\install.ps1 -Unattended` als Administrator | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
-| systemd | Schritte im Kopf von `linux/exo-smtp-relay.service` | `http://<host>:8080`, mit Zertifikat `https://<Hostname>:8080` |
 | Docker | `.env` mit `RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:<kanal>` und `MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta:<kanal>`, `docker compose pull && docker compose up -d`, dann `sudo linux/docker-update/install.sh` | `http://<host>:8443`, mit Zertifikat `https://<Hostname>:8443` |
 
 **Windows** — auf einem frischen Windows Server ohne Python:
@@ -43,13 +42,6 @@ Get-ChildItem Cert:\LocalMachine\AuthRoot | Measure-Object  # VOR jedem Browser-
 Die Zahl der Wurzeln (nur Bestandsaufnahme): Windows lädt Wurzelzertifikate erst bei
 Bedarf nach. Wer vorher im Browser auf GitHub war, sieht einen Fehler im
 Update-Weg nicht.
-
-**systemd**
-```bash
-systemctl is-active exo-smtp-relay exo-smtp-relay-update.path    # active, active
-systemctl is-enabled exo-smtp-relay exo-smtp-relay-update.path   # enabled, enabled
-sudo ls -ld /opt/exo-smtp-relay/data                             # drwx------ exo-relay
-```
 
 **Docker** — mit einem Verzeichnis `./data`, das es vorher **nicht** gab:
 ```bash
@@ -184,8 +176,8 @@ Python-Installers selbst (der Runner hat Python schon) und der netzlosen Signatu
    abschließen“ ohne Adressen „Keine Postfachadressen bekannt“; Relay
    abgeschaltet → „Relay abgeschaltet“.
 6. *Aktualisierung → Prüfen*: laufende Fassung als aktuell, im Kanal `beta`
-   zusätzlich `<v>`. `betriebsart` stimmt; `bereit` ist unter Windows und
-   systemd `true`, unter Docker `false` mit Hinweis.
+   zusätzlich `<v>`. `betriebsart` stimmt; `bereit` ist unter Windows
+   `true`, unter Docker `false` mit Hinweis.
 
 ## 3 SMTP-Antworten
 
@@ -215,8 +207,8 @@ Danach steht das Band „Zustellfehler“ oben; das ist richtig.
    einmal, der zweite antwortet 404.
 3. Falsches Passwort beim Ansehen → „Passwort falsch oder Datei beschädigt“.
 4. Einstellung erneut ändern (45), Backup wiederherstellen, **Dienst neu
-   starten** (`Restart-Service ExoSmtpRelay` / `systemctl restart
-   exo-smtp-relay` / `docker restart exo-smtp-relay`).
+   starten** (`Restart-Service ExoSmtpRelay` /
+   `docker restart exo-smtp-relay`).
 5. Die Einstellung steht wieder auf 31, Anmeldung klappt.
 
 ## 5 Aktualisierung (Tausch)
@@ -225,9 +217,9 @@ Ausgang ist eine Installation von `<alt>`, Kanal `beta`.
 
 **Vorher und nachher** den Datenstand vergleichen, er muss gleich sein:
 ```bash
-sudo python3 - <<'PY'
+python3 - <<'PY'
 import hashlib, pathlib, sqlite3
-d = pathlib.Path("/opt/exo-smtp-relay/data")     # Windows: C:\ProgramData\exo-smtp-relay\data
+d = pathlib.Path(r"C:\ProgramData\exo-smtp-relay\data")     # Docker: ./data neben docker-compose.yml
 print(hashlib.sha256((d / "settings.json").read_bytes()).hexdigest())
 for n in ("relay_hosts.db", "mail_audit.db"):
     c = sqlite3.connect(f"file:{d / n}?mode=ro", uri=True)
@@ -235,21 +227,17 @@ for n in ("relay_hosts.db", "mail_audit.db"):
 PY
 ```
 
-**a) Gefälschtes Paket** (systemd): Paket entpacken, eine Datei ändern, neu
+**a) Gefälschtes Paket** (Windows): Paket entpacken, eine Datei ändern, neu
 packen, `SHA256SUMS` anpassen, `SHA256SUMS.sig` unverändert lassen. Alle drei
-nach `data/update/` legen, dann `data/update/auftrag.json` schreiben:
+nach `data\update\` legen, dann `data\update\auftrag.json` schreiben:
 ```json
-{"version":"<v>","paket":"exo-smtp-relay-<v>-linux.tar.gz","angefordert_von":"test","protokoll":1}
+{"version":"<v>","paket":"exo-smtp-relay-<v>-windows.zip","angefordert_von":"test","protokoll":1}
 ```
-Erwartet in `data/update/status.json`: `fehler`, „Signatur der Prüfsummen
+Erwartet in `data\update\status.json`: `fehler`, „Signatur der Prüfsummen
 ungültig …“. `<alt>` läuft weiter, kein Verzeichnis `.update-neu` bleibt liegen.
 
-**b) Rückfall**: Start nur für `<v>` verhindern, etwa mit einem Drop-in
-```ini
-[Service]
-ExecStartPre=/bin/sh -c "! grep -q <v> /opt/exo-smtp-relay/VERSION"
-```
-Unter Windows leistet dasselbe eine Datei `venv\Lib\site-packages\sitecustomize.py`:
+**b) Rückfall**: Start nur für `<v>` verhindern. Dasselbe leistet eine Datei
+`venv\Lib\site-packages\sitecustomize.py`:
 ```python
 import os, sys
 if any("main.py" in a for a in sys.orig_argv) and \
@@ -260,10 +248,10 @@ Einspielen. Erwartet nach rund drei Minuten: `zurueckgerollt`, „… kam nicht
 stabil hoch“. `VERSION` und `/health` melden `<alt>`, der Datenstand ist gleich.
 Solange der Rückfall läuft, ist das Relay nicht erreichbar.
 
-**c) Tausch**: Blockade entfernen (`systemctl daemon-reload`), erneut einspielen.
+**c) Tausch**: Blockade (die Datei `sitecustomize.py`) entfernen, erneut einspielen.
 Erwartet nach rund einer halben Minute: `ok`, „`<v>` läuft (vorher `<alt>`)“,
 `lebenszeichen.json` mit `<v>`, Band „Aktualisierung verfügbar“ weg, Datenstand
-gleich, Dienste `active`.
+gleich, Dienst `Running`.
 
 **Docker** über den Update-Dienst auf dem Host (`exo-smtp-relay-docker-update.service`):
 Aktualisierung → Einspielen. Erwartet: Lauf-Kasten mit „Signatur gültig …“, „Abbilder geladen“,

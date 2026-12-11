@@ -8,8 +8,7 @@ entgegen, prüft Gerät, Absender und Ziel und übergibt sie an Exchange Online.
 Er ist die Auskopplung des SMTP-Relays aus dem
 [EXO Signature Gateway](https://github.com/azitc-ac/EXO-Signature-Gateway):
 dieselben Regeln, dieselbe Geräteliste, derselbe Lernmodus — ohne Signaturen,
-S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64), als
-systemd-Dienst oder als **Windows-Dienst**.
+S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64) oder als **Windows-Dienst**.
 
 **Womit das Relay ausserhalb deines Netzes spricht:**
 
@@ -217,7 +216,6 @@ Jedes Release enthält:
 |---|---|
 | `exo-smtp-relay-<version>-windows.zip` | Windows-Dienst |
 | `exo-smtp-relay-<version>-windows-offline.zip` | Windows-Dienst auf einem Server ohne Internet |
-| `exo-smtp-relay-<version>-linux.tar.gz` | systemd (ohne Docker) — wird eingestellt |
 | `SHA256SUMS`, `SHA256SUMS.sig` | Prüfsummen aller Pakete und ihre Signatur |
 
 Für Docker gibt es das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` (siehe unten); es steht nicht
@@ -342,68 +340,14 @@ die andere Richtung: `install.ps1` aus dem normalen Paket entfernt `offline\` wi
 **Bleibt online:** Exchange Online selbst (Postfachabfrage, Connector, Anmeldung) — ein Dienst von
 Microsoft, ohne den das Relay nicht zustellt. Und der Updater holt das Release von GitHub; ganz
 ohne Netz aktualisierst du, indem du `install.ps1` aus dem neuen Offline-Paket ausführst.
-Für Linux gibt es noch kein Offline-Archiv (Debian braucht für die venv zudem `python3-venv`).
 
 **Hinweis:** Ist Port 25 bereits belegt (IIS-SMTP, Virenscanner, anderer Mail-Relay), nennt dir
 der Installer den Prozess. Der Dienst startet erst, wenn der Port frei ist.
 
-### systemd (ohne Docker) — wird eingestellt
-
-> **Diese Betriebsart läuft aus.** Neue Installationen richtest du mit Docker ein; wer systemd
-> betreibt, steigt um: [Umstieg von systemd auf Docker](#umstieg-von-systemd-auf-docker).
-
-Für Debian/Ubuntu und Raspberry Pi OS, Python 3.11 bis 3.13 auf x86_64 oder aarch64. Debian
-braucht für die venv das Paket `python3-venv`.
-
-1. **Herunterladen und prüfen:**
-
-   ```bash
-   V=<version>      # z. B. 0.2.76-beta
-   B=https://github.com/azitc-ac/exo-smtp-relay/releases/download/v$V
-   curl -fL -O $B/exo-smtp-relay-$V-linux.tar.gz -O $B/SHA256SUMS
-   sha256sum -c --ignore-missing SHA256SUMS
-   ```
-
-   `--ignore-missing` prüft nur die geladenen Dateien. Erwartet ist `…-linux.tar.gz: OK`.
-2. **Einrichten** (dieselben Schritte stehen im Kopf von `linux/exo-smtp-relay.service`):
-
-   ```bash
-   sudo useradd -r -s /usr/sbin/nologin -d /opt/exo-smtp-relay exo-relay
-   sudo mkdir -p /opt/exo-smtp-relay
-   sudo tar -xzf exo-smtp-relay-$V-linux.tar.gz --strip-components=1 -C /opt/exo-smtp-relay
-   sudo python3 -m venv /opt/exo-smtp-relay/venv
-   sudo /opt/exo-smtp-relay/venv/bin/pip install --require-hashes --only-binary :all: -r /opt/exo-smtp-relay/app/requirements.lock
-   sudo mkdir -p /opt/exo-smtp-relay/data && sudo chown -R exo-relay /opt/exo-smtp-relay/data
-   sudo cp /opt/exo-smtp-relay/linux/*.service /opt/exo-smtp-relay/linux/*.path /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now exo-smtp-relay exo-smtp-relay-update.path
-   ```
-
-   pip installiert nur Wheels mit den Prüfsummen aus der Lock-Datei. Nur `data/` gehört dem
-   Dienstkonto; `app/` und `venv/` bleiben root.
-3. **PowerShell 7** (`pwsh`) für die Postfachabfrage installierst du getrennt:
-   <https://learn.microsoft.com/powershell/scripting/install/install-debian>. Für Let's Encrypt
-   über HTTP-01 zusätzlich `sudo apt install certbot`.
-
-Die Weboberfläche erreichst du unter `http://<host>:8080` (mit Zertifikat `https://<Hostname>:8080`) —
-das ist die Vorgabe von `WEBUI_PORT`. Docker und der Windows-Installer zeigen
-8443, weil sie den Port anders abbilden bzw. setzen; der Dienst ist derselbe.
-Einen anderen Port setzt du mit einem Drop-in
-(`sudo systemctl edit exo-smtp-relay`):
-
-```ini
-[Service]
-Environment=WEBUI_PORT=8443
-```
-
-Ein Port unter 1024 (z. B. 443) geht ebenfalls, `AmbientCapabilities` deckt
-ihn ab.
-
----
-
 ### Umstieg von systemd auf Docker
 
-Die Betriebsart „Linux (systemd)“ wird eingestellt; danach gibt es für sie keine neuen Fassungen mehr.
+Die Betriebsart „Linux (systemd)“ gibt es ab Version 0.3.20 nicht mehr; die letzte Fassung dafür ist 0.3.19.
+Wer sie noch betreibt, steigt auf Docker um.
 Beim Umstieg ziehen deine Einstellungen, Zertifikate, Schlüssel und Zustimmungsbelege mit: Alles liegt
 in `data/`, und dieser Ordner wird in die Docker-Installation kopiert. Zwischen Schritt 2 und Schritt 4
 können Geräte keine Mail einliefern; plane dafür ein kurzes Zeitfenster ein.
@@ -569,7 +513,7 @@ Damit Empfänger sie annehmen, signiert es jede Mail per DKIM mit dem Schlüssel
 `From:`-Kopf. Unter Einstellungen → DKIM-Schlüssel fügst du die Domäne hinzu; das Relay erzeugt
 den Schlüssel (abgelegt in `data/dkim/`, nur für den Dienst lesbar) und zeigt den TXT-Eintrag
 `<selektor>._domainkey.<domäne>`. Den veröffentlichst du beim DNS-Anbieter und prüfst ihn dann mit
-„DNS prüfen“. Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus. Unter Windows und systemd
+„DNS prüfen“. Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus. Unter Windows
 gibt es weder Direktversand noch DKIM.
 Geht eine Mail an interne und externe Empfänger, übergibt das Relay zuerst den externen Teil an
 Postfix, dann den internen an Exchange Online. Ist Exchange Online in dem Moment nicht erreichbar,
@@ -727,9 +671,6 @@ Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**
     stabil hochkommt. `data\` und `venv\` bleiben; die venv wird nur
     angepasst, wenn sich `requirements.lock` ändert. Installationen vor 0.2.40
     brauchen dafür einmal `windows\install.ps1` aus dem neuen Paket.
-  - **Linux/systemd**: dasselbe über `exo-smtp-relay-update.path` und
-    `exo-smtp-relay-update.service` (root; siehe Kopf der Unit). Der
-    Relay-Dienst selbst darf seine Programmdateien nicht beschreiben.
   - **Docker, fertiges Abbild**: per Knopf über den Update-Dienst auf dem Host (Docker →
     „Update per Knopf“), oder von Hand `docker compose pull && docker compose up -d`.
   - **Docker, selbst gebaut**: `git fetch --tags && git checkout v<version> && docker compose up -d --build`

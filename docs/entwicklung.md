@@ -66,8 +66,7 @@ Der Lauf baut
   `windows\install.ps1` als Administrator), das Windows-Offline-Paket
   `exo-smtp-relay-<version>-windows-offline.zip` (dasselbe plus `offline\`, siehe
   [Offline-Installation](../README.md#offline-installation-server-ohne-internet); vor der Veröffentlichung auf Windows ohne Netz installiert und
-  geprüft, Job „Offline-Paket“) und das Linux-Archiv
-  `exo-smtp-relay-<version>-linux.tar.gz` — gleicher Inhalt, jeweils mit
+  geprüft, Job „Offline-Paket“) — jeweils mit
   `LICENSE.md` und `NOTICE`,
 - `SHA256SUMS` und dessen Ed25519-Signatur `SHA256SUMS.sig`,
 - das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` für amd64 und arm64 mit den
@@ -123,7 +122,7 @@ Prüfen von Hand: `sha256sum -c SHA256SUMS`.
    gh release download v<version> -R azitc-ac/exo-smtp-relay -D /tmp/rel
    cd /tmp/rel && sha256sum -c SHA256SUMS
    python tools/release.py pruefen /tmp/rel      # Signatur gegen eingebaute Schlüssel
-   tar tzf exo-smtp-relay-<version>-linux.tar.gz | grep -E 'LICENSE|NOTICE'
+   unzip -l exo-smtp-relay-<version>-windows.zip | grep -E 'LICENSE|NOTICE'
    ```
    Für das Abbild: Tags `<version>` und `stable` bzw. `beta` vorhanden,
    Plattformen amd64 und arm64, ohne Anmeldung abrufbar (öffentlich).
