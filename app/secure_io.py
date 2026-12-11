@@ -25,6 +25,8 @@ import os
 import stat
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -93,11 +95,40 @@ def _atomic_write(path: Path, data: bytes, mode: int) -> Path:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         tmp.chmod(mode)                          # ZWINGEND vor replace()
-        tmp.replace(path)
+        # Schreiber auf dasselbe Ziel laufen im Prozess nacheinander: Unter Windows scheitert replace()
+        # mit „Zugriff verweigert“, wenn ein anderer Thread dieselbe Zieldatei gerade ersetzt.
+        with _pfad_sperre(path):
+            _ersetzen(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)              # kein Rest bei einem Fehler
         raise
     return path
+
+
+_SPERREN: dict[str, threading.Lock] = {}
+_SPERREN_LOCK = threading.Lock()
+ERSETZEN_PAUSEN_S: tuple[float, ...] = (0.05, 0.1, 0.2, 0.4, 0.8)   # nur Windows, ≈ 1,5 s
+_WINDOWS = os.name == "nt"
+
+
+def _pfad_sperre(path: Path) -> threading.Lock:
+    schluessel = os.path.normcase(os.path.abspath(path))
+    with _SPERREN_LOCK:
+        return _SPERREN.setdefault(schluessel, threading.Lock())
+
+
+def _ersetzen(tmp: Path, path: Path) -> None:
+    """replace(); unter Windows bei PermissionError kurz wiederholen — ein fremder Leser (Virenscanner,
+    Suchindex) hält die Zieldatei für einen Augenblick offen."""
+    for i, pause in enumerate((0.0,) + ERSETZEN_PAUSEN_S):
+        if pause:
+            time.sleep(pause)
+        try:
+            tmp.replace(path)
+            return
+        except PermissionError:
+            if not _WINDOWS or i == len(ERSETZEN_PAUSEN_S):
+                raise
 
 
 def write_secret_bytes(path: Path | str, data: bytes) -> Path:

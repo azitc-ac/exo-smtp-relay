@@ -90,3 +90,69 @@ def test_zertifikat_schreiben_nutzt_secure_io_und_rechte_bleiben(tmp_path, monke
         assert ((tmp_path / "certs" / "cert.pem").stat().st_mode & 0o777) == 0o644
         assert ((tmp_path / "certs" / "key.pem").stat().st_mode & 0o777) == 0o600
     assert ".tmp" not in Path(tls_cert.__file__).read_text(encoding="utf-8").split("def _schreiben")[1].split("def install_pfx")[0]
+
+
+# ── Windows-Verhalten auch hier nachgestellt ─────────────────────────────────
+
+def _windows_replace(monkeypatch):
+    """replace() scheitert wie unter Windows mit PermissionError, wenn zur selben Zeit ein anderer Thread
+    dieselbe Zieldatei ersetzt."""
+    import time
+    im_gange: dict[str, int] = {}
+    echt = Path.replace
+
+    def replace(self, ziel):
+        k = str(ziel)
+        if im_gange.get(k):
+            raise PermissionError(13, "Access is denied")
+        im_gange[k] = 1
+        try:
+            time.sleep(0.002)
+            return echt(self, ziel)
+        finally:
+            im_gange[k] = 0
+    monkeypatch.setattr(Path, "replace", replace)
+
+
+def test_windows_nachgestellt_die_pfadsperre_ordnet_die_schreiber(tmp_path, monkeypatch):
+    _windows_replace(monkeypatch)
+    monkeypatch.setattr(secure_io, "_WINDOWS", False)             # ohne Wiederholung: nur die Sperre hilft
+    fehler, inhalte = _gleichzeitig(secure_io.write_secret_bytes, tmp_path / "d" / "x.bin")
+    assert not fehler, f"{len(fehler)} Fehler, erster: {fehler[0]!r}"
+    assert (tmp_path / "d" / "x.bin").read_bytes() in inhalte
+
+
+def test_gegenprobe_ohne_pfadsperre_und_ohne_wiederholung_scheitert(tmp_path, monkeypatch):
+    import contextlib
+    _windows_replace(monkeypatch)
+    monkeypatch.setattr(secure_io, "_WINDOWS", False)
+    monkeypatch.setattr(secure_io, "_pfad_sperre", lambda p: contextlib.nullcontext())
+    fehler, _ = _gleichzeitig(secure_io.write_secret_bytes, tmp_path / "d" / "x.bin")
+    assert fehler and all(isinstance(f, PermissionError) for f in fehler), "ohne Sperre kollidiert replace()"
+
+
+def test_windows_wiederholt_replace_bei_kurzer_sperre_durch_einen_fremden_leser(tmp_path, monkeypatch):
+    echt = Path.replace
+    versuche = []
+
+    def replace(self, ziel):
+        versuche.append(1)
+        if len(versuche) <= 2:
+            raise PermissionError(13, "Access is denied")
+        return echt(self, ziel)
+    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(secure_io, "_WINDOWS", True)
+    monkeypatch.setattr(secure_io, "ERSETZEN_PAUSEN_S", (0.0, 0.0, 0.0))
+    ziel = tmp_path / "x.bin"
+    secure_io.write_secret_bytes(ziel, b"neu")
+    assert ziel.read_bytes() == b"neu" and len(versuche) == 3 and not list(tmp_path.glob("*.tmp"))
+
+
+def test_nicht_windows_wiederholt_nicht_und_gibt_den_fehler_weiter(tmp_path, monkeypatch):
+    def replace(self, ziel):
+        raise PermissionError(13, "kein Windows: echte Berechtigung fehlt")
+    monkeypatch.setattr(Path, "replace", replace)
+    monkeypatch.setattr(secure_io, "_WINDOWS", False)
+    with pytest.raises(PermissionError):
+        secure_io.write_secret_bytes(tmp_path / "x.bin", b"x")
+    assert not list(tmp_path.glob("*.tmp"))
