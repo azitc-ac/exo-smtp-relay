@@ -259,8 +259,23 @@ jobs:
   # WARNUNG), Gegentest gegen 0.2.45 (bricht genau daran ab, Dienst gestoppt; ebenso an pip) und
   # ein an pip scheiterndes Upgrade mit dem aktuellen Installer (Ruecknahme, Dienst laeuft).
   installer:
-    name: Installer echt (Windows, PS 5.1)
+    name: Installer echt (Windows, PS 5.1) – ${{ matrix.gruppe.name }}
     runs-on: windows-latest
+    # Die Abschnitte von tests/installer_echt.ps1 laufen verteilt auf parallele Jobs (-Abschnitte).
+    # Jeder Job macht zuerst denselben Aufbau (Abschnitt 1: Erstinstallation, dazu die gesperrte Datei aus
+    # Abschnitt 2), danach nur seine Abschnitte, mit allen Gegenproben dieser Abschnitte.
+    # tests/test_installer_abschnitte.py stellt sicher, dass jeder Abschnitt in genau einer Gruppe steht.
+    strategy:
+      fail-fast: false
+      matrix:
+        gruppe:
+          - { name: "A: 1b 2 3 5", abschnitte: "1b,2,3,5" }
+          - { name: "B: 6 7 8", abschnitte: "6,7,8" }
+          - { name: "C: 9 10", abschnitte: "9,10" }
+          - { name: "D: 11 13", abschnitte: "11,13" }
+          - { name: "E: 12", abschnitte: "12" }
+          - { name: "F: 14 15 16", abschnitte: "14,15,16" }
+          - { name: "G: 17 18", abschnitte: "17,18" }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -280,7 +295,7 @@ jobs:
           git worktree add "$env:RUNNER_TEMP\stand-0254" 7b0dca1
       - name: Installieren, Upgrade mit gesperrter Datei, Abbruch mit Ruecknahme, windows gesperrt, stumme Fassung
         shell: powershell
-        run: .\tests\installer_echt.ps1 -Gegenprobe "$env:RUNNER_TEMP\stand-0245" -Gegenprobe046 "$env:RUNNER_TEMP\stand-0246" -Gegenprobe048 "$env:RUNNER_TEMP\stand-0248" -Gegenprobe049 "$env:RUNNER_TEMP\stand-0249" -Gegenprobe050 "$env:RUNNER_TEMP\stand-0250" -Gegenprobe051 "$env:RUNNER_TEMP\stand-0251" -Stand054 "$env:RUNNER_TEMP\stand-0254"
+        run: .\tests\installer_echt.ps1 -Gegenprobe "$env:RUNNER_TEMP\stand-0245" -Gegenprobe046 "$env:RUNNER_TEMP\stand-0246" -Gegenprobe048 "$env:RUNNER_TEMP\stand-0248" -Gegenprobe049 "$env:RUNNER_TEMP\stand-0249" -Gegenprobe050 "$env:RUNNER_TEMP\stand-0250" -Gegenprobe051 "$env:RUNNER_TEMP\stand-0251" -Stand054 "$env:RUNNER_TEMP\stand-0254" -Abschnitte "${{ matrix.gruppe.abschnitte }}"
       - name: Protokoll des Dienstes
         if: always()
         shell: powershell

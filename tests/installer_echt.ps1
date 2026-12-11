@@ -78,7 +78,8 @@ param(
     [string]$Gegenprobe049 = "",
     [string]$Gegenprobe050 = "",
     [string]$Gegenprobe051 = "",
-    [string]$Stand054 = ""
+    [string]$Stand054 = "",
+    [string]$Abschnitte = ""
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -86,6 +87,11 @@ $ziel = "C:\ProgramData\exo-smtp-relay"
 # Ohne RUNNER_TEMP (lokaler Aufruf): Join-Path mit $null bricht unter Stop sofort ab.
 $arbeit = Join-Path $(if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { $env:TEMP }) "installer-echt"
 New-Item -ItemType Directory -Force -Path $arbeit | Out-Null
+
+# -Abschnitte "6,7,8": nur diese Abschnitte laufen (nach dem gemeinsamen Aufbau: Abschnitt 1 und die
+# gesperrte Datei aus 2). Leer = alle, wie bisher. Die CI verteilt die Abschnitte auf parallele Jobs;
+# tests/test_installer_abschnitte.py stellt sicher, dass jeder genau einmal drankommt.
+function Soll([string]$Nr) { return (-not $Abschnitte) -or ((",$Abschnitte," -replace "\s", "") -like "*,$Nr,*") }
 
 function Pruefe([bool]$Bedingung, [string]$Text) {
     if (-not $Bedingung) { Show-Diagnose; throw "FEHLGESCHLAGEN: $Text" }
@@ -153,6 +159,173 @@ function New-Baum([string]$Name) {
 
 $version = (Get-Content (Join-Path $Quelle "VERSION") -Raw).Trim()
 
+# ── Alle Funktionen der Abschnitte (aus der Mitte des Skripts hierher gezogen: -Abschnitte laesst
+# Abschnitte aus, die Funktionen muessen aber immer da sein) ──────────────────────────────
+function Get-Health([string]$Schema) {
+    $roh = & curl.exe -sk --max-time 5 "${Schema}://localhost:8443/health" 2>$null
+    if ($LASTEXITCODE -eq 0 -and $roh) { try { return ($roh | ConvertFrom-Json) } catch { } }
+    return $null
+}
+function New-KaputterBaum([string]$Basis, [string]$Name) {
+    $b = Join-Path $arbeit $Name
+    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
+    New-Item -ItemType Directory -Path $b | Out-Null
+    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
+        $q = Join-Path $Basis $t
+        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
+    }
+    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.9" -NoNewline
+    Add-Content -Path (Join-Path $b "app\requirements.lock") -Value "gibt-es-nicht-exo-relay-ci==0.0.1"
+    return $b
+}
+function Start-Sperre {
+    Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 900") `
+        -WorkingDirectory (Join-Path $ziel "windows") -WindowStyle Hidden -PassThru
+}
+function Get-Umgebungsport {
+    $u = @((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay").Environment)
+    foreach ($e in $u) { if ("$e" -match '^WEBUI_PORT=(\d+)$') { return $Matches[1] } }
+    return ""
+}
+function New-StummerBaum([string]$Basis, [string]$Name) {
+    $b = Join-Path $arbeit $Name
+    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
+    New-Item -ItemType Directory -Path $b | Out-Null
+    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
+        $q = Join-Path $Basis $t
+        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
+    }
+    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.8" -NoNewline
+    $m = Join-Path $b "app\main.py"
+    Set-Content -Path $m -Value (@("import gibt_es_nicht_exo_relay_ci") + @(Get-Content $m)) -Encoding UTF8
+    return $b
+}
+function Get-Idna { "$((& "$ziel\venv\Scripts\python.exe" -m pip show idna 2>$null | Select-String '^Version:') -replace 'Version:\s*','')".Trim() }
+function Set-IdnaAlt([string]$Baum) {
+    $lock = Join-Path $Baum "app\requirements.lock"
+    $text = Get-Content -LiteralPath $lock -Raw
+    $neu = [regex]::Replace($text, '(?m)^idna==3\.18 \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
+        "idna==3.10 \`n    --hash=sha256:946d195a0d259cbba61165e88e65941f16e9b36ea6ddb97f00452bae8b1287d3")
+    if ($neu -eq $text) { throw "idna-Eintrag nicht gefunden in $lock" }
+    Set-Content -LiteralPath $lock -Value $neu -NoNewline -Encoding UTF8
+}
+function Start-SpaeteSperre([string]$Fassung) {
+    $pidDatei = Join-Path $arbeit "sperre-$([guid]::NewGuid().ToString('N')).pid"
+    $code = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$ziel\VERSION') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 300 }; " +
+            "`$p = Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep -Seconds 900' -WorkingDirectory '$ziel\windows' -WindowStyle Hidden -PassThru; Set-Content '$pidDatei' `$p.Id"
+    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
+    return @{ Waechter = $w; PidDatei = $pidDatei }
+}
+function Stop-Sperre($s) {
+    Stop-Process -Id $s.Waechter.Id -Force -ErrorAction SilentlyContinue
+    if (Test-Path $s.PidDatei) { Stop-Process -Id ([int](Get-Content $s.PidDatei)) -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Seconds 2
+}
+function Get-FirewallPort { $fw = @(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - Web *"); "$((Get-NetFirewallPortFilter -AssociatedNetFirewallRule $fw[0]).LocalPort)" }
+function Start-SicherungsSperre([string]$Fassung) {
+    $pidDatei = Join-Path $arbeit "sperre-$([guid]::NewGuid().ToString('N')).pid"
+    $code = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$ziel\.install-alt\windows') -and (Test-Path '$ziel\VERSION') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 200 }; " +
+            "`$p = Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep -Seconds 900' -WorkingDirectory '$ziel\.install-alt\windows' -WindowStyle Hidden -PassThru; Set-Content '$pidDatei' `$p.Id"
+    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
+    return @{ Waechter = $w; PidDatei = $pidDatei }
+}
+function New-Baum997([string]$Basis, [string]$Name) {
+    $b = Join-Path $arbeit $Name
+    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
+    New-Item -ItemType Directory -Path $b | Out-Null
+    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
+        $q = Join-Path $Basis $t
+        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
+    }
+    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.7" -NoNewline
+    return $b
+}
+function Test-Laeuft([string]$Soll) { $g = Get-Gesundheit; return ((Get-DienstStatus) -eq "Running" -and $null -ne $g -and $g.version -eq $Soll) }
+function Start-DateiSperre([string]$Datei, [string]$Fassung = "") {
+    $pidDatei = Join-Path $arbeit "dsperre-$([guid]::NewGuid().ToString('N')).pid"
+    $warte = ""
+    if ($Fassung) {
+        $warte = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$Datei') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 200 }; "
+    }
+    $code = $warte + "`$h = [System.IO.File]::Open('$Datei', 'Open', 'Read', 'Read'); Set-Content '$pidDatei' `$PID; Start-Sleep -Seconds 900"
+    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
+    if (-not $Fassung) { for ($i = 0; $i -lt 50 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 } }
+    return @{ Waechter = $w; PidDatei = $pidDatei }
+}
+function Get-Anzahl([string]$Ordner) {
+    if (-not (Test-Path $Ordner)) { return 0 }
+    @(Get-ChildItem -LiteralPath $Ordner -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\__pycache__\\' }).Count
+}
+function Get-Reste { @(Get-ChildItem -LiteralPath $ziel -Force | Where-Object { $_.Name -match '\.relay-(sperrtest|verworfen)' } | ForEach-Object { $_.Name }) }
+function Get-Baumhash([string]$Ordner) {
+    $w = (Resolve-Path -LiteralPath $Ordner).Path.TrimEnd("\")
+    $zeilen = @(Get-ChildItem -LiteralPath $w -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\__pycache__\\' } |
+        ForEach-Object { "$($_.FullName.Substring($w.Length + 1))=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } | Sort-Object)
+    $bytes = [Text.Encoding]::UTF8.GetBytes(($zeilen -join "`n"))
+    "$($zeilen.Count):" + [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "").Substring(0, 16)
+}
+function New-GleicherKaputterBaum([string]$Basis, [string]$Name) {
+    $b = New-StummerBaum $Basis $Name
+    Set-Content -Path (Join-Path $b "VERSION") -Value $version -NoNewline
+    return $b
+}
+function Invoke-Tausch([string]$Ausdruck) {
+    $code = "import sys, pathlib; sys.path.insert(0, r'$ziel\app'); import update_tausch as u; W = pathlib.Path(r'$ziel'); D = W / 'data'; print($Ausdruck)"
+    $alt = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+    $env:PYTHONIOENCODING = "utf-8"
+    try { $aus = @(& "$ziel\venv\Scripts\python.exe" -c $code 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $alt; Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
+    $aus -join " "
+}
+function Test-FremdeAce { @((Get-Acl (Join-Path $ziel "data")).GetAccessRules($true, $false, $sidTyp) | Where-Object { "$($_.IdentityReference.Value)" -eq "S-1-5-32-551" }).Count -gt 0 }
+function Uninstall-Lauf([string]$Skript, [string]$Ort, [string]$Name) {
+    Write-Host "`n=== $Name ===" -ForegroundColor Cyan
+    $log = Join-Path $arbeit "$Name.log"
+    $alt = $env:PSModulePath
+    $env:PSModulePath = ""
+    try {
+        $p = Start-Process -FilePath "powershell.exe" -Wait -PassThru -NoNewWindow -WorkingDirectory $Ort `
+            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
+                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
+                "Set-Location -LiteralPath '$Ort'; & '$Skript' -RemoveData; exit `$LASTEXITCODE")
+    } finally { $env:PSModulePath = $alt }
+    $err = "$(Get-Content "$log.err" -Raw -ErrorAction SilentlyContinue)"
+    $text = (Get-Content $log -Raw -ErrorAction SilentlyContinue) + "`n" + $err
+    Write-Host $text
+    return @{ Rc = $p.ExitCode; Text = $text; Err = $err.Trim() }
+}
+function Start-Halter {
+    $py = Join-Path $ziel "venv\Scripts\python.exe"
+    # EIN Argument-String mit Anfuehrungszeichen: PS 5.1 fuegt ein Array ohne Quoting zusammen,
+    # python -c bekaeme nur "import".
+    $h = Start-Process -FilePath $py -ArgumentList '-c "import servicemanager, time; time.sleep(900)"' -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 50; $i++) {
+        $da = @(Get-Process | Where-Object { try { @($_.Modules.FileName) -like "*\servicemanager*.pyd" } catch { $false } })
+        if ($da.Count -gt 0) { return $da }
+        Start-Sleep -Milliseconds 200
+    }
+    return @()
+}
+function Start-DllHalter([string]$Datei) {
+    # Als eigene Datei mit -File: ueber -Command entfernt powershell.exe die Anfuehrungszeichen um
+    # "kernel32.dll", Add-Type scheitert dann still (nichts geladen).
+    $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).txt"
+    $skript = Join-Path $arbeit "dllhalter.ps1"
+    Set-Content -LiteralPath $skript -Encoding UTF8 -Value @'
+param([string]$Datei, [string]$Aus)
+try {
+    Add-Type -Namespace H -Name K -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern System.IntPtr LoadLibraryEx(string p, System.IntPtr h, int f);'
+    # 0x20 = LOAD_LIBRARY_AS_IMAGE_RESOURCE: als Abbild, ohne Abhaengigkeiten (python3x.dll)
+    $m = [H.K]::LoadLibraryEx($Datei, [IntPtr]::Zero, 0x20)
+    Set-Content -LiteralPath $Aus -Value "$($m.ToInt64()) $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
+} catch { Set-Content -LiteralPath $Aus -Value "0 $($_.Exception.Message)" }
+Start-Sleep -Seconds 900
+'@
+    $w = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$skript`" -Datei `"$Datei`" -Aus `"$pidDatei`"" -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 150 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
+    $geladen = "$(Get-Content $pidDatei -ErrorAction SilentlyContinue)".Trim()
+    return @{ Prozess = $w; Modul = $geladen }
+}
+
 # 1 -- Erstinstallation ----------------------------------------------------------------
 $r = Install-Lauf (New-Baum "q1") "1-erstinstallation"
 Pruefe ($r.Rc -eq 0) "Erstinstallation: Exit 0 (ist $($r.Rc))"
@@ -160,17 +333,13 @@ Pruefe ((Get-DienstStatus) -eq "Running") "Dienst laeuft"
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet $version"
 
+if (Soll "1b") {
 # 1b -- Erstes Zertifikat: das Relay startet von selbst neu und laeuft danach ueber HTTPS ----------
 # Ohne Knopf im Band "Neustart noetig". Belegt: der Wrapper startet
 # den Prozess nach Exit 3 wirklich wieder, /health antwortet danach NUR noch ueber https. Das
 # Zertifikat stammt von einer Test-CA (selbstsignierte nimmt das Relay nicht), abgelegt wie jede
 # Ausstellung nur als Datei - die Wache im Dienst erkennt es (tls_umschalten). Danach wieder entfernt
 # und neu gestartet, damit die folgenden Abschnitte wie bisher ueber HTTP laufen.
-function Get-Health([string]$Schema) {
-    $roh = & curl.exe -sk --max-time 5 "${Schema}://localhost:8443/health" 2>$null
-    if ($LASTEXITCODE -eq 0 -and $roh) { try { return ($roh | ConvertFrom-Json) } catch { } }
-    return $null
-}
 $certs = Join-Path $ziel "data\certs"
 Pruefe ($null -ne (Get-Health "http") -and $null -eq (Get-Health "https")) "1b: ohne Zertifikat nur HTTP"
 $pidVorher = (Get-CimInstance Win32_Service -Filter "Name='ExoSmtpRelay'").ProcessId
@@ -211,6 +380,7 @@ Restart-Service ExoSmtpRelay
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $null -ne (Get-Health "http")) "1b: Zertifikat entfernt, wieder HTTP"
 
+}
 # 2 -- Upgrade mit gesperrter Datei ------------------------------------------------------
 $gesperrt = Join-Path $ziel "data\gesperrt.json"
 Set-Content -Path $gesperrt -Value "{}"
@@ -218,6 +388,7 @@ Set-Content -Path $gesperrt -Value "{}"
 Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: Eigentuemer SYSTEM gesetzt"
 & icacls.exe $gesperrt /inheritance:r /grant:r "*S-1-5-18:F" | Out-Null
 Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: nur SYSTEM:F"
+if (Soll "2") {
 $r = Install-Lauf (New-Baum "q1") "2-upgrade-c2"
 Pruefe ($r.Rc -eq 0) "Upgrade mit gesperrter Datei: Exit 0 (ist $($r.Rc))"
 Pruefe ($r.Text -match "WARNUNG: nicht zurueckgesetzt: gesperrt\.json \(Exit [1-9]\d*: .*Access is denied") "WARNUNG mit echtem Exit-Code und 'Access is denied'"
@@ -225,19 +396,9 @@ Pruefe ((Get-DienstStatus) -eq "Running") "Dienst laeuft"
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet $version"
 
-function New-KaputterBaum([string]$Basis, [string]$Name) {
-    $b = Join-Path $arbeit $Name
-    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
-    New-Item -ItemType Directory -Path $b | Out-Null
-    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
-        $q = Join-Path $Basis $t
-        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
-    }
-    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.9" -NoNewline
-    Add-Content -Path (Join-Path $b "app\requirements.lock") -Value "gibt-es-nicht-exo-relay-ci==0.0.1"
-    return $b
-}
 
+}
+if (Soll "3") {
 # 3 -- Gegentest gegen 0.2.45: Stand ohne diese Schutzmassnahmen --------------------------
 if ($Gegenprobe) {
     $alt = (Get-Content (Join-Path $Gegenprobe "VERSION") -Raw).Trim()
@@ -260,6 +421,8 @@ if ($Gegenprobe) {
     Pruefe ((Get-Fassung) -eq $version -and (Get-DienstStatus) -eq "Running") "wieder $version, Dienst laeuft"
 }
 
+}
+if (Soll "5") {
 # 5 -- Upgrade, das an pip scheitert: Ruecknahme ---------------------------------------------
 $r = Install-Lauf (New-KaputterBaum $Quelle "q2") "5-abbruch"
 Pruefe ($r.Rc -ne 0) "Kaputtes Upgrade: Exit <> 0 (ist $($r.Rc))"
@@ -272,16 +435,9 @@ Pruefe (-not (Test-Path (Join-Path $ziel ".install-alt"))) ".install-alt\ aufger
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet wieder $version"
 
+}
+if (Soll "6") {
 # 6 -- windows\ gesperrt ------------------------------------------------------------------
-function Start-Sperre {
-    Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile", "-Command", "Start-Sleep -Seconds 900") `
-        -WorkingDirectory (Join-Path $ziel "windows") -WindowStyle Hidden -PassThru
-}
-function Get-Umgebungsport {
-    $u = @((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay").Environment)
-    foreach ($e in $u) { if ("$e" -match '^WEBUI_PORT=(\d+)$') { return $Matches[1] } }
-    return ""
-}
 $sperre = Start-Sperre
 Start-Sleep -Seconds 2
 try {
@@ -311,20 +467,9 @@ Pruefe ($r.Rc -eq 0 -and (Get-DienstStatus) -eq "Running") "windows\ gesperrt: n
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "windows\ gesperrt: /health meldet $version"
 
-# 7 -- Stumme Fassung: neue Fassung startet, lauscht aber nicht--------------------------------------
-function New-StummerBaum([string]$Basis, [string]$Name) {
-    $b = Join-Path $arbeit $Name
-    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
-    New-Item -ItemType Directory -Path $b | Out-Null
-    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
-        $q = Join-Path $Basis $t
-        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
-    }
-    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.8" -NoNewline
-    $m = Join-Path $b "app\main.py"
-    Set-Content -Path $m -Value (@("import gibt_es_nicht_exo_relay_ci") + @(Get-Content $m)) -Encoding UTF8
-    return $b
 }
+if (Soll "7") {
+# 7 -- Stumme Fassung: neue Fassung startet, lauscht aber nicht--------------------------------------
 Pruefe ((Get-Umgebungsport) -eq "8443") "stumme Fassung vorher: WEBUI_PORT=8443"
 $r = Install-Lauf (New-StummerBaum $Quelle "q4") "7-stumm" @("-WebPort", "9443")
 Pruefe ($r.Rc -ne 0) "stumme Fassung: Exit <> 0 (ist $($r.Rc))"
@@ -346,16 +491,9 @@ if ($Gegenprobe046) {
     Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version) "Wiederherstellen nach dem Gegentest stumme Fassung"
 }
 
-# 8 -- Hash-lose Vorfassung: Ruecknahme auf eine Fassung mit Lock ohne Pruefsummen----------------------
-function Get-Idna { "$((& "$ziel\venv\Scripts\python.exe" -m pip show idna 2>$null | Select-String '^Version:') -replace 'Version:\s*','')".Trim() }
-function Set-IdnaAlt([string]$Baum) {
-    $lock = Join-Path $Baum "app\requirements.lock"
-    $text = Get-Content -LiteralPath $lock -Raw
-    $neu = [regex]::Replace($text, '(?m)^idna==3\.18 \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
-        "idna==3.10 \`n    --hash=sha256:946d195a0d259cbba61165e88e65941f16e9b36ea6ddb97f00452bae8b1287d3")
-    if ($neu -eq $text) { throw "idna-Eintrag nicht gefunden in $lock" }
-    Set-Content -LiteralPath $lock -Value $neu -NoNewline -Encoding UTF8
 }
+if (Soll "8") {
+# 8 -- Hash-lose Vorfassung: Ruecknahme auf eine Fassung mit Lock ohne Pruefsummen----------------------
 $qa = New-Baum "q6a"
 Set-Content -Path (Join-Path $qa "VERSION") -Value "9.9.1" -NoNewline
 $la = Join-Path $qa "app\requirements.lock"
@@ -381,20 +519,9 @@ if ($Gegenprobe048) {
 $r = Install-Lauf (New-Baum "q1") "8-hashlos-wiederherstellen"
 Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version -and (Get-Idna) -eq "3.18") "hash-lose Vorfassung: wiederhergestellt ($version, idna 3.18)"
 
+}
+if (Soll "9") {
 # 9 -- Sperre im Lebenszeichen: Sperre erst waehrend der Lebenszeichen-Wartezeit----------------------------
-function Start-SpaeteSperre([string]$Fassung) {
-    $pidDatei = Join-Path $arbeit "sperre-$([guid]::NewGuid().ToString('N')).pid"
-    $code = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$ziel\VERSION') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 300 }; " +
-            "`$p = Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep -Seconds 900' -WorkingDirectory '$ziel\windows' -WindowStyle Hidden -PassThru; Set-Content '$pidDatei' `$p.Id"
-    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
-    return @{ Waechter = $w; PidDatei = $pidDatei }
-}
-function Stop-Sperre($s) {
-    Stop-Process -Id $s.Waechter.Id -Force -ErrorAction SilentlyContinue
-    if (Test-Path $s.PidDatei) { Stop-Process -Id ([int](Get-Content $s.PidDatei)) -Force -ErrorAction SilentlyContinue }
-    Start-Sleep -Seconds 2
-}
-function Get-FirewallPort { $fw = @(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - Web *"); "$((Get-NetFirewallPortFilter -AssociatedNetFirewallRule $fw[0]).LocalPort)" }
 $sich = Join-Path $ziel ".install-alt"
 
 $s = Start-SpaeteSperre "9.9.8"
@@ -427,27 +554,10 @@ if ($Gegenprobe048) {
     Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version -and (Get-Umgebungsport) -eq "8443") "Wiederherstellen nach dem Gegentest Sperre im Lebenszeichen"
 }
 
+}
 # 10/11 -- Sperre IN .install-alt\windows --------------------------------------------------
-function Start-SicherungsSperre([string]$Fassung) {
-    $pidDatei = Join-Path $arbeit "sperre-$([guid]::NewGuid().ToString('N')).pid"
-    $code = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$ziel\.install-alt\windows') -and (Test-Path '$ziel\VERSION') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 200 }; " +
-            "`$p = Start-Process powershell.exe -ArgumentList '-NoProfile','-Command','Start-Sleep -Seconds 900' -WorkingDirectory '$ziel\.install-alt\windows' -WindowStyle Hidden -PassThru; Set-Content '$pidDatei' `$p.Id"
-    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
-    return @{ Waechter = $w; PidDatei = $pidDatei }
-}
-function New-Baum997([string]$Basis, [string]$Name) {
-    $b = Join-Path $arbeit $Name
-    if (Test-Path $b) { Remove-Item -Recurse -Force $b }
-    New-Item -ItemType Directory -Path $b | Out-Null
-    foreach ($t in @("app", "windows", "VERSION", "CHANGELOG.md", "LICENSE.md", "NOTICE", "README.md")) {
-        $q = Join-Path $Basis $t
-        if (Test-Path $q) { Copy-Item -Recurse -Force $q (Join-Path $b $t) }
-    }
-    Set-Content -Path (Join-Path $b "VERSION") -Value "9.9.7" -NoNewline
-    return $b
-}
-function Test-Laeuft([string]$Soll) { $g = Get-Gesundheit; return ((Get-DienstStatus) -eq "Running" -and $null -ne $g -and $g.version -eq $Soll) }
 
+if (Soll "10") {
 # 10 -- Sperre in .install-alt (kaputte Fassung) ---------------------------------------
 $s = Start-SicherungsSperre "9.9.8"
 try {
@@ -472,6 +582,8 @@ if ($Gegenprobe049) {
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Gegentest Sperre in .install-alt (kaputte Fassung)"
 }
 
+}
+if (Soll "11") {
 # 11 -- Sperre in .install-alt (erfolgreiches Upgrade) ---------------------------------
 $s = Start-SicherungsSperre "9.9.7"
 try {
@@ -498,23 +610,9 @@ if ($Gegenprobe049) {
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Gegentest Sperre in .install-alt (erfolgreiches Upgrade)"
 }
 
+}
+if (Soll "12") {
 # 12 -- offene Dateien -----------------------------------------------------------------
-function Start-DateiSperre([string]$Datei, [string]$Fassung = "") {
-    $pidDatei = Join-Path $arbeit "dsperre-$([guid]::NewGuid().ToString('N')).pid"
-    $warte = ""
-    if ($Fassung) {
-        $warte = "while (-not ((Get-Service ExoSmtpRelay).Status -eq 'Running' -and (Test-Path '$Datei') -and (Get-Content '$ziel\VERSION' -Raw).Trim() -eq '$Fassung')) { Start-Sleep -Milliseconds 200 }; "
-    }
-    $code = $warte + "`$h = [System.IO.File]::Open('$Datei', 'Open', 'Read', 'Read'); Set-Content '$pidDatei' `$PID; Start-Sleep -Seconds 900"
-    $w = Start-Process powershell.exe -ArgumentList @("-NoProfile", "-Command", $code) -WindowStyle Hidden -PassThru
-    if (-not $Fassung) { for ($i = 0; $i -lt 50 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 } }
-    return @{ Waechter = $w; PidDatei = $pidDatei }
-}
-function Get-Anzahl([string]$Ordner) {
-    if (-not (Test-Path $Ordner)) { return 0 }
-    @(Get-ChildItem -LiteralPath $Ordner -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\__pycache__\\' }).Count
-}
-function Get-Reste { @(Get-ChildItem -LiteralPath $ziel -Force | Where-Object { $_.Name -match '\.relay-(sperrtest|verworfen)' } | ForEach-Object { $_.Name }) }
 
 foreach ($fall in @(@{ Teil = "app"; Datei = "app\main.py" }, @{ Teil = "windows"; Datei = "windows\service.py" })) {
     $teil = $fall.Teil
@@ -565,19 +663,9 @@ if ($Gegenprobe050) {
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version) -and (Get-Anzahl (Join-Path $ziel "windows")) -eq $sollWindows -and @(Get-Reste).Count -eq 0) "Heilung nach dem Gegentest 0.2.50: Exit 0, windows\ vollstaendig, keine Reste"
 }
 
+}
+if (Soll "13") {
 # 13 -- Gleiche Fassung, kaputt ----------------------------------------------------------
-function Get-Baumhash([string]$Ordner) {
-    $w = (Resolve-Path -LiteralPath $Ordner).Path.TrimEnd("\")
-    $zeilen = @(Get-ChildItem -LiteralPath $w -Recurse -File -Force | Where-Object { $_.FullName -notmatch '\\__pycache__\\' } |
-        ForEach-Object { "$($_.FullName.Substring($w.Length + 1))=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)" } | Sort-Object)
-    $bytes = [Text.Encoding]::UTF8.GetBytes(($zeilen -join "`n"))
-    "$($zeilen.Count):" + [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($bytes)).Replace("-", "").Substring(0, 16)
-}
-function New-GleicherKaputterBaum([string]$Basis, [string]$Name) {
-    $b = New-StummerBaum $Basis $Name
-    Set-Content -Path (Join-Path $b "VERSION") -Value $version -NoNewline
-    return $b
-}
 $hApp = Get-Baumhash (Join-Path $ziel "app")
 $hWin = Get-Baumhash (Join-Path $ziel "windows")
 $r = Install-Lauf (New-GleicherKaputterBaum $Quelle "q-gleich") "13-gleich-kaputt"
@@ -593,16 +681,10 @@ if ($Gegenprobe051) {
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Gegentest gleiche Fassung"
 }
 
-# 14 -- Knopf-Weg unter Windows: data\-Rechte und Wrapper-Neustart -------------------------
-function Invoke-Tausch([string]$Ausdruck) {
-    $code = "import sys, pathlib; sys.path.insert(0, r'$ziel\app'); import update_tausch as u; W = pathlib.Path(r'$ziel'); D = W / 'data'; print($Ausdruck)"
-    $alt = $ErrorActionPreference; $ErrorActionPreference = "Continue"
-    $env:PYTHONIOENCODING = "utf-8"
-    try { $aus = @(& "$ziel\venv\Scripts\python.exe" -c $code 2>&1 | ForEach-Object { "$_" }) } finally { $ErrorActionPreference = $alt; Remove-Item Env:PYTHONIOENCODING -ErrorAction SilentlyContinue }
-    $aus -join " "
 }
+if (Soll "14") {
+# 14 -- Knopf-Weg unter Windows: data\-Rechte und Wrapper-Neustart -------------------------
 $sidTyp = [System.Security.Principal.SecurityIdentifier]
-function Test-FremdeAce { @((Get-Acl (Join-Path $ziel "data")).GetAccessRules($true, $false, $sidTyp) | Where-Object { "$($_.IdentityReference.Value)" -eq "S-1-5-32-551" }).Count -gt 0 }
 & icacls.exe (Join-Path $ziel "data") /grant "*S-1-5-32-551:(OI)(CI)(R)" | Out-Null
 Pruefe (Test-FremdeAce) "(a) fremde Berechtigung auf data\ gesetzt (Backup Operators: Read)"
 $r = Invoke-Tausch "u.daten_rechte_setzen(W)"
@@ -638,6 +720,8 @@ Pruefe ("$($st.text)" -match "Neustart nach dem Ablauf \(SCM-Wiederherstellung\)
 Pruefe (-not (Test-Path (Join-Path $ziel "data\update\wrapper_neustart.json"))) "(b) wrapper_neustart.json abgeraeumt"
 Pruefe (Test-Laeuft $version) "(b) /health $version"
 
+}
+if (Soll "15") {
 # 15 -- Bootstrap: Tausch durch den 0.2.54-Tauscher, Nachbereitung mit neuem Code --------------
 if ($Stand054) {
     $r = Install-Lauf $Stand054 "15-bootstrap-0254"
@@ -673,25 +757,11 @@ if ($Stand054) {
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Bootstrap-Fall"
 }
 
+}
+if (Soll "16") {
 # 16 -- Deinstallation aus dem Installationsordner heraus -----------------------------------------
 # ".\uninstall.ps1 -RemoveData" in ...\exo-smtp-relay\windows darf nicht an "Cannot remove the item ...
 # because it is in use" scheitern. Eigene PS-5.1-Sitzung, Prozess UND Sitzung stehen in $Ort.
-function Uninstall-Lauf([string]$Skript, [string]$Ort, [string]$Name) {
-    Write-Host "`n=== $Name ===" -ForegroundColor Cyan
-    $log = Join-Path $arbeit "$Name.log"
-    $alt = $env:PSModulePath
-    $env:PSModulePath = ""
-    try {
-        $p = Start-Process -FilePath "powershell.exe" -Wait -PassThru -NoNewWindow -WorkingDirectory $Ort `
-            -RedirectStandardOutput $log -RedirectStandardError "$log.err" -ArgumentList @(
-                "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command",
-                "Set-Location -LiteralPath '$Ort'; & '$Skript' -RemoveData; exit `$LASTEXITCODE")
-    } finally { $env:PSModulePath = $alt }
-    $err = "$(Get-Content "$log.err" -Raw -ErrorAction SilentlyContinue)"
-    $text = (Get-Content $log -Raw -ErrorAction SilentlyContinue) + "`n" + $err
-    Write-Host $text
-    return @{ Rc = $p.ExitCode; Text = $text; Err = $err.Trim() }
-}
 $winOrt = Join-Path $ziel "windows"
 # install.ps1 aus der Installation selbst: abgewiesen, bevor etwas verschoben wird.
 $hashVorher = Get-Baumhash (Join-Path $ziel "app")
@@ -732,22 +802,12 @@ Pruefe (-not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Di
 Pruefe (@(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - *" -ErrorAction SilentlyContinue).Count -eq 0) "Firewall-Regeln entfernt"
 Pruefe (-not (Test-Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay")) "Apps-Eintrag entfernt"
 
+}
+if (Soll "17") {
 # 17 -- Prozess ueberlebt den Dienst -------------------------------------------------------------
 # Erst uninstall.ps1 ohne -RemoveData (Dienst weg), dann mit -RemoveData -> "Access to the path
 # 'servicemanager.pyd' is denied", solange ein Python-Prozess das Modul noch geladen haelt. Nachgestellt:
 # Dienst entfernt, ein Python aus dem venv haelt servicemanager geladen.
-function Start-Halter {
-    $py = Join-Path $ziel "venv\Scripts\python.exe"
-    # EIN Argument-String mit Anfuehrungszeichen: PS 5.1 fuegt ein Array ohne Quoting zusammen,
-    # python -c bekaeme nur "import".
-    $h = Start-Process -FilePath $py -ArgumentList '-c "import servicemanager, time; time.sleep(900)"' -WindowStyle Hidden -PassThru
-    for ($i = 0; $i -lt 50; $i++) {
-        $da = @(Get-Process | Where-Object { try { @($_.Modules.FileName) -like "*\servicemanager*.pyd" } catch { $false } })
-        if ($da.Count -gt 0) { return $da }
-        Start-Sleep -Milliseconds 200
-    }
-    return @()
-}
 $r = Install-Lauf (New-Baum "q1") "17-neu-installieren"
 Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "17: installiert"
 Stop-Service ExoSmtpRelay -Force
@@ -776,30 +836,12 @@ Start-Sleep -Seconds 1
 Pruefe ($r.Rc -eq 0 -and $r.Text -match "Prozess\(e\) beendet" -and -not (Test-Path $ziel)) "17: Prozess beendet gemeldet, Ordner vollstaendig entfernt"
 Pruefe (@($halter | Where-Object { -not $_.HasExited }).Count -eq 0) "17: kein Relay-Python laeuft mehr"
 
+}
+if (Soll "18") {
 # 18 -- Geladene .pyd, deren Halter nicht beendet werden darf -------------------------------------
 # Es kann nur servicemanager.pyd bleiben, ohne sichtbaren Prozess (vermutlich Ereignisprotokoll).
 # Nachgestellt mit einer PowerShell, die die Datei per LoadLibrary laedt - uninstall.ps1 beendet nur
 # Python-Prozesse, die PowerShell bleibt also, wie ein solcher Systemdienst.
-function Start-DllHalter([string]$Datei) {
-    # Als eigene Datei mit -File: ueber -Command entfernt powershell.exe die Anfuehrungszeichen um
-    # "kernel32.dll", Add-Type scheitert dann still (nichts geladen).
-    $pidDatei = Join-Path $arbeit "dllhalter-$([guid]::NewGuid().ToString('N')).txt"
-    $skript = Join-Path $arbeit "dllhalter.ps1"
-    Set-Content -LiteralPath $skript -Encoding UTF8 -Value @'
-param([string]$Datei, [string]$Aus)
-try {
-    Add-Type -Namespace H -Name K -MemberDefinition '[DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] public static extern System.IntPtr LoadLibraryEx(string p, System.IntPtr h, int f);'
-    # 0x20 = LOAD_LIBRARY_AS_IMAGE_RESOURCE: als Abbild, ohne Abhaengigkeiten (python3x.dll)
-    $m = [H.K]::LoadLibraryEx($Datei, [IntPtr]::Zero, 0x20)
-    Set-Content -LiteralPath $Aus -Value "$($m.ToInt64()) $([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
-} catch { Set-Content -LiteralPath $Aus -Value "0 $($_.Exception.Message)" }
-Start-Sleep -Seconds 900
-'@
-    $w = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$skript`" -Datei `"$Datei`" -Aus `"$pidDatei`"" -WindowStyle Hidden -PassThru
-    for ($i = 0; $i -lt 150 -and -not (Test-Path $pidDatei); $i++) { Start-Sleep -Milliseconds 200 }
-    $geladen = "$(Get-Content $pidDatei -ErrorAction SilentlyContinue)".Trim()
-    return @{ Prozess = $w; Modul = $geladen }
-}
 $pyd = Join-Path $ziel "venv\Lib\site-packages\win32\servicemanager.pyd"
 $r = Install-Lauf (New-Baum "q1") "18-neu-installieren"
 Pruefe ($r.Rc -eq 0 -and (Test-Path $pyd)) "18: installiert, $pyd vorhanden"
@@ -828,6 +870,7 @@ try {
     Pruefe (-not $halter.HasExited) "18: der Halter (kein Python) wurde NICHT beendet"
 } finally { Stop-Process -Id $halter.Id -Force -ErrorAction SilentlyContinue }
 
+}
 Write-Host "`nAlle Pruefungen bestanden." -ForegroundColor Green
 # Der Actions-Wrapper beendet mit $LASTEXITCODE - das letzte curl des Gegentests ist absichtlich gescheitert.
 exit 0
