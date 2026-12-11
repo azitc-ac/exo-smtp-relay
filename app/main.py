@@ -63,6 +63,23 @@ class _LenientSMTP(_BaseSMTP):
        aus dem PROXY-Kopf, nicht die der Weiche (siehe connection_made).
     """
 
+    _exo_tls_context = None              # zweiter Kontext mit Client-Zertifikat-Anforderung (Controller setzt ihn)
+
+    def _tls_kontext_waehlen(self) -> None:
+        """Verbindungen, die keine Geräte der Geräteliste sind, bekommen — nur bei eingeschalteter Annahme von
+        Exchange Online — den Kontext, der beim STARTTLS ein Client-Zertifikat ANFORDERT (exo_quelle). Geräte
+        behalten den Kontext ohne Anforderung: ein Gerät mit eigenem Zertifikat soll nie am Handshake scheitern.
+        Fällt die Prüfung aus, bleibt es beim Kontext für Geräte."""
+        if self._exo_tls_context is None:
+            return
+        try:
+            import exo_quelle
+            ip = (self.session.peer or ("",))[0]
+            if exo_quelle.annahme_aktiv() and exo_quelle.zertifikat_anfordern(ip):
+                self.tls_context = self._exo_tls_context
+        except Exception as exc:         # noqa: BLE001
+            log.warning("SMTP: Wahl des TLS-Kontexts für Exchange Online fehlgeschlagen: %s", exc)
+
     async def push(self, status):
         """Antwortzeilen nur in ASCII (RFC 5321 §4.2) — Texte im Code dürfen
         Umlaute tragen. aiosmtpd schickt sonst UTF-8 (Outlook zeigt dann
@@ -98,6 +115,7 @@ class _LenientSMTP(_BaseSMTP):
         super().connection_made(transport)
         if starttls_wechsel and getattr(self, "_echte_quelle", None):
             self.session.peer = self._echte_quelle
+        self._tls_kontext_waehlen()
         if not self.require_starttls:
             return                       # ohne Zertifikat gibt es keine Pflicht
         try:
@@ -244,6 +262,15 @@ class _LenientController(Controller):
         super().__init__(*args, **kwargs)
         # Aufrufer übergeben den Kontext aus den aktuellen Dateien.
         self._tls_stempel = _tls_stempel()
+        self._exo_ctx = self._exo_kontext_bauen()
+
+    @staticmethod
+    def _exo_kontext_bauen():
+        try:
+            return _build_tls_context(exo=True)
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("TLS-Kontext für Exchange Online nicht baubar (%s) — Annahme von Exchange Online nicht möglich", exc)
+            return None
 
     def tls_auffrischen(self) -> bool:
         """Kontext neu bauen, falls sich das Zertifikat geändert hat. True = neu."""
@@ -258,6 +285,7 @@ class _LenientController(Controller):
             return False
         self.SMTP_kwargs["tls_context"] = ctx
         self.SMTP_kwargs["require_starttls"] = ctx is not None
+        self._exo_ctx = self._exo_kontext_bauen()
         self._tls_stempel = stempel
         log.info("TLS-Zertifikat neu geladen — neue Verbindungen nutzen es (STARTTLS: %s)",
                  "ja" if ctx else "nein")
@@ -271,7 +299,9 @@ class _LenientController(Controller):
         # socket.getfqdn() — auf einem Rechner mit langsamer Namensauflösung wartet der erste Client
         # bis zu einer halben Minute auf die Begrüßung. Der Name kommt aus den Einstellungen (derselbe
         # wie beim Rückweg), sonst der Rechnername — nie getfqdn(). tests/test_smtp_servername.py
-        return _LenientSMTP(self.handler, **{"ident": "ESMTP", "hostname": _smtp_servername(), **self.SMTP_kwargs})
+        smtp = _LenientSMTP(self.handler, **{"ident": "ESMTP", "hostname": _smtp_servername(), **self.SMTP_kwargs})
+        smtp._exo_tls_context = self._exo_ctx
+        return smtp
 
     def _trigger_server(self):
         # aiosmtpd verbindet sich zur Bereitschaftspruefung mit dem Bind-Namen. Unter
@@ -290,7 +320,7 @@ class _LenientController(Controller):
 GERAETE_CIPHERS = "DEFAULT:@SECLEVEL=0"
 
 
-def _build_tls_context() -> ssl.SSLContext | None:
+def _build_tls_context(exo: bool = False) -> ssl.SSLContext | None:
     cert, key = Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)
     if not cert.exists() or not key.exists():
         log.warning("TLS-Zertifikat fehlt (%s / %s) — SMTP läuft OHNE STARTTLS", cert, key)
@@ -323,6 +353,9 @@ def _build_tls_context() -> ssl.SSLContext | None:
         except (ValueError, AttributeError):
             pass
     ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
+    if exo:
+        import exo_quelle
+        exo_quelle.clientzert_anfordern(ctx)      # Client-Zertifikat anfordern (nicht verlangen) und prüfen
     return ctx
 
 

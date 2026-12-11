@@ -124,3 +124,82 @@ def ist_schleife(raw: bytes) -> bool:
         return _durchlauf_wert() in [str(w).strip() for w in kopf.get_all(SCHLEIFEN_KOPF, [])]
     except Exception:                                       # noqa: BLE001
         return False
+
+
+# ── Annahme von Post aus Exchange Online ─────────────────────────────────────
+
+def annahme_aktiv() -> bool:
+    """Ist die Annahme von Exchange Online eingeschaltet (Einstellung, nur Docker) UND die Mandanten-ID bekannt?
+    Ohne Mandanten-ID wäre das Mandantengate immer zu."""
+    import nur_docker
+    return bool(settings_store.get("EXO_SMARTHOST_ANNAHME")) and bool(eigener_mandant()) and nur_docker.aktiv()
+
+
+def quelle_exo(session) -> bool:
+    """Kommt diese Sitzung von Exchange Online? Annahme an und ein von OpenSSL geprüftes Client-Zertifikat mit dem
+    Namen von Exchange Online. Ohne STARTTLS oder ohne Zertifikat: nein (dann gilt alles wie für Fremde)."""
+    try:
+        return annahme_aktiv() and zertifikat_von_exo(peercert_der_sitzung(session))
+    except Exception:                                       # noqa: BLE001
+        return False
+
+
+def pruefe(absender: str, empfaenger: list[str]) -> tuple[bool, str, str]:
+    """Darf diese Post aus Exchange Online hinaus? → (erlaubt, Protokollgrund, SMTP-Antwort).
+
+    Absender: der UMSCHLAG (MAIL FROM) muss eine Domäne des Mandanten tragen. Der Kopf-From zählt nicht:
+    Exchange leitet Weiterleitungen mit SRS um — der Umschlag nennt dann die Mandantendomäne, der Kopf-From bleibt
+    extern. Grenze: DMARC beim Empfänger richtet sich nach dem Kopf-From, die DKIM-Signatur des Relays trägt die
+    Mandantendomäne.
+    Empfänger: nur externe. Ein Ziel im Mandanten würde zu Exchange zurücklaufen; das Relay stellt hier nie an
+    Exchange Online zu."""
+    import direktweg
+    import exo_mailboxes
+    import smtp_relay
+    absender = (absender or "").strip().lower()
+    domain = absender.rsplit("@", 1)[-1] if "@" in absender else ""
+    eigene = smtp_relay._eigene_domaenen()
+    if domain not in eigene:
+        return (False, f"Exchange-Annahme abgelehnt — Umschlag-Absenderdomäne {domain or '(leer)'} gehört nicht zum Mandanten",
+                "550 5.7.1 Absenderdomäne gehört nicht zum Mandanten")
+    adressen = exo_mailboxes.known_addresses()
+    if not adressen:
+        return (False, "Exchange-Annahme abgelehnt — die Postfachliste ist (noch) nicht bekannt",
+                "451 4.3.2 Relay temporär nicht verfügbar")
+    for r in empfaenger:
+        ziel = (r or "").strip().lower()
+        if smtp_relay.ist_intern(ziel, adressen) or ziel.rsplit("@", 1)[-1] in eigene:
+            return (False, f"Exchange-Annahme abgelehnt — Empfänger {r} gehört zum Mandanten (würde zu Exchange zurücklaufen)",
+                    "550 5.7.1 Empfänger im Mandanten werden nicht über den Smarthost zugestellt")
+    if not direktweg.bereit():
+        return (False, f"Exchange-Annahme zurückgestellt — Direktversand nicht bereit ({direktweg.sperre()})",
+                "451 4.4.1 Direktversand nicht bereit, bitte später erneut versuchen")
+    return True, "", ""
+
+
+def zustand() -> dict:
+    """Für die Oberfläche: Schalter, Voraussetzungen und Zähler der letzten 30 Tage."""
+    import bilanz
+    import direktweg
+    import nur_docker
+    st = bilanz.stand()
+    mandant = bool(eigener_mandant())
+    sperre = ""
+    if not nur_docker.aktiv():
+        sperre = nur_docker.MELDUNG
+    elif not mandant:
+        sperre = "Die Mandanten-ID (Tenant-ID) ist noch nicht bekannt — erst die Exchange-Anbindung einrichten."
+    return {"aktiv": bool(settings_store.get("EXO_SMARTHOST_ANNAHME")), "docker": nur_docker.aktiv(),
+            "mandant": mandant, "sperre": sperre, "direkt_bereit": direktweg.bereit(),
+            "angenommen": st["exo_angenommen"], "abgewiesen": st["exo_abgewiesen"]}
+
+
+def speichern(aktiv: bool) -> dict:
+    """Schalter setzen. Einschalten nur in Docker und mit bekannter Mandanten-ID (sonst wäre das Mandantengate zu)."""
+    import nur_docker
+    nur_docker.pruefen()
+    if aktiv and not eigener_mandant():
+        raise ValueError("Die Mandanten-ID (Tenant-ID) ist noch nicht bekannt — ohne sie ließe sich Post aus dem "
+                         "eigenen Mandanten nicht von fremder unterscheiden.")
+    settings_store.update({"EXO_SMARTHOST_ANNAHME": bool(aktiv)})
+    return zustand()

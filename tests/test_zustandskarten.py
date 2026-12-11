@@ -19,7 +19,7 @@ import direktversand
 
 WURZEL = Path(__file__).resolve().parents[1]
 VORLAGE = WURZEL / "app" / "webui" / "templates" / "einstellungen.html"
-ZUSTANDSKARTEN = {"direktStatusLaden", "direktZustandLaden", "routingLaden", "schalterZustandLaden"}
+ZUSTANDSKARTEN = {"direktStatusLaden", "direktZustandLaden", "exoAnnahmeLaden", "routingLaden", "schalterZustandLaden"}
 
 
 @pytest.fixture

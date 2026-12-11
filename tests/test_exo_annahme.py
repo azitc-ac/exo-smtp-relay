@@ -1,0 +1,282 @@
+"""Annahme von Post aus Exchange Online (Smarthost): echte TLS-Verbindungen gegen den echten Listener, ohne Exchange.
+
+Ein Test-CA stellt die Zertifikate aus; `exo_quelle.WURZELN` zeigt auf sie. Geprüft wird die ENTSCHEIDUNG des
+Relays: Quelle (Zertifikat), Mandant, Absender, Ziele — und dass jeder andere Fall wie bisher abgewiesen wird."""
+import datetime as dt
+import smtplib
+import socket
+import ssl
+import sys
+from pathlib import Path
+
+import pytest
+
+WURZEL = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(WURZEL / "app"))
+
+import main  # noqa: E402
+import zert_hilfe  # noqa: E402
+
+TENANT = "11111111-2222-3333-4444-555555555555"
+FREMD = "99999999-2222-3333-4444-555555555555"
+ABSENDER = "scanner@firma.at"
+EXTERN = "kunde@example.net"
+EXO_NAME = "mail.protection.outlook.com"
+
+
+def _ca():
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test-Wurzel")])
+    jetzt = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(jetzt - dt.timedelta(minutes=5))
+            .not_valid_after(jetzt + dt.timedelta(days=30))
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    return key, cert, cert.public_bytes(serialization.Encoding.PEM)
+
+
+def _client(ca_key, ca_cert, name):
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jetzt = dt.datetime.now(dt.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)]))
+            .issuer_name(ca_cert.subject).public_key(key.public_key())
+            .serial_number(x509.random_serial_number()).not_valid_before(jetzt - dt.timedelta(minutes=5))
+            .not_valid_after(jetzt + dt.timedelta(days=30))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .sign(ca_key, hashes.SHA256()))
+    return (cert.public_bytes(serialization.Encoding.PEM),
+            key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                              serialization.NoEncryption()))
+
+
+def _frei():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class _Lage:
+    pass
+
+
+@pytest.fixture
+def lage(einstellungen, monkeypatch, tmp_path):
+    import config
+    import direktweg
+    import exo_mailboxes
+    import exo_quelle
+    import mail_audit
+    import relay_hosts
+    monkeypatch.setenv("RELAY_BETRIEBSART", "docker")
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(exo_mailboxes, "known_addresses", lambda: {"chefin@firma.at"})
+    monkeypatch.setattr(mail_audit, "log_event", lambda **kw: None)
+    monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
+    einstellungen.update({"PUBLIC_HOSTNAME": "relay.example.com", "TENANT_DOMAIN": "firma.onmicrosoft.com",
+                          "TENANT_ID": TENANT, "EXO_SMARTHOST_ANNAHME": True, "DIREKT_ENABLED": True,
+                          "DIREKT_MODUS": "mx", "SMTP_RELAY_ENABLED": True, "SMTP_QUELL_NETZE": []})
+    ca_key, ca_cert, ca_pem = _ca()
+    wurzeln = tmp_path / "wurzeln.pem"
+    wurzeln.write_bytes(ca_pem)
+    monkeypatch.setattr(exo_quelle, "WURZELN", wurzeln)
+    # Serverzertifikat des Relays
+    cert_pem, key_pem, _c, _k = zert_hilfe.erzeugen("relay.example.com")
+    (tmp_path / "cert.pem").write_bytes(cert_pem)
+    (tmp_path / "key.pem").write_bytes(key_pem)
+    monkeypatch.setattr(config, "SMTP_TLS_CERT", str(tmp_path / "cert.pem"))
+    monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
+    l = _Lage()
+    l.gesendet = []
+    monkeypatch.setattr(direktweg, "senden", lambda f, r, c: l.gesendet.append((f, list(r), c)) or
+                        {"ziel": "mta", "antwort": "250 ok", "abgelehnt": {}})
+    from handler import RelayHandler
+    ctrl = main._LenientController(RelayHandler(), hostname="127.0.0.1", port=_frei(),
+                                   tls_context=main._build_tls_context(), require_starttls=True)
+    ctrl.start()
+    l.port, l.ca = ctrl.server.sockets[0].getsockname()[1] if getattr(ctrl, "server", None) else ctrl.port, (ca_key, ca_cert)
+    l.einst, l.tmp, l.relay_hosts = einstellungen, tmp_path, relay_hosts
+    try:
+        yield l
+    finally:
+        ctrl.stop()
+
+
+def _mail(tenant=TENANT, extra=b""):
+    kopf = b"From: Scanner <scanner@firma.at>\r\nTo: kunde@example.net\r\nSubject: Scan\r\nMessage-ID: <1@firma.at>\r\n"
+    if tenant:
+        kopf += b"X-MS-Exchange-CrossTenant-Id: " + tenant.encode() + b"\r\n"
+    return kopf + extra + b"\r\nAnbei.\r\n"
+
+
+# Die Verbindung kommt von 127.0.0.1 (eine „eigene Quelle“ des Servers): Die Abweisung für Fremde (554) kommt dann
+# erst bei DATA statt bei RCPT. Gemessen wird die Antwort, nicht die Stelle.
+
+def _senden(l, *, name=EXO_NAME, mit_zertifikat=True, starttls=True, absender=ABSENDER, empf=(EXTERN,), mail=None,
+            fremde_ca=False):
+    """→ ("ok", None) | ("rcpt", antwort) | ("data", antwort) | ("tls", fehler)."""
+    s = smtplib.SMTP("127.0.0.1", l.port, timeout=10)
+    try:
+        s.ehlo()
+        if starttls:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+            if mit_zertifikat:
+                ca = _ca() if fremde_ca else l.ca
+                cert, key = _client(ca[0], ca[1], name)
+                cf, kf = l.tmp / "c.pem", l.tmp / "k.pem"
+                cf.write_bytes(cert); kf.write_bytes(key)
+                ctx.load_cert_chain(str(cf), str(kf))
+            try:
+                s.starttls(context=ctx)
+                s.ehlo()      # TLS 1.3: Der Client ist „fertig“, bevor der Server sein Zertifikat prüft — der Abbruch zeigt sich erst hier
+            except (ssl.SSLError, OSError, smtplib.SMTPException) as exc:
+                return "tls", exc
+        s.mail(absender)
+        for r in empf:
+            code, text = s.rcpt(r)
+            if code >= 400:
+                return "rcpt", f"{code} {text.decode()}"
+        code, text = s.data(mail if mail is not None else _mail())
+        return ("ok", f"{code}") if code < 400 else ("data", f"{code} {text.decode()}")
+    finally:
+        try:
+            s.close()
+        except Exception:                                   # noqa: BLE001
+            pass
+
+
+def test_exo_mit_zertifikat_und_richtigem_mandanten_wird_angenommen_und_direkt_versendet(lage):
+    assert _senden(lage) == ("ok", "250")
+    assert [(f, r) for f, r, _c in lage.gesendet] == [(ABSENDER, [EXTERN])]
+    assert lage.relay_hosts.liste() == [], "die Quelle wird nicht als Gerät gelernt"
+
+
+@pytest.mark.parametrize("mandant", [FREMD, None, ""], ids=["fremder-mandant", "kein-kopf", "leerer-kopf"])
+def test_mandantengate_weist_ab_und_stellt_nichts_zu(lage, mandant):
+    art, antwort = _senden(lage, mail=_mail(tenant=mandant) if mandant != "" else
+                           b"From: a@firma.at\r\nTo: kunde@example.net\r\nX-MS-Exchange-CrossTenant-Id: \r\n\r\nx\r\n")
+    assert art == "data" and antwort.startswith("550 5.7.1")
+    assert lage.gesendet == []
+
+
+def test_mandantengate_ohne_eigene_mandanten_id_ist_zu(lage):
+    lage.einst.update({"TENANT_ID": ""})
+    art, antwort = _senden(lage)
+    assert antwort.startswith("554"), "ohne Mandanten-ID ist die Annahme aus: wie jeder Fremde"
+    assert lage.gesendet == []
+
+
+def test_mandantengate_bei_fehler_in_der_pruefung_weist_ab(lage, monkeypatch):
+    import exo_quelle
+    monkeypatch.setattr(exo_quelle, "mandant_passt", lambda raw: 1 / 0)
+    art, antwort = _senden(lage)
+    assert art == "data" and antwort.startswith("550 5.7.1") and lage.gesendet == []
+
+
+def test_gegenprobe_ohne_gate_ginge_die_fremde_post_durch(lage, monkeypatch):
+    import exo_quelle
+    monkeypatch.setattr(exo_quelle, "mandant_passt", lambda raw: True)
+    assert _senden(lage, mail=_mail(tenant=FREMD)) == ("ok", "250")
+
+
+def test_ohne_starttls_oder_ohne_zertifikat_gilt_554_wie_fuer_fremde(lage):
+    for art in (dict(starttls=False), dict(mit_zertifikat=False)):
+        wo, antwort = _senden(lage, **art)
+        # 127.0.0.1 ist „eigene Quelle“: ohne STARTTLS kommt 530 statt 554 — angenommen wird in keinem Fall
+        assert not str(antwort).startswith("2") and wo != "ok", art
+    assert lage.gesendet == []
+
+
+def test_zertifikat_mit_anderem_namen_wird_abgewiesen(lage):
+    wo, antwort = _senden(lage, name="mail.example.org")
+    assert antwort.startswith("554") and lage.gesendet == []
+
+
+def test_zertifikat_einer_fremden_ca_scheitert_schon_im_handshake(lage):
+    wo, _ = _senden(lage, fremde_ca=True)
+    assert wo == "tls" and lage.gesendet == []
+
+
+def test_annahme_ausgeschaltet_dann_554_auch_mit_exo_zertifikat(lage):
+    lage.einst.update({"EXO_SMARTHOST_ANNAHME": False})
+    wo, antwort = _senden(lage)
+    assert antwort.startswith("554") and lage.gesendet == []
+
+
+def test_geraet_der_geraeteliste_bekommt_nie_eine_zertifikatsanforderung(lage):
+    """Ein eingetragenes Gerät mit Zertifikat einer fremden CA scheitert NICHT am Handshake — für Nicht-Geräte (oben)
+    schon. Gegenprobe der Auswahl des Kontexts."""
+    lage.relay_hosts.speichern("127.0.0.1", kommentar="Drucker", extern=True)
+    lage.einst.update({"SMTP_QUELL_NETZE": ["127.0.0.0/8"]})
+    wo, _ = _senden(lage, fremde_ca=True)
+    assert wo != "tls", "Gerät: Handshake trotz unbekanntem Client-Zertifikat"
+
+
+def test_interner_empfaenger_wird_nicht_zugestellt(lage):
+    art, antwort = _senden(lage, empf=("chefin@firma.at",))
+    assert art == "data" and antwort.startswith("550 5.7.1") and lage.gesendet == []
+    art, antwort = _senden(lage, empf=("unbekannt@firma.at",))
+    assert art == "data" and antwort.startswith("550 5.7.1"), "auch eine Adresse der Mandantendomäne"
+
+
+def test_umschlag_absender_einer_fremden_domaene_wird_abgewiesen(lage):
+    art, antwort = _senden(lage, absender="jemand@example.org")
+    assert art == "data" and antwort.startswith("550 5.7.1") and lage.gesendet == []
+
+
+def test_weiterleitung_mit_srs_umschlag_wird_angenommen_auch_bei_externem_kopf_from(lage):
+    """Exchange leitet mit SRS um: Umschlag trägt die Mandantendomäne, der Kopf-From bleibt extern.
+    Bekannte Grenze (docs/hintergruende.md): DMARC beim Empfänger richtet sich nach dem Kopf-From."""
+    srs = "SRS0=abcd=ef=example.org=absender@firma.at"
+    mail = (b"From: Absender <absender@example.org>\r\nTo: kunde@example.net\r\nSubject: Fwd\r\nMessage-ID: <2@example.org>\r\n"
+            b"X-MS-Exchange-CrossTenant-Id: " + TENANT.encode() + b"\r\n\r\nWeitergeleitet.\r\n")
+    assert _senden(lage, absender=srs, mail=mail) == ("ok", "250")
+    assert lage.gesendet[0][0] == srs
+
+
+def test_post_mit_stempel_dieses_relays_wird_als_schleife_abgewiesen(lage):
+    import exo_quelle
+    mail = exo_quelle.schleifen_kopf() + _mail()
+    art, antwort = _senden(lage, mail=mail)
+    assert art == "data" and antwort.startswith("554 5.4.6") and lage.gesendet == []
+
+
+def test_direktversand_nicht_bereit_antwortet_451(lage):
+    lage.einst.update({"DIREKT_ENABLED": False})
+    art, antwort = _senden(lage)
+    assert art == "data" and antwort.startswith("451") and lage.gesendet == []
+
+
+def test_post_aus_exo_geht_nie_zu_exchange_zurueck(lage, monkeypatch):
+    import smarthost
+    monkeypatch.setattr(smarthost, "send", lambda *a, **k: pytest.fail("Rückweg zu Exchange benutzt"))
+    lage.einst.update({"DOMAIN_ROUTES": {"example.net": "exo"}})      # Domänenroute nach EXO gilt für diese Quelle nicht
+    assert _senden(lage) == ("ok", "250")
+
+
+def test_quelle_exo_entscheidet_auch_ohne_den_tls_kontext_nach_dem_schalter(lage):
+    """Zweite Sicherung neben der Kontextwahl: Selbst mit einem Zertifikat von Exchange in der Sitzung gilt die Quelle nur
+    bei eingeschalteter Annahme und bekannter Mandanten-ID."""
+    import exo_quelle
+
+    class _S:
+        ssl = {"peercert": {"subject": ((("commonName", EXO_NAME),),)}}
+    assert exo_quelle.quelle_exo(_S()) is True
+    lage.einst.update({"EXO_SMARTHOST_ANNAHME": False})
+    assert exo_quelle.quelle_exo(_S()) is False
+    lage.einst.update({"EXO_SMARTHOST_ANNAHME": True, "TENANT_ID": ""})
+    assert exo_quelle.quelle_exo(_S()) is False
+    lage.einst.update({"TENANT_ID": TENANT})
+
+    class _Ohne:
+        ssl = None
+    assert exo_quelle.quelle_exo(_Ohne()) is False

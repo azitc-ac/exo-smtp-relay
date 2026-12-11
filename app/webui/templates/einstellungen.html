@@ -256,6 +256,36 @@
   </p>
 </div>
 
+<!-- ── Exchange Online als Quelle (Smarthost, nur Docker) ──────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="exo-annahme">
+  <h2 style="margin-top:0">Smarthost für Exchange Online{{ vorschau }}</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
+    Das Relay kann Post <strong>aus deinem Exchange-Online-Mandanten</strong> annehmen und über den Direktversand
+    ins Internet zustellen (Connector „Partner“ → dieses Relay). Erkannt wird Exchange Online am Zertifikat der
+    Verbindung, dein Mandant am Kopf <code>X-MS-Exchange-CrossTenant-Id</code>; alles andere wird wie bisher abgewiesen.
+    Post an Empfänger deines Mandanten wird nicht angenommen, und nichts geht zu Exchange Online zurück.
+  </p>
+  <div class="alert warn" id="exo-annahme-sperre" style="margin:0 0 12px" hidden><span data-sperre-text></span></div>
+  <fieldset id="exo-annahme-felder" style="border:0;padding:0;margin:0">
+    {{ statuszeile('exo-annahme-status', 'laedt', 'Wird geladen …', kennung='exo-annahme-aktiv') }}
+    <div class="settings-row">
+      <label for="exo-annahme-aktiv">Post von Exchange Online annehmen</label>
+      <input type="checkbox" id="exo-annahme-aktiv" data-schalter>
+      <span class="hint">Verlangt die Mandanten-ID und den laufenden Direktversand.</span>
+    </div>
+    <div class="actions">
+      <button class="btn secondary" id="exo-annahme-btn" data-wache-label="Smarthost für Exchange Online"
+              data-wache="exo-annahme-aktiv" onclick="exoAnnahmeSpeichern()">Speichern</button>
+      <span id="exo-annahme-result" style="font-size:12px;margin-left:8px"></span>
+    </div>
+  </fieldset>
+  <p class="hint" style="margin:12px 0 0;max-width:720px">
+    <strong>Grenze bei Weiterleitungen:</strong> Der Absender wird am Umschlag (MAIL FROM) geprüft, nicht am Kopf-From.
+    Eine Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Mandanten, DMARC
+    beim Empfänger richtet sich aber nach dem Kopf-From des ursprünglichen Absenders.
+  </p>
+</div>
+
 <!-- ── Mail-Routing (nur Docker) ─────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="routing">
   <h2 style="margin-top:0">Mail-Routing{{ vorschau }}</h2>
@@ -749,6 +779,29 @@ async function schalterZustandLaden() {
     ? 'Stündlicher Abruf an' : 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“';
 }
 zustandsKarte(schalterZustandLaden);
+// ── Smarthost für Exchange Online ──
+async function exoAnnahmeLaden() {
+  const z = await getJSON('/api/exo-annahme/zustand');
+  if (!z.ok) { statusZeigen('exo-annahme-status', 'fehler', z.error || 'Zustand nicht abrufbar'); return; }
+  const sperre = document.getElementById('exo-annahme-sperre');
+  sperre.querySelector('[data-sperre-text]').textContent = z.sperre || '';
+  sperre.hidden = !z.sperre;
+  const feld = document.getElementById('exo-annahme-aktiv');
+  if (document.activeElement !== feld) feld.checked = !!z.aktiv;
+  feld.disabled = !!(z.sperre && !z.aktiv);
+  let text = z.aktiv ? 'Post von Exchange Online wird angenommen' : 'Annahme ist aus';
+  if (z.aktiv && !z.direkt_bereit) text += ' — der Direktversand läuft nicht, jede Mail wird mit 451 zurückgestellt';
+  if (z.aktiv) text += ' · letzte 30 Tage: ' + (z.angenommen || 0) + ' angenommen, ' + (z.abgewiesen || 0) + ' abgewiesen';
+  statusZeigen('exo-annahme-status', z.aktiv ? (z.direkt_bereit ? 'ok' : 'warnung') : 'aus', text);
+}
+zustandsKarte(exoAnnahmeLaden);
+async function exoAnnahmeSpeichern() {
+  const knopf = klickKnopf();
+  const r = await knopfAktion(knopf, '', () => postJSON('/api/exo-annahme', { aktiv: document.getElementById('exo-annahme-aktiv').checked }));
+  wacheFertig('exo-annahme-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  showMsg('exo-annahme-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
+  if (r.ok) exoAnnahmeLaden();
+}
 // ── Mail-Routing ──
 const ROUTING_WEG = { exo: 'Über Exchange Online', direkt: 'Selbst zustellen' };
 function routingZeichnen(r) {

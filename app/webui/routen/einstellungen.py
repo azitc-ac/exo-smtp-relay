@@ -78,6 +78,9 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     if gesperrt and not nur_docker.aktiv():
         return JSONResponse({"ok": False, "error": nur_docker.MELDUNG + " (" + ", ".join(gesperrt) + ")"},
                             status_code=400)
+    if "EXO_SMARTHOST_ANNAHME" in uebernommen:
+        return JSONResponse({"ok": False, "error": "Die Annahme von Exchange Online bitte im eigenen Abschnitt "
+                             "einstellen (EXO_SMARTHOST_ANNAHME)"}, status_code=400)
     direkt = sorted(k for k in uebernommen if k.startswith("DIREKT_"))
     if direkt:
         # Nur über /api/direkt/einstellungen: dort Hostname-Sperre, Port-25-Test und die
@@ -153,6 +156,26 @@ async def api_direkt_einstellungen(request: Request, user: str = Depends(_requir
     e = direktweg.zustand()
     log.info("Direktversand durch %s gespeichert: aktiv=%s modus=%s", user, e.get("aktiv"), e.get("modus"))
     return JSONResponse({"ok": True, "direkt": e})
+
+
+@router.get("/api/exo-annahme/zustand")
+async def api_exo_annahme_zustand(user: str = Depends(_require_admin)):
+    import exo_quelle
+    return JSONResponse({"ok": True, **exo_quelle.zustand()})
+
+
+@router.post("/api/exo-annahme")
+async def api_exo_annahme(request: Request, user: str = Depends(_require_admin)):
+    """Annahme von Post aus Exchange Online ein-/ausschalten (exo_quelle.speichern)."""
+    import exo_quelle
+    import nur_docker
+    daten = await request.json()
+    try:
+        z = exo_quelle.speichern(bool(daten.get("aktiv")) if isinstance(daten, dict) else False)
+    except (ValueError, nur_docker.NurDocker) as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    log.info("Annahme von Exchange Online durch %s: %s", user, "an" if z["aktiv"] else "aus")
+    return JSONResponse({"ok": True, **z})
 
 
 @router.post("/api/direkt/port25-test")

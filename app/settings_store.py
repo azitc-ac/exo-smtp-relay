@@ -133,6 +133,7 @@ DEFAULTS: dict = {
 
     # Direktversand über den eigenen Postfix (direktversand.py, Anschluss direktweg.py; nur Docker).
     # Oberfläche: Einstellungen → Direktversand (/api/direkt/einstellungen).
+    "EXO_SMARTHOST_ANNAHME": False,    # Post von Exchange Online annehmen und direkt versenden (exo_quelle.py; nur Docker)
     "DIREKT_ENABLED": False,
     "DIREKT_MODUS": "mx",              # "mx" = selbst per MX zustellen · "smarthost" = über DIREKT_SMARTHOST
     "DIREKT_HELO": "",                 # fest leer: HELO ist PUBLIC_HOSTNAME (FIXED_KEYS, direktweg.py)

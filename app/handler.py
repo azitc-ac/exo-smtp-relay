@@ -92,6 +92,13 @@ class RelayHandler:
             peer_ip = (session.peer or ("",))[0]
         except Exception:                                     # noqa: BLE001
             peer_ip = ""
+        import exo_quelle
+        if exo_quelle.quelle_exo(session):
+            # Exchange Online (Annahme eingeschaltet, Zertifikat von Exchange): weder Netzvorfilter noch Geräteliste
+            # — die Entscheidung fällt in handle_DATA (Mandant, Absender, Ziele).
+            envelope.rcpt_tos.append(address)
+            envelope.rcpt_options.extend(rcpt_options)
+            return "250 OK"
         if not smtp_acl.erlaubt(peer_ip):
             # Vorfilter vor der Geräteliste (Netze der Geräte, im Zweifel nein). NICHT in die
             # Abweisungsliste: Scanner aus dem Internet sollen sie nicht füllen.
@@ -123,6 +130,8 @@ class RelayHandler:
         raw: bytes = envelope.content or b""
         tls = bool(getattr(session, "ssl", None))
         t0 = time.monotonic()
+        import exo_quelle
+        exo = exo_quelle.quelle_exo(session)               # Post aus Exchange Online (Zertifikat, Einstellung)
 
         def _audit(action: str, *, subject: str = "", mid: str = "", error: str | None = None,
                    extern: bool = False) -> None:
@@ -130,7 +139,7 @@ class RelayHandler:
                 mail_audit.log_event(sender=sender, recipients=recipients, subject=subject,
                                      message_id=mid, action=action, size_bytes=len(raw),
                                      processing_ms=int((time.monotonic() - t0) * 1000),
-                                     error=error, quelle=(mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
+                                     error=error, quelle=("exo" if exo else mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
                                      tls=tls, extern=extern)
             except Exception as exc:                          # noqa: BLE001
                 log.warning("mail_audit: %s nicht protokolliert: %s", action, exc)
@@ -138,8 +147,8 @@ class RelayHandler:
         # ── 1. Quelle ────────────────────────────────────────────────────────
         # Testmail aus der Oberfläche (testmail.py): Einmal-Kennung statt Geräteliste,
         # geprüft im Namen des gewählten Geräts. Sonst wie jede Einlieferung.
-        test = testmail.einloesen(raw, peer_ip) if peer_ip else None
-        aus_relay_netz = bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
+        test = testmail.einloesen(raw, peer_ip) if peer_ip and not exo else None
+        aus_relay_netz = exo or bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
         if not aus_relay_netz:
             log.warning("SMTP: %s abgewiesen — nicht in der Geräteliste", peer_ip or "?")
             # Nur bei eingeschaltetem Relay merken: Sonst sammelte die Liste
@@ -150,11 +159,31 @@ class RelayHandler:
             return abweisung_geraet(peer_ip)
 
         # ── 2. Absender und Ziel ─────────────────────────────────────────────
-        erlaubt, grund, antwort = smtp_relay.pruefe(sender, recipients, test["geraet"] if test else peer_ip)
+        if exo:
+            # Mandantengate, im Zweifel zu: Der Kopf X-MS-Exchange-CrossTenant-Id muss der eigenen Mandanten-ID
+            # entsprechen. Fehlt er, ist er ungültig oder wirft die Prüfung, wird abgewiesen — nie durchgelassen.
+            try:
+                mandant_ok = exo_quelle.mandant_passt(raw)
+            except Exception:                                 # noqa: BLE001
+                mandant_ok = False
+            if not mandant_ok:
+                import bilanz
+                bilanz.zaehlen("exo_abgewiesen")
+                log.warning("Exchange-Annahme: Post von %s trägt nicht die Kennung des eigenen Mandanten — abgewiesen",
+                            peer_ip or "?")
+                _audit("relay_abgelehnt", error="Mandanten-Kennung fehlt oder weicht ab")
+                antwort = "550 5.7.1 Mandant nicht zugelassen"
+                return antwort
+            erlaubt, grund, antwort = exo_quelle.pruefe(sender, recipients)
+        else:
+            erlaubt, grund, antwort = smtp_relay.pruefe(sender, recipients, test["geraet"] if test else peer_ip)
         if not erlaubt:
             log.warning("%s", grund)
             _audit("relay_abgelehnt", error=grund)
-            if test:
+            if exo:
+                import bilanz
+                bilanz.zaehlen("exo_abgewiesen")
+            elif test:
                 testmail.merken(test, False, fehler=grund, antwort_listener=antwort)
             else:
                 relay_hosts.merke_abweisung(peer_ip, sender, recipients, grund)
@@ -219,7 +248,6 @@ class RelayHandler:
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
         # Mailschleife: Post, die dieses Relay schon einmal Richtung Exchange Online verlassen hat (Stempel
         # beim Übergeben, exo_quelle.py), kommt nicht noch einmal hinein.
-        import exo_quelle
         if exo_quelle.ist_schleife(raw):
             log.error("Mailschleife erkannt: Post von %s trägt den Durchlauf-Stempel dieses Relays — abgewiesen",
                       peer_ip or "?")
@@ -232,7 +260,8 @@ class RelayHandler:
                         bilanz.ABGEWIESEN, "Mailschleife")
         erledigt = direktweg.schon_uebergeben(schluessel)
         offen = [r for r in eindeutig if r not in erledigt]
-        direkt, ueber_exo = direktweg.aufteilen(offen)
+        # Post aus Exchange Online geht nie dorthin zurück: alles Direktversand, Domänenrouten gelten nicht.
+        direkt, ueber_exo = (list(offen), []) if exo else direktweg.aufteilen(offen)
         for r in eindeutig:
             if r in erledigt:
                 bil.buche(r, bilanz.ZUGESTELLT, "früher übergeben")
@@ -312,7 +341,9 @@ class RelayHandler:
         if fest:
             await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
 
-        if test:
+        if exo:
+            bilanz.zaehlen("exo_angenommen")
+        elif test:
             # Keine Gerätezähler: Die Testmail kam nicht vom Gerät, sie galt nur seinen Regeln.
             testmail.merken(test, True, antwort=zustellung.get("antwort", ""), ziel=zustellung.get("ziel", ""))
         else:

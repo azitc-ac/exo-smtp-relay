@@ -18,7 +18,7 @@ MELDUNG = "Direkt- und Massenversand (mit DKIM) gibt es nur in der Docker-Varian
 
 # Einstellungen, die nur im Container einen Sinn haben (Präfixe und einzelne Schlüssel).
 SCHLUESSEL_PRAEFIXE = ("DIREKT_", "DKIM_")
-SCHLUESSEL: frozenset[str] = frozenset()
+SCHLUESSEL: frozenset[str] = frozenset({"EXO_SMARTHOST_ANNAHME"})
 
 # Relay-Module (nicht gespiegelt), die dkim_signatur/direktversand importieren dürfen — jedes
 # davon muss nur_docker.pruefen() rufen. direktweg ist der einzige Anschluss des Direktversands

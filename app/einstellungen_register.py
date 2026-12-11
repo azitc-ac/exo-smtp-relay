@@ -112,6 +112,7 @@ REGISTER: dict[str, E] = {
     "SMTP_RELAY_LERN_BIS": E(ZUSTAND),
     # ── Direktversand, DKIM, Mail-Routing ───────────────────────────────────
     "DIREKT_ENABLED": E(OPTION, "/api/direkt/einstellungen"),
+    "EXO_SMARTHOST_ANNAHME": E(OPTION, "/api/exo-annahme"),
     "DIREKT_MODUS": E(OPTION, "/api/direkt/einstellungen"),
     "DIREKT_AUSSEN_IP": E(OPTION, "/api/direkt/einstellungen"),
     "DIREKT_SMARTHOST": E(OPTION, "/api/direkt/einstellungen"),
