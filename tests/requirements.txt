@@ -2,3 +2,5 @@
 # Starlette; die Anwendung selbst spricht kein HTTP nach draussen.
 pytest==9.1.1
 httpx==0.28.1
+# Läufe auf mehrere Prozesse verteilen (CI: pytest -n auto)
+pytest-xdist==3.8.0

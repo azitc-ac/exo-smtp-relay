@@ -148,3 +148,27 @@ def _dns_ok(monkeypatch):
     monkeypatch.setattr(dns_pruefung, "pruefen", lambda name, **kw: {
         "ok": bool(name), "name": name or "", "adressen": ["192.0.2.10"], "eigene": ["192.0.2.10"],
         "hinweis": f"{name} löst auf diesen Server auf (192.0.2.10)." if name else ""})
+
+
+def teil_auswaehlen(items: list, teil: str) -> tuple[list, list]:
+    """„i/n“ (i ab 1): jeder n-te Test ab dem i-ten. Liefert (behalten, abgewählt).
+    Die n Teile zusammen sind genau die Menge aller Tests — jeder in genau einem."""
+    i, n = (int(x) for x in teil.split("/"))
+    if not 1 <= i <= n:
+        raise pytest.UsageError(f"--teil={teil}: erwartet i/n mit 1 <= i <= n")
+    return ([t for k, t in enumerate(items) if k % n == i - 1],
+            [t for k, t in enumerate(items) if k % n != i - 1])
+
+
+def pytest_addoption(parser):
+    parser.addoption("--teil", default="", metavar="I/N",
+                     help="nur den I-ten von N gleich großen Teilen der gesammelten Tests laufen lassen "
+                          "(CI: die Tests unter Windows auf mehrere Jobs verteilen)")
+
+
+def pytest_collection_modifyitems(config, items):
+    teil = config.getoption("--teil")
+    if teil:
+        behalten, abgewaehlt = teil_auswaehlen(items, teil)
+        config.hook.pytest_deselected(items=abgewaehlt)
+        items[:] = behalten
