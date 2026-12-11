@@ -111,6 +111,19 @@ def test_skript_tage_vorrang_datei_dann_umgebung_dann_30(tmp_path):
     assert _tage(tmp_path, datei="müll\n", umgebung="x;rm") == "30", "Unbrauchbares fällt auf 30 zurück"
 
 
+def test_skript_ohne_datei_schreibt_keine_fehlermeldung(tmp_path):
+    """Fehlt log_tage, greift die Eingabeumleitung der Shell VOR `2>/dev/null` des Befehls: ohne Prüfung
+    stünde „can't open … log_tage“ im Startprotokoll, obwohl auf 30 zurückgefallen wird."""
+    funktion = re.search(r"^tage_lesen\(\) \{.*?^\}", _skript(), re.S | re.M).group(0)
+    r = subprocess.run(["sh", "-c", f'GW="{tmp_path}"\n{funktion}\ntage_lesen'], env={"PATH": os.environ["PATH"]},
+                       capture_output=True, text=True, timeout=10)
+    assert r.stdout.strip() == "30" and r.stderr == ""
+    alt = funktion.replace('[ -r "$GW/log_tage" ] && ', "")
+    r = subprocess.run(["sh", "-c", f'GW="{tmp_path}"\n{alt}\ntage_lesen'], env={"PATH": os.environ["PATH"]},
+                       capture_output=True, text=True, timeout=10)
+    assert r.stderr != "", "Gegenprobe: ohne die Prüfung erscheint die Meldung"
+
+
 def test_skript_schreibt_dauerhaft_und_loescht_nach_tagen():
     s = _skript()
     assert 'LOGDIR="$GW/log"' in s and 'LOG="$LOGDIR/postfix.log"' in s

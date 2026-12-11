@@ -10,7 +10,8 @@ UID_GW=1000                  # Gateway-Prozess (appuser) muss die Statusdatei le
 # Aufbewahrung in Tagen: POSTFIX_LOG_TAGE (Vorgabe 30) oder die Datei $GW/log_tage, die das Gateway
 # schreibt; 0 = nicht dauerhaft, das Protokoll bleibt wie früher im Container (nur die letzten 7 Tage).
 tage_lesen() {
-    t=$(tr -dc '0-9' < "$GW/log_tage" 2>/dev/null)
+    t=""
+    [ -r "$GW/log_tage" ] && t=$(tr -dc '0-9' < "$GW/log_tage" 2>/dev/null)
     [ -n "$t" ] || t=$(printf '%s' "${POSTFIX_LOG_TAGE:-30}" | tr -dc '0-9')
     echo "${t:-30}"
 }
