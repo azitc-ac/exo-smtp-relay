@@ -11,6 +11,7 @@ from __future__ import annotations
 import email
 import email.utils
 import logging
+import re
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.message import Message
@@ -70,7 +71,7 @@ def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "re
         e = Message()
         e.add_header("Final-Recipient", f"rfc822; {a}")
         e.add_header("Action", "failed")
-        e.add_header("Status", f"{str(c)[0]}.0.0" if c else "5.0.0")
+        e.add_header("Status", _status(c, t))
         e.add_header("Diagnostic-Code", f"smtp; {c} {t}"[:300].replace("\n", " "))
         teile.append(e.as_string())
     ds = Message()
@@ -82,6 +83,14 @@ def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "re
     orig.set_payload(kopf_teil.decode("utf-8", "replace") + "\n")
     msg.attach(orig)
     return msg.as_bytes()
+
+
+def _status(code: int, text: str) -> str:
+    """Erweiterter Statuscode für den Bericht: der des Servers („5.1.1 …“), sonst aus der Klasse des Codes."""
+    m = re.match(r"\s*([245]\.\d{1,3}\.\d{1,3})\b", text or "")
+    if m:
+        return m.group(1)
+    return f"{str(code)[0]}.0.0" if code else "5.0.0"
 
 
 def _teil(text: str) -> Message:

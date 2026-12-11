@@ -203,6 +203,8 @@ def _umgebung() -> None:
                                        "gesamt": 120 * 1024 ** 3, "anteil_frei": 0.43, "protokoll_bytes": 0}
     # Die eigene Adresse des Rechners steht im Hinweis der Namensprüfung und ist je Rechner anders:
     # eine feste Adresse, sonst änderte jeder Läufer den Text.
+    import bilanz
+    bilanz.stand = lambda: dict.fromkeys(bilanz.NAMEN, 0)
     import dns_pruefung
     dns_pruefung.eigene_adressen = lambda: {"10.99.0.7"}
     dns_pruefung.ausgangsadressen = lambda: {"10.99.0.7"}
@@ -305,6 +307,9 @@ def rendern(ziel: Path) -> dict[str, dict]:
     import aktualisierung
     # Seite und Abfrage melden denselben Zustand: sonst startet der Lauf-Kasten gar nicht erst.
     aktualisierung.zustand = lambda: ZUSTAND.get("seite") or ZUSTAND.get("api") or _akt(config.VERSION, "ruhe", "")
+    # Zähler der Empfänger-Bilanz: sonst 0 (die Hinweise erscheinen dann nicht), in der Szene „dashboard-meldungen“ gesetzt.
+    import bilanz
+    bilanz.stand = lambda: ZUSTAND.get("bilanz") or dict.fromkeys(bilanz.NAMEN, 0)
 
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
@@ -349,6 +354,14 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     s.add_style_tag(content=STIL)
                     s.wait_for_timeout(1500)       # Seiten laden ihre Zustände nach (kein networkidle: /log hält eine Verbindung)
                     aufnehmen(s, name, thema, breite)
+                # Dashboard mit allen Hinweisen der Empfänger-Bilanz (Zähler > 0): sonst sähe sie nie jemand
+                ZUSTAND.clear()
+                ZUSTAND["bilanz"] = {"luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
+                                     "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1}
+                s.goto("https://testserver/")
+                s.add_style_tag(content=STIL)
+                s.wait_for_timeout(1500)
+                aufnehmen(s, "dashboard-meldungen", thema, breite)
                 # Laufende Zustände mittendrin
                 ZUSTAND.clear()
                 ZUSTAND["api"] = _akt(config.VERSION, "laeuft", "Paket wird geprüft", nach="9.9.9-beta")

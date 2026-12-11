@@ -194,6 +194,15 @@ def test_bericht_ist_multipart_report_mit_originalkopf(lage):
     assert m["Auto-Submitted"] == "auto-replied"
 
 
+def test_bericht_nennt_den_statuscode_des_servers(lage):
+    lage.regeln = {EXT_A: F5}
+    lage.lauf([EXO_A, EXT_A])
+    assert "Status: 5.1.1" in lage.berichte[0][1].decode(), "der erweiterte Code des Servers (5.1.1), nicht 5.0.0"
+    import ablehnung
+    assert ablehnung._status(550, "kein erweiterter Code") == "5.0.0"
+    assert ablehnung._status(0, "") == "5.0.0"
+
+
 def test_kein_bericht_bei_leerem_absender_und_fremder_domaene(lage):
     lage.regeln = {EXT_A: F5}
     import ablehnung

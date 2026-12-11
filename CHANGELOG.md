@@ -1,5 +1,31 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.22-beta — 2026-12-11 — Abgelehnte Empfänger gehen nicht mehr unter, Schleifenschutz
+
+- **Behoben: Lehnt ein Zielserver (Exchange Online oder der eigene Postfix) nur einzelne Empfänger ab,
+  ging das bisher unter.** Die übrigen Empfänger bekamen die Mail, der abgelehnte Empfänger erfuhr
+  nichts, und der Absender auch nicht. Jetzt gilt für jeden Empfänger genau ein Ergebnis:
+  endgültig abgelehnt (5xx) → der Absender erhält eine Unzustellbarkeitsmeldung (eine je Mail, nie auf
+  automatisch erzeugte Post, nie bei leerem Absender, nur an die eigene Absenderdomäne); wurde niemand
+  erreicht, antwortet das Relay dem Gerät sofort mit 550. Vorläufig abgelehnt (4xx) → 451, das Gerät
+  wiederholt, und die Wiederholung geht nur noch an die übrigen Empfänger. Die Meldung nennt den
+  Statuscode des Servers (z. B. 5.1.1 „Postfach unbekannt“).
+- **Neu: Prüfung am Ende jeder Verarbeitung.** Hat ein Empfänger kein oder mehr als ein Ergebnis,
+  steht „EMPFÄNGER-BILANZ“ im Protokoll, das Dashboard zeigt einen Hinweis, und die Mail wird mit 451
+  zurückgewiesen statt bestätigt (nichts geht still verloren).
+- **Behoben: Bcc im Direktversand.** Lieferte ein Gerät einen Bcc-Kopf mit, stand er in der Post an alle
+  direkt versendeten Empfänger. Bcc und Resent-Bcc werden jetzt vor dem Signieren entfernt.
+- **Neu: Schutz vor Mailschleifen.** Post, die das Relay Richtung Exchange Online verlässt, trägt einen
+  Durchlauf-Stempel (`X-Relay-Durchlauf`). Kommt eine Nachricht mit diesem Stempel wieder an, weist das
+  Relay sie mit 554 ab; das Dashboard zählt das. Wiederholt ein Gerät dieselbe Nachricht 20-mal gegen 451,
+  erscheint einmal ein Hinweis (verworfen wird nichts).
+- **Geändert: Das Backup enthält nicht mehr die Liste der in den letzten 24 Stunden schon übergebenen
+  Empfänger.** Sie gehörte zur Warteschlange des gesicherten Systems; auf einem anderen System zurückgespielt,
+  hätte sie eine wiederholte Nachricht als schon übergeben ausgelassen.
+
+**Zu tun:** Es ist nichts zu tun. Löst ein 554 „Mailschleife erkannt“ im Dashboard aus, leitet meist eine
+Regel in Exchange Online Post zurück an das Relay — diese Regel prüfen.
+
 ## 0.3.21-beta — 2026-12-11 — Postfix-Protokoll durchsucht alles, Warnung bei knappem Speicher
 
 - **Geändert: Die Suche im Postfix-Protokoll durchsucht jetzt die ganze Datei** und die gepackten Tage.
