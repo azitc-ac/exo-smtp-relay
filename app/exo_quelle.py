@@ -191,7 +191,7 @@ def zustand() -> dict:
         sperre = "Die Mandanten-ID (Tenant-ID) ist noch nicht bekannt — erst die Exchange-Anbindung einrichten."
     return {"aktiv": bool(settings_store.get("EXO_SMARTHOST_ANNAHME")), "docker": nur_docker.aktiv(),
             "mandant": mandant, "sperre": sperre, "direkt_bereit": direktweg.bereit(),
-            "angenommen": st["exo_angenommen"], "abgewiesen": st["exo_abgewiesen"]}
+            "angenommen": st.get("exo_angenommen", 0), "abgewiesen": st.get("exo_abgewiesen", 0)}
 
 
 def speichern(aktiv: bool) -> dict:

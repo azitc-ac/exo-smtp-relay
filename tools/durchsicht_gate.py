@@ -364,11 +364,14 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     aufnehmen(s, name, thema, breite)
                 # Dashboard mit allen Hinweisen der Empfänger-Bilanz (Zähler > 0): sonst sähe sie nie jemand
                 ZUSTAND.clear()
-                ZUSTAND["bilanz"] = {"luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
+                ZUSTAND["bilanz"] = {**dict.fromkeys(bilanz.NAMEN, 0),
+                                     "luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
                                      "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1}
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(1500)
+                if "Mailschleife" not in s.inner_text("#db-warnungen"):
+                    sys.exit("dashboard-meldungen: die Hinweise der Empfänger-Bilanz fehlen (Abruf des Dashboards fehlgeschlagen?)")
                 aufnehmen(s, "dashboard-meldungen", thema, breite)
                 # Laufende Zustände mittendrin
                 ZUSTAND.clear()
