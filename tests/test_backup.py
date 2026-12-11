@@ -264,3 +264,21 @@ def test_route_rundlauf(client, relay):
     assert d["ok"] and d["restored_files"] == 1
     import relay_hosts
     assert {g["ip"] for g in relay_hosts.liste()} == {"10.0.0.5", "10.0.0.6"}
+
+
+def test_zaehler_ziehen_um_das_gedaechtnis_der_uebergabe_nicht(relay):
+    """bilanz_zaehler.json (Verlauf) gehört ins Archiv; direktversand_uebergeben.json (24 h, Warteschlange dieses
+    Systems) nicht — zurückgespielt ließe sie eine Nachricht als schon übergeben aus, die nie hinausging."""
+    import secure_io
+    secure_io.write_secret_json(relay / "bilanz_zaehler.json", {"2026-12-11": {"luecke": 1}})
+    secure_io.write_secret_json(relay / "direktversand_uebergeben.json", {"k": [1.0, ["a@example.net"]]})
+    daten, _name = bm.create_backup()
+    namen = zipfile.ZipFile(io.BytesIO(daten)).namelist()
+    assert "data/bilanz_zaehler.json" in namen
+    assert "data/direktversand_uebergeben.json" not in namen
+    bm._EXCLUDE_DATA_FILES.discard("direktversand_uebergeben.json")      # Gegenprobe: ohne Ausschluss steht sie drin
+    try:
+        namen = zipfile.ZipFile(io.BytesIO(bm.create_backup()[0])).namelist()
+        assert "data/direktversand_uebergeben.json" in namen
+    finally:
+        bm._EXCLUDE_DATA_FILES.add("direktversand_uebergeben.json")
