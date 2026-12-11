@@ -215,3 +215,20 @@ Das Relay rechnet am Ende jeder Verarbeitung nach. Stimmt die Bilanz nicht, steh
 im Protokoll, das Dashboard zeigt einen Hinweis, und die Mail wird mit 451 zurückgewiesen statt
 bestätigt. Treffer in den letzten 30 Tagen zählt das Dashboard; ein Hinweis erscheint nur, wenn es
 welche gab.
+
+## Exchange Online als Absender (Smarthost-Modus)
+
+Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll; für Drucker, Scanner
+und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Mail-Routing unter „Spezialfunktionen“,
+ist ab Werk aus und gilt nur in der Docker-Variante mit bekannter Mandanten-ID und laufendem Direktversand.
+
+Das Relay nimmt dann Post aus dem eigenen Exchange-Online-Mandanten an (Connector „Partner“ → dieses Relay)
+und stellt sie über den Direktversand ins Internet zu. Exchange Online wird am Zertifikat der Verbindung
+erkannt (`mail.protection.outlook.com`, ohne Platzhalter); ohne STARTTLS oder ohne dieses Zertifikat gilt alles
+wie für jeden Fremden. Der eigene Mandant wird am Kopf `X-MS-Exchange-CrossTenant-Id` erkannt; fehlt er, ist er
+leer oder weicht er ab, antwortet das Relay mit 550. Post an Empfänger des eigenen Mandanten wird nicht
+angenommen, und nichts geht zu Exchange Online zurück. Eingeschaltet zeigt das Dashboard einen Hinweis.
+
+**Grenze bei Weiterleitungen:** Der Absender wird am Umschlag (MAIL FROM) geprüft, nicht am Kopf-From. Eine
+Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Mandanten, DMARC
+beim Empfänger richtet sich aber nach dem Kopf-From des ursprünglichen Absenders.

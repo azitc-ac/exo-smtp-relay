@@ -15,6 +15,7 @@ import auth_cert
 import config
 import erneuerung
 import exo_mailboxes
+import exo_quelle
 import exo_setup
 import settings_store
 import smarthost
@@ -39,7 +40,7 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "exo": exo_mailboxes.zustand(),
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
                  "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(),
-                 "direkt": _direkt_zustand()})
+                 "direkt": _direkt_zustand(), "exo_an": exo_quelle.zustand()})
 
 
 @router.get("/api/einstellungen/schalter")

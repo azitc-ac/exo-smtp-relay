@@ -419,11 +419,19 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         pass
                     s.wait_for_timeout(1500)
                     aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
-                # Smarthost für Exchange Online eingeschaltet: Zähler sichtbar; ohne laufenden Direktversand mit Warnung
-                for szene, bereit in (("einstellungen-annahme-an", True), ("einstellungen-annahme-an-ohne-direktversand", False)):
+                # Spezialfunktion „Exchange Online als Absender“: aufgeklappt (Zustand wie ab Werk: Mandanten-ID unbekannt),
+                # eingeschaltet zugeklappt (Kurzzustand in der Überschrift), eingeschaltet aufgeklappt mit Zählern, und
+                # eingeschaltet ohne laufenden Direktversand. Die Szene mit zugeklapptem Bereich ab Werk ist „einstellungen-routing“.
+                an = {"aktiv": True, "docker": True, "mandant": True, "sperre": "", "direkt_bereit": True,
+                      "angenommen": 128, "abgewiesen": 3}
+                for szene, zustand, auf, erwartet in (
+                        ("einstellungen-spezial-auf", None, True, "Annahme ist aus"),
+                        ("einstellungen-spezial-an-zu", an, False, "128 angenommen"),
+                        ("einstellungen-spezial-an", an, True, "128 angenommen"),
+                        ("einstellungen-spezial-an-ohne-direktversand", {**an, "direkt_bereit": False}, True, "128 angenommen")):
                     ZUSTAND.clear()
-                    ZUSTAND["exo_annahme"] = {"aktiv": True, "docker": True, "mandant": True, "sperre": "",
-                                              "direkt_bereit": bereit, "angenommen": 128, "abgewiesen": 3}
+                    if zustand:
+                        ZUSTAND["exo_annahme"] = zustand
                     # Erst eine leere Seite: ein Sprung nur im Anker (#reiter-exo → #reiter-routing) lüde die Seite nicht
                     # neu, die Karten behielten ihren alten Zustand — das Bild zeigte dann nicht die Szene.
                     s.goto("about:blank")
@@ -434,10 +442,24 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     except Exception:                              # noqa: BLE001
                         pass
                     s.wait_for_timeout(1500)
-                    if "128 angenommen" not in s.inner_text("#exo-annahme-status"):
-                        sys.exit(f"{szene}: die Karte zeigt den gesetzten Zustand nicht (Statuszeile: "
-                                 f"{s.inner_text('#exo-annahme-status')!r})")
+                    if auf:
+                        s.click("#exo-annahme-details > summary")
+                        s.wait_for_timeout(300)
+                    if erwartet not in s.inner_text("#exo-annahme-status", timeout=5000) if auf else \
+                            ("eingeschaltet" not in s.inner_text("#exo-annahme-kurz")):
+                        sys.exit(f"{szene}: die Karte zeigt den gesetzten Zustand nicht (Kurzzustand: "
+                                 f"{s.inner_text('#exo-annahme-kurz')!r})")
                     aufnehmen(s, szene, thema, breite)
+                # Dashboard mit dem Hinweis auf den Sonderbetrieb
+                ZUSTAND.clear()
+                ZUSTAND["exo_annahme"] = an
+                s.goto("about:blank")
+                s.goto("https://testserver/")
+                s.add_style_tag(content=STIL)
+                s.wait_for_timeout(1500)
+                if "Sonderbetrieb" not in s.inner_text("#db-warnungen"):
+                    sys.exit("dashboard-sonderbetrieb: der Hinweis auf den Sonderbetrieb fehlt")
+                aufnehmen(s, "dashboard-sonderbetrieb", thema, breite)
                 # Postfix-Protokoll mit festen Zeilen
                 ZUSTAND.clear()
                 s.goto("https://testserver/log/postfix")

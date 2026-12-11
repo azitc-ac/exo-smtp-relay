@@ -296,3 +296,26 @@ def test_quelle_exo_entscheidet_auch_ohne_den_tls_kontext_nach_dem_schalter(lage
     class _Ohne:
         ssl = None
     assert exo_quelle.quelle_exo(_Ohne()) is False
+
+
+def test_dashboard_meldet_den_sonderbetrieb_und_die_oberflaeche_klappt_den_bereich_zu(lage, monkeypatch):
+    """Eingeschaltet liefert /api/dashboard den Zustand (für den Hinweis); die Vorlage zeigt ihn und der Bereich ist
+    ab Werk zugeklappt, in der Karte der Spezialfunktionen am Ende des Reiters Mail-Routing."""
+    lage.einst.update({"SETUP_COMPLETE": True})
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    try:
+        c = TestClient(app, base_url="https://testserver")
+        daten = c.get("/api/dashboard").json()
+        assert daten["exo_annahme"]["aktiv"] is True
+        lage.einst.update({"EXO_SMARTHOST_ANNAHME": False})
+        assert c.get("/api/dashboard").json()["exo_annahme"]["aktiv"] is False
+        seite = c.get("/einstellungen").text
+        dash = c.get("/").text
+    finally:
+        app.dependency_overrides.pop(_check_auth, None)
+    assert '<details id="exo-annahme-details" data-mit-anker>' in seite, "ab Werk zugeklappt (kein open)"
+    assert "Spezialfunktionen" in seite and "Nur nötig, wenn Exchange Online seine ausgehende Post" in seite
+    assert "Sonderbetrieb: Exchange Online als Absender" in dash and "#exo-annahme" in dash
