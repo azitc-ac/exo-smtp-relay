@@ -232,3 +232,18 @@ angenommen, und nichts geht zu Exchange Online zurück. Eingeschaltet zeigt das 
 **Grenze bei Weiterleitungen:** Der Absender wird am Umschlag (MAIL FROM) geprüft, nicht am Kopf-From. Eine
 Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Mandanten, DMARC
 beim Empfänger richtet sich aber nach dem Kopf-From des ursprünglichen Absenders.
+
+## Schutz vor Mailschleifen
+
+Post, die das Relay Richtung Exchange Online verlässt, trägt einen Durchlauf-Stempel (`X-Relay-Durchlauf`). Kommt eine
+Nachricht mit diesem Stempel wieder an, weist das Relay sie mit 554 ab (Mailschleife erkannt) und zählt sie; das
+Dashboard zeigt die Zahl der letzten 30 Tage. Meist leitet eine Regel in Exchange Online Post zurück an das Relay —
+diese Regel ist dann zu prüfen. Wiederholt ein Gerät dieselbe Nachricht 20-mal gegen 451, erscheint einmal ein
+Hinweis; verworfen wird nichts.
+
+## Postfix-Protokolle werden gepackt
+
+Protokolle früherer Tage packt der Postfix-Container (gzip) und behält das Datum der Datei; die Aufbewahrung in Tagen
+gilt unverändert. Gerechnet an einer synthetischen Probe von 10.000 Mails im Postfix-Format (gemischte Stati, zufällige
+Kennungen, daher eher pessimistisch): 592 Byte je Mail roh, gepackt etwa ein Fünftel (Faktor 5,4). Echte Protokolle mit
+wiederkehrenden Zielservern packen meist besser. Die Suche liest gepackte Dateien mit.
