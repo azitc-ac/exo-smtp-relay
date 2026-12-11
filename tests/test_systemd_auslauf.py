@@ -89,3 +89,17 @@ def test_gegenprobe_ohne_readme_abschnitt_faellt_auf(monkeypatch):
     readme = (WURZEL / "README.md").read_text("utf-8")
     ueberschriften = {_anker(m.group(1)) for m in re.finditer(r"^#{1,6} (.+)$", readme, re.M)}
     assert aktualisierung.UMSTIEG_SYSTEMD_ANKER.rsplit("#", 1)[1] not in ueberschriften
+
+
+def test_die_testumgebung_gilt_nicht_als_systemd_dienst(monkeypatch):
+    """Ein Runner, der unter systemd läuft, gibt seinen Prozessen die INVOCATION_ID mit. Die Tests
+    räumen sie ab (conftest) — sonst gälte jeder Lauf dort als systemd und zeigte das Band."""
+    import os
+    import aktualisierung
+    assert "INVOCATION_ID" not in os.environ
+    monkeypatch.delenv("RELAY_BETRIEBSART", raising=False)
+    monkeypatch.setattr(aktualisierung.Path, "exists", lambda self: False if str(self) == "/.dockerenv" else True)
+    assert aktualisierung.betriebsart() == "manuell"
+    # Gegenprobe: mit der Kennung eines Dienstes wäre es systemd (so sah CI aus)
+    monkeypatch.setenv("INVOCATION_ID", "abc")
+    assert aktualisierung.betriebsart() == "systemd"
