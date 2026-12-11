@@ -4,6 +4,8 @@ Es ist ein animiertes SVG im <img>; die Regeln der Seite (animation:none) und re
 erreichen es dort nicht. Das Gate liefert es deshalb im Ruhezustand aus."""
 import sys
 
+import pytest
+
 from conftest import WURZEL
 
 sys.path.insert(0, str(WURZEL / "tools"))
@@ -26,8 +28,8 @@ def test_gate_liefert_das_logo_ueber_diesen_weg_aus():
 def test_aufleuchten_einer_statuszeile_gehoert_nicht_ins_bild():
     """statusZeigen setzt data-neu für 1,6 s (bei „weniger Bewegung“ als Rahmen). Das Gate nimmt es vor der
     Aufnahme weg — sonst hinge das Bild davon ab, ob die Aufnahme vor oder nach diesen 1,6 s fällt."""
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with sync_api.sync_playwright() as p:
         b = p.chromium.launch()
         try:
             s = b.new_page()
