@@ -25,23 +25,41 @@ def test_ungueltige_angabe_wird_abgelehnt(teil):
         teil_auswaehlen([1, 2, 3], teil)
 
 
-def test_teil_option_wirkt_im_echten_lauf(pytester=None):
-    import subprocess
-    import sys
-    import tempfile
-    from pathlib import Path
-    with tempfile.TemporaryDirectory() as d:
-        (Path(d) / "test_x.py").write_text("\n".join(f"def test_{k}(): pass" for k in range(7)))
-        (Path(d) / "conftest.py").write_text(
-            "import importlib.util as u\n"
-            "s = u.spec_from_file_location('projekt_conftest', %r)\nm = u.module_from_spec(s)\ns.loader.exec_module(m)\n"
-            "pytest_addoption = m.pytest_addoption\npytest_collection_modifyitems = m.pytest_collection_modifyitems\n"
-            % str(Path(__file__).parent / "conftest.py"))
-        ergebnis = []
-        for i in (1, 2, 3):
-            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--teil={i}/3", d],
-                               capture_output=True, text=True, timeout=60)
-            ergebnis.append(r.stdout)
-        gezaehlt = [int(s.strip().split()[0]) for r in ergebnis for s in r.splitlines()
-                    if " passed" in s and s.strip()[0].isdigit()]
-        assert gezaehlt == [3, 2, 2] and sum(gezaehlt) == 7, ergebnis
+def test_option_ist_angemeldet_und_wirkt_auf_die_gesammelten_tests():
+    """Ohne Unterlauf (ein zweiter pytest-Prozess lud die conftest unter Windows doppelt): die Option
+    wird angemeldet, und die Auswahl hängt die abgewählten Tests aus und lässt die gewählten stehen."""
+    import conftest
+
+    class Parser:
+        namen = []
+
+        def addoption(self, name, **kw):
+            self.namen.append(name)
+
+    p = Parser()
+    conftest.pytest_addoption(p)
+    assert p.namen == ["--teil"]
+
+    class Haken:
+        abgewaehlt = []
+
+        def pytest_deselected(self, items):
+            self.abgewaehlt += items
+
+    class Konfig:
+        hook = Haken()
+
+        def __init__(self, teil):
+            self.teil = teil
+
+        def getoption(self, name):
+            assert name == "--teil"
+            return self.teil
+
+    items = list(range(7))
+    k = Konfig("2/3")
+    conftest.pytest_collection_modifyitems(k, items)
+    assert items == [1, 4] and sorted(k.hook.abgewaehlt) == [0, 2, 3, 5, 6]
+    alle = list(range(7))
+    conftest.pytest_collection_modifyitems(Konfig(""), alle)
+    assert alle == list(range(7)), "ohne --teil bleibt alles"

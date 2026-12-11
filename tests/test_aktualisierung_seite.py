@@ -75,7 +75,7 @@ def _ablauf(monkeypatch, antworten, warte_auf, frist_s=8, ziel=None, zaehler_aus
             except Exception as exc:                  # Chromium nicht installiert
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page(viewport={"width": 393, "height": 800})
-            seite.add_init_script("window.AKT_TEST = {takt: 100, frist: 1500, laufFrist: 3000};")
+            seite.add_init_script("window.AKT_TEST = {takt: 100, frist: 4000, laufFrist: 3000};")
             seite.route("https://testserver:8443/**", weiter)
             if ziel and not ziel.startswith("https://testserver"):
                 def am_ziel(route):

@@ -382,12 +382,17 @@ Pruefe ($null -ne $g -and $null -ne (Get-Health "http")) "1b: Zertifikat entfern
 
 }
 # 2 -- Upgrade mit gesperrter Datei ------------------------------------------------------
-$gesperrt = Join-Path $ziel "data\gesperrt.json"
-Set-Content -Path $gesperrt -Value "{}"
-& icacls.exe $gesperrt /setowner "*S-1-5-18" | Out-Null
-Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: Eigentuemer SYSTEM gesetzt"
-& icacls.exe $gesperrt /inheritance:r /grant:r "*S-1-5-18:F" | Out-Null
-Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: nur SYSTEM:F"
+# Die Datei liegt ab hier in data\ (wie im Gesamtlauf bis Abschnitt 16). Nur 17 und 18 laufen im Original auf
+# einer frisch deinstallierten Maschine, ohne sie: Sie bleibt als Rest liegen und verhindert dort das vollstaendige
+# Loeschen des Ordners, das 17 und 18 gerade pruefen.
+if (-not $Abschnitte -or (@("1b","2","3","5","6","7","8","9","10","11","12","13","14","15","16") | Where-Object { Soll $_ })) {
+    $gesperrt = Join-Path $ziel "data\gesperrt.json"
+    Set-Content -Path $gesperrt -Value "{}"
+    & icacls.exe $gesperrt /setowner "*S-1-5-18" | Out-Null
+    Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: Eigentuemer SYSTEM gesetzt"
+    & icacls.exe $gesperrt /inheritance:r /grant:r "*S-1-5-18:F" | Out-Null
+    Pruefe ($LASTEXITCODE -eq 0) "gesperrte Datei: nur SYSTEM:F"
+}
 if (Soll "2") {
 $r = Install-Lauf (New-Baum "q1") "2-upgrade-c2"
 Pruefe ($r.Rc -eq 0) "Upgrade mit gesperrter Datei: Exit 0 (ist $($r.Rc))"
