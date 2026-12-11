@@ -571,7 +571,7 @@ def test_protokoll_leiste_sichtbar_und_seite_weit(anlage):
                 soll: Math.max(parseFloat(getComputedStyle(w).minHeight) || 0, 200, innerHeight - oben - 20),
                 main: document.querySelector('main').getBoundingClientRect().width,
                 weit: document.querySelector('main').classList.contains('weit')});
-      }, 400); })""", hoehe=768)
+      }, 400); })""", hoehe=900)
     assert m["ueberlauf"] and m["leiste"] == "12px", m
     assert m["hoehe"] < m["vorher"] and abs(m["hoehe"] - m["soll"]) <= 2, m
     assert m["weit"] and m["main"] > 1200, m

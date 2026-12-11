@@ -125,3 +125,23 @@ def test_speichern_ausserhalb_von_docker_legt_kein_mta_verzeichnis_an(client, tm
     _anmelden(client)
     assert client.post("/api/einstellungen", json={"LOG_RETENTION_DAYS": 20}).status_code == 200
     assert not (tmp_path / "gibt-es-nicht").exists()
+
+
+def _vor_der_reiterleiste(html):
+    kopf = html.split('<ul class="nav-sub-tabs"', 1)[0]
+    kopf = kopf.split("<main", 1)[1].split(">", 1)[1]
+    kopf = re.sub(r"<style.*?</style>|<!--.*?-->", "", kopf, flags=re.S)
+    return re.sub(r"\s+", " ", kopf).strip()
+
+
+def test_reiterleiste_steht_auf_beiden_reitern_an_derselben_stelle(client, protokoll):
+    """Beide Reiter haben über der Leiste dasselbe (die Überschrift), sonst springt sie beim Wechsel."""
+    _anmelden(client)
+    live, postfix = (_vor_der_reiterleiste(client.get(p).text) for p in ("/log", "/log/postfix"))
+    assert live == postfix == "<h1>Protokolle</h1>"
+
+
+def test_gegenprobe_ohne_ueberschrift_waere_ungleich():
+    ohne = "<html><main class='weit'>\n<ul class=\"nav-sub-tabs\"></ul>"
+    mit = "<html><main class='weit'>\n<h1>Protokolle</h1>\n<ul class=\"nav-sub-tabs\"></ul>"
+    assert _vor_der_reiterleiste(ohne) != _vor_der_reiterleiste(mit)
