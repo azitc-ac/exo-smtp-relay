@@ -177,6 +177,17 @@
       <a href="/einstellungen#adressen" style="color:#991b1b;font-weight:700;margin-left:auto">Zur Adressquelle</a>
     </div>
     {% endif %}
+    {% set _platz = speicher_warnung() %}
+    {% if _platz %}
+    <div id="speicher-banner"
+         style="background:#fef2f2;border-bottom:2px solid #fca5a5;padding:9px 16px;
+                font-size:13px;color:#991b1b;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <strong>{% if _platz.zustand == 'fehler' %}Speicher fast voll{% else %}Speicher wird knapp{% endif %}</strong>
+      <span>{{ _platz.text }}. Protokolle und Sicherungen brauchen Platz.</span>
+      <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#speicherplatz" target="_blank" rel="noopener"
+         style="color:#991b1b;font-weight:700;margin-left:auto">Mehr dazu</a>
+    </div>
+    {% endif %}
     {% set _tls_tage = tls_ablauf_tage() %}
     {% if _tls_tage is not none %}
     <div id="tls-ablauf-banner"

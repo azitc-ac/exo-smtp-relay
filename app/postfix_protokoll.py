@@ -15,7 +15,6 @@ import settings_store
 AKTUELL = "postfix.log"
 _ROTIERT = re.compile(r"^postfix\.log\.[\w.-]+$")
 MAX_ZEILEN = 500
-MAX_LESEN = 20 * 1024 * 1024      # je Datei höchstens so viel von hinten lesen
 
 
 def mta_verzeichnis() -> Path:
@@ -51,35 +50,18 @@ def dateien() -> list[Path]:
     d = verzeichnis()
     if not d.is_dir():
         return []
-    rot = sorted((p for p in d.iterdir() if p.is_file() and _ROTIERT.match(p.name)),
+    rot = sorted((p for p in d.iterdir() if p.is_file() and _ROTIERT.match(p.name) and not p.name.endswith(".tmp")),
                  key=lambda p: p.stat().st_mtime, reverse=True)
     aktuell = d / AKTUELL
     return ([aktuell] if aktuell.is_file() else []) + rot
 
 
-def _zeilen(p: Path) -> list[str]:
-    try:
-        with p.open("rb") as f:
-            f.seek(0, 2)
-            groesse = f.tell()
-            f.seek(max(0, groesse - MAX_LESEN))
-            roh = f.read()
-    except OSError:
-        return []
-    return roh.decode("utf-8", "replace").splitlines()
-
-
 def lesen(suche: str = "", max_zeilen: int = MAX_ZEILEN) -> dict:
-    """→ {zeilen, dateien, gekuerzt}: die jüngsten Treffer (älteste zuerst); ohne Suchbegriff das Ende."""
-    suche = (suche or "").strip().lower()
-    max_zeilen = max(1, min(int(max_zeilen), MAX_ZEILEN))
+    """→ {zeilen, dateien, gekuerzt, unvollstaendig}: die jüngsten Treffer (älteste zuerst); ohne
+    Suchbegriff das Ende. `unvollstaendig`: eine Grenze (Menge/Zeit) hat die Suche beendet, ältere Treffer
+    können fehlen (postfix_suche)."""
+    import postfix_suche
     liste = dateien()
-    treffer: list[str] = []
-    for p in liste:                                  # neueste Datei zuerst
-        z = _zeilen(p)
-        if suche:
-            z = [x for x in z if suche in x.lower()]
-        treffer = z + treffer
-        if len(treffer) >= max_zeilen:
-            break
-    return {"zeilen": treffer[-max_zeilen:], "dateien": len(liste), "gekuerzt": len(treffer) > max_zeilen}
+    r = postfix_suche.suchen(liste, suche, max(1, min(int(max_zeilen), MAX_ZEILEN)))
+    return {"zeilen": r["zeilen"], "dateien": len(liste), "gekuerzt": r["gekuerzt"],
+            "unvollstaendig": r["unvollstaendig"]}

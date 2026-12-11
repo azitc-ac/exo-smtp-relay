@@ -14,6 +14,18 @@ tage_lesen() {
     [ -n "$t" ] || t=$(printf '%s' "${POSTFIX_LOG_TAGE:-30}" | tr -dc '0-9')
     echo "${t:-30}"
 }
+# Rotierte Dateien, die älter als ein Tag sind, komprimieren. Je Datei: erst in eine Zwischendatei packen, deren
+# Änderungszeit von der Quelle übernehmen (busybox-gzip tut das nicht; ohne sie zählte die Aufbewahrung ab dem
+# Packzeitpunkt), dann umbenennen und die Quelle löschen — ein Abbruch hinterlässt keine halbe .gz.
+log_packen() {
+    find "$LOGDIR" -name 'postfix.log.*' ! -name '*.gz' ! -name '*.tmp' -mtime +0 2>/dev/null | while read -r f; do
+        if gzip -c "$f" > "$f.gz.tmp" 2>/dev/null && touch -r "$f" "$f.gz.tmp" && mv "$f.gz.tmp" "$f.gz"; then
+            rm -f "$f"
+        else
+            rm -f "$f.gz.tmp"
+        fi
+    done
+}
 LOG_TAGE=$(tage_lesen)
 if [ "$LOG_TAGE" -gt 0 ]; then LOGDIR="$GW/log"; else LOGDIR=/var/log; fi
 LOG="$LOGDIR/postfix.log"
@@ -105,6 +117,7 @@ while kill -0 "$PF" 2>/dev/null; do
     # Protokoll je Tag: Die Zähler der Statusdatei gelten damit für „heute“.
     if [ "$(date +%Y%m%d)" != "$tag" ]; then
         postfix logrotate >/dev/null 2>&1
+        log_packen
         LOG_TAGE=$(tage_lesen)
         if [ "$LOGDIR" = /var/log ] || [ "$LOG_TAGE" -le 0 ]; then
             ls -1t "$LOGDIR"/postfix.log.* 2>/dev/null | tail -n +8 | xargs -r rm -f

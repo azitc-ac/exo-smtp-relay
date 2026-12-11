@@ -1,5 +1,20 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.21-beta — 2026-12-11 — Postfix-Protokoll durchsucht alles, Warnung bei knappem Speicher
+
+- **Geändert: Die Suche im Postfix-Protokoll durchsucht jetzt die ganze Datei** und die gepackten Tage.
+  Bisher wurden von jeder Tagesdatei nur die letzten 20 MB gelesen, ältere Treffer fehlten ohne Hinweis. Die
+  Suche ist auf 512 MB und 8 Sekunden begrenzt; wird sie vorher beendet, steht über der Liste „Suche
+  unvollständig“ mit einem Link zur Erklärung.
+- **Geändert: Postfix-Protokolle früherer Tage werden gepackt** (etwa ein Zehntel der Größe). Das Datum
+  der Datei bleibt erhalten, die Aufbewahrung in Tagen gilt unverändert. Der Postfix-Container wird mit der
+  Aktualisierung neu gebaut.
+- **Neu: Anzeige und Warnung für den freien Speicherplatz.** Das Dashboard zeigt den freien Platz der Datenablage
+  und die Größe der Protokolle. Unter 15 % bzw. 2 GB frei erscheint auf jeder Seite ein gelbes Band, unter 5 %
+  bzw. 512 MB ein rotes.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.3.20-beta — 2026-12-11 — Postfix-Protokoll, Linux (systemd) entfällt
 
 Die Fassung 0.3.19-beta wurde nicht veröffentlicht; ihre Änderungen stehen hier.

@@ -197,6 +197,10 @@ def _umgebung() -> None:
     import aktualisierung
     import config
     aktualisierung.zustand = lambda: _akt(config.VERSION, "ruhe", "")
+    # Der freie Platz ist je Rechner anders (Runner, Entwicklerrechner): fester Wert, sonst wäre jedes Bild davon abhängig.
+    import speicher
+    speicher.stand = lambda *a, **k: {"zustand": "ok", "text": "52,0 GB frei von 120,0 GB (43 %)", "frei": 52 * 1024 ** 3,
+                                       "gesamt": 120 * 1024 ** 3, "anteil_frei": 0.43, "protokoll_bytes": 0}
     # Die eigene Adresse des Rechners steht im Hinweis der Namensprüfung und ist je Rechner anders:
     # eine feste Adresse, sonst änderte jeder Läufer den Text.
     import dns_pruefung

@@ -185,3 +185,20 @@ Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso
 (dort dient es als Client-Zertifikat). Die Weboberfläche wechselt beim ersten Zertifikat von selbst auf
 HTTPS, das Relay startet dazu neu. Ein erneuertes Zertifikat mit denselben Namen übernimmt sie ohne
 Neustart, eines mit anderen Namen nach einem Neustart. Ein Banner oben auf der Seite weist darauf hin.
+
+## Postfix-Protokoll: Suche unvollständig
+
+Die Suche liest das Postfix-Protokoll von hinten, Datei für Datei, und hört auf, sobald genug Treffer da sind.
+Bei sehr großen Protokollen (viele hundert Megabyte) ist sie begrenzt: höchstens 512 MB gelesen und höchstens
+8 Sekunden. Greift eine Grenze, bevor alle Dateien durchsucht sind, steht „Suche unvollständig“ unter der
+Trefferzeile — ältere Einträge können dann fehlen. Abhilfe: einen genaueren Suchbegriff wählen (die Suche
+endet dann früher, weil weniger gelesen werden muss, wenn die Treffer neu sind) oder die Aufbewahrung
+(Einstellungen → Betrieb) verkürzen.
+
+## Speicherplatz
+
+Das Relay schreibt Protokolle und Sicherungen in den Ordner `data/`. Das Dashboard zeigt, wie viel Platz auf dem
+Laufwerk dieses Ordners frei ist, und die Größe des Postfix-Protokolls. Unter 15 % oder unter 2 GB frei steht
+„Speicher wird knapp“, unter 5 % oder unter 512 MB „Speicher fast voll“ — dann als Band auf jeder Seite.
+Abhilfe: „Aufbewahrung (Tage)“ in den Einstellungen verkürzen, alte Sicherungen löschen oder die Platte
+vergrößern. Das Postfix-Protokoll wächst mit der Zahl der Zustellungen (rund 540 Byte je Mail).

@@ -45,7 +45,7 @@ def test_suche_und_begrenzung(protokoll):
 
 def test_ohne_verzeichnis_leer(tmp_path, monkeypatch):
     monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "nichts")
-    assert pp.lesen() == {"zeilen": [], "dateien": 0, "gekuerzt": False}
+    assert pp.lesen() == {"zeilen": [], "dateien": 0, "gekuerzt": False, "unvollstaendig": False}
 
 
 def test_aufbewahrung_geht_an_den_container_bei_start_und_beim_speichern(client, tmp_path, monkeypatch):
@@ -145,3 +145,43 @@ def test_gegenprobe_ohne_ueberschrift_waere_ungleich():
     ohne = "<html><main class='weit'>\n<ul class=\"nav-sub-tabs\"></ul>"
     mit = "<html><main class='weit'>\n<h1>Protokolle</h1>\n<ul class=\"nav-sub-tabs\"></ul>"
     assert _vor_der_reiterleiste(ohne) != _vor_der_reiterleiste(mit)
+
+
+def _packen(tmp_path, funktion, alt_tage=3):
+    """Lässt die Funktion log_packen aus dem Skript in einem Ordner laufen; → (Dateien, mtime der Quelle)."""
+    import gzip as _gz
+    log = tmp_path / "log"
+    log.mkdir()
+    quelle = log / "postfix.log.20261209"
+    quelle.write_bytes(b"Dec 09 12:00:00 relay postfix/smtp[1]: AAA: status=sent\n" * 50)
+    heute = log / "postfix.log"
+    heute.write_text("neu\n")
+    alt = 1_700_000_000
+    os.utime(quelle, (alt, alt))
+    os.utime(heute, None)
+    r = subprocess.run(["sh", "-c", f'LOGDIR="{log}"\n{funktion}\nlog_packen'], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    return log, alt, _gz
+
+
+def test_log_packen_uebernimmt_die_aenderungszeit_und_hinterlaesst_nichts(tmp_path):
+    funktion = re.search(r"^log_packen\(\) \{.*?^\}", _skript(), re.S | re.M).group(0)
+    log, alt, gz = _packen(tmp_path, funktion)
+    namen = sorted(p.name for p in log.iterdir())
+    assert namen == ["postfix.log", "postfix.log.20261209.gz"], namen          # Quelle weg, keine .tmp, heutige unberührt
+    packed = log / "postfix.log.20261209.gz"
+    assert int(packed.stat().st_mtime) == alt, "die Aufbewahrung zählt ab dem Tag der Datei, nicht ab dem Packen"
+    assert gz.open(packed, "rb").read().count(b"status=sent") == 50
+
+
+def test_gegenprobe_ohne_touch_waere_die_mtime_falsch(tmp_path):
+    funktion = re.search(r"^log_packen\(\) \{.*?^\}", _skript(), re.S | re.M).group(0)
+    ohne = funktion.replace('touch -r "$f" "$f.gz.tmp" && ', "")
+    assert ohne != funktion
+    log, alt, _ = _packen(tmp_path, ohne)
+    assert int((log / "postfix.log.20261209.gz").stat().st_mtime) != alt
+
+
+def test_log_packen_wird_beim_tageswechsel_nach_der_rotation_gerufen():
+    s = _skript()
+    assert s.index("postfix logrotate") < s.index("\n        log_packen\n") < s.index('-mtime +"$LOG_TAGE"')

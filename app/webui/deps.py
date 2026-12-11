@@ -159,6 +159,20 @@ def _tls_ablauf_tage() -> int | None:
 templates.env.globals["tls_ablauf_tage"] = _tls_ablauf_tage
 
 
+def _speicher_warnung() -> dict | None:
+    """Wird der Platz im Datenverzeichnis knapp (speicher.py)? Dann das Band auf jeder Seite — auch vor
+    abgeschlossener Einrichtung, denn eine volle Platte ist nie der Normalzustand."""
+    try:
+        import speicher
+        s = speicher.stand()
+        return s if s["zustand"] in ("warnung", "fehler") else None
+    except Exception:                                         # noqa: BLE001
+        return None
+
+
+templates.env.globals["speicher_warnung"] = _speicher_warnung
+
+
 def _update_verfuegbar() -> str | None:
     """Neuere Fassung im eingestellten Kanal (aus dem letzten Prüfergebnis,
     ohne Netz) — für das Band „Aktualisierung verfügbar“ auf jeder Seite."""

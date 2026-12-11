@@ -16,6 +16,11 @@
   prüft Gerät, Absender und Ziel und übergibt an Exchange Online.
 </p>
 
+<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin:-8px 0 16px">
+  <div id="db-speicher" class="hint" style="margin:0"></div>
+  <a class="hint" href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#speicherplatz" target="_blank" rel="noopener">Mehr dazu</a>
+</div>
+
 <div id="db-warnungen" style="margin-bottom:16px"></div>
 
 <div class="db-kacheln" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px">
@@ -94,9 +99,19 @@ async function laden(mitNamen) {
   }
   _stand = r;
   zeichneKarten(r);
+  zeichneSpeicher(r.speicher);
   zeichneWarnungen(r);
   zeichneGeraete(r.geraete);
   zeichneEreignisse(r.ereignisse);
+}
+
+function zeichneSpeicher(s) {
+  // Zustand des Platzes im Datenverzeichnis (speicher.py); ab „knapp“ zusätzlich das Band auf jeder Seite.
+  if (!s) return;
+  const zustand = s.zustand === 'warnung' ? 'warnung' : (s.zustand === 'fehler' ? 'fehler' : (s.zustand === 'ok' ? 'ok' : 'aus'));
+  const proto = s.protokoll_bytes ? ' · Postfix-Protokoll ' + (s.protokoll_bytes / 1048576 < 1024
+    ? Math.round(s.protokoll_bytes / 1048576) + ' MB' : (s.protokoll_bytes / 1073741824).toFixed(1).replace('.', ',') + ' GB') : '';
+  statusZeigen('db-speicher', zustand, 'Speicher: ' + s.text + proto);
 }
 
 function zeichneKarten(r) {

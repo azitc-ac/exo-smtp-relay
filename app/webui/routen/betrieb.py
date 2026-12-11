@@ -62,8 +62,10 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         else bool(settings_store.get("SUBMIT_USER") and settings_store.get("SUBMIT_PASSWORD"))
     bis = smtp_relay.lernmodus_bis()
     from datetime import datetime, timezone
+    import speicher
     return JSONResponse({
         "ok": True,
+        "speicher": speicher.stand(),
         "tage": tage,
         "relay_an": bool(settings_store.get("SMTP_RELAY_ENABLED")),
         "lernmodus": {

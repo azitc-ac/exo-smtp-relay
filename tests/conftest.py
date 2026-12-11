@@ -172,3 +172,14 @@ def pytest_collection_modifyitems(config, items):
         behalten, abgewaehlt = teil_auswaehlen(items, teil)
         config.hook.pytest_deselected(items=abgewaehlt)
         items[:] = behalten
+
+
+@pytest.fixture(autouse=True)
+def _kein_speicherband_durch_den_rechner(monkeypatch):
+    """Das Band „Speicher wird knapp“ hängt am freien Platz des Rechners, auf dem der Test läuft — ein
+    fast voller Runner verschöbe sonst jede Layout-Messung. Aus; tests/test_speicher.py schaltet es gezielt ein."""
+    try:
+        from webui import deps
+    except Exception:                                         # noqa: BLE001
+        return
+    monkeypatch.setitem(deps.templates.env.globals, "speicher_warnung", lambda: None)
