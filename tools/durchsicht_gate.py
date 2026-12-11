@@ -187,11 +187,20 @@ def _umgebung() -> None:
         "SMTP_QUELL_NETZE": ["192.168.1.0/24"], "DIREKT_ENABLED": True, "DIREKT_MODUS": "mx",
         "DIREKT_AUSSEN_IP": "192.0.2.10", "DKIM_DOMAINS": {}, "DOMAIN_ROUTES": {"partner.example": "exo"},
         "SETUP_COMPLETE": True, "UPDATE_KANAL": "beta",
+        # Eigenes Kennwort gesetzt wie im Normalbetrieb: sonst trüge jede Seite das Band „Startpasswort aktiv“.
+        "ADMIN_PASSWORD_HASH": "gate-festes-kennwort-hash",
         # Rückweg eingerichtet wie im Normalbetrieb: sonst trüge jedes Dashboard-Bild das Fehlerband „Kein Rückweg konfiguriert“.
         "EXO_SMARTHOST": "firma-at.mail.protection.outlook.com",
     })
     import relay_hosts
     relay_hosts.speichern("192.168.1.50", kommentar="Scanner", extern=True)
+    # Postfachliste bekannt und Listener läuft wie im Normalbetrieb: sonst trüge jede Seite das Band „Keine Postfachadressen
+    # bekannt“ und die Leiste „offline“ (/health antwortet 503, solange kein Listener bedient).
+    import exo_mailboxes
+    exo_mailboxes.known_addresses = lambda: {"chefin@firma.at", "lager@firma.at"}
+    import runtime_state
+    from types import SimpleNamespace
+    runtime_state.smtp_controller = SimpleNamespace(server=True)
     direktversand.status = lambda: {"erreichbar": True, "bericht": {
         "heute": {"gesendet": 12, "zurueckgestellt": 1, "abgewiesen": 0}, "warteschlange": 1}}
     direktversand.port25_test = lambda: {"ok": True, "host": "mx.example.com",
@@ -261,12 +270,11 @@ def _ruhe(seite, versuche: int = 30) -> None:
 
 def fehler_sammeln(seite) -> list[str]:
     """Hängt Wächter an die Seite: jede Antwort mit Status ≥ 500, jede Fehlermeldung der Browser-Konsole und jeder
-    nicht abgefangene JavaScript-Fehler landen in der zurückgegebenen Liste. Ausgenommen sind nur zwei bewusste
-    Zustände des Aufbaus: das Live-Protokoll (/log/stream), das die Durchsicht abbricht, und /health, das 503 meldet,
-    weil im Gate kein Listener läuft (die Leiste zeigt dann „offline“). Ein leeres Bild wegen eines 500 darf nie grün
+    nicht abgefangene JavaScript-Fehler landen in der zurückgegebenen Liste. Ausgenommen ist nur das
+    Live-Protokoll (/log/stream), das die Durchsicht absichtlich abbricht. Ein leeres Bild wegen eines 500 darf nie grün
     durchgehen."""
     liste: list[str] = []
-    bewusst = ("/log/stream", "/health")
+    bewusst = ("/log/stream",)
     seite.on("response", lambda a: liste.append(f"Antwort {a.status} auf {a.url}")
              if a.status >= 500 and not any(b in a.url for b in bewusst) else None)
     seite.on("console", lambda m: liste.append(f"Konsole: {m.text} ({(m.location or {}).get('url', '')})")
