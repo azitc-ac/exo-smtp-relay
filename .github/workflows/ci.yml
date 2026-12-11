@@ -179,6 +179,13 @@ jobs:
         with:
           name: durchsicht-bilder
           path: bilder/
+      # Bei Rot liegt auch der Zweitlauf bei: Weicht ein Bild zwischen Erst- und Zweitlauf ab, steht die Ursache
+      # sofort im Pixelvergleich, ohne den Lauf erneut zu rendern.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: durchsicht-bilder-zweitlauf
+          path: bilder-zweitlauf/
 
   # Spiegelprüfung gegen den aktuellen öffentlichen Stand der Gegenseite. Ohne diesen Job würde
   # tests/test_spiegel.py die Prüfung hier überspringen (kein zweiter Baum neben dem Checkout), und eine

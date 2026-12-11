@@ -238,8 +238,12 @@ def _ruhe(seite, versuche: int = 30) -> None:
         gleich = gleich + 1 if h == letzte else 0
         letzte = h
         if gleich >= 3:
-            return
+            break
         seite.wait_for_timeout(300)
+    # statusZeigen setzt „data-neu“ (Aufleuchten, bei „weniger Bewegung“ ein Rahmen) und nimmt es nach 1,6 s
+    # wieder weg — ob die Aufnahme davor oder danach fällt, hinge sonst vom Tempo des Läufers ab. Das Bild
+    # zeigt immer den Ruhezustand.
+    seite.evaluate("() => document.querySelectorAll('[data-neu]').forEach(e => e.removeAttribute('data-neu'))")
 
 
 def rendern(ziel: Path) -> dict[str, dict]:

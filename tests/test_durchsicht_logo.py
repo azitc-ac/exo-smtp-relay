@@ -21,3 +21,19 @@ def test_logo_wird_im_ruhezustand_ausgeliefert():
 def test_gate_liefert_das_logo_ueber_diesen_weg_aus():
     quelle = (WURZEL / "tools" / "durchsicht_gate.py").read_text(encoding="utf-8")
     assert "logo_ruhend(svg)" in quelle and "/static/login-logo.svg" in quelle
+
+
+def test_aufleuchten_einer_statuszeile_gehoert_nicht_ins_bild():
+    """statusZeigen setzt data-neu für 1,6 s (bei „weniger Bewegung“ als Rahmen). Das Gate nimmt es vor der
+    Aufnahme weg — sonst hinge das Bild davon ab, ob die Aufnahme vor oder nach diesen 1,6 s fällt."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        try:
+            s = b.new_page()
+            s.set_content('<div class="statuszeile" data-zustand="fehler" data-neu>x</div>'
+                          '<style>.statuszeile[data-neu]{outline:2px solid red}</style>')
+            gate._ruhe(s)
+            assert s.evaluate("() => document.querySelectorAll('[data-neu]').length") == 0
+        finally:
+            b.close()
