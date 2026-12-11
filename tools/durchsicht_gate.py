@@ -45,6 +45,16 @@ KOPF = "# Referenzsummen der Oberflächenbilder (erzeugt mit tools/durchsicht_ga
 
 STIL = ("*{animation:none!important;transition:none!important;caret-color:transparent!important;"
         "font-family:'DejaVu Sans',sans-serif!important}")
+
+
+def logo_ruhend(svg: str) -> str:
+    """Das Anmelde-Logo ist ein SVG im <img> mit eigener Animation (kleine Umschläge fliegen ~2 s). Weder
+    `animation:none` der Seite noch `reduced_motion` des Browsers erreichen es dort — das Bild hinge vom
+    Zeitpunkt der Aufnahme ab. Hier bekommt es dieselbe Regel, die der Browser bei „weniger Bewegung“
+    anwendet: die kleinen Umschläge fehlen, das Endbild steht."""
+    return svg.replace("</style>", ".post{display:none!important}</style>", 1)
+
+
 VERSION_MASKE = re.compile(r"\bv\d+\.\d+\.\d+(?:-[A-Za-z0-9.]+)?\b")   # nur mit „v“: Datumsangaben bleiben stehen
 
 
@@ -254,6 +264,10 @@ def rendern(ziel: Path) -> dict[str, dict]:
         pfad = a.url.replace("https://testserver", "")
         if pfad.split("?")[0] == "/api/aktualisierung" and ZUSTAND.get("api"):
             route.fulfill(status=200, body=json.dumps(ZUSTAND["api"]), headers={"content-type": "application/json"})
+            return
+        if pfad.split("?")[0] == "/static/login-logo.svg":
+            svg = (WURZEL / "app" / "webui" / "static" / "login-logo.svg").read_text(encoding="utf-8")
+            route.fulfill(status=200, body=logo_ruhend(svg), headers={"content-type": "image/svg+xml"})
             return
         if pfad.startswith("/log/stream"):
             route.abort()                      # Dauerverbindung: der TestClient wartete ewig auf ihr Ende
