@@ -36,6 +36,10 @@ def _ca():
             .serial_number(x509.random_serial_number()).not_valid_before(jetzt - dt.timedelta(minutes=5))
             .not_valid_after(jetzt + dt.timedelta(days=30))
             .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .add_extension(x509.KeyUsage(digital_signature=True, key_cert_sign=True, crl_sign=True, content_commitment=False,
+                                         key_encipherment=False, data_encipherment=False, key_agreement=False,
+                                         encipher_only=False, decipher_only=False), critical=True)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
             .sign(key, hashes.SHA256()))
     return key, cert, cert.public_bytes(serialization.Encoding.PEM)
 
@@ -52,6 +56,9 @@ def _client(ca_key, ca_cert, name):
             .serial_number(x509.random_serial_number()).not_valid_before(jetzt - dt.timedelta(minutes=5))
             .not_valid_after(jetzt + dt.timedelta(days=30))
             .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .add_extension(x509.ExtendedKeyUsage([x509.oid.ExtendedKeyUsageOID.CLIENT_AUTH]), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
             .sign(ca_key, hashes.SHA256()))
     return (cert.public_bytes(serialization.Encoding.PEM),
             key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -99,6 +106,15 @@ def lage(einstellungen, monkeypatch, tmp_path):
     monkeypatch.setattr(direktweg, "senden", lambda f, r, c: l.gesendet.append((f, list(r), c)) or
                         {"ziel": "mta", "antwort": "250 ok", "abgelehnt": {}})
     from handler import RelayHandler
+    # Wie Python ab 3.13: create_default_context prüft streng (VERIFY_X509_STRICT) — auch unter älteren Fassungen
+    # erzwingen, damit eine Test-CA ohne Schlüsselkennungen/Verwendungszweck dort nicht erst in der CI auffällt.
+    echt = ssl.create_default_context
+
+    def streng(*a, **k):
+        c = echt(*a, **k)
+        c.verify_flags |= ssl.VERIFY_X509_STRICT
+        return c
+    monkeypatch.setattr(ssl, "create_default_context", streng)
     ctrl = main._LenientController(RelayHandler(), hostname="127.0.0.1", port=_frei(),
                                    tls_context=main._build_tls_context(), require_starttls=True)
     ctrl.start()
