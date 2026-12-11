@@ -1,5 +1,23 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.19-beta — 2026-12-11 — Postfix-Protokoll, Linux (systemd) läuft aus
+
+- **Neu: Postfix-Protokoll.** Unter „Protokolle“ gibt es neben dem Live-Protokoll den Reiter „Postfix-Protokoll“:
+  alles, was der eigene Postfix des Direktversands protokolliert hat, mit Suche. Das Protokoll bleibt über
+  Aktualisierungen und Neustarts erhalten und wird nach der unter „Aufbewahrung (Tage)“ in den Einstellungen
+  eingestellten Zahl von Tagen gelöscht. Das Backup enthält es nicht.
+- **Geändert: Die Betriebsart „Linux (systemd)“ wird eingestellt.** Wer sie betreibt, sieht auf jeder Seite
+  ein Band und auf der Seite „Aktualisierung“ einen Hinweis mit dem Weg zum Umstieg auf Docker. Die
+  Anleitung „Umstieg von systemd auf Docker“ steht in der README und bleibt dort; Einstellungen,
+  Zertifikate und Schlüssel ziehen mit, weil alles in `data/` liegt. Unter Docker und Windows ändert sich nichts.
+- **Behoben: Beim DKIM-Schlüsselwechsel stand „seit …“ in UTC** statt in der eingestellten Anzeige-Zeitzone.
+- **Behoben: Gleichzeitiges Speichern derselben Datei** (z. B. die automatische Zertifikatserneuerung und ein
+  Import zur selben Zeit) konnte mit „Datei nicht gefunden“ oder „Zugriff verweigert“ enden. Jeder
+  Schreibvorgang arbeitet jetzt über eine eigene Zwischendatei, Schreiber auf dieselbe Datei laufen nacheinander.
+
+**Zu tun:** Betreiber mit Linux (systemd): den Umstieg auf Docker planen, Anleitung „Umstieg von systemd auf
+Docker“ in der README. Alle anderen: Es ist nichts zu tun.
+
 ## 0.3.18-beta — 2026-12-10 — Einstellungen in Reitern, schnellere erste Verbindung
 
 - **Neu: Die Einstellungen sind in drei Reiter geteilt.** „Allgemein“ (Relay, TLS-Zertifikat, DNS-Provider,
