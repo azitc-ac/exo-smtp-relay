@@ -311,6 +311,12 @@ def rendern(ziel: Path) -> dict[str, dict]:
     import bilanz
     bilanz.stand = lambda: ZUSTAND.get("bilanz") or dict.fromkeys(bilanz.NAMEN, 0)
 
+    # Zustand der Karte „Smarthost für Exchange Online“: sonst der echte (Mandanten-ID unbekannt → gesperrt), in den
+    # Szenen „einstellungen-annahme-…“ fest gesetzt (eingeschaltet, mit Zählern; mit und ohne laufenden Direktversand).
+    import exo_quelle
+    _exo_echt = exo_quelle.zustand
+    exo_quelle.zustand = lambda: ZUSTAND.get("exo_annahme") or _exo_echt()
+
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
         text = seite.evaluate(MASKE_JS, config.VERSION)
@@ -413,6 +419,19 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         pass
                     s.wait_for_timeout(1500)
                     aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
+                # Smarthost für Exchange Online eingeschaltet: Zähler sichtbar; ohne laufenden Direktversand mit Warnung
+                for szene, bereit in (("einstellungen-annahme-an", True), ("einstellungen-annahme-an-ohne-direktversand", False)):
+                    ZUSTAND.clear()
+                    ZUSTAND["exo_annahme"] = {"aktiv": True, "docker": True, "mandant": True, "sperre": "",
+                                              "direkt_bereit": bereit, "angenommen": 128, "abgewiesen": 3}
+                    s.goto("https://testserver/einstellungen#reiter-routing")
+                    s.add_style_tag(content=STIL)
+                    try:
+                        s.wait_for_function("!document.querySelector('[data-zustand=laedt]')", timeout=15000)
+                    except Exception:                              # noqa: BLE001
+                        pass
+                    s.wait_for_timeout(1500)
+                    aufnehmen(s, szene, thema, breite)
                 # Postfix-Protokoll mit festen Zeilen
                 ZUSTAND.clear()
                 s.goto("https://testserver/log/postfix")
