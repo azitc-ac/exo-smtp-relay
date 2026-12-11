@@ -283,3 +283,60 @@ def test_tabellen_von_routing_und_dkim_passen_auf_telefonbreite(client, breite):
 
 def test_gegenprobe_ohne_telefonregel_rollen_die_tabellen(client):
     assert all(s.startswith("rollt") for s in _tabellen_ueberlauf(client, 393, rollen_erlaubt_ab="ja"))
+
+
+# ── Reiterleiste: Pfeile und Rollhinweis aus common.js ───────────────────────
+
+def _leiste(client, breite: int, ohne_aufruf: bool = False) -> dict:
+    sync_api = pytest.importorskip("playwright.sync_api")
+
+    def weiter(route):
+        anfrage = route.request
+        r = client.request(anfrage.method, anfrage.url.replace("https://testserver", ""))
+        koerper = r.content
+        if ohne_aufruf:                          # Gegenprobe: die Seite ruft die Funktion nicht auf
+            koerper = koerper.replace(b"reiterleistenEinrichten);", b"function () {});") \
+                             .replace(b"else reiterleistenEinrichten();", b"")
+        route.fulfill(status=r.status_code, body=koerper,
+                      headers={"content-type": r.headers.get("content-type", "text/html")})
+
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:
+            pytest.skip(f"Chromium fehlt: {exc}")
+        try:
+            seite = b.new_page(viewport={"width": breite, "height": 800})
+            seite.route("https://testserver/**", weiter)
+            seite.goto("https://testserver/einstellungen")
+            seite.wait_for_timeout(300)
+            erg = seite.evaluate("""() => { const ul = document.querySelector('#einst-reiter');
+                return {rahmen: !!ul.closest('.nav-sub-rahmen'),
+                        pfeile: ul.parentNode.querySelectorAll('.nav-sub-pfeil').length,
+                        rollen: ul.dataset.rollen || ''}; }""")
+            if not ohne_aufruf and erg["rollen"] in ("rechts", "beides"):
+                seite.click('.nav-sub-pfeil[data-richtung="rechts"]')
+                seite.wait_for_timeout(600)
+                erg["nach_klick"] = seite.evaluate("document.querySelector('#einst-reiter').scrollLeft > 0")
+            return erg
+        finally:
+            b.close()
+
+
+def test_reiterleiste_bekommt_pfeile_und_rollhinweis_aus_common_js(client):
+    erg = _leiste(client, 240)
+    assert erg["rahmen"] and erg["pfeile"] == 2, erg
+    assert erg["rollen"] == "rechts", f"die Leiste rollt auf 240 px, der Hinweis sagt es: {erg}"
+    assert erg.get("nach_klick") is True, "der Pfeil rollt die Leiste"
+
+
+def test_gegenprobe_ohne_aufruf_gibt_es_keine_pfeile(client):
+    erg = _leiste(client, 240, ohne_aufruf=True)
+    assert not erg["rahmen"] and erg["pfeile"] == 0, erg
+
+
+def test_die_beiden_seitenvorlagen_haben_keine_kopie_der_funktion_mehr():
+    base = (Path(__file__).resolve().parent.parent / "app/webui/templates/base.html").read_text(encoding="utf-8")
+    assert "reiterleistenEinrichten" in base and "_leistenPfeile" not in base, "die Funktion steht nur in common.js"
+    js = (Path(__file__).resolve().parent.parent / "app/webui/static/common.js").read_text(encoding="utf-8")
+    assert "function reiterleistenEinrichten()" in js and "_leistenPfeile" in js
