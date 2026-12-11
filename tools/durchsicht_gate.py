@@ -446,6 +446,8 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     s.wait_for_timeout(1500)
                     if auf:
                         s.click("#exo-annahme-details > summary")
+                        # Der Klick rollt die Seite: nach oben zurück, sonst steht die feste Kopfleiste mitten im Bild.
+                        s.evaluate("window.scrollTo(0, 0)")
                         s.wait_for_timeout(300)
                     if erwartet not in s.inner_text("#exo-annahme-status", timeout=5000) if auf else \
                             ("eingeschaltet" not in s.inner_text("#exo-annahme-kurz")):
