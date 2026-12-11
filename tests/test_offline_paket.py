@@ -340,7 +340,7 @@ def test_download_gibt_nach_den_versuchen_mit_adresse_auf(tmp_path):
     with pytest.raises(SystemExit) as e:
         offline_paket._laden_geprueft(_quelle(b"x"), tmp_path / "x.nupkg", laden=laden, warten=pausen.append)
     meldung = str(e.value)
-    assert "quelle.example.com/x.nupkg" in meldung and "403" in meldung and "Quelle" in meldung
+    assert "quelle.example.com/x.nupkg" in meldung and "403" in meldung and "5 Versuch" in meldung
     assert len(pausen) == offline_paket.VERSUCHE - 1
 
 
