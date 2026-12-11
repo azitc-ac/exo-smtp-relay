@@ -346,7 +346,7 @@ der Installer den Prozess. Der Dienst startet erst, wenn der Port frei ist.
 
 ### Umstieg von systemd auf Docker
 
-Die Betriebsart „Linux (systemd)“ gibt es ab Version 0.3.20 nicht mehr; die letzte Fassung dafür ist 0.3.19.
+Die Betriebsart „Linux (systemd)“ gibt es ab Version 0.3.20-beta nicht mehr; die letzte Fassung dafür ist 0.3.18-beta.
 Wer sie noch betreibt, steigt auf Docker um.
 Beim Umstieg ziehen deine Einstellungen, Zertifikate, Schlüssel und Zustimmungsbelege mit: Alles liegt
 in `data/`, und dieser Ordner wird in die Docker-Installation kopiert. Zwischen Schritt 2 und Schritt 4

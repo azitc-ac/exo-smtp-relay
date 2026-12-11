@@ -83,6 +83,12 @@ def zeilen_lesen(inhalt: str) -> dict[str, dict]:
     return aus
 
 
+def ohne_ok(inhalt: str) -> list[str]:
+    """Namen der Zeilen einer Referenzdatei, die nicht mit „ok“ abgeschlossen sind (nicht angesehen)."""
+    return [z.split("\t", 1)[0] for z in inhalt.splitlines()
+            if z.strip() and not z.startswith("#") and z.rstrip().split("\t")[-1] != "ok"]
+
+
 def vergleichen(neu: dict[str, dict], alt: dict[str, dict], ok_pflicht: bool = True) -> list[str]:
     """Liste der Abweichungen (leer = abgenommener Stand). ok_pflicht=False: zwei Läufe untereinander."""
     meldungen = []
