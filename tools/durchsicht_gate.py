@@ -424,6 +424,9 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     ZUSTAND.clear()
                     ZUSTAND["exo_annahme"] = {"aktiv": True, "docker": True, "mandant": True, "sperre": "",
                                               "direkt_bereit": bereit, "angenommen": 128, "abgewiesen": 3}
+                    # Erst eine leere Seite: ein Sprung nur im Anker (#reiter-exo → #reiter-routing) lüde die Seite nicht
+                    # neu, die Karten behielten ihren alten Zustand — das Bild zeigte dann nicht die Szene.
+                    s.goto("about:blank")
                     s.goto("https://testserver/einstellungen#reiter-routing")
                     s.add_style_tag(content=STIL)
                     try:
@@ -431,6 +434,9 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     except Exception:                              # noqa: BLE001
                         pass
                     s.wait_for_timeout(1500)
+                    if "128 angenommen" not in s.inner_text("#exo-annahme-status"):
+                        sys.exit(f"{szene}: die Karte zeigt den gesetzten Zustand nicht (Statuszeile: "
+                                 f"{s.inner_text('#exo-annahme-status')!r})")
                     aufnehmen(s, szene, thema, breite)
                 # Postfix-Protokoll mit festen Zeilen
                 ZUSTAND.clear()
