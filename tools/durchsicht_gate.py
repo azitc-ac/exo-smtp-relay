@@ -259,6 +259,24 @@ def _ruhe(seite, versuche: int = 30) -> None:
     seite.evaluate("() => document.querySelectorAll('[data-neu]').forEach(e => e.removeAttribute('data-neu'))")
 
 
+def fehler_sammeln(seite) -> list[str]:
+    """Hängt Wächter an die Seite: jede Antwort mit Status ≥ 500, jede Fehlermeldung der Browser-Konsole und jeder
+    nicht abgefangene JavaScript-Fehler landen in der zurückgegebenen Liste. Ausgenommen sind nur zwei bewusste
+    Zustände des Aufbaus: das Live-Protokoll (/log/stream), das die Durchsicht abbricht, und /health, das 503 meldet,
+    weil im Gate kein Listener läuft (die Leiste zeigt dann „offline“). Ein leeres Bild wegen eines 500 darf nie grün
+    durchgehen."""
+    liste: list[str] = []
+    bewusst = ("/log/stream", "/health")
+    seite.on("response", lambda a: liste.append(f"Antwort {a.status} auf {a.url}")
+             if a.status >= 500 and not any(b in a.url for b in bewusst) else None)
+    seite.on("console", lambda m: liste.append(f"Konsole: {m.text} ({(m.location or {}).get('url', '')})")
+             if m.type == "error" and "net::ERR_FAILED" not in m.text      # vom Gate abgebrochene Anfrage (Live-Protokoll, gehaltene Suche)
+             and not any(b in (m.location or {}).get("url", "") for b in bewusst) else None)
+    seite.on("pageerror", lambda e: liste.append(f"JS-Fehler: {e}"))
+    seite._durchsicht_fehler = liste
+    return liste
+
+
 def rendern(ziel: Path) -> dict[str, dict]:
     if not _schrift_vorhanden():
         sys.exit("Feste Schrift fehlt: DejaVu Sans (Paket fonts-dejavu). Ohne sie sind Prüfsummen nicht vergleichbar.")
@@ -315,12 +333,20 @@ def rendern(ziel: Path) -> dict[str, dict]:
 
     # Zustand der Karte „Smarthost für Exchange Online“: sonst der echte (Mandanten-ID unbekannt → gesperrt), in den
     # Szenen „einstellungen-annahme-…“ fest gesetzt (eingeschaltet, mit Zählern; mit und ohne laufenden Direktversand).
+    # Zertifikat vorhanden wie im Normalbetrieb — nur für das Dashboard (dort fehlte sonst das Band „Kein TLS-Zertifikat“ im Bild);
+    # die Einstellungen zeigen weiter den echten Zustand ohne Zertifikat (Datum und Laufzeit wären je Lauf anders).
+    import tls_cert
+    _tls_echt = tls_cert.info
+    tls_cert.info = lambda *a, **k: {**_tls_echt(*a, **k), "vorhanden": True} if ZUSTAND.get("tls_da") else _tls_echt(*a, **k)
     import exo_quelle
     _exo_echt = exo_quelle.zustand
     exo_quelle.zustand = lambda: ZUSTAND.get("exo_annahme") or _exo_echt()
 
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
+        if getattr(seite, "_durchsicht_fehler", None):
+            sys.exit(f"{name}: die Seite meldete Fehler — das Bild zeigte nicht den dargestellten Zustand:\n  "
+                     + "\n  ".join(seite._durchsicht_fehler))
         text = seite.evaluate(MASKE_JS, config.VERSION)
         if config.VERSION in text:
             sys.exit(f"{name}: die Fassung {config.VERSION} steht unmaskiert im Text — jede Fassung änderte sonst alle Bilder")
@@ -354,16 +380,18 @@ def rendern(ziel: Path) -> dict[str, dict]:
                                   locale="de-DE", timezone_id="Europe/Vienna")
                 k.add_init_script("window.LOG_TEST = {takt: 3600000};")   # Protokollseite lädt sich sonst selbst neu
                 s = k.new_page()
-                s.on("pageerror", lambda e: sys.stderr.write(f"JS-Fehler: {e}\n"))
+                fehler_sammeln(s)
                 s.route("https://testserver/**", weiter)
                 for name, pfad in seiten:
                     ZUSTAND.clear()
+                    ZUSTAND["tls_da"] = name == "dashboard"
                     s.goto("https://testserver" + pfad)
                     s.add_style_tag(content=STIL)
                     s.wait_for_timeout(1500)       # Seiten laden ihre Zustände nach (kein networkidle: /log hält eine Verbindung)
                     aufnehmen(s, name, thema, breite)
                 # Dashboard mit allen Hinweisen der Empfänger-Bilanz (Zähler > 0): sonst sähe sie nie jemand
                 ZUSTAND.clear()
+                ZUSTAND["tls_da"] = True
                 ZUSTAND["bilanz"] = {**dict.fromkeys(bilanz.NAMEN, 0),
                                      "luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
                                      "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1}
@@ -460,6 +488,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 # Dashboard mit dem Hinweis auf den Sonderbetrieb
                 ZUSTAND.clear()
                 ZUSTAND["exo_annahme"] = an
+                ZUSTAND["tls_da"] = True
                 s.goto("about:blank")
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)

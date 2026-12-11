@@ -109,3 +109,43 @@ def test_gate_browser_startet_mit_deutscher_umgebung():
     quelle = (WURZEL / "tools" / "durchsicht_gate.py").read_text("utf-8")
     assert '"LC_ALL": "de_DE.UTF-8"' in quelle and '"LANG": "de_DE.UTF-8"' in quelle
     assert 'timezone_id="Europe/Vienna"' in quelle and 'locale="de-DE"' in quelle
+
+
+def test_fehlerwaechter_meldet_500_konsolenfehler_und_js_fehler_aber_nicht_das_live_protokoll():
+    """Der Wächter, der das Gate abbrechen lässt: Antwort ≥ 500, Konsolenfehler, JS-Fehler. Der absichtlich
+    abgebrochene Live-Protokoll-Strom zählt nicht."""
+    import pytest
+    sync_api = pytest.importorskip("playwright.sync_api")
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch()
+        except Exception as exc:                                       # noqa: BLE001
+            pytest.skip(f"Chromium fehlt: {exc}")
+        try:
+            def fall(seite_html, extra):
+                s = b.new_page()
+                liste = gate.fehler_sammeln(s)
+
+                def weiter(route):
+                    u = route.request.url
+                    if u.endswith("/api"):
+                        route.fulfill(status=500, body="x")
+                    elif u.endswith("/log/stream"):
+                        route.abort()
+                    else:
+                        route.fulfill(status=200, headers={"content-type": "text/html"}, body=seite_html)
+                s.route("https://t.example/**", weiter)
+                s.goto("https://t.example/")
+                s.wait_for_timeout(300)
+                s.close()
+                return liste
+            ruhig = fall("<p>ok</p><script>new EventSource('/log/stream').onerror=()=>{}</script>", "")
+            assert ruhig == [], ruhig
+            h500 = fall("<script>fetch('/api')</script>", "")
+            assert any(x.startswith("Antwort 500") for x in h500), h500
+            kons = fall("<script>console.error('kaputt')</script>", "")
+            assert any("kaputt" in x for x in kons), kons
+            js = fall("<script>nichtda()</script>", "")
+            assert any("JS-Fehler" in x for x in js), js
+        finally:
+            b.close()

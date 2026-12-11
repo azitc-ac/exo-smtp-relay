@@ -319,3 +319,28 @@ def test_dashboard_meldet_den_sonderbetrieb_und_die_oberflaeche_klappt_den_berei
     assert '<details id="exo-annahme-details" data-mit-anker>' in seite, "ab Werk zugeklappt (kein open)"
     assert "Spezialfunktionen" in seite and "Nur nötig, wenn Exchange Online seine ausgehende Post" in seite
     assert "Sonderbetrieb: Exchange Online als Absender" in dash and "#exo-annahme" in dash
+
+
+def test_zaehlerdatei_einer_aelteren_fassung_ohne_die_neuen_zaehler_laesst_das_dashboard_antworten(lage):
+    """Nach einem Update liegt noch die Zählerdatei der Vorfassung (ohne exo_angenommen/exo_abgewiesen):
+    /api/dashboard antwortet 200 und zählt die fehlenden Zähler als 0."""
+    import json
+    import config
+    import bilanz
+    from datetime import datetime, timezone
+    heute = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    alt = {k: 0 for k in ("luecke", "doppelt", "abgewiesen", "ndr", "ndr_unterdrueckt", "zurueckgehalten",
+                          "schleife", "wiederholungen")}
+    alt["abgewiesen"] = 2
+    (Path(config.DATA_DIR) / bilanz.ZAEHLER_DATEI).write_text(json.dumps({heute: alt}), encoding="utf-8")
+    from fastapi.testclient import TestClient
+    from webui.app import app
+    from webui.deps import _check_auth
+    app.dependency_overrides[_check_auth] = lambda: "test"
+    try:
+        r = TestClient(app, base_url="https://testserver").get("/api/dashboard")
+    finally:
+        app.dependency_overrides.pop(_check_auth, None)
+    assert r.status_code == 200, r.text[:300]
+    assert r.json()["bilanz"]["abgewiesen"] == 2
+    assert r.json()["exo_annahme"]["angenommen"] == 0 and r.json()["exo_annahme"]["abgewiesen"] == 0
