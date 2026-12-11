@@ -88,3 +88,19 @@ def test_gz_mit_mengengrenze_ist_unvollstaendig_und_ganze_zeilen_ueber_blockgren
     assert list(ps.zeilen_gz(gz, 7)) == [s.encode() for s in z]
     assert ps.suchen([gz], "zeile", 5, max_bytes=1000)["unvollstaendig"]
     assert not ps.suchen([gz], "zeile 02999", 5)["unvollstaendig"]
+
+
+def test_crlf_datei_liefert_zeilen_ohne_wagenruecklauf(tmp_path):
+    """Windows schreibt Textdateien mit CRLF: Die Zeilen enden nie auf \\r, auch nicht an Blockgrenzen."""
+    z = [f"zeile {i:03d} status=bounced (550 5.1.1)" for i in range(120)]
+    p = tmp_path / "crlf"
+    p.write_bytes(("\r\n".join(z) + "\r\n").encode())
+    for block in (1, 2, 7, 64, 10**6):
+        assert list(reversed(list(ps.zeilen_rueckwaerts(p, block)))) == [s.encode() for s in z], block
+    treffer = ps.suchen([p], "bounced", 1000)["zeilen"]
+    assert treffer == z
+    import gzip
+    g = tmp_path / "crlf.gz"
+    g.write_bytes(gzip.compress(("\r\n".join(z) + "\r\n").encode()))
+    for block in (1, 7, 10**6):
+        assert list(ps.zeilen_gz(g, block)) == [s.encode() for s in z], block

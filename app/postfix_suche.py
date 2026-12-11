@@ -23,7 +23,7 @@ MAX_SEKUNDEN = 8.0                   # und höchstens so lange
 
 
 def zeilen_rueckwaerts(pfad: Path, block: int = BLOCK) -> Iterator[bytes]:
-    """Die Zeilen einer Datei von hinten nach vorn (ohne Zeilenende, leere Zeilen übersprungen)."""
+    """Die Zeilen einer Datei von hinten nach vorn (ohne Zeilenende, \\n und \\r\\n gleich; leere Zeilen übersprungen)."""
     with pfad.open("rb") as f:
         f.seek(0, 2)
         pos = f.tell()
@@ -36,9 +36,9 @@ def zeilen_rueckwaerts(pfad: Path, block: int = BLOCK) -> Iterator[bytes]:
             rest = teile[0]                      # der Anfang kann zu einer Zeile gehören, die weiter vorn beginnt
             for z in reversed(teile[1:]):
                 if z.strip():
-                    yield z
+                    yield z.rstrip(b"\r")           # CRLF-Dateien (Windows): kein \r am Zeilenende
         if rest.strip():
-            yield rest
+            yield rest.rstrip(b"\r")
 
 
 def zeilen_gz(pfad: Path, block: int = BLOCK) -> Iterator[bytes]:
@@ -53,9 +53,9 @@ def zeilen_gz(pfad: Path, block: int = BLOCK) -> Iterator[bytes]:
             rest = teile.pop()
             for z in teile:
                 if z.strip():
-                    yield z
+                    yield z.rstrip(b"\r")
         if rest.strip():
-            yield rest
+            yield rest.rstrip(b"\r")
 
 
 def suchen(dateien: list[Path], suche: str = "", max_zeilen: int = 500, *,
