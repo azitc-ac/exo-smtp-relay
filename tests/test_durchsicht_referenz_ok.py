@@ -1,12 +1,14 @@
 """Eine Referenzdatei der Oberflächenbilder zur laufenden Fassung gilt nur, wenn jede Zeile mit „ok“
 (= Bild angesehen) endet; sonst weist die Prüfung vor der Veröffentlichung alle Bilder ab."""
+import importlib.util
 from pathlib import Path
 
 import pytest
 
-from tools import durchsicht_gate as g
-
 WURZEL = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("durchsicht_gate", WURZEL / "tools" / "durchsicht_gate.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
 
 
 def test_referenzdatei_der_laufenden_fassung_ist_ganz_bestaetigt():
