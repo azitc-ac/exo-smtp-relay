@@ -11,18 +11,18 @@ verändert wurde, ist damit rot; ohne Datei ist es ebenfalls rot.
 
 Aufruf:
     durchsicht_gate.py rendern <ordner>                 Bilder + summen.txt
-    durchsicht_gate.py abnahme <ordner> <version> [--wer NAME --angesehen MUSTER[,MUSTER…]] [bekannt …]
+    durchsicht_gate.py abnahme <ordner> <version> [--angesehen MUSTER[,MUSTER…]] [bekannt …]
                                                        schreibt docs/durchsicht/<version>.txt aus summen.txt
                                                        (erst NACH dem Ansehen der Bilder); `--angesehen` trägt in der
-                                                       Spalte „angesehen“ NAME, das heutige Datum und die Summe des PNG
-                                                       für jede Szene ein, die auf ein Muster (fnmatch) passt (höchstens 10 je
+                                                       Spalte „angesehen“ die Summe des PNG für jede
+                                                       Szene ein, die auf ein Muster (fnmatch) passt (höchstens 10 je
                                                        Aufruf; das Bild muss im Ordner liegen)
     durchsicht_gate.py offen <ordner> <version>          Szenen, deren Summe sich gegenüber der Vorreferenz geändert hat
                                                        (oder neu ist) und die in der Referenz noch nicht angesehen sind
     durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
     durchsicht_gate.py vergleichen <ordner> <datei>     nur Vergleich, Liste der Abweichungen
 
-Die Referenz hat je Zeile eine Spalte „angesehen=<wer> <Datum>“. Ab ANGESEHEN_AB ist sie Pflicht für jede Szene,
+Die Referenz hat je Zeile eine Spalte „angesehen=<Bildsumme>“ (12 Zeichen, sha256 des angesehenen PNG). Ab ANGESEHEN_AB ist sie Pflicht für jede Szene,
 deren Summe sich gegenüber der Vorreferenz geändert hat oder die neu ist (tests/test_durchsicht_referenz_ok.py).
 
 Feste Schrift: DejaVu Sans (fonts-dejavu). Fehlt sie, bricht der Lauf ab (Umgebungsvariable
@@ -41,7 +41,6 @@ import subprocess
 import sys
 import tempfile
 import zlib
-from datetime import date
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -127,7 +126,7 @@ def ohne_ok(inhalt: str) -> list[str]:
 
 # Ab dieser Fassung muss jede geänderte oder neue Szene in der Referenz als angesehen eingetragen sein.
 ANGESEHEN_AB = (0, 3, 25)
-_ANGESEHEN = re.compile(r"^(\S.*)\s\d{4}-\d{2}-\d{2} ([0-9a-f]{12})$")      # „wer Datum Bildsumme“
+_ANGESEHEN = re.compile(r"^([0-9a-f]{12})$")      # Bildsumme des angesehenen PNG (zwölf Hexzeichen)
 MAX_ANGESEHEN_JE_AUFRUF = 10       # ein Aufruf von `abnahme --angesehen` trägt höchstens so viele Szenen ein
 
 
@@ -145,11 +144,11 @@ def vorreferenz(version: str, ordner: Path | None = None) -> Path | None:
 
 def geaendert_ohne_ansicht(neu: dict[str, dict], vor: dict[str, dict]) -> list[str]:
     """Szenen, deren Summe gegenüber der Vorreferenz abweicht (oder die neu sind) und die in `neu` keinen gültigen
-    Eintrag „angesehen“ tragen: wer, Datum und die Summe des angesehenen Bildes — die Summe muss die der Zeile (P) sein."""
+    Eintrag „angesehen“ tragen: die Summe des angesehenen Bildes — sie muss die der Zeile (P) sein."""
     offen = []
     for name in sorted(neu):
         m = _ANGESEHEN.match(neu[name].get("angesehen", ""))
-        if m and neu[name].get("P") and m.group(2) == neu[name]["P"]:
+        if m and neu[name].get("P") and m.group(1) == neu[name]["P"]:
             continue
         if name not in vor or vergleichen({name: neu[name]}, {name: vor[name]}, ok_pflicht=False):
             offen.append(name)
@@ -686,20 +685,17 @@ def main(argv: list[str]) -> int:
         return 0
     if befehl == "abnahme" and len(argv) >= 4:
         ordner, version = Path(argv[2]), argv[3]
-        rest, wer, muster = [], "", []
+        rest, muster = [], []
         args = iter(argv[4:])
         for a in args:
             if a == "--wer":
-                wer = next(args, "").strip()
+                print("ABGELEHNT: --wer entfällt — der Eintrag trägt nur die Bildsumme")
+                return 2
             elif a == "--angesehen":
                 muster = [m for m in next(args, "").split(",") if m]
             else:
                 rest.append(a)
         bekannt = rest
-        if bool(wer) != bool(muster):
-            print("--wer und --angesehen gehören zusammen")
-            return 2
-        heute = date.today().isoformat()
         neu = _lesen(ordner)
         treffer = [n for n in sorted(neu) if any(fnmatch.fnmatch(n, m) for m in muster)]
         if muster and not treffer:
@@ -725,8 +721,8 @@ def main(argv: list[str]) -> int:
         bisher = zeilen_lesen(abnahme_pfad(version).read_text(encoding="utf-8")) if abnahme_pfad(version).exists() else {}
 
         def eintrag(n: str) -> str:
-            if wer and n in treffer:
-                return f"\tangesehen={wer} {heute} {bildsummen[n]}"
+            if n in treffer:
+                return f"\tangesehen={bildsummen[n]}"
             alt = bisher.get(n, {})
             if alt.get("angesehen") and n in bildsummen and alt.get("P") == bildsummen[n]:
                 return f"\tangesehen={alt['angesehen']}"
