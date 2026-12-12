@@ -11,7 +11,7 @@
   Kopf eine andere Absenderdomäne, geht die Post unsigniert weiter. Post von Geräten bleibt unverändert.
 
 **Zu tun:** Es ist nichts zu tun. Läuft die Weiche als Container auf demselben Rechner, prüfe unter
-Einstellungen → Erweitert → Exchange Online als Absender, dass bei „Adresse der Firewall“ der Gateway des
+Einstellungen → Erweitert → Vorgeschaltete Firewall (PROXY-Protokoll), dass bei „Adresse der Firewall“ der Gateway des
 Docker-Netzes steht.
 
 ## 0.3.24-beta — 2026-12-12 — Reiter Erweitert, OAuth2-Anmeldung des Rückwegs entfällt

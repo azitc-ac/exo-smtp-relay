@@ -30,8 +30,9 @@ def unbekannte_quelle(ip: str) -> None:
     if jetzt - _gemeldet.get(ip, -MELDE_ABSTAND_S) >= MELDE_ABSTAND_S:
         _gemeldet[ip] = jetzt
         log.warning("SMTP: Die Adresse %s sendet einen PROXY-Vorspann, ist aber nicht in %s eingetragen — er wird "
-                    "nicht beachtet. Abhilfe: die Adresse unter Einstellungen → Erweitert → Exchange Online als "
-                    "Absender → Adresse der Firewall eintragen, falls das die vorgeschaltete Weiche ist.",
+                    "nicht beachtet. Abhilfe: die Adresse unter Einstellungen → Erweitert → Vorgeschaltete "
+                    "Firewall (PROXY-Protokoll) → Adresse der Firewall eintragen, falls das die vorgeschaltete "
+                    "Firewall oder Weiche ist.",
                     ip or "?", smtp_proxy.SCHLUESSEL)
 
 
