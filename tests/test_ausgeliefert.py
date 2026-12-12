@@ -78,3 +78,57 @@ def test_release_lauf_prueft_vor_dem_bauen():
     assert "python tools/ausgeliefert.py release" in pakete
     assert "fetch-depth: 0" in pakete, "ohne Geschichte kein voriger Tag zum Vergleich"
     assert pakete.index("tools/ausgeliefert.py release") < pakete.index("release.py bauen")
+
+
+# ── Beförderung einer Beta zur Stable: Vergleich im echten Git-Verlauf ───────
+
+def _repo(tmp_path, monkeypatch):
+    """Kleines Git-Verzeichnis; Zeitstempel je Commit verschieden, damit die Reihenfolge der Tags eindeutig ist."""
+    import os
+    umgebung = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+                "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    zaehler = [0]
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, env=umgebung, timeout=60)
+
+    def aendern(dateien: dict[str, str], tag: str):
+        zaehler[0] += 1
+        for name, inhalt in dateien.items():
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text(inhalt, encoding="utf-8")
+        git("add", "-A")
+        umgebung["GIT_COMMITTER_DATE"] = umgebung["GIT_AUTHOR_DATE"] = f"2026-12-12T10:00:0{zaehler[0]}"
+        git("commit", "-q", "-m", f"c{zaehler[0]}")
+        git("tag", tag)
+
+    git("init", "-q")
+    monkeypatch.setattr(ag, "WURZEL", tmp_path)
+    return aendern
+
+
+def test_stable_vergleicht_mit_der_vorigen_stable_nicht_mit_der_beta_derselben_nummer(tmp_path, monkeypatch):
+    aendern = _repo(tmp_path, monkeypatch)
+    aendern({"VERSION": "0.1.0", "app/main.py": "a"}, "v0.1.0")
+    aendern({"VERSION": "0.1.1-beta", "app/main.py": "b"}, "v0.1.1-beta")
+    aendern({"VERSION": "0.1.1", "CHANGELOG.md": "x"}, "v0.1.1")           # Beförderung: nur VERSION und CHANGELOG
+    assert ag.voriger_tag("v0.1.1") == "v0.1.0"
+    assert ag.main(["release", "v0.1.1"]) == 0
+
+
+def test_beta_ohne_ausgeliefertes_wird_weiter_abgewiesen(tmp_path, monkeypatch):
+    aendern = _repo(tmp_path, monkeypatch)
+    aendern({"VERSION": "0.1.0", "app/main.py": "a"}, "v0.1.0")
+    aendern({"VERSION": "0.1.1-beta", "app/main.py": "b"}, "v0.1.1-beta")
+    aendern({"VERSION": "0.1.2-beta", "tools/x.py": "c"}, "v0.1.2-beta")
+    assert ag.voriger_tag("v0.1.2-beta") == "v0.1.1-beta"
+    assert ag.main(["release", "v0.1.2-beta"]) == 1
+
+
+def test_stable_ohne_ausgeliefertes_seit_der_vorigen_stable_wird_abgewiesen(tmp_path, monkeypatch):
+    aendern = _repo(tmp_path, monkeypatch)
+    aendern({"VERSION": "0.1.0", "app/main.py": "a"}, "v0.1.0")
+    aendern({"VERSION": "0.1.1-beta", "tools/x.py": "b"}, "v0.1.1-beta")
+    aendern({"VERSION": "0.1.1", "CHANGELOG.md": "x"}, "v0.1.1")
+    assert ag.main(["release", "v0.1.1"]) == 1

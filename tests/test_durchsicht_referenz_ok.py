@@ -180,3 +180,15 @@ def test_der_eintrag_in_der_referenz_enthaelt_keinen_namen_und_kein_datum(tmp_pa
     zeile = [t for t in (abn / "0.3.25-beta.txt").read_text(encoding="utf-8").splitlines() if t.startswith("erste-x")][0]
     eintrag = [t for t in zeile.split("\t") if t.startswith("angesehen=")][0]
     assert re.fullmatch(r"angesehen=[0-9a-f]{12}", eintrag), eintrag
+
+
+def test_die_beta_derselben_nummer_ist_die_vorreferenz_der_stable(tmp_path, monkeypatch):
+    abn = tmp_path / "abnahme"
+    abn.mkdir()
+    for name in ("0.3.25-beta", "0.3.26-beta", "0.3.27-beta"):
+        (abn / f"{name}.txt").write_text("# K\n", encoding="utf-8")
+    assert g.vorreferenz("0.3.26", abn).name == "0.3.26-beta.txt"          # Beförderung: gleiche Oberfläche
+    assert g.vorreferenz("0.3.26-beta", abn).name == "0.3.25-beta.txt"     # die Beta sieht die Stable nicht als Vorgängerin
+    (abn / "0.3.26.txt").write_text("# K\n", encoding="utf-8")
+    assert g.vorreferenz("0.3.27-beta", abn).name == "0.3.26.txt"
+    assert g.vorreferenz("0.3.26-beta", abn).name == "0.3.25-beta.txt"

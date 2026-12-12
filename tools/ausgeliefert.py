@@ -67,9 +67,14 @@ def _git(*args: str) -> str:
 
 
 def voriger_tag(tag: str) -> str | None:
-    """Der jüngste Release-Tag vor `tag` in dessen Geschichte (ohne `tag` selbst)."""
+    """Der jüngste Release-Tag vor `tag` in dessen Geschichte (ohne `tag` selbst).
+
+    Eine Stable (vX.Y.Z) vergleicht mit der vorigen STABLE: Sie fasst alles seit dieser zusammen. Gegen die Beta
+    derselben Nummer zu vergleichen hieße, dass die Beförderung (nur VERSION und CHANGELOG) als „nichts
+    Ausgeliefertes“ abgewiesen würde. Eine Beta vergleicht weiter mit dem jüngsten Release-Tag."""
+    stable = "-beta" not in tag
     for t in _git("tag", "--merged", f"{tag}^", "--sort=-creatordate").split():
-        if _TAG_RE.match(t) and t != tag:
+        if _TAG_RE.match(t) and t != tag and not (stable and "-beta" in t):
             return t
     return None
 

@@ -134,11 +134,17 @@ def fassung(version: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.match(r"(\d+)\.(\d+)\.(\d+)", version).groups())
 
 
+def rang(version: str) -> tuple[int, ...]:
+    """Reihenfolge der Fassungen: 0.3.26-beta kommt vor 0.3.26 (die Stable ist die Beförderung der Beta)."""
+    return fassung(version) + (0 if "-beta" in version else 1,)
+
+
 def vorreferenz(version: str, ordner: Path | None = None) -> Path | None:
-    """Die jüngste Referenzdatei mit kleinerer Fassungsnummer als `version`."""
+    """Die jüngste Referenzdatei, die in der Reihenfolge der Fassungen vor `version` liegt. Die Beta derselben Nummer
+    zählt für die Stable als Vorgängerin: Beförderung ohne geänderte Oberfläche braucht keine neue Ansicht."""
     ordner = ordner or ABNAHME
-    davor = [(fassung(p.stem), p) for p in ordner.glob("*.txt")
-             if re.match(r"\d+\.\d+\.\d+", p.stem) and fassung(p.stem) < fassung(version)]
+    davor = [(rang(p.stem), p) for p in ordner.glob("*.txt")
+             if re.match(r"\d+\.\d+\.\d+", p.stem) and rang(p.stem) < rang(version)]
     return max(davor)[1] if davor else None
 
 
