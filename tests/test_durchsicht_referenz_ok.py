@@ -26,11 +26,15 @@ def test_erkennung_gegenprobe():
     assert g.ohne_ok(roh.replace("bild-a\tH=1\tT=x\tS=y", "bild-a\tH=1\tT=x\tS=y\tok")) == []
 
 
-# ── Spalte „angesehen“: jede geänderte oder neue Szene ist mit Name und Datum als angesehen eingetragen ──
+# ── Spalte „angesehen“: jede geänderte oder neue Szene ist mit Name, Datum und Bildsumme als angesehen eingetragen ──
 
-def _zeile(name, text="x", ok=True, angesehen=""):
+P1 = "0123456789ab"      # Summe eines Bildes (zwölf Hexzeichen)
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(200)
+
+
+def _zeile(name, text="x", ok=True, angesehen="", p=P1):
     sig = g.signatur_packen(bytes([5] * 64))
-    return (f"{name}\tH=100\tT={text}\tS={sig}" + ("\tok" if ok else "")
+    return (f"{name}\tH=100\tT={text}\tS={sig}" + (f"\tP={p}" if p else "") + ("\tok" if ok else "")
             + (f"\tangesehen={angesehen}" if angesehen else "") + "\n")
 
 
@@ -56,17 +60,28 @@ def test_geaenderte_szene_ohne_angesehen_ist_offen_gegenprobe():
     assert g.geaendert_ohne_ansicht(neu, vor) == ["a", "c"]
 
 
-def test_angesehen_mit_wer_und_datum_schliesst_die_szene():
+def test_angesehen_mit_wer_datum_und_bildsumme_schliesst_die_szene():
     vor = g.zeilen_lesen(_zeile("a"))
-    neu = g.zeilen_lesen(_zeile("a", text="anders", angesehen="Max Mustermann 2026-12-12"))
+    neu = g.zeilen_lesen(_zeile("a", text="anders", angesehen=f"Max Mustermann 2026-12-12 {P1}"))
     assert g.geaendert_ohne_ansicht(neu, vor) == []
 
 
-@pytest.mark.parametrize("wert", ["Max", "2026-12-12", "Max 12.12.2026", " "])
+@pytest.mark.parametrize("wert", ["Max", "2026-12-12", "Max 12.12.2026", " ", "Max Mustermann 2026-12-12",
+                                  "Max Mustermann 2026-12-12 zzzz", f"2026-12-12 {P1}"])
 def test_unvollstaendiges_angesehen_gilt_nicht(wert):
     vor = g.zeilen_lesen(_zeile("a"))
     neu = g.zeilen_lesen(_zeile("a", text="anders", angesehen=wert))
     assert g.geaendert_ohne_ansicht(neu, vor) == ["a"]
+
+
+def test_die_bildsumme_im_eintrag_muss_die_der_zeile_sein():
+    """„angesehen“ hängt an genau diesem Bild: Wird das Bild danach ein anderes (andere Summe in der Zeile), gilt der
+    Eintrag nicht mehr; ohne Summe in der Zeile gilt er auch nicht."""
+    vor = g.zeilen_lesen(_zeile("a"))
+    eintrag = f"Max Mustermann 2026-12-12 {P1}"
+    assert g.geaendert_ohne_ansicht(g.zeilen_lesen(_zeile("a", text="anders", angesehen=eintrag)), vor) == []
+    assert g.geaendert_ohne_ansicht(g.zeilen_lesen(_zeile("a", text="anders", angesehen=eintrag, p="ba9876543210")), vor) == ["a"]
+    assert g.geaendert_ohne_ansicht(g.zeilen_lesen(_zeile("a", text="anders", angesehen=eintrag, p="")), vor) == ["a"]
 
 
 def test_unveraenderte_szene_braucht_kein_angesehen():
@@ -75,22 +90,71 @@ def test_unveraenderte_szene_braucht_kein_angesehen():
 
 
 def test_ok_bleibt_erkennbar_auch_mit_der_neuen_spalte():
-    roh = "# Kopf\n" + _zeile("a", angesehen="Max Mustermann 2026-12-12") + _zeile("b", ok=False)
+    roh = "# Kopf\n" + _zeile("a", angesehen=f"Max Mustermann 2026-12-12 {P1}") + _zeile("b", ok=False)
     assert g.ohne_ok(roh) == ["b"]
 
 
-def test_abnahme_traegt_wer_und_datum_nur_fuer_die_gewaehlten_szenen_ein(tmp_path, monkeypatch):
-    """Der Befehl `abnahme … --wer --angesehen`: nur passende Szenen bekommen die Spalte; die Meldung nennt den Rest."""
+# ── der Befehl `abnahme … --wer … --angesehen …` ──
+
+def _aufbau(tmp_path, monkeypatch, namen, bilder=True):
     ordner = tmp_path / "bilder"
     ordner.mkdir()
     sig = g.signatur_packen(bytes([5] * 64))
-    (ordner / "summen.txt").write_text(
-        g.zeile("erste-x", 1, "t1", sig) + "\n" + g.zeile("zweite-x", 1, "t2", sig) + "\n", encoding="utf-8")
+    (ordner / "summen.txt").write_text("".join(g.zeile(n, 1, "t1", sig) + "\n" for n in namen), encoding="utf-8")
+    if bilder:
+        for n in namen:
+            (ordner / f"{n}.png").write_bytes(PNG + n.encode())
     abn = tmp_path / "abnahme"
     abn.mkdir()
-    (abn / "0.3.24-beta.txt").write_text("# K\n" + g.zeile("erste-x", 1, "t0", sig) + "\tok\n", encoding="utf-8")
+    (abn / "0.3.24-beta.txt").write_text("# K\n" + "".join(g.zeile(n, 1, "t0", sig) + "\tok\n" for n in namen), encoding="utf-8")
     monkeypatch.setattr(g, "ABNAHME", abn)
-    assert g.main(["x", "abnahme", str(ordner), "0.3.25-beta", "--wer", "Max Mustermann", "--angesehen", "erste-*"]) == 0
+    return ordner, abn
+
+
+def _abnahme(ordner, *args):
+    return g.main(["x", "abnahme", str(ordner), "0.3.25-beta", *args])
+
+
+def test_abnahme_traegt_wer_datum_und_bildsumme_nur_fuer_die_gewaehlten_szenen_ein(tmp_path, monkeypatch):
+    ordner, abn = _aufbau(tmp_path, monkeypatch, ["erste-x", "zweite-x"])
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "erste-*") == 0
     z = g.zeilen_lesen((abn / "0.3.25-beta.txt").read_text(encoding="utf-8"))
     assert z["erste-x"]["angesehen"].startswith("Max Mustermann 20") and z["zweite-x"]["angesehen"] == ""
+    assert z["erste-x"]["angesehen"].endswith(" " + z["erste-x"]["P"]) and len(z["erste-x"]["P"]) == 12
     assert g.geaendert_ohne_ansicht(z, g.zeilen_lesen((abn / "0.3.24-beta.txt").read_text(encoding="utf-8"))) == ["zweite-x"]
+
+
+def test_ein_muster_mit_mehr_als_zehn_szenen_wird_abgelehnt_gegenprobe(tmp_path, monkeypatch):
+    namen = [f"szene-{i:02d}" for i in range(11)]
+    ordner, abn = _aufbau(tmp_path, monkeypatch, namen)
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "*") == 2
+    assert not (abn / "0.3.25-beta.txt").exists(), "bei Ablehnung wird nichts geschrieben"
+    # Gegenprobe: genau zehn gehen
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", ",".join(namen[:10])) == 0
+
+
+def test_ohne_lesbares_bild_im_ordner_wird_abgelehnt_gegenprobe(tmp_path, monkeypatch):
+    ordner, abn = _aufbau(tmp_path, monkeypatch, ["erste-x", "zweite-x"], bilder=False)
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "erste-x") == 2
+    (ordner / "erste-x.png").write_bytes(b"kein Bild")                                        # da, aber unlesbar
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "erste-x") == 2
+    (ordner / "erste-x.png").write_bytes(PNG)
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "erste-x") == 0
+
+
+def test_ein_muster_ohne_treffer_wird_abgelehnt(tmp_path, monkeypatch):
+    ordner, _ = _aufbau(tmp_path, monkeypatch, ["erste-x"])
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "gibtsnicht-*") == 2
+
+
+def test_mehrere_aufrufe_ergaenzen_sich_und_ein_geaendertes_bild_streicht_den_eintrag(tmp_path, monkeypatch):
+    ordner, abn = _aufbau(tmp_path, monkeypatch, ["erste-x", "zweite-x"])
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "erste-x") == 0
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "zweite-x") == 0
+    datei = abn / "0.3.25-beta.txt"
+    z = g.zeilen_lesen(datei.read_text(encoding="utf-8"))
+    assert z["erste-x"]["angesehen"] and z["zweite-x"]["angesehen"]
+    (ordner / "erste-x.png").write_bytes(PNG + b"anderes Bild")                                  # ein anderes Bild …
+    assert _abnahme(ordner, "--wer", "Max Mustermann", "--angesehen", "zweite-x") == 0
+    z = g.zeilen_lesen(datei.read_text(encoding="utf-8"))
+    assert z["erste-x"]["angesehen"] == "" and z["zweite-x"]["angesehen"]                         # … gilt der alte Eintrag nicht

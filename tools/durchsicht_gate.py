@@ -14,8 +14,9 @@ Aufruf:
     durchsicht_gate.py abnahme <ordner> <version> [--wer NAME --angesehen MUSTER[,MUSTER…]] [bekannt …]
                                                        schreibt docs/durchsicht/<version>.txt aus summen.txt
                                                        (erst NACH dem Ansehen der Bilder); `--angesehen` trägt in der
-                                                       Spalte „angesehen“ NAME und das heutige Datum für jede Szene ein,
-                                                       die auf ein Muster (fnmatch) passt
+                                                       Spalte „angesehen“ NAME, das heutige Datum und die Summe des PNG
+                                                       für jede Szene ein, die auf ein Muster (fnmatch) passt (höchstens 10 je
+                                                       Aufruf; das Bild muss im Ordner liegen)
     durchsicht_gate.py offen <ordner> <version>          Szenen, deren Summe sich gegenüber der Vorreferenz geändert hat
                                                        (oder neu ist) und die in der Referenz noch nicht angesehen sind
     durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
@@ -114,7 +115,7 @@ def zeilen_lesen(inhalt: str) -> dict[str, dict]:
         teile = z.rstrip().split("\t")
         werte = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in teile[1:] if "=" in t}
         aus[teile[0]] = {"H": int(werte["H"]), "T": werte["T"], "S": werte["S"], "ok": "ok" in teile[1:],
-                         "angesehen": werte.get("angesehen", "").strip()}
+                         "angesehen": werte.get("angesehen", "").strip(), "P": werte.get("P", "").strip()}
     return aus
 
 
@@ -125,7 +126,8 @@ def ohne_ok(inhalt: str) -> list[str]:
 
 # Ab dieser Fassung muss jede geänderte oder neue Szene in der Referenz als angesehen eingetragen sein.
 ANGESEHEN_AB = (0, 3, 25)
-_ANGESEHEN = re.compile(r"^\S.*\s\d{4}-\d{2}-\d{2}$")      # „wer Datum“
+_ANGESEHEN = re.compile(r"^(\S.*)\s\d{4}-\d{2}-\d{2} ([0-9a-f]{12})$")      # „wer Datum Bildsumme“
+MAX_ANGESEHEN_JE_AUFRUF = 10       # ein Aufruf von `abnahme --angesehen` trägt höchstens so viele Szenen ein
 
 
 def fassung(version: str) -> tuple[int, ...]:
@@ -142,10 +144,11 @@ def vorreferenz(version: str, ordner: Path | None = None) -> Path | None:
 
 def geaendert_ohne_ansicht(neu: dict[str, dict], vor: dict[str, dict]) -> list[str]:
     """Szenen, deren Summe gegenüber der Vorreferenz abweicht (oder die neu sind) und die in `neu` keinen gültigen
-    Eintrag „angesehen“ (wer und Datum) tragen."""
+    Eintrag „angesehen“ tragen: wer, Datum und die Summe des angesehenen Bildes — die Summe muss die der Zeile (P) sein."""
     offen = []
     for name in sorted(neu):
-        if _ANGESEHEN.match(neu[name].get("angesehen", "")):
+        m = _ANGESEHEN.match(neu[name].get("angesehen", ""))
+        if m and neu[name].get("P") and m.group(2) == neu[name]["P"]:
             continue
         if name not in vor or vergleichen({name: neu[name]}, {name: vor[name]}, ok_pflicht=False):
             offen.append(name)
@@ -697,11 +700,40 @@ def main(argv: list[str]) -> int:
             return 2
         heute = date.today().isoformat()
         neu = _lesen(ordner)
+        treffer = [n for n in sorted(neu) if any(fnmatch.fnmatch(n, m) for m in muster)]
+        if muster and not treffer:
+            print(f"ABGELEHNT: {','.join(muster)} trifft keine Szene")
+            return 2
+        if len(treffer) > MAX_ANGESEHEN_JE_AUFRUF:
+            print(f"ABGELEHNT: {','.join(muster)} trifft {len(treffer)} Szenen, erlaubt sind höchstens "
+                  f"{MAX_ANGESEHEN_JE_AUFRUF} je Aufruf — Bilder ansehen und den Befehl mehrfach aufrufen")
+            return 2
+        bildsummen = {}
+        for n in neu:
+            png = ordner / f"{n}.png"
+            if png.is_file():
+                roh = png.read_bytes()
+                if roh.startswith(b"\x89PNG\r\n\x1a\n") and len(roh) > 100:
+                    bildsummen[n] = hashlib.sha256(roh).hexdigest()[:12]
+        fehlen = [n for n in treffer if n not in bildsummen]
+        if fehlen:
+            print(f"ABGELEHNT: kein lesbares Bild im Ordner {ordner} für: {', '.join(fehlen)}")
+            return 2
         ABNAHME.mkdir(parents=True, exist_ok=True)
+        # Frühere Aufrufe für diese Fassung bleiben erhalten, solange das Bild dasselbe ist (gleiche Bildsumme)
+        bisher = zeilen_lesen(abnahme_pfad(version).read_text(encoding="utf-8")) if abnahme_pfad(version).exists() else {}
+
+        def eintrag(n: str) -> str:
+            if wer and n in treffer:
+                return f"\tangesehen={wer} {heute} {bildsummen[n]}"
+            alt = bisher.get(n, {})
+            if alt.get("angesehen") and n in bildsummen and alt.get("P") == bildsummen[n]:
+                return f"\tangesehen={alt['angesehen']}"
+            return ""
         abnahme_pfad(version).write_text(
             KOPF + "".join(f"# bekannt: {hinweis}\n" for hinweis in bekannt)
-            + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok"
-                      + (f"\tangesehen={wer} {heute}" if wer and any(fnmatch.fnmatch(n, m) for m in muster) else "") + "\n"
+            + "".join(zeile(n, v["H"], v["T"], v["S"]) + (f"\tP={bildsummen[n]}" if n in bildsummen else "") + "\tok"
+                      + eintrag(n) + "\n"
                       for n, v in sorted(neu.items())),
             encoding="utf-8")
         vor = vorreferenz(version)
