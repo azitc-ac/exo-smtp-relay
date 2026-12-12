@@ -11,10 +11,18 @@ verändert wurde, ist damit rot; ohne Datei ist es ebenfalls rot.
 
 Aufruf:
     durchsicht_gate.py rendern <ordner>                 Bilder + summen.txt
-    durchsicht_gate.py abnahme <ordner> <version> [bekannt …]  schreibt docs/durchsicht/<version>.txt aus summen.txt
-                                                       (erst NACH dem Ansehen der Bilder)
+    durchsicht_gate.py abnahme <ordner> <version> [--wer NAME --angesehen MUSTER[,MUSTER…]] [bekannt …]
+                                                       schreibt docs/durchsicht/<version>.txt aus summen.txt
+                                                       (erst NACH dem Ansehen der Bilder); `--angesehen` trägt in der
+                                                       Spalte „angesehen“ NAME und das heutige Datum für jede Szene ein,
+                                                       die auf ein Muster (fnmatch) passt
+    durchsicht_gate.py offen <ordner> <version>          Szenen, deren Summe sich gegenüber der Vorreferenz geändert hat
+                                                       (oder neu ist) und die in der Referenz noch nicht angesehen sind
     durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
     durchsicht_gate.py vergleichen <ordner> <datei>     nur Vergleich, Liste der Abweichungen
+
+Die Referenz hat je Zeile eine Spalte „angesehen=<wer> <Datum>“. Ab ANGESEHEN_AB ist sie Pflicht für jede Szene,
+deren Summe sich gegenüber der Vorreferenz geändert hat oder die neu ist (tests/test_durchsicht_referenz_ok.py).
 
 Feste Schrift: DejaVu Sans (fonts-dejavu). Fehlt sie, bricht der Lauf ab (Umgebungsvariable
 DURCHSICHT_VORSCHAU=1 erlaubt eine Vorschau mit anderer Schrift; sie ist nie Grundlage einer Abnahme).
@@ -22,6 +30,7 @@ DURCHSICHT_VORSCHAU=1 erlaubt eine Vorschau mit anderer Schrift; sie ist nie Gru
 from __future__ import annotations
 
 import base64
+import fnmatch
 import hashlib
 import json
 import os
@@ -31,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import zlib
+from datetime import date
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -42,6 +52,30 @@ STUFEN = 16
 TOLERANZ_ZELLEN = 0.01
 TOLERANZ_HOEHE = 2
 KOPF = "# Referenzsummen der Oberflächenbilder (erzeugt mit tools/durchsicht_gate.py, feste Schrift DejaVu Sans)\n"
+
+# Fehlerbänder und Warnzeilen, die ein Bild trägt: die Bänder der Kopfleiste (ohne Hinweise auf neue Fassung und Lernmodus),
+# die Warnungen des Dashboards und Statuszeilen im Zustand „fehler“ oder „warn“. Eine Szene darf nur die Bänder zeigen,
+# die in ERWARTETE_BAENDER stehen; jedes andere bricht den Lauf ab (der Testaufbau soll den Normalbetrieb zeigen).
+BAENDER_JS = """() => {
+  const sichtbar = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && !e.closest('[hidden]');
+  const aus = [];
+  document.querySelectorAll('#relay-aus-banner,#adressen-banner,#speicher-banner,#tls-ablauf-banner,'
+    + '#zustellfehler-banner,#tls-neustart-banner,#passwort-banner').forEach(e => { if (sichtbar(e)) aus.push('band:' + e.id); });
+  document.querySelectorAll('#db-warnungen > *').forEach(e => {
+    if (sichtbar(e)) aus.push('dashboard:' + e.textContent.trim().replace(/\\s+/g, ' ').slice(0, 45));
+  });
+  document.querySelectorAll('.statuszeile[data-zustand="fehler"],.statuszeile[data-zustand="warn"],.statuszeile[data-zustand="warnung"]')
+    .forEach(e => { if (sichtbar(e)) aus.push('status:' + (e.dataset.statuszeile || e.id) + ':' + e.dataset.zustand); });
+  return aus;
+}"""
+ERWARTETE_BAENDER: dict[str, tuple] = {
+    "aktualisierung-fehler": ("status:akt-lauf-titel:fehler",),
+    "dashboard-meldungen": ("dashboard:1 Nachricht(en) wurden 20-mal oder öfter wied", "dashboard:2 Mailschleife(n) erkannt (letzte 30 Tage): P",
+                            "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 "),
+    "dashboard-rueckweg-oauth-alt": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
+    "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
+    "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
+}
 
 STIL = ("*{animation:none!important;transition:none!important;caret-color:transparent!important;"
         "font-family:'DejaVu Sans',sans-serif!important}")
@@ -79,14 +113,43 @@ def zeilen_lesen(inhalt: str) -> dict[str, dict]:
             continue
         teile = z.rstrip().split("\t")
         werte = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in teile[1:] if "=" in t}
-        aus[teile[0]] = {"H": int(werte["H"]), "T": werte["T"], "S": werte["S"], "ok": teile[-1] == "ok"}
+        aus[teile[0]] = {"H": int(werte["H"]), "T": werte["T"], "S": werte["S"], "ok": "ok" in teile[1:],
+                         "angesehen": werte.get("angesehen", "").strip()}
     return aus
 
 
 def ohne_ok(inhalt: str) -> list[str]:
-    """Namen der Zeilen einer Referenzdatei, die nicht mit „ok“ abgeschlossen sind (nicht angesehen)."""
-    return [z.split("\t", 1)[0] for z in inhalt.splitlines()
-            if z.strip() and not z.startswith("#") and z.rstrip().split("\t")[-1] != "ok"]
+    """Namen der Zeilen einer Referenzdatei, die nicht mit „ok“ bestätigt sind (nicht angesehen)."""
+    return [n for n, v in zeilen_lesen(inhalt).items() if not v["ok"]]
+
+
+# Ab dieser Fassung muss jede geänderte oder neue Szene in der Referenz als angesehen eingetragen sein.
+ANGESEHEN_AB = (0, 3, 25)
+_ANGESEHEN = re.compile(r"^\S.*\s\d{4}-\d{2}-\d{2}$")      # „wer Datum“
+
+
+def fassung(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.match(r"(\d+)\.(\d+)\.(\d+)", version).groups())
+
+
+def vorreferenz(version: str, ordner: Path | None = None) -> Path | None:
+    """Die jüngste Referenzdatei mit kleinerer Fassungsnummer als `version`."""
+    ordner = ordner or ABNAHME
+    davor = [(fassung(p.stem), p) for p in ordner.glob("*.txt")
+             if re.match(r"\d+\.\d+\.\d+", p.stem) and fassung(p.stem) < fassung(version)]
+    return max(davor)[1] if davor else None
+
+
+def geaendert_ohne_ansicht(neu: dict[str, dict], vor: dict[str, dict]) -> list[str]:
+    """Szenen, deren Summe gegenüber der Vorreferenz abweicht (oder die neu sind) und die in `neu` keinen gültigen
+    Eintrag „angesehen“ (wer und Datum) tragen."""
+    offen = []
+    for name in sorted(neu):
+        if _ANGESEHEN.match(neu[name].get("angesehen", "")):
+            continue
+        if name not in vor or vergleichen({name: neu[name]}, {name: vor[name]}, ok_pflicht=False):
+            offen.append(name)
+    return offen
 
 
 def vergleichen(neu: dict[str, dict], alt: dict[str, dict], ok_pflicht: bool = True) -> list[str]:
@@ -191,6 +254,8 @@ def _umgebung() -> None:
         "ADMIN_PASSWORD_HASH": "gate-festes-kennwort-hash",
         # Rückweg eingerichtet wie im Normalbetrieb: sonst trüge jedes Dashboard-Bild das Fehlerband „Kein Rückweg konfiguriert“.
         "EXO_SMARTHOST": "firma-at.mail.protection.outlook.com",
+        # Automatische Erneuerung eingeschaltet wie im Normalbetrieb mit Let's Encrypt
+        "LE_AUTO_RENEW": True,
     })
     import relay_hosts
     relay_hosts.speichern("192.168.1.50", kommentar="Scanner", extern=True)
@@ -341,17 +406,39 @@ def rendern(ziel: Path) -> dict[str, dict]:
 
     # Zustand der Karte „Smarthost für Exchange Online“: sonst der echte (Mandanten-ID unbekannt → gesperrt), in den
     # Szenen „einstellungen-annahme-…“ fest gesetzt (eingeschaltet, mit Zählern; mit und ohne laufenden Direktversand).
-    # Zertifikat vorhanden wie im Normalbetrieb — nur für das Dashboard (dort fehlte sonst das Band „Kein TLS-Zertifikat“ im Bild);
-    # die Einstellungen zeigen weiter den echten Zustand ohne Zertifikat (Datum und Laufzeit wären je Lauf anders).
+    # Zertifikat vorhanden wie im Normalbetrieb, für ALLE Szenen: sonst trüge jede Seite mit Zertifikatsanzeige das Band
+    # „Kein gültiges Zertifikat“. Feste Werte (Datum und Restlaufzeit je Lauf anders wären ein anderes Bild je Lauf).
+    # Eine Szene, die das Fehlen zeigen soll, setzt ZUSTAND["tls_fehlt"].
     import tls_cert
     _tls_echt = tls_cert.info
-    tls_cert.info = lambda *a, **k: {**_tls_echt(*a, **k), "vorhanden": True} if ZUSTAND.get("tls_da") else _tls_echt(*a, **k)
+    TLS_VORHANDEN = {"vorhanden": True, "hostnames": ["relay.firma.at"], "not_after": "2027-03-01T12:00:00+00:00",
+                     "tage_rest": 80, "selbstsigniert": False, "staging": False, "ca_signiert": True,
+                     "lets_encrypt": True, "oeffentlich": True, "aussteller": "CN=R11,O=Let's Encrypt,C=US",
+                     "aussteller_name": "R11", "aussteller_anzeige": "Let's Encrypt (R11)",
+                     "fingerabdruck": "AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01"}
+    tls_cert.info = lambda *a, **k: _tls_echt(*a, **k) if ZUSTAND.get("tls_fehlt") else dict(TLS_VORHANDEN)
+    # Namensauflösung und certbot wie im Betrieb: Auf dem Rechner des Gates löst der Name nicht auf (und je Rechner mit
+    # anderer Adresse), und certbot fehlt — beides trüge Warnzeilen, die ein Betreiber im Normalbetrieb nicht sieht.
+    import dns_pruefung
+    import le_certbot
+    dns_pruefung.pruefen = lambda name, **k: (
+        {"ok": True, "name": name, "adressen": ["192.0.2.20"], "eigene": ["192.0.2.20"],
+         "hinweis": f"{name} löst auf (192.0.2.20). Ob das der Docker-Host ist, lässt sich im Container nicht prüfen."}
+        if name else {"ok": False, "name": "", "adressen": [], "eigene": [], "hinweis": ""})
+    le_certbot.verfuegbar = lambda: True
+    le_certbot.verwaltet = lambda: True          # das Zertifikat kam über certbot: „wird automatisch erneuert“, kein Warnkasten
     import exo_quelle
     _exo_echt = exo_quelle.zustand
     exo_quelle.zustand = lambda: ZUSTAND.get("exo_annahme") or _exo_echt()
 
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
+        baender = sorted(set(seite.evaluate(BAENDER_JS)))
+        if os.environ.get("DURCHSICHT_BAENDER_ERFASSEN") == "1":
+            print(f"BAND {name}: {baender}")
+        elif set(baender) - set(ERWARTETE_BAENDER.get(name, ())):
+            sys.exit(f"{name}: Fehlerband ohne Absicht im Bild: {sorted(set(baender) - set(ERWARTETE_BAENDER.get(name, ())))} — "
+                     "der Testaufbau zeigt den Normalbetrieb; soll die Szene das Band zeigen, steht es in ERWARTETE_BAENDER")
         if getattr(seite, "_durchsicht_fehler", None):
             sys.exit(f"{name}: die Seite meldete Fehler — das Bild zeigte nicht den dargestellten Zustand:\n  "
                      + "\n  ".join(seite._durchsicht_fehler))
@@ -392,14 +479,12 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.route("https://testserver/**", weiter)
                 for name, pfad in seiten:
                     ZUSTAND.clear()
-                    ZUSTAND["tls_da"] = name == "dashboard"
                     s.goto("https://testserver" + pfad)
                     s.add_style_tag(content=STIL)
                     s.wait_for_timeout(1500)       # Seiten laden ihre Zustände nach (kein networkidle: /log hält eine Verbindung)
                     aufnehmen(s, name, thema, breite)
                 # Dashboard mit allen Hinweisen der Empfänger-Bilanz (Zähler > 0): sonst sähe sie nie jemand
                 ZUSTAND.clear()
-                ZUSTAND["tls_da"] = True
                 ZUSTAND["bilanz"] = {**dict.fromkeys(bilanz.NAMEN, 0),
                                      "luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
                                      "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1}
@@ -524,7 +609,6 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         ("einstellungen-rueckweg-oauth-alt-smarthost", {}, "einstellungen#rueckweg", "smarthost"),
                         ("dashboard-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "", "OAuth2")):
                     ZUSTAND.clear()
-                    ZUSTAND["tls_da"] = True
                     _ss.update({"SUBMIT_CLIENT_ID": "gate-altwert", "SUBMIT_CLIENT_" + "SECRET": "gate-altwert", **werte})
                     try:
                         s.goto("about:blank")
@@ -549,7 +633,6 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 # Dashboard mit dem Hinweis auf den Sonderbetrieb
                 ZUSTAND.clear()
                 ZUSTAND["exo_annahme"] = an
-                ZUSTAND["tls_da"] = True
                 s.goto("about:blank")
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
@@ -599,12 +682,44 @@ def main(argv: list[str]) -> int:
         return 0
     if befehl == "abnahme" and len(argv) >= 4:
         ordner, version = Path(argv[2]), argv[3]
+        rest, wer, muster = [], "", []
+        args = iter(argv[4:])
+        for a in args:
+            if a == "--wer":
+                wer = next(args, "").strip()
+            elif a == "--angesehen":
+                muster = [m for m in next(args, "").split(",") if m]
+            else:
+                rest.append(a)
+        bekannt = rest
+        if bool(wer) != bool(muster):
+            print("--wer und --angesehen gehören zusammen")
+            return 2
+        heute = date.today().isoformat()
         neu = _lesen(ordner)
         ABNAHME.mkdir(parents=True, exist_ok=True)
         abnahme_pfad(version).write_text(
-            KOPF + "".join(f"# bekannt: {hinweis}\n" for hinweis in argv[4:]) + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok\n" for n, v in sorted(neu.items())),
+            KOPF + "".join(f"# bekannt: {hinweis}\n" for hinweis in bekannt)
+            + "".join(zeile(n, v["H"], v["T"], v["S"]) + "\tok"
+                      + (f"\tangesehen={wer} {heute}" if wer and any(fnmatch.fnmatch(n, m) for m in muster) else "") + "\n"
+                      for n, v in sorted(neu.items())),
             encoding="utf-8")
+        vor = vorreferenz(version)
+        if vor and fassung(version) >= ANGESEHEN_AB:
+            offen = geaendert_ohne_ansicht(zeilen_lesen(abnahme_pfad(version).read_text(encoding="utf-8")),
+                                           zeilen_lesen(vor.read_text(encoding="utf-8")))
+            if offen:
+                print(f"NOCH ANZUSEHEN ({len(offen)}, Summe gegenüber {vor.name} geändert oder neu): " + ", ".join(offen))
         print(f"{len(neu)} Bilder festgehalten in {_kurz(abnahme_pfad(version))}")
+        return 0
+    if befehl == "offen" and len(argv) == 4:
+        vor = vorreferenz(argv[3])
+        if not vor:
+            print("keine Vorreferenz")
+            return 0
+        offen = geaendert_ohne_ansicht(_lesen(Path(argv[2])), zeilen_lesen(vor.read_text(encoding="utf-8")))
+        print("\n".join(offen))
+        print(f"{len(offen)} Szene(n) gegenüber {vor.name} geändert oder neu")
         return 0
     if befehl == "pruefen" and len(argv) in (3, 4):
         version = argv[2]
