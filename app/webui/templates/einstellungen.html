@@ -161,13 +161,21 @@
     Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
     Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
   </p>
-  {% if oauth_alt %}
-  <p id="oauth-hinweis" class="hint" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:8px 12px;margin:0 0 14px;max-width:720px">
-    <strong>Anmeldung per OAuth2 entfällt.</strong> Das Relay meldet sich nicht mehr über eine App-Registrierung an.
-    Die gespeicherten Werte bleiben erhalten, werden aber nicht mehr benutzt. Trage unter „Port 587 mit Konto“ ein
-    SMTP-Konto mit Kennwort ein oder stelle den Rückweg auf den Smarthost (Port 25) um.
+  {% if oauth_fall == 'mit_konto' %}
+  <div id="oauth-hinweis" class="alert warn" data-fall="mit_konto" style="margin:0 0 14px;max-width:720px">
+    <strong>Anmeldung per OAuth2 entfällt.</strong> Die gespeicherten OAuth2-Werte werden nicht mehr benutzt. Der Versand läuft über das eingetragene Konto.
     <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
-  </p>
+  </div>
+  {% elif oauth_fall == 'ohne_konto' %}
+  <div id="oauth-hinweis" class="alert warn" data-fall="ohne_konto" style="margin:0 0 14px;max-width:720px">
+    <strong>Anmeldung per OAuth2 entfällt.</strong> Das Relay meldet sich nicht mehr über eine App-Registrierung an; die gespeicherten Werte bleiben, werden aber nicht mehr benutzt. Trage unter „Port 587 mit Konto“ ein SMTP-Konto mit Kennwort ein oder stelle den Rückweg auf den Smarthost (Port 25) um.
+    <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
+  </div>
+  {% elif oauth_fall == 'smarthost' %}
+  <div id="oauth-hinweis" class="alert warn" data-fall="smarthost" style="margin:0 0 14px;max-width:720px">
+    <strong>Anmeldung per OAuth2 entfällt.</strong> Die gespeicherten OAuth2-Werte werden nicht mehr benutzt. Der Rückweg läuft über den Smarthost.
+    <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
+  </div>
   {% endif %}
   <div class="settings-row">
     <label>Weg</label>
@@ -555,7 +563,7 @@
     <summary style="cursor:pointer;font-weight:600">Vorgeschaltete Firewall (PROXY-Protokoll)
       <span class="hint" id="proxy-kurz" style="font-weight:400;margin-left:8px">{{ 'eingeschaltet' if s.SMTP_PROXY_QUELLEN else 'aus' }}</span></summary>
   <div class="settings-row" style="margin-top:10px">
-    <label for="proxy-quellen">Vorgeschaltete Firewall (PROXY-Protokoll)</label>
+    <label for="proxy-quellen">Adresse der Firewall</label>
     <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
            value="{{ (s.SMTP_PROXY_QUELLEN or []) | join(', ') }}">
     <button class="btn secondary" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Firewall"
@@ -565,7 +573,8 @@
   <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
   </details>
   <details id="postfix-protokoll-details" style="margin-top:12px">
-    <summary style="cursor:pointer;font-weight:600">Postfix-Protokoll mit Suche</summary>
+    <summary style="cursor:pointer;font-weight:600">Postfix-Protokoll mit Suche
+      <span class="hint" id="postfix-kurz" style="font-weight:400;margin-left:8px">{{ 'Direktversand an' if s.DIREKT_ENABLED else 'Direktversand aus' }}</span></summary>
     <p class="hint" style="margin:10px 0 0;max-width:720px">Das Protokoll des eigenen Postfix beim Direktversand, durchsuchbar nach Absender, Empfänger und Zustellstatus: <a href="/log/postfix">Postfix-Protokoll öffnen</a>.</p>
   </details>
 </div>

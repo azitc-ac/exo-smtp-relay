@@ -41,7 +41,7 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
                  "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(),
                  "direkt": _direkt_zustand(), "exo_an": exo_quelle.zustand(),
-                 "oauth_alt": smarthost.oauth_altwerte()})
+                 "oauth_fall": smarthost.oauth_fall()})
 
 
 @router.get("/api/einstellungen/schalter")

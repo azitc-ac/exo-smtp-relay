@@ -125,6 +125,8 @@ def test_altwerte_ohne_konto_hinweis_fehlerband_testmeldung_und_warnung(speicher
     s = speicher(_alt())
     seite, dashboard = _seiten(s)
     assert 'id="oauth-hinweis"' in seite and "Anmeldung per OAuth2 entfällt" in seite
+    assert 'data-fall="ohne_konto"' in seite and "Trage unter „Port 587 mit Konto“" in seite
+    assert 'id="oauth-hinweis" class="alert warn"' in seite, "ein Warnhinweis wird nicht gekürzt (kein Klassenname hint)"
     assert dashboard["rueckweg"]["konfiguriert"] is False and dashboard["rueckweg"]["oauth_alt"] is True
     assert smarthost.verbindungstest() == {"ok": False, "text": smarthost.konto_fehlt_text()}
     assert "OAuth2" in smarthost.konto_fehlt_text()
@@ -153,7 +155,8 @@ def test_altwerte_mit_konto_laufen_weiter_ohne_fehlerband_mit_hinweis(speicher, 
     s = speicher(_alt(SUBMIT_USER="relay@firma.at", SUBMIT_PASSWORD="geheim-test"))
     seite, dashboard = _seiten(s)
     assert dashboard["rueckweg"]["konfiguriert"] is True and dashboard["rueckweg"]["oauth_alt"] is True
-    assert 'id="oauth-hinweis"' in seite
+    assert 'data-fall="mit_konto"' in seite
+    assert "Der Versand läuft über das eingetragene Konto" in seite and "Trage unter" not in seite
     schritte = []
 
     class _Smtp:
@@ -200,3 +203,34 @@ def test_bestehende_einschaltungen_bleiben_und_die_bereiche_zeigen_eingeschaltet
     import re
     kurz = lambda kennung: re.search(r'id="%s"[^>]*>([^<]*)<' % kennung, seite).group(1).strip()   # noqa: E731
     assert kurz("proxy-kurz") == "eingeschaltet" and kurz("exo-annahme-kurz") == "eingeschaltet"
+
+
+def test_der_hinweis_passt_zum_zustand(speicher):
+    """Drei Zustände, drei Sätze: Smarthost (Port 25), Port 587 mit Konto, Port 587 ohne Konto."""
+    import smarthost
+    faelle = [
+        (_alt(EXO_SUBMIT_MODE="smarthost"), "smarthost", "Der Rückweg läuft über den Smarthost"),
+        (_alt(SUBMIT_USER="relay@firma.at", SUBMIT_PASSWORD="x"), "mit_konto", "Der Versand läuft über das eingetragene Konto"),
+        (_alt(), "ohne_konto", "Trage unter „Port 587 mit Konto“"),
+    ]
+    texte = set()
+    for stand, fall, satz in faelle:
+        s = speicher(stand)
+        assert smarthost.oauth_fall() == fall
+        seite, _ = _seiten(s)
+        assert f'data-fall="{fall}"' in seite and satz in seite, fall
+        texte.add(satz)
+    assert len(texte) == 3
+    speicher({SCHLUESSEL_ID: "", SCHLUESSEL_GEHEIM: "", "EXO_SUBMIT_MODE": "submit"})
+    assert smarthost.oauth_fall() == ""
+
+
+def test_postfix_bereich_zeigt_einen_kurzzustand_und_die_firewall_ihre_adresse(speicher):
+    s = speicher({"DIREKT_ENABLED": True})
+    seite, _ = _seiten(s)
+    assert 'id="postfix-kurz"' in seite and "Direktversand an" in seite
+    s = speicher({"DIREKT_ENABLED": False})
+    seite, _ = _seiten(s)
+    assert "Direktversand aus" in seite
+    assert '<label for="proxy-quellen">Adresse der Firewall</label>' in seite
+    assert seite.count("Vorgeschaltete Firewall (PROXY-Protokoll)") == 1

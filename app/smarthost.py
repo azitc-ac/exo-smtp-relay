@@ -64,6 +64,16 @@ def oauth_altwerte() -> bool:
                for k in ("SUBMIT_CLIENT_ID", "SUBMIT_CLIENT_" + "SECRET"))
 
 
+def oauth_fall() -> str:
+    """Welcher Hinweis zu den Altwerten passt zum Zustand: "" (keine Altwerte), "smarthost" (Rückweg über Port 25),
+    "mit_konto" (Port 587, Konto und Kennwort eingetragen) oder "ohne_konto" (Port 587, keine Anmeldung)."""
+    if not oauth_altwerte():
+        return ""
+    if (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") != "submit":
+        return "smarthost"
+    return "mit_konto" if all(_konto()) else "ohne_konto"
+
+
 def _konto() -> tuple[str, str]:
     return (settings_store.get("SUBMIT_USER") or "").strip(), settings_store.get("SUBMIT_PASSWORD") or ""
 

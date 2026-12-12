@@ -517,10 +517,11 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 # Rückweg mit Altwerten der früheren OAuth2-Anmeldung: Hinweis in der Karte; einmal auf Port 587 ohne Konto
                 # (Dashboard mit Fehlerband), einmal mit Konto (Hinweis ohne Fehlerband)
                 for szene, werte, ziel_seite, erwartet in (
-                        ("einstellungen-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "einstellungen#rueckweg", "oauth-hinweis"),
+                        ("einstellungen-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "einstellungen#rueckweg", "ohne_konto"),
                         ("einstellungen-rueckweg-oauth-alt-mit-konto",
                          {"EXO_SUBMIT_MODE": "submit", "SUBMIT_USER": "relay@firma.at", "SUBMIT_PASSWORD": "gate-festes-kennwort"},
-                         "einstellungen#rueckweg", "oauth-hinweis"),
+                         "einstellungen#rueckweg", "mit_konto"),
+                        ("einstellungen-rueckweg-oauth-alt-smarthost", {}, "einstellungen#rueckweg", "smarthost"),
                         ("dashboard-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "", "OAuth2")):
                     ZUSTAND.clear()
                     ZUSTAND["tls_da"] = True
@@ -534,6 +535,11 @@ def rendern(ziel: Path) -> dict[str, dict]:
                             s.evaluate("window.scrollTo(0, 0)")
                             if s.locator("#oauth-hinweis").count() != 1:
                                 sys.exit(f"{szene}: der Hinweis auf den Wegfall der OAuth2-Anmeldung fehlt")
+                            if s.get_attribute("#oauth-hinweis", "data-fall") != erwartet:
+                                sys.exit(f"{szene}: der Hinweis gehört nicht zum Zustand (erwartet {erwartet!r})")
+                            # Der Kasten zeigt seinen ganzen Text: nichts abgeschnitten, nichts über den Rand
+                            if not s.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && !e.dataset.clamp", s.query_selector("#oauth-hinweis")):
+                                sys.exit(f"{szene}: der Hinweis ist gekürzt oder läuft über")
                         elif "OAuth2" not in s.inner_text("#db-warnungen"):
                             sys.exit(f"{szene}: das Fehlerband nennt den Wegfall der OAuth2-Anmeldung nicht")
                         aufnehmen(s, szene, thema, breite)
