@@ -42,10 +42,13 @@ anwenden() {
     # Immer vom Auslieferungsstand aus: Eine Einstellung, die das Gateway nicht
     # mehr schreibt, soll auch nicht aus einem früheren Lauf stehen bleiben.
     cp /etc/postfix/main.cf.orig /etc/postfix/main.cf
+    # Das Protokollverzeichnis muss unter den erlaubten Präfixen stehen, sonst bricht Postfix schon beim Start ab
+    # („maillog_file value … does not match any prefix“). Deshalb zuerst und für sich.
+    postconf -e "maillog_file_prefixes = /var, /dev/stdout, $GW/log"
     # Grundstellung, falls das Gateway (noch) nichts geschrieben hat: nichts
     # hinauslassen. Das Gateway schreibt beim Start und bei jeder Änderung.
     postconf -e "default_transport = error:5.3.0 Direktversand ist ausgeschaltet" \
-                "maillog_file = $LOG" "maillog_file_permissions = 0644" "inet_protocols = ipv4" "mydestination =" \
+                "maillog_file_permissions = 0644" "inet_protocols = ipv4" "mydestination =" \
                 "smtpd_relay_restrictions = permit_mynetworks, reject" \
                 "mynetworks_style = subnet"
     if [ -f "$GW/postconf.cf" ]; then
@@ -54,6 +57,9 @@ anwenden() {
             postconf -e "$zeile"
         done < "$GW/postconf.cf"
     fi
+    # Den Pfad des Zustellprotokolls bestimmt dieses Skript, nicht die Datei des Gateways: Eine ältere Datei kann
+    # `maillog_file = /var/log/postfix.log` enthalten, dann bliebe das dauerhafte Protokoll leer. Darum NACH der Datei.
+    postconf -e "maillog_file = $LOG"
     if [ -f "$GW/sasl_passwd" ]; then
         install -m 600 "$GW/sasl_passwd" /etc/postfix/sasl_passwd
     else

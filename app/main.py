@@ -331,10 +331,18 @@ class _LenientController(Controller):
 GERAETE_CIPHERS = "DEFAULT:@SECLEVEL=0"
 
 
+_tls_fehlt_gemeldet = False
+
+
 def _build_tls_context(exo: bool = False) -> ssl.SSLContext | None:
+    global _tls_fehlt_gemeldet
     cert, key = Path(config.SMTP_TLS_CERT), Path(config.SMTP_TLS_KEY)
+    if cert.exists() and key.exists():
+        _tls_fehlt_gemeldet = False        # ist es später wieder weg, soll es wieder gemeldet werden
     if not cert.exists() or not key.exists():
-        log.warning("TLS-Zertifikat fehlt (%s / %s) — SMTP läuft OHNE STARTTLS", cert, key)
+        if not _tls_fehlt_gemeldet:       # der Aufruf kommt je Listener (Geräte, Exchange): eine Zeile genügt
+            log.warning("TLS-Zertifikat fehlt (%s / %s) — SMTP läuft OHNE STARTTLS", cert, key)
+            _tls_fehlt_gemeldet = True
         return None
     ctx = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     # Alte Geräte: TLS 1.0/1.1 und statischen RSA-Schlüsseltausch zulassen. Ein

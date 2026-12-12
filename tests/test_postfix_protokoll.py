@@ -198,3 +198,71 @@ def test_gegenprobe_ohne_touch_waere_die_mtime_falsch(tmp_path):
 def test_log_packen_wird_beim_tageswechsel_nach_der_rotation_gerufen():
     s = _skript()
     assert s.index("postfix logrotate") < s.index("\n        log_packen\n") < s.index('-mtime +"$LOG_TAGE"')
+
+
+# ── Pfad des Zustellprotokolls im Container ──────────────────────────────────
+
+def _anwenden(tmp_path, postconf_cf=None, skript=None):
+    """Führt `anwenden()` des Entrypoints mit einem nachgebauten `postconf` aus (kein Postfix nötig) und liefert
+    (Einstellungen am Ende, Reihenfolge der Aufrufe)."""
+    skript = skript if skript is not None else _skript()
+    funktion = re.search(r"^anwenden\(\) \{.*?^\}", skript, re.S | re.M).group(0)
+    funktion = funktion.replace("/etc/postfix/", f"{tmp_path}/etc/")
+    (tmp_path / "etc").mkdir()
+    (tmp_path / "etc" / "main.cf.orig").write_text("", encoding="utf-8")
+    gw = tmp_path / "gw"
+    gw.mkdir()
+    if postconf_cf is not None:
+        (gw / "postconf.cf").write_text(postconf_cf, encoding="utf-8")
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "postconf").write_text(
+        '#!/bin/sh\n[ "$1" = "-e" ] && shift\nfor z in "$@"; do\n  echo "$z" >> "$FAKE_LOG"\n'
+        '  k=${z%% =*}; { grep -v "^$k = " "$FAKE_CF" 2>/dev/null; echo "$z"; } > "$FAKE_CF.n"; mv "$FAKE_CF.n" "$FAKE_CF"\n'
+        'done\n', encoding="utf-8")
+    (bin_ / "postfix").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    for f in bin_.iterdir():
+        f.chmod(0o755)
+    env = {"PATH": f"{bin_}:{os.environ['PATH']}", "FAKE_CF": str(tmp_path / "cf"), "FAKE_LOG": str(tmp_path / "log")}
+    (tmp_path / "cf").write_text("", encoding="utf-8")
+    r = subprocess.run(["sh", "-c", f'GW="{gw}"\nLOG="{gw}/log/postfix.log"\n{funktion}\nanwenden'], env=env,
+                       capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    einst = dict(z.split(" = ", 1) for z in (tmp_path / "cf").read_text(encoding="utf-8").splitlines() if " = " in z)
+    folge = (tmp_path / "log").read_text(encoding="utf-8").splitlines()
+    return einst, folge, str(gw)
+
+
+ALTE_POSTCONF = "myhostname = localhost.localdomain\nmaillog_file = /var/log/postfix.log\nsmtp_tls_loglevel = 1\n"
+
+
+def test_zustellprotokoll_landet_im_dauerhaften_verzeichnis_auch_mit_alter_postconf_datei(tmp_path):
+    """Eine ältere Datei des Gateways kann `maillog_file = /var/log/postfix.log` enthalten; sie darf den Pfad des
+    Entrypoints nicht überschreiben, sonst bleibt das dauerhafte Protokoll leer."""
+    einst, folge, gw = _anwenden(tmp_path, ALTE_POSTCONF)
+    assert einst["maillog_file"] == f"{gw}/log/postfix.log"
+    assert einst["smtp_tls_loglevel"] == "1", "die übrigen Zeilen der Datei gelten weiter"
+    assert gw + "/log" in einst["maillog_file_prefixes"]
+
+
+def test_praefix_steht_vor_jedem_pfad_so_dass_der_erste_start_ohne_datei_nicht_abbricht(tmp_path):
+    einst, folge, gw = _anwenden(tmp_path, None)
+    erste_pfadzeile = next(i for i, z in enumerate(folge) if z.startswith("maillog_file = "))
+    assert folge[0].startswith("maillog_file_prefixes = "), folge[:2]
+    assert next(i for i, z in enumerate(folge) if z.startswith("maillog_file_prefixes")) < erste_pfadzeile
+    assert einst["maillog_file"] == f"{gw}/log/postfix.log"
+
+
+def test_gegenprobe_pfad_vor_der_datei_wuerde_von_der_alten_zeile_ueberschrieben(tmp_path):
+    """Setzt man den Pfad wie früher VOR die Datei des Gateways, gewinnt deren alte Zeile."""
+    alt = _skript().replace('    postconf -e "maillog_file = $LOG"\n', "")
+    alt = alt.replace('"maillog_file_permissions = 0644"', '"maillog_file = $LOG" "maillog_file_permissions = 0644"')
+    einst, _, gw = _anwenden(tmp_path, ALTE_POSTCONF, skript=alt)
+    assert einst["maillog_file"] == "/var/log/postfix.log"
+
+
+def test_das_relay_schreibt_keinen_pfad_des_zustellprotokolls_mehr():
+    import direktversand
+    for e in ({"aktiv": False}, {"aktiv": True, "modus": "mx"}):
+        zeilen = direktversand.postconf_zeilen(e, "relay.example.com")
+        assert not [z for z in zeilen if z.startswith("maillog_file")], zeilen

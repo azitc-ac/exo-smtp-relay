@@ -1,5 +1,20 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.27-beta — 2026-12-12 — Postfix-Protokoll füllt sich, ruhigerer Start unter Docker
+
+- **Behoben: Das dauerhafte Postfix-Protokoll blieb leer.** Postfix schrieb sein Zustellprotokoll in eine Datei
+  im Container statt nach `data/mta/log`. Das Postfix-Protokoll mit Suche, die Karte „Letzte Zustellungen“ und
+  die Zähler des Postfix-Containers zeigten deshalb nichts, und das Protokoll ging mit jedem Neustart des
+  Containers verloren. Der Pfad wird jetzt beim Start des Containers gesetzt, auch bei bestehenden Installationen.
+- **Behoben: Der Postfix-Container brach beim allerersten Start einer neuen Installation einmal ab** („maillog_file
+  value … does not match any prefix“) und startete danach von selbst neu. Er startet jetzt ohne Fehler.
+- **Behoben: Solange noch kein Zertifikat da war, stand alle 30 Sekunden „Invalid HTTP request received“ im
+  Protokoll** (die Gesundheitsprüfung des Containers fragte zuerst per HTTPS). Die Warnung „TLS-Zertifikat fehlt“
+  beim Start erschien doppelt, jetzt einmal.
+
+**Zu tun:** Es ist nichts zu tun. Zeilen aus der Zeit vor dem Update fehlen im Postfix-Protokoll; sie wurden nie
+dauerhaft gespeichert.
+
 ## 0.3.26-beta — 2026-12-12 — Exchange-Annahme nimmt Post mit leerem Absender an
 
 - **Behoben: Der Smarthost für Exchange Online wies Post mit leerem Umschlag-Absender ab.** Unzustellbarkeitsberichte,

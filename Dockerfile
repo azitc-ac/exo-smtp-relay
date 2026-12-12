@@ -96,7 +96,7 @@ EXPOSE 25 80 8080
 VOLUME ["/app/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \
-  CMD curl -fk https://localhost:8080/health || curl -f http://localhost:8080/health || exit 1
+  CMD if [ -s /app/data/certs/cert.pem ]; then curl -fk https://localhost:8080/health || curl -f http://localhost:8080/health; else curl -f http://localhost:8080/health || curl -fk https://localhost:8080/health; fi || exit 1
 
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["python", "main.py"]

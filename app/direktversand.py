@@ -136,7 +136,6 @@ def postconf_zeilen(e: dict, helo: str | None) -> list[str]:
         "disable_mime_output_conversion = yes",
         "maximal_queue_lifetime = 5d",
         "bounce_queue_lifetime = 5d",
-        "maillog_file = /var/log/postfix.log",
         "smtp_tls_loglevel = 1",
     ]
     if gesperrt:
