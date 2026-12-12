@@ -1,5 +1,27 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.24-beta — 2026-12-12 — Reiter Erweitert, OAuth2-Anmeldung des Rückwegs entfällt
+
+- **Geändert: Selten gebrauchte Funktionen stehen im neuen Reiter „Erweitert“ der Einstellungen.** Dort liegen
+  Direktversand mit Zustellprotokoll, Mail-Routing, DKIM, Exchange Online als Absender und die vorgeschaltete
+  Firewall (PROXY-Protokoll, bisher in der Karte Relay), dazu der Verweis auf das Postfix-Protokoll mit Suche.
+  Der Reiter „Mail-Routing“ entfällt, „Erweitert“ steht am Ende der Reiterleiste. Verweise wie `#direkt`,
+  `#dkim`, `#exo-annahme` und der frühere `#reiter-routing` öffnen weiter den richtigen Bereich. Neu
+  installiert sind diese Funktionen aus; was du schon eingeschaltet hast, bleibt mit allen Einstellungen
+  unverändert.
+- **Entfernt: Die Anmeldung des Rückwegs per OAuth2 mit einer eigenen App-Registrierung.** Sie ließ sich nur
+  über die Konfigurationsdatei einrichten. Der Rückweg auf Port 587 meldet sich nur noch mit SMTP-Konto und
+  Kennwort an. Gespeicherte Werte (`SUBMIT_CLIENT_ID` und das zugehörige Geheimnis) bleiben in den
+  Einstellungen stehen, werden aber nicht mehr benutzt; steht etwas darin, weist die Karte Rückweg darauf
+  hin. Fehlt dann das Konto, zeigt das Dashboard ein Fehlerband, „Smarthost testen“ nennt den Grund, und beim
+  Start steht eine Warnung im Protokoll.
+- **Geändert: Let's Encrypt über HTTP-01 wird nicht weiterentwickelt.** Es läuft unverändert weiter, Fehler
+  werden weiterhin behoben.
+
+**Zu tun:** Es ist nichts zu tun, außer wenn der Rückweg auf Port 587 bisher nur über OAuth2 lief: Dann unter
+Einstellungen → EXO-Anbindung → Rückweg ein SMTP-Konto mit Kennwort eintragen (SMTP AUTH am Konto freischalten,
+„Senden als“ für die Absenderadressen) oder auf den Smarthost (Port 25) umstellen.
+
 ## 0.3.23-beta — 2026-12-11 — Smarthost für Exchange Online
 
 - **Neu: Das Relay kann Post aus deinem Exchange-Online-Mandanten annehmen und direkt ins Internet
@@ -52,7 +74,7 @@ Regel in Exchange Online Post zurück an das Relay — diese Regel prüfen.
   Bisher wurden von jeder Tagesdatei nur die letzten 20 MB gelesen, ältere Treffer fehlten ohne Hinweis. Die
   Suche ist auf 512 MB und 8 Sekunden begrenzt; wird sie vorher beendet, steht über der Liste „Suche
   unvollständig“ mit einem Link zur Erklärung.
-- **Geändert: Postfix-Protokolle früherer Tage werden gepackt** (etwa ein Zehntel der Größe). Das Datum
+- **Geändert: Postfix-Protokolle früherer Tage werden gepackt** (etwa ein Fünftel der Größe, gerechnet). Das Datum
   der Datei bleibt erhalten, die Aufbewahrung in Tagen gilt unverändert. Der Postfix-Container wird mit der
   Aktualisierung neu gebaut.
 - **Neu: Anzeige und Warnung für den freien Speicherplatz.** Das Dashboard zeigt den freien Platz der Datenablage

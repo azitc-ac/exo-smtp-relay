@@ -93,11 +93,11 @@ REGISTER: dict[str, E] = {
     "SUBMIT_PORT": E(OPTION, _ES),
     "SUBMIT_USER": E(OPTION, _ES),
     "SUBMIT_PASSWORD": E(GEHEIMNIS, _ES),
-    "SUBMIT_CLIENT_ID": E(NOTNAGEL, grund="Dedizierte App-Registrierung für SMTP AUTH per OAuth2; die "
-                                          "Oberfläche bietet nur Smarthost und Benutzer mit Kennwort an, "
-                                          "der OAuth-Weg bleibt der Konfigurationsdatei vorbehalten."),
-    "SUBMIT_CLIENT_SECRET": E(GEHEIMNIS, grund="Gehört zu SUBMIT_CLIENT_ID (OAuth2-Weg des Rückwegs) und "
-                                               "wird, wie dieses, nur in der Konfigurationsdatei gesetzt."),
+    "SUBMIT_CLIENT_ID": E(NOTNAGEL, grund="Altbestand der entfallenen OAuth2-Anmeldung des Rückwegs: bleibt "
+                                          "beim Laden und Speichern erhalten (nie still gelöscht), wird aber "
+                                          "nicht mehr benutzt; die Oberfläche weist darauf hin."),
+    "SUBMIT_CLIENT_SECRET": E(GEHEIMNIS, grund="Gehört zu SUBMIT_CLIENT_ID (entfallene OAuth2-Anmeldung) und "
+                                               "bleibt wie dieses als Altbestand erhalten, ungenutzt."),
     "REINJECT_MODE": E(NOTNAGEL, grund="Fest `smtp` (settings_store.FIXED_KEYS): Das Relay gibt Post immer "
                                        "per SMTP zurück; die Oberfläche meldet den Wert, ändert ihn nicht."),
     "LOOP_HEADER": E(NOTNAGEL, grund="Eigene Markierung des Relays gegen Schleifen (FIXED_KEYS): Ein "
@@ -130,6 +130,7 @@ REGISTER: dict[str, E] = {
     # ── Zertifikat (Let's Encrypt, DNS-01) ──────────────────────────────────
     "LE_DOMAIN": E(OPTION, _LE),
     "LE_EMAIL": E(OPTION, _LE),
+    # Methode HTTP-01 ist eingefroren: läuft unverändert weiter, nichts Neues, Fehler werden behoben.
     "LE_METHODE": E(OPTION, _LE),
     "LE_AUTO_RENEW": E(OPTION, _LE),
     "LE_RENEW_DAYS": E(OPTION, _LE),

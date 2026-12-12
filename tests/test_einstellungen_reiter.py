@@ -28,8 +28,8 @@ SEITE = (VORLAGEN / "einstellungen.html").read_text("utf-8")
 # Die gewollte Zuordnung. Ändert sie sich, ändert sich dieser Test mit — bewusst.
 ERWARTET = {
     "allgemein": ["relay", "tls", "dns-provider", "passwort", "betrieb"],
-    "routing": ["direkt", "routing", "dkim", "exo-annahme"],
     "exo": ["rueckweg", "tenant", "adressen", "connector"],
+    "erweitert": ["direkt", "routing", "dkim", "exo-annahme"],
 }
 
 
@@ -175,7 +175,7 @@ def test_gegenprobe_karte_doppelt():
 
 
 def test_gegenprobe_reiter_ohne_eintrag():
-    kaputt = SEITE.replace('href="#reiter-routing"', 'href="#reiter-woanders"')
+    kaputt = SEITE.replace('href="#reiter-erweitert"', 'href="#reiter-woanders"')
     assert kaputt != SEITE
     assert any("Reiterleiste" in s for s in verstoesse(kaputt))
 
@@ -205,7 +205,8 @@ def client(anlage):  # noqa: F811
         app.dependency_overrides.pop(_check_auth, None)
 
 
-@pytest.mark.parametrize("anker,reiter", [("#direkt", "routing"), ("#tls", "allgemein"),
+@pytest.mark.parametrize("anker,reiter", [("#direkt", "erweitert"), ("#dkim", "erweitert"), ("#exo-annahme", "erweitert"),
+                                           ("#reiter-routing", "erweitert"), ("#tls", "allgemein"),
                                            ("#rueckweg", "exo"), ("#letsencrypt", "allgemein"),
                                            ("#reiter-exo", "exo"), ("", "allgemein")])
 def test_anker_oeffnet_reiter(client, anker, reiter):

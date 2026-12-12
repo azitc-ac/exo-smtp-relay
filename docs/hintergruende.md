@@ -80,6 +80,8 @@ Let's Encrypt ruft `http://<Name>/.well-known/acme-challenge/…` auf. Das Relay
 während der Ausstellung bzw. Erneuerung. Der Port muss aus dem Internet erreichbar sein, unter Docker
 mit `80:80`.
 
+HTTP-01 wird nicht weiterentwickelt; es läuft unverändert weiter, Fehler werden weiterhin behoben.
+
 ## Zertifikat ohne öffentlichen DNS-Namen
 
 Geht kein öffentlicher DNS-Name, erkennt Exchange Online das Relay nicht am Zertifikat, sondern an einer
@@ -150,6 +152,29 @@ Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus `con
 Online, für `contoso.com` also `contoso-com.mail.protection.outlook.com` (Punkte der Domäne werden zu
 Bindestrichen).
 
+## Anmeldung des Rückwegs per OAuth2 entfällt
+
+Der Rückweg auf Port 587 (`smtp.office365.com`) meldet sich nur noch mit einem SMTP-Konto und Kennwort an.
+Die frühere Anmeldung über eine eigene App-Registrierung (OAuth2, nur über die Konfigurationsdatei
+einstellbar) gibt es nicht mehr. Gespeicherte Werte (`SUBMIT_CLIENT_ID` und das zugehörige Geheimnis) bleiben
+in den Einstellungen stehen und werden nicht gelöscht, aber auch nicht benutzt.
+
+Stand der Rückweg auf Port 587 und ist nur diese Anmeldung hinterlegt, fehlt dem Rückweg die Anmeldung:
+Das Dashboard zeigt ein Fehlerband, „Smarthost testen“ nennt den Grund, und beim Start steht eine Warnung
+im Protokoll. Zwei Wege führen heraus: unter Einstellungen → EXO-Anbindung → Rückweg ein SMTP-Konto mit
+Kennwort eintragen (SMTP AUTH am Konto freischalten, „Senden als“ für die Absenderadressen vergeben), oder den
+Rückweg auf den Smarthost (Port 25) umstellen. Ist neben den Altwerten ein Konto mit Kennwort eingetragen,
+läuft der Versand ohne Fehlerband weiter; die Karte weist nur darauf hin, dass die Altwerte nicht mehr gelten.
+
+## Reiter Erweitert
+
+Selten gebrauchte Funktionen liegen im Reiter Erweitert der Einstellungen. Ab Werk sind sie aus; wer sie schon
+eingeschaltet hat, behält sie und ihre Einstellungen unverändert. Der Reiter enthält Direktversand mit
+Zustellprotokoll, Mail-Routing, DKIM, die Spezialfunktionen (Exchange Online als Absender, vorgeschaltete
+Firewall mit PROXY-Protokoll) und den Verweis auf das Postfix-Protokoll mit Suche. Verweise auf frühere
+Einstellungsanker wie `#direkt`, `#dkim` oder `#exo-annahme` und der frühere Reitername `#reiter-routing`
+öffnen weiter den richtigen Bereich.
+
 ## DKIM-Schlüsselwechsel
 
 „Neu erzeugen“ wechselt den Schlüssel ohne Lücke. Der neue liegt zunächst nur bereit, signiert wird
@@ -219,7 +244,7 @@ welche gab.
 ## Exchange Online als Absender (Smarthost-Modus)
 
 Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll; für Drucker, Scanner
-und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Mail-Routing unter „Spezialfunktionen“,
+und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Erweitert unter „Spezialfunktionen“,
 ist ab Werk aus und gilt nur in der Docker-Variante mit bekannter Mandanten-ID und laufendem Direktversand.
 
 Das Relay nimmt dann Post aus dem eigenen Exchange-Online-Mandanten an (Connector „Partner“ → dieses Relay)

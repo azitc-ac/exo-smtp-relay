@@ -447,7 +447,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.wait_for_timeout(300)
                 aufnehmen(s, "log-mit-zeilen", thema, breite)
                 # Einstellungen: jeder Reiter einzeln (der erste ist die Seite „einstellungen“ selbst)
-                for reiter in ("routing", "exo"):
+                for reiter in ("erweitert", "exo"):
                     ZUSTAND.clear()
                     s.goto(f"https://testserver/einstellungen#reiter-{reiter}")
                     s.add_style_tag(content=STIL)
@@ -462,7 +462,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     aufnehmen(s, f"einstellungen-{reiter}", thema, breite)
                 # Spezialfunktion „Exchange Online als Absender“: aufgeklappt (Zustand wie ab Werk: Mandanten-ID unbekannt),
                 # eingeschaltet zugeklappt (Kurzzustand in der Überschrift), eingeschaltet aufgeklappt mit Zählern, und
-                # eingeschaltet ohne laufenden Direktversand. Die Szene mit zugeklapptem Bereich ab Werk ist „einstellungen-routing“.
+                # eingeschaltet ohne laufenden Direktversand. Die Szene mit zugeklapptem Bereich ab Werk ist „einstellungen-erweitert“.
                 an = {"aktiv": True, "docker": True, "mandant": True, "sperre": "", "direkt_bereit": True,
                       "angenommen": 128, "abgewiesen": 3}
                 for szene, zustand, auf, erwartet in (
@@ -473,10 +473,10 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     ZUSTAND.clear()
                     if zustand:
                         ZUSTAND["exo_annahme"] = zustand
-                    # Erst eine leere Seite: ein Sprung nur im Anker (#reiter-exo → #reiter-routing) lüde die Seite nicht
+                    # Erst eine leere Seite: ein Sprung nur im Anker (#reiter-exo → #reiter-erweitert) lüde die Seite nicht
                     # neu, die Karten behielten ihren alten Zustand — das Bild zeigte dann nicht die Szene.
                     s.goto("about:blank")
-                    s.goto("https://testserver/einstellungen#reiter-routing")
+                    s.goto("https://testserver/einstellungen#reiter-erweitert")
                     s.add_style_tag(content=STIL)
                     try:
                         s.wait_for_function("!document.querySelector('[data-zustand=laedt]')", timeout=15000)
@@ -493,6 +493,53 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         sys.exit(f"{szene}: die Karte zeigt den gesetzten Zustand nicht (Kurzzustand: "
                                  f"{s.inner_text('#exo-annahme-kurz')!r})")
                     aufnehmen(s, szene, thema, breite)
+                # Vorgeschaltete Firewall (PROXY-Protokoll): eingeschaltet und aufgeklappt — Kurzzustand und Feld zeigen den Wert
+                import settings_store as _ss
+                ZUSTAND.clear()
+                _ss.update({"SMTP_PROXY_QUELLEN": ["192.0.2.1"]})
+                try:
+                    s.goto("about:blank")
+                    s.goto("https://testserver/einstellungen#reiter-erweitert")
+                    s.add_style_tag(content=STIL)
+                    try:
+                        s.wait_for_function("!document.querySelector('[data-zustand=laedt]')", timeout=15000)
+                    except Exception:                              # noqa: BLE001
+                        pass
+                    s.wait_for_timeout(1500)
+                    s.click("#proxy-details > summary")
+                    s.evaluate("window.scrollTo(0, 0)")
+                    s.wait_for_timeout(300)
+                    if "eingeschaltet" not in s.inner_text("#proxy-kurz") or s.input_value("#proxy-quellen") != "192.0.2.1":
+                        sys.exit("einstellungen-erweitert-proxy-an: die Karte zeigt den gesetzten Zustand nicht")
+                    aufnehmen(s, "einstellungen-erweitert-proxy-an", thema, breite)
+                finally:
+                    _ss.update({"SMTP_PROXY_QUELLEN": []})
+                # Rückweg mit Altwerten der früheren OAuth2-Anmeldung: Hinweis in der Karte; einmal auf Port 587 ohne Konto
+                # (Dashboard mit Fehlerband), einmal mit Konto (Hinweis ohne Fehlerband)
+                for szene, werte, ziel_seite, erwartet in (
+                        ("einstellungen-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "einstellungen#rueckweg", "oauth-hinweis"),
+                        ("einstellungen-rueckweg-oauth-alt-mit-konto",
+                         {"EXO_SUBMIT_MODE": "submit", "SUBMIT_USER": "relay@firma.at", "SUBMIT_PASSWORD": "gate-festes-kennwort"},
+                         "einstellungen#rueckweg", "oauth-hinweis"),
+                        ("dashboard-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "", "OAuth2")):
+                    ZUSTAND.clear()
+                    ZUSTAND["tls_da"] = True
+                    _ss.update({"SUBMIT_CLIENT_ID": "gate-altwert", "SUBMIT_CLIENT_" + "SECRET": "gate-altwert", **werte})
+                    try:
+                        s.goto("about:blank")
+                        s.goto("https://testserver/" + ziel_seite)
+                        s.add_style_tag(content=STIL)
+                        s.wait_for_timeout(1500)
+                        if ziel_seite:
+                            s.evaluate("window.scrollTo(0, 0)")
+                            if s.locator("#oauth-hinweis").count() != 1:
+                                sys.exit(f"{szene}: der Hinweis auf den Wegfall der OAuth2-Anmeldung fehlt")
+                        elif "OAuth2" not in s.inner_text("#db-warnungen"):
+                            sys.exit(f"{szene}: das Fehlerband nennt den Wegfall der OAuth2-Anmeldung nicht")
+                        aufnehmen(s, szene, thema, breite)
+                    finally:
+                        _ss.update({"SUBMIT_CLIENT_ID": "", "SUBMIT_CLIENT_" + "SECRET": "", "EXO_SUBMIT_MODE": "smarthost",
+                                    "SUBMIT_USER": "", "SUBMIT_PASSWORD": ""})
                 # Dashboard mit dem Hinweis auf den Sonderbetrieb
                 ZUSTAND.clear()
                 ZUSTAND["exo_annahme"] = an

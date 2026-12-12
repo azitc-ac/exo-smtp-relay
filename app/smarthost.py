@@ -9,16 +9,12 @@ ZWEI WEGE
     Drucker als `scanner@example.com` senden. Braucht ausgehenden Port 25.
 
 `submit` — SMTP AUTH auf Port 587 (`smtp.office365.com`) mit einem Dienstkonto.
-    Für Standorte ohne ausgehenden Port 25. Zwei Authentifizierungswege:
+    Für Standorte ohne ausgehenden Port 25. Anmeldung mit SUBMIT_USER + SUBMIT_PASSWORD:
+    ohne „Senden als“ für die Absenderadresse lehnt Exchange die Mail ab (SendAsDenied, 5.2.252) —
+    es schreibt NICHT um (Microsoft Q&A, geprüft 02.12.2026). SMTP AUTH muss am Konto aktiviert sein.
 
-    1. OAuth2 mit SMTP.SendAsApp (empfohlen) — erfordert:
-       - SUBMIT_CLIENT_ID + SUBMIT_CLIENT_SECRET (dedizierte App-Registrierung)
-       - Ermöglicht "Send As" für mehrere Absenderadressen
-
-    2. Basic Auth (Fallback) — SUBMIT_USER + SUBMIT_PASSWORD:
-       - Einfach einzurichten; ohne „Senden als“ für die Absenderadresse lehnt Exchange
-         die Mail ab (SendAsDenied, 5.2.252) — es schreibt NICHT um (Microsoft Q&A, geprüft 02.12.2026)
-       - SMTP AUTH muss am Konto aktiviert sein
+    Die frühere Anmeldung per OAuth2 mit einer App-Registrierung gibt es nicht mehr. Gespeicherte
+    Werte bleiben unberührt in den Einstellungen (`oauth_altwerte`), werden aber nicht benutzt.
 
 Beide Wege werfen bei einem Fehler. Der Handler übersetzt das in `451`, damit
 das Gerät es erneut versucht — die Nachricht ist dann NICHT angenommen.
@@ -29,8 +25,6 @@ import logging
 import smtplib
 import ssl
 from pathlib import Path
-
-import msal
 
 import config
 import settings_store
@@ -62,36 +56,34 @@ def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
     meldet sich immer mit `eigener_name()`."""
     return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name() or rechnername())
 
-_SMTP_SCOPE = ["https://outlook.office365.com/.default"]
+
+def oauth_altwerte() -> bool:
+    """Steht von der früheren OAuth2-Anmeldung noch etwas in den Einstellungen? Jede gespeicherte
+    Datei trägt beide Schlüssel, meist leer — „vorhanden“ heißt hier: nicht leer."""
+    return any(str(settings_store.get(k) or "").strip()
+               for k in ("SUBMIT_CLIENT_ID", "SUBMIT_CLIENT_" + "SECRET"))
 
 
-def _acquire_oauth_token() -> str | None:
-    """OAuth2 Token für SMTP XOAUTH2 mit SMTP.SendAsApp.
+def _konto() -> tuple[str, str]:
+    return (settings_store.get("SUBMIT_USER") or "").strip(), settings_store.get("SUBMIT_PASSWORD") or ""
 
-    Nutzt dedizierte Credentials (SUBMIT_CLIENT_ID/SECRET).
-    Beide sind erforderlich — das Relay hat keine weitere App, auf die es zurückfallen könnte.
-    """
-    client_id = (settings_store.get("SUBMIT_CLIENT_ID") or "").strip()
-    client_secret = (settings_store.get("SUBMIT_CLIENT_SECRET") or "").strip()
-    tenant = settings_store.get("TENANT_ID") or ""
 
-    if not (client_id and client_secret and tenant):
-        return None
+def konto_fehlt_text() -> str:
+    """Warum Port 587 ohne Konto nicht geht — mit Umstiegshinweis, wenn Altwerte der OAuth2-Anmeldung
+    da sind."""
+    if oauth_altwerte():
+        return ("SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert; die Anmeldung über eine "
+                "App-Registrierung (OAuth2) wird nicht mehr unterstützt")
+    return "SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert"
 
-    try:
-        authority = f"https://login.microsoftonline.com/{tenant}"
-        app = msal.ConfidentialClientApplication(
-            client_id, authority=authority, client_credential=client_secret)
-        result = app.acquire_token_for_client(scopes=_SMTP_SCOPE)
-        if result and "access_token" in result:
-            log.debug("OAuth2 Token erfolgreich erworben")
-            return result["access_token"]
-        log.debug("OAuth2 Token-Erwerb fehlgeschlagen: %s",
-                  result.get("error_description") if result else "no result")
-    except Exception as exc:  # noqa: BLE001
-        log.debug("OAuth2 Token-Erwerb Exception: %s", exc)
 
-    return None
+def warnung_beim_start() -> None:
+    """Einmal beim Start: Der Rückweg steht auf Port 587, hat aber nur Altwerte der OAuth2-Anmeldung."""
+    if (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") == "submit" and oauth_altwerte():
+        user, pw = _konto()
+        if not (user and pw):
+            log.warning("Rückweg: Die Anmeldung per OAuth2 (App-Registrierung) wird nicht mehr unterstützt — "
+                        "SMTP-Konto mit Kennwort eintragen oder auf den Smarthost (Port 25) umstellen")
 
 
 def _client_tls_context() -> ssl.SSLContext:
@@ -143,28 +135,9 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
     host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
     port = int(settings_store.get("SUBMIT_PORT") or 587)
 
-    # Versuche zuerst OAuth2 (SMTP.SendAsApp)
-    token = _acquire_oauth_token()
-    if token:
-        try:
-            with verbinden(host, port, 30) as smtp:
-                smtp.ehlo()
-                smtp.starttls(context=tls_vertrauen.client_kontext())
-                smtp.ehlo()
-                auth_string = f"user=\r\nauth=Bearer {token}\r\n\r\n"
-                smtp.auth("XOAUTH2", lambda _: auth_string.encode("utf-8"))
-                antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
-            return f"{host}:{port} via XOAUTH2", antwort, abgelehnt
-        except smtplib.SMTPAuthenticationError:
-            log.warning("SMTP XOAUTH2 auth fehlgeschlagen, versuche Basic Auth")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("SMTP XOAUTH2 fehlgeschlagen: %s, versuche Basic Auth", exc)
-
-    # Fallback auf Basic Auth
-    user = (settings_store.get("SUBMIT_USER") or "").strip()
-    pw = settings_store.get("SUBMIT_PASSWORD") or ""
+    user, pw = _konto()
     if not (user and pw):
-        raise RuntimeError("SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert und OAuth2 nicht verfügbar")
+        raise RuntimeError(konto_fehlt_text())
 
     with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
@@ -200,25 +173,9 @@ def verbindungstest() -> dict:
             host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
             port = int(settings_store.get("SUBMIT_PORT") or 587)
 
-            # Versuche OAuth2
-            token = _acquire_oauth_token()
-            if token:
-                try:
-                    with verbinden(host, port, 20) as smtp:
-                        smtp.ehlo()
-                        smtp.starttls(context=tls_vertrauen.client_kontext())
-                        smtp.ehlo()
-                        auth_string = f"user=\r\nauth=Bearer {token}\r\n\r\n"
-                        smtp.auth("XOAUTH2", lambda _: auth_string.encode("utf-8"))
-                    return {"ok": True, "text": f"{host}:{port} — STARTTLS und XOAUTH2 erfolgreich"}
-                except smtplib.SMTPAuthenticationError:
-                    log.debug("XOAUTH2 auth fehlgeschlagen, versuche Basic Auth")
-                except Exception as exc:  # noqa: BLE001
-                    log.debug("XOAUTH2 fehlgeschlagen: %s", exc)
-
-            # Fallback Basic Auth
-            user = (settings_store.get("SUBMIT_USER") or "").strip()
-            pw = settings_store.get("SUBMIT_PASSWORD") or ""
+            user, pw = _konto()
+            if not (user and pw) and oauth_altwerte():
+                return {"ok": False, "text": konto_fehlt_text()}
             with verbinden(host, port, 20) as smtp:
                 smtp.ehlo()
                 smtp.starttls(context=tls_vertrauen.client_kontext())

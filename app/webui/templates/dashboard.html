@@ -136,7 +136,9 @@ function zeichneWarnungen(r) {
   // Relay abgeschaltet, keine Adressen, Zustellfehler: Band auf jeder Seite
   // (base.html, deps.py) — hier stünden sie doppelt.
   const w = [];
-  if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden. <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
+  if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden.'
+    + (r.rueckweg.oauth_alt ? ' Die Anmeldung per OAuth2 (App-Registrierung) wird nicht mehr unterstützt: Trage ein SMTP-Konto mit Kennwort ein oder stelle auf den Smarthost (Port 25) um.' : '')
+    + ' <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an.');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
   if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' Geräte abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');

@@ -21,8 +21,8 @@
 
 <ul class="nav-sub-tabs" id="einst-reiter" role="tablist" aria-label="Einstellungen">
   <li><a href="#reiter-allgemein" class="nav-sub-tab active" role="tab" data-reiter="allgemein" aria-controls="fenster-allgemein">Allgemein</a></li>
-  <li><a href="#reiter-routing" class="nav-sub-tab" role="tab" data-reiter="routing" aria-controls="fenster-routing">Mail-Routing</a></li>
   <li><a href="#reiter-exo" class="nav-sub-tab" role="tab" data-reiter="exo" aria-controls="fenster-exo">EXO-Anbindung</a></li>
+  <li><a href="#reiter-erweitert" class="nav-sub-tab" role="tab" data-reiter="erweitert" aria-controls="fenster-erweitert">Erweitert</a></li>
 </ul>
 
 <div class="reiter-fenster" id="fenster-allgemein" data-reiter="allgemein" role="tabpanel">
@@ -58,15 +58,6 @@
     <span id="quell-netze-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <p class="hint" style="margin:0 0 4px">Nur aus diesen Netzen darf jemand an Port 25 einliefern, und das Gerät muss in der Geräteliste stehen. <strong>Leer = niemand.</strong> Mehrere Netze trennst du mit Komma oder Leerzeichen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zulässige-netze" target="_blank" rel="noopener">Mehr dazu</a></p>
-  <div class="settings-row" style="margin-top:14px">
-    <label for="proxy-quellen">Vorgeschaltete Firewall (PROXY-Protokoll)</label>
-    <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
-           value="{{ (s.SMTP_PROXY_QUELLEN or []) | join(', ') }}">
-    <button class="btn secondary" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Firewall"
-            onclick="proxyQuellenSpeichern()">Speichern</button>
-    <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
-  </div>
-  <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
 <!-- ── TLS ───────────────────────────────────────────────────────────────── -->
@@ -158,7 +149,188 @@
 
 </div>
 
-<div class="reiter-fenster" id="fenster-routing" data-reiter="routing" role="tabpanel" hidden>
+<div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>
+<!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="rueckweg">
+  <h2 style="margin-top:0">Rückweg</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 14px">
+    Angenommene Post wird unverändert an Exchange Online übergeben. Der
+    <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
+    Dienst über den Inbound-Connector und nimmt Post für beliebige Absender der
+    eigenen Domänen an. <strong>Port 587 mit Konto</strong> ist die Ausnahme für
+    Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
+    Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
+  </p>
+  {% if oauth_alt %}
+  <p id="oauth-hinweis" class="hint" style="background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:8px 12px;margin:0 0 14px;max-width:720px">
+    <strong>Anmeldung per OAuth2 entfällt.</strong> Das Relay meldet sich nicht mehr über eine App-Registrierung an.
+    Die gespeicherten Werte bleiben erhalten, werden aber nicht mehr benutzt. Trage unter „Port 587 mit Konto“ ein
+    SMTP-Konto mit Kennwort ein oder stelle den Rückweg auf den Smarthost (Port 25) um.
+    <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
+  </p>
+  {% endif %}
+  <div class="settings-row">
+    <label>Weg</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
+    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Konto</label>
+  </div>
+  <div id="teil-smarthost">
+    <div class="settings-row">
+      <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
+      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. contoso.mail.protection.outlook.com" style="width:320px">
+      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Für <code>contoso.com</code>: <code>contoso-com.mail.protection.outlook.com</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#smarthost-adresse" target="_blank" rel="noopener">Mehr dazu</a></span>
+    </div>
+    <div class="settings-row">
+      <label for="EXO_PORT">Smarthost-Port</label>
+      <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
+    </div>
+  </div>
+  <div id="teil-submit" style="display:none">
+    <div class="settings-row">
+      <label for="SUBMIT_HOST">Server</label>
+      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
+      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
+    </div>
+    <div class="settings-row">
+      <label for="SUBMIT_USER">SMTP-Konto</label>
+      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
+    </div>
+    <div class="settings-row">
+      <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
+      <input type="password" id="SUBMIT_PASSWORD" value="{{ s.SUBMIT_PASSWORD }}" style="width:260px" autocomplete="new-password">
+      <span class="hint">SMTP AUTH muss am Konto freigeschaltet sein (Exchange Online: „Authentifiziertes SMTP").</span>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="rueckweg-btn"
+            data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
+            onclick="rueckwegSpeichern()">Speichern</button>
+    <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
+    <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+  <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="testmail">
+    <h3 style="margin:0 0 6px">Testmail</h3>
+    {% include "_testmail.html" %}
+  </div>
+</div>
+
+<!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="tenant">
+  <h2 style="margin-top:0">App-Anmeldung</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 14px">
+    Der Dienst holt die Postfachliste per PowerShell aus Exchange Online. Dafür braucht er
+    eine App-Registrierung in Entra mit der Anwendungsberechtigung
+    <code>Exchange.ManageAsApp</code> (Office 365 Exchange Online) und dem unten erzeugten
+    Auth-Zertifikat als Anmeldenachweis. Nur zum Anlegen oder Ändern des Inbound-Connectors
+    braucht die App zusätzlich die Rolle <em>Exchange-Administrator</em>; im Betrieb genügt
+    Lesen (Einrichtung, Schritt 4).
+  </p>
+  <div class="settings-row">
+    <label for="TENANT_DOMAIN">Tenant-Domäne</label>
+    <input type="text" id="TENANT_DOMAIN" value="{{ s.TENANT_DOMAIN }}" placeholder="z. B. contoso.onmicrosoft.com" style="width:260px">
+  </div>
+  <div class="settings-row">
+    <label for="CLIENT_ID">App-ID (Client-ID)</label>
+    <input type="text" id="CLIENT_ID" value="{{ s.CLIENT_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:320px">
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="tenant-btn" data-wache="TENANT_DOMAIN,CLIENT_ID"
+            onclick="speichern('tenant-btn', ['TENANT_DOMAIN','CLIENT_ID'])">Speichern</button>
+  </div>
+
+  <h3 style="margin-top:20px">Auth-Zertifikat</h3>
+  <div id="auth-info" style="font-size:13px;margin-bottom:10px">
+    {% if auth.vorhanden and not auth.fehler %}
+      Vorhanden — Thumbprint <code>{{ auth.thumbprint }}</code>, gültig bis {{ auth.not_after|datum }}.
+    {% elif auth.fehler %}
+      <span data-state="err">Datei vorhanden, aber unlesbar: {{ auth.fehler }}</span>
+    {% else %}
+      <span data-state="err">Noch kein Auth-Zertifikat.</span>
+    {% endif %}
+  </div>
+  <div class="actions" style="flex-wrap:wrap;gap:8px">
+    <button class="btn secondary" onclick="authErzeugen(this)">{% if auth.vorhanden %}Neu erzeugen{% else %}Erzeugen{% endif %}</button>
+    <a class="btn secondary" href="/api/auth-cert/public.cer" {% if not auth.vorhanden %}style="pointer-events:none;opacity:.5"{% endif %}>Öffentlichen Teil (.cer) herunterladen</a>
+  </div>
+  <h3 style="margin:14px 0 6px;font-size:14px">Vorhandenes Auth-Zertifikat übernehmen</h3>
+  {{ pfx.feld('auth-pfx', 'auth', 'Auth-Zertifikat (PFX) hochladen') }}
+  <p class="hint">Lade die <code>.cer</code>-Datei in Entra unter <em>App-Registrierung → Zertifikate &amp; Geheimnisse</em> hoch. Betreibst du das Signatur-Gateway, kannst du dessen <code>auth.pfx</code> und App-ID hier übernehmen.</p>
+  <div id="auth-result" style="display:none;margin-top:10px"></div>
+
+  <h3 style="margin-top:20px">Prüfen</h3>
+  <div class="actions" style="flex-wrap:wrap;gap:8px">
+    <button class="btn secondary" onclick="testen(this, '/api/exo/modul', 'exo-result')">PowerShell-Modul prüfen</button>
+    <button class="btn secondary" onclick="testen(this, '/api/exo/verbindung', 'exo-result')">Anmeldung testen</button>
+    <span id="exo-result" style="font-size:12px"></span>
+  </div>
+  <p class="hint">PowerShell: <code>{{ pwsh }}</code>. Unter Linux ist <code>pwsh</code> nötig; unter Windows genügt die eingebaute PowerShell 5.1 mit ExchangeOnlineManagement 3.10.1 — <code>windows\install.ps1</code> installiert es geprüft (Prüfsumme, Microsoft-Signatur; im Offline-Paket liegt es bei).</p>
+</div>
+
+<!-- ── Adressquelle ──────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="adressen">
+  <h2 style="margin-top:0">Adressquelle</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 14px">
+    Das Relay braucht die Postfachadressen des Tenants: Die Absenderdomäne muss
+    eine eigene sein, und „nur intern senden“ wird gegen die <em>Adressen</em>
+    geprüft — eine unbekannte Adresse der eigenen Domäne ergäbe einen
+    Unzustellbarkeitsbericht nach außen. Ohne bekannte Adressen weist der Dienst
+    jede Einlieferung vorübergehend ab.
+  </p>
+  <div id="adressen-zustand" style="font-size:13px;margin-bottom:10px">
+    {{ exo.postfaecher }} Postfächer aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
+    {% if exo.letzter_erfolg %}· Stand {{ exo.letzter_erfolg | ortszeit }}{% endif %}
+    {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
+    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (sonst
+        „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
+    · <span id="adressen-abruf" data-statuszeile="EXO_ABFRAGE_AN">{{ 'Stündlicher Abruf an' if s.EXO_ABFRAGE_AN else 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“' }}</span>
+    {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
+  </div>
+  <div class="settings-row">
+    <label for="EXO_ABFRAGE_AN">Stündlich abrufen</label>
+    <input type="checkbox" id="EXO_ABFRAGE_AN" data-schalter {% if s.EXO_ABFRAGE_AN %}checked{% endif %}>
+    <button class="btn secondary btn-sm" onclick="abfragen(this)">Jetzt abrufen</button>
+  </div>
+  <div class="settings-row">
+    <label for="ADRESSEN_ZUSAETZLICH">Adressen von Hand</label>
+    <textarea id="ADRESSEN_ZUSAETZLICH" rows="4" style="width:100%;max-width:520px" placeholder="z. B. buchhaltung@example.com, scanner@example.com, @example.com">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
+    <span class="hint">Durch Komma oder Zeile getrennt, für Verteiler und Kontakte. Ihre Domänen gelten als deine eigenen. <code>@example.com</code> lässt die ganze Domäne als intern gelten. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#adressen-zusätzlich" target="_blank" rel="noopener">Mehr dazu</a></span>
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
+            onclick="speichern('adressen-btn', ['EXO_ABFRAGE_AN','ADRESSEN_ZUSAETZLICH'])">Speichern</button>
+    <span id="adressen-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+</div>
+
+<!-- ── Connector ─────────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="connector">
+  <h2 style="margin-top:0">Connector</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 14px">
+    Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
+    erkennt den Dienst entweder am <strong>TLS-Zertifikat</strong> (nur mit einem
+    Zertifikat einer öffentlichen CA, z. B. <a href="#letsencrypt">Let's Encrypt</a>) oder an der <strong>öffentlichen IP</strong>
+    (feste Adresse nötig — ohne Zertifikat einer CA der einzige Weg).
+  </p>
+  <div class="settings-row">
+    <label for="conn-ips">Öffentliche IP(s)</label>
+    <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:320px">
+    <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen oben — dann erkennt Exchange das Relay am Namen.</span>
+  </div>
+  <div class="actions" style="flex-wrap:wrap;gap:8px">
+    <button class="btn primary" onclick="connectorEinrichten(this)">Connector anlegen / nachziehen</button>
+    <button class="btn secondary" onclick="connectorPruefen(this)">Prüfen</button>
+    <span id="conn-result" style="font-size:12px"></span>
+  </div>
+  <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
+  <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:260px;overflow:auto;font-size:11px"></pre></details>
+  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
+  <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
+</div>
+
+</div>
+
+<div class="reiter-fenster" id="fenster-erweitert" data-reiter="erweitert" role="tabpanel" hidden>
+<p style="font-size:13px;color:#555;margin:0 0 14px;max-width:720px">Selten gebrauchte Funktionen. Für Drucker, Scanner und Anwendungen ist hier nichts einzustellen. Was schon eingeschaltet ist, bleibt unverändert.</p>
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
   <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
@@ -379,178 +551,23 @@
       deines Mandanten wird nicht angenommen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#exchange-online-als-absender-smarthost-modus" target="_blank" rel="noopener">Mehr dazu</a>
     </p>
   </details>
-</div>
-
-</div>
-
-<div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>
-<!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="rueckweg">
-  <h2 style="margin-top:0">Rückweg</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Angenommene Post wird unverändert an Exchange Online übergeben. Der
-    <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
-    Dienst über den Inbound-Connector und nimmt Post für beliebige Absender der
-    eigenen Domänen an. <strong>Port 587 mit Konto</strong> ist die Ausnahme für
-    Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
-    Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
-  </p>
-  <div class="settings-row">
-    <label>Weg</label>
-    <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
-    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Konto</label>
+  <details id="proxy-details" style="margin-top:12px">
+    <summary style="cursor:pointer;font-weight:600">Vorgeschaltete Firewall (PROXY-Protokoll)
+      <span class="hint" id="proxy-kurz" style="font-weight:400;margin-left:8px">{{ 'eingeschaltet' if s.SMTP_PROXY_QUELLEN else 'aus' }}</span></summary>
+  <div class="settings-row" style="margin-top:10px">
+    <label for="proxy-quellen">Vorgeschaltete Firewall (PROXY-Protokoll)</label>
+    <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
+           value="{{ (s.SMTP_PROXY_QUELLEN or []) | join(', ') }}">
+    <button class="btn secondary" id="proxy-quellen-btn" data-wache="proxy-quellen" data-wache-label="Vorgeschaltete Firewall"
+            onclick="proxyQuellenSpeichern()">Speichern</button>
+    <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
-  <div id="teil-smarthost">
-    <div class="settings-row">
-      <label for="EXO_SMARTHOST">Smarthost-Adresse</label>
-      <input type="text" id="EXO_SMARTHOST" value="{{ s.EXO_SMARTHOST }}" placeholder="z. B. contoso.mail.protection.outlook.com" style="width:320px">
-      <span class="hint" id="smarthost-hinweis">Die Einrichtung trägt die Adresse deiner Erstdomäne ein: aus <code>contoso.onmicrosoft.com</code> wird <code>contoso.mail.protection.outlook.com</code>. Für <code>contoso.com</code>: <code>contoso-com.mail.protection.outlook.com</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#smarthost-adresse" target="_blank" rel="noopener">Mehr dazu</a></span>
-    </div>
-    <div class="settings-row">
-      <label for="EXO_PORT">Smarthost-Port</label>
-      <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
-    </div>
-  </div>
-  <div id="teil-submit" style="display:none">
-    <div class="settings-row">
-      <label for="SUBMIT_HOST">Server</label>
-      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
-      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
-    </div>
-    <div class="settings-row">
-      <label for="SUBMIT_USER">SMTP-Konto</label>
-      <input type="text" id="SUBMIT_USER" value="{{ s.SUBMIT_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
-    </div>
-    <div class="settings-row">
-      <label for="SUBMIT_PASSWORD">Kennwort des SMTP-Kontos</label>
-      <input type="password" id="SUBMIT_PASSWORD" value="{{ s.SUBMIT_PASSWORD }}" style="width:260px" autocomplete="new-password">
-      <span class="hint">SMTP AUTH muss am Konto freigeschaltet sein (Exchange Online: „Authentifiziertes SMTP").</span>
-    </div>
-  </div>
-  <div class="actions">
-    <button class="btn secondary" id="rueckweg-btn"
-            data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
-            onclick="rueckwegSpeichern()">Speichern</button>
-    <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
-    <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
-  </div>
-  <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="testmail">
-    <h3 style="margin:0 0 6px">Testmail</h3>
-    {% include "_testmail.html" %}
-  </div>
-</div>
-
-<!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="tenant">
-  <h2 style="margin-top:0">App-Anmeldung</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Der Dienst holt die Postfachliste per PowerShell aus Exchange Online. Dafür braucht er
-    eine App-Registrierung in Entra mit der Anwendungsberechtigung
-    <code>Exchange.ManageAsApp</code> (Office 365 Exchange Online) und dem unten erzeugten
-    Auth-Zertifikat als Anmeldenachweis. Nur zum Anlegen oder Ändern des Inbound-Connectors
-    braucht die App zusätzlich die Rolle <em>Exchange-Administrator</em>; im Betrieb genügt
-    Lesen (Einrichtung, Schritt 4).
-  </p>
-  <div class="settings-row">
-    <label for="TENANT_DOMAIN">Tenant-Domäne</label>
-    <input type="text" id="TENANT_DOMAIN" value="{{ s.TENANT_DOMAIN }}" placeholder="z. B. firma.onmicrosoft.com" style="width:260px">
-  </div>
-  <div class="settings-row">
-    <label for="CLIENT_ID">App-ID (Client-ID)</label>
-    <input type="text" id="CLIENT_ID" value="{{ s.CLIENT_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:320px">
-  </div>
-  <div class="actions">
-    <button class="btn secondary" id="tenant-btn" data-wache="TENANT_DOMAIN,CLIENT_ID"
-            onclick="speichern('tenant-btn', ['TENANT_DOMAIN','CLIENT_ID'])">Speichern</button>
-  </div>
-
-  <h3 style="margin-top:20px">Auth-Zertifikat</h3>
-  <div id="auth-info" style="font-size:13px;margin-bottom:10px">
-    {% if auth.vorhanden and not auth.fehler %}
-      Vorhanden — Thumbprint <code>{{ auth.thumbprint }}</code>, gültig bis {{ auth.not_after|datum }}.
-    {% elif auth.fehler %}
-      <span data-state="err">Datei vorhanden, aber unlesbar: {{ auth.fehler }}</span>
-    {% else %}
-      <span data-state="err">Noch kein Auth-Zertifikat.</span>
-    {% endif %}
-  </div>
-  <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" onclick="authErzeugen(this)">{% if auth.vorhanden %}Neu erzeugen{% else %}Erzeugen{% endif %}</button>
-    <a class="btn secondary" href="/api/auth-cert/public.cer" {% if not auth.vorhanden %}style="pointer-events:none;opacity:.5"{% endif %}>Öffentlichen Teil (.cer) herunterladen</a>
-  </div>
-  <h3 style="margin:14px 0 6px;font-size:14px">Vorhandenes Auth-Zertifikat übernehmen</h3>
-  {{ pfx.feld('auth-pfx', 'auth', 'Auth-Zertifikat (PFX) hochladen') }}
-  <p class="hint">Lade die <code>.cer</code>-Datei in Entra unter <em>App-Registrierung → Zertifikate &amp; Geheimnisse</em> hoch. Betreibst du das Signatur-Gateway, kannst du dessen <code>auth.pfx</code> und App-ID hier übernehmen.</p>
-  <div id="auth-result" style="display:none;margin-top:10px"></div>
-
-  <h3 style="margin-top:20px">Prüfen</h3>
-  <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" onclick="testen(this, '/api/exo/modul', 'exo-result')">PowerShell-Modul prüfen</button>
-    <button class="btn secondary" onclick="testen(this, '/api/exo/verbindung', 'exo-result')">Anmeldung testen</button>
-    <span id="exo-result" style="font-size:12px"></span>
-  </div>
-  <p class="hint">PowerShell: <code>{{ pwsh }}</code>. Unter Linux ist <code>pwsh</code> nötig; unter Windows genügt die eingebaute PowerShell 5.1 mit ExchangeOnlineManagement 3.10.1 — <code>windows\install.ps1</code> installiert es geprüft (Prüfsumme, Microsoft-Signatur; im Offline-Paket liegt es bei).</p>
-</div>
-
-<!-- ── Adressquelle ──────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="adressen">
-  <h2 style="margin-top:0">Adressquelle</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Das Relay braucht die Postfachadressen des Tenants: Die Absenderdomäne muss
-    eine eigene sein, und „nur intern senden“ wird gegen die <em>Adressen</em>
-    geprüft — eine unbekannte Adresse der eigenen Domäne ergäbe einen
-    Unzustellbarkeitsbericht nach außen. Ohne bekannte Adressen weist der Dienst
-    jede Einlieferung vorübergehend ab.
-  </p>
-  <div id="adressen-zustand" style="font-size:13px;margin-bottom:10px">
-    {{ exo.postfaecher }} Postfächer aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
-    {% if exo.letzter_erfolg %}· Stand {{ exo.letzter_erfolg | ortszeit }}{% endif %}
-    {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
-    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (sonst
-        „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
-    · <span id="adressen-abruf" data-statuszeile="EXO_ABFRAGE_AN">{{ 'Stündlicher Abruf an' if s.EXO_ABFRAGE_AN else 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“' }}</span>
-    {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
-  </div>
-  <div class="settings-row">
-    <label for="EXO_ABFRAGE_AN">Stündlich abrufen</label>
-    <input type="checkbox" id="EXO_ABFRAGE_AN" data-schalter {% if s.EXO_ABFRAGE_AN %}checked{% endif %}>
-    <button class="btn secondary btn-sm" onclick="abfragen(this)">Jetzt abrufen</button>
-  </div>
-  <div class="settings-row">
-    <label for="ADRESSEN_ZUSAETZLICH">Adressen von Hand</label>
-    <textarea id="ADRESSEN_ZUSAETZLICH" rows="4" style="width:100%;max-width:520px" placeholder="z. B. buchhaltung@example.com, scanner@example.com, @example.com">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
-    <span class="hint">Durch Komma oder Zeile getrennt, für Verteiler und Kontakte. Ihre Domänen gelten als deine eigenen. <code>@example.com</code> lässt die ganze Domäne als intern gelten. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#adressen-zusätzlich" target="_blank" rel="noopener">Mehr dazu</a></span>
-  </div>
-  <div class="actions">
-    <button class="btn secondary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
-            onclick="speichern('adressen-btn', ['EXO_ABFRAGE_AN','ADRESSEN_ZUSAETZLICH'])">Speichern</button>
-    <span id="adressen-result" style="font-size:12px;margin-left:8px"></span>
-  </div>
-</div>
-
-<!-- ── Connector ─────────────────────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="connector">
-  <h2 style="margin-top:0">Connector</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
-    erkennt den Dienst entweder am <strong>TLS-Zertifikat</strong> (nur mit einem
-    Zertifikat einer öffentlichen CA, z. B. <a href="#letsencrypt">Let's Encrypt</a>) oder an der <strong>öffentlichen IP</strong>
-    (feste Adresse nötig — ohne Zertifikat einer CA der einzige Weg).
-  </p>
-  <div class="settings-row">
-    <label for="conn-ips">Öffentliche IP(s)</label>
-    <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:320px">
-    <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen oben — dann erkennt Exchange das Relay am Namen.</span>
-  </div>
-  <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn primary" onclick="connectorEinrichten(this)">Connector anlegen / nachziehen</button>
-    <button class="btn secondary" onclick="connectorPruefen(this)">Prüfen</button>
-    <span id="conn-result" style="font-size:12px"></span>
-  </div>
-  <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
-  <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:260px;overflow:auto;font-size:11px"></pre></details>
-  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
-  <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
+  <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
+  </details>
+  <details id="postfix-protokoll-details" style="margin-top:12px">
+    <summary style="cursor:pointer;font-weight:600">Postfix-Protokoll mit Suche</summary>
+    <p class="hint" style="margin:10px 0 0;max-width:720px">Das Protokoll des eigenen Postfix beim Direktversand, durchsuchbar nach Absender, Empfänger und Zustellstatus: <a href="/log/postfix">Postfix-Protokoll öffnen</a>.</p>
+  </details>
 </div>
 
 </div>
@@ -578,6 +595,7 @@
     try { id = decodeURIComponent(location.hash.replace(/^#/, '')); } catch (e) { return false; }
     // #reiter-<name> wählt einen Reiter. Es gibt absichtlich KEIN Element mit dieser Kennung: Der
     // Browser sprang sonst zum Fenster, und die Reiterleiste verschwand unter der Kopfleiste.
+    if (id === 'reiter-routing') id = 'reiter-erweitert';   // alter Name des Reiters (Lesezeichen, Verweise)
     if (id.indexOf('reiter-') === 0) {
       var w = document.getElementById('fenster-' + id.slice(7));
       if (!w) return false;

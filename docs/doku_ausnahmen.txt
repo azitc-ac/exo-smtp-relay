@@ -1,3 +1,2 @@
 # Ausnahmen der Prüfung „Doku folgt dem Stand“ (tools/doku_folgt_stand.py)
 # Fassung | Anfang des Eintrags (Art: Überschrift) | Begründung (mindestens 10 Zeichen)
-0.3.21-beta | Geändert: Postfix-Protokolle früherer Tage werden gepackt | die Größenangabe im Eintrag ist unbelegt; die Dokumentation nennt den gerechneten Wert

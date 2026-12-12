@@ -97,6 +97,9 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
   - Achtung: Fehlt dem Konto „Senden als" für eine Absenderadresse, lehnt Exchange die Mail ab
     (`SendAsDenied`); der Absender wird nicht umgeschrieben
   - In der Web-Oberfläche unter *Einstellungen → Rückweg* auf „submit" umschalten
+  - Die Anmeldung per OAuth2 mit einer App-Registrierung gibt es nicht mehr; sie war nur über die
+    Konfigurationsdatei möglich. Gespeicherte Werte bleiben erhalten, werden aber nicht benutzt
+    ([Hintergrund](docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt))
 
 Der Inbound-Connector ist **in beiden Modi nötig** — er sagt Exchange, welche Adressen vom Relay kommen dürfen.
 Willst du ihn selbst einrichten, nutze `app/scripts/setup_relay_connector.ps1`; das Skript läuft auf jedem
@@ -497,7 +500,7 @@ Fassungen noch ändern; die Oberfläche kennzeichnet sie mit *PREVIEW*. Prüfe s
 eigenen Testmails. Ab Werk ist der
 Direktversand aus, und alle Post geht wie bisher über Exchange Online.
 Post an Empfänger außerhalb deines Tenants kann das
-Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Direktversand).
+Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Erweitert → Direktversand).
 Schritt für Schritt: [Leitfaden Direktversand einrichten und prüfen](docs/leitfaeden/direktversand.md).
 Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei
 großen Mailanbietern (ohne Mail zu senden) und liest aus deren Antwort die Adresse, die Empfänger
@@ -506,7 +509,7 @@ Wert landet nur als Vorschlag im Feld, übernommen wird er erst mit „Speichern
 entscheidest du, welche Adresse gilt. Täglich und bei „Port 25 prüfen“ misst das Relay nach;
 weicht die gespeicherte Adresse ab, warnen Direktversand und Mail-Routing, weil SPF und PTR dann
 nicht passen.
-Welche Post diesen Weg nimmt, legst du unter Einstellungen → Mail-Routing fest: externe Empfänger
+Welche Post diesen Weg nimmt, legst du unter Einstellungen → Erweitert → Mail-Routing fest: externe Empfänger
 selbst zustellen (Vorgabe) oder über Exchange Online, dazu Ausnahmen je Empfängerdomäne. Post an
 die eigenen Domänen des Tenants geht immer über Exchange Online.
 Damit Empfänger sie annehmen, signiert es jede Mail per DKIM mit dem Schlüssel der Domäne im

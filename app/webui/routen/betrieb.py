@@ -13,6 +13,7 @@ import exo_mailboxes
 import mail_audit
 import relay_hosts
 import settings_store
+import smarthost
 import smtp_relay
 import tls_cert
 
@@ -88,6 +89,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "adressen": len(adressen),
         "exo": exo_mailboxes.zustand(),
         "rueckweg": {"modus": modus, "konfiguriert": rueckweg_ok,
+                     "oauth_alt": smarthost.oauth_altwerte(),
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},
         "tls": tls_cert.info(),

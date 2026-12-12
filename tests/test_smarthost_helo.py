@@ -46,7 +46,6 @@ def server(einstellungen, monkeypatch):
     einstellungen.update({"EXO_SMARTHOST": "127.0.0.1", "EXO_PORT": port, "SUBMIT_HOST": "127.0.0.1",
                           "SUBMIT_PORT": port, "SUBMIT_USER": "konto@firma.at", "SUBMIT_PASSWORD": "x",
                           "PUBLIC_HOSTNAME": NAME})
-    monkeypatch.setattr(smarthost, "_acquire_oauth_token", lambda: None)
     try:
         yield m, einstellungen
     finally:

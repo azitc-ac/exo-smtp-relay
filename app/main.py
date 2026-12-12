@@ -373,6 +373,9 @@ def _run_webui() -> None:
     import tls_stand
     tls_stand.merken_beim_start(bool(ssl_kwargs))
 
+    import smarthost
+    smarthost.warnung_beim_start()
+
     import zugriffslog
     zugriffslog.anschliessen()
     if ssl_kwargs:
