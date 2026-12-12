@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 import main  # noqa: E402
@@ -23,6 +25,8 @@ def _healthcheck_befehl() -> str:
 
 def _erste_abfragen(tmp_path, befehl: str, mit_zertifikat: bool) -> list[str]:
     """Führt den Healthcheck mit einem nachgebauten curl aus (antwortet immer „gesund“) und liefert die Adressen."""
+    if sys.platform == "win32":
+        pytest.skip("Der Healthcheck läuft nur im Linux-Container; PATH mit „:“ und Laufwerkspfade passen nicht zur Shell")
     tmp_path.mkdir(parents=True)
     bin_ = tmp_path / "bin"
     bin_.mkdir()

@@ -205,6 +205,8 @@ def test_log_packen_wird_beim_tageswechsel_nach_der_rotation_gerufen():
 def _anwenden(tmp_path, postconf_cf=None, skript=None):
     """Führt `anwenden()` des Entrypoints mit einem nachgebauten `postconf` aus (kein Postfix nötig) und liefert
     (Einstellungen am Ende, Reihenfolge der Aufrufe)."""
+    if sys.platform == "win32":
+        pytest.skip("Der Entrypoint läuft nur im Linux-Container; Laufwerkspfade und PATH mit „:“ passen nicht zur Shell")
     skript = skript if skript is not None else _skript()
     funktion = re.search(r"^anwenden\(\) \{.*?^\}", skript, re.S | re.M).group(0)
     funktion = funktion.replace("/etc/postfix/", f"{tmp_path}/etc/")
