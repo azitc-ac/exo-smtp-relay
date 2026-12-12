@@ -185,7 +185,8 @@ Alle Antworten müssen ASCII und lesbar sein (Umlaute umgeschrieben).
 
 | Lage | Erwartet |
 |---|---|
-| Gerät nicht in der Liste (mit oder ohne TLS) | bei RCPT `554 5.7.1 Geraet <IP> nicht freigegeben - … Einrichtung Schritt 5 …` |
+| Adresse außerhalb der „Erlaubten Netze“ (Einstellungen → Relay; frisch leer) | bei RCPT `554 5.7.1 Netz von <IP> nicht zugelassen - … Einstellungen -> Relay "Erlaubte Netze" eintragen` |
+| Netz erlaubt, Gerät nicht in der Liste (mit oder ohne TLS) | bei RCPT `554 5.7.1 Geraet <IP> nicht freigegeben - … Einrichtung Schritt 5 bzw. Relay -> Geraete eintragen` |
 | Server selbst (127.0.0.1) ohne Testmail-Kennung | ohne TLS `530 Must issue a STARTTLS command first`, mit TLS bei DATA dieselbe 554 |
 | freigegeben, keine Adressen bekannt | `451 4.3.2 Relay temporaer nicht verfuegbar` |
 | Absenderdomäne fremd | `550 5.7.1 Absenderdomaene …` |
@@ -262,10 +263,36 @@ docker inspect exo-smtp-relay --format '{{.Config.Image}} {{.State.Health.Status
 cat data/.update-status           # state success, version_after = neue Fassung
 sha256sum data/settings.json      # gleich wie vorher
 ```
-Rücknahme: `sudo systemctl stop docker` ist zu grob — stattdessen eine kaputte Fassung simulieren
-geht nur in der Testsuite (tests/test_docker_update.py). Ohne Dienst (`systemctl stop
-exo-smtp-relay-docker-update`) zeigt die Seite nach höchstens fünf Minuten wieder den Befehl von
-Hand, beim Selbstbau den Umstieg.
+**Rücknahme bei ungesundem Start (Docker)** — ohne präpariertes Abbild: Der Dienst hält eine Fassung für
+gesund, wenn der Container „healthy“ meldet UND `/app/VERSION` die Zielfassung nennt, binnen 180 s
+(`HEALTH_FRIST_S`); sonst stellt er `RELAY_IMAGE` und `MTA_IMAGE` zurück. Die Gesundheitsprüfung lässt sich für genau
+die Zielfassung scheitern lassen, mit einer Override-Datei neben `docker-compose.yml` (Compose liest sie von selbst;
+der Dienst ruft `docker compose up -d` in diesem Ordner auf). Root ist nicht nötig, wenn der Ordner dem
+Testbenutzer gehört.
+```yaml
+# docker-compose.override.yml — Fassung <v> ist absichtlich ungesund, die vorige gesund
+services:
+  exo-smtp-relay:
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q '^<v>' /app/VERSION && exit 1; curl -f http://localhost:8080/health || curl -fk https://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 1
+      start_period: 5s
+```
+1. Vorher: `sha256sum data/settings.json` (per `docker exec`, wenn `data/` nicht lesbar ist) und die Werte
+   `RELAY_IMAGE`/`MTA_IMAGE` der Datei neben `docker-compose.yml` notieren; `docker compose up -d`. Die vorige Fassung
+   ist mit dem Override gesund (`docker inspect exo-smtp-relay --format '{{.State.Health.Status}}'` → `healthy`).
+2. Aktualisierung → Einspielen. Erwartet nach rund drei Minuten: Status `error`, Lauf-Kasten mit „Nicht gesund binnen
+   180s (Health: unhealthy, Fassung: <v> …)“, „Rücknahme auf die vorige Fassung“ und „Vorige Fassung v<alt> läuft
+   wieder“; `data/.update-status` mit `rolled_back: true`; `RELAY_IMAGE`/`MTA_IMAGE` wieder wie in Schritt 1;
+   `/health` meldet `<alt>`; `settings.json` gleich. Die Rücknahme nutzt die Kennung `:beta` bzw. `:stable`, die lokal
+   noch auf `<alt>` zeigt — vorher kein `docker compose pull`.
+3. Override löschen, `docker compose up -d`, erneut einspielen: Erwartet Status `success` und
+   `RELAY_IMAGE=…@sha256:…`.
+
+Ohne Dienst (`systemctl stop exo-smtp-relay-docker-update`) zeigt die Seite nach höchstens fünf Minuten wieder den
+Befehl von Hand, beim Selbstbau den Umstieg.
 
 **Windows, Bestand ohne nachgeladene Wurzeln** (Fassungen bis 0.2.42): Die
 Prüfung kann dort mit `CERTIFICATE_VERIFY_FAILED` scheitern. Dann `install.ps1`

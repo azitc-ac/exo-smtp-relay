@@ -445,3 +445,37 @@ def test_compose_nimmt_abbild_aus_env_und_reicht_es_durch():
     assert "image: ${MTA_IMAGE:-exo-smtp-relay-mta:latest}" in c
     assert "RELAY_IMAGE: ${RELAY_IMAGE:-}" in c, "der Container erkennt daran die Installationsart"
     assert "ARG RELAY_ABBILD=selbstbau" in (WURZEL / "Dockerfile").read_text(encoding="utf-8")
+
+
+# ── Wohin nimmt die Rücknahme zurück? Auf genau die Werte vor dem Lauf ───────
+
+D_ALT_RELAY, D_ALT_MTA = "sha256:" + "c" * 64, "sha256:" + "d" * 64
+
+
+def _umgebung_schreiben(host, relay: str, mta: str):
+    (host["ordner"] / ".env").write_text(f"WEBUI_PASSWORD=geheim\nRELAY_IMAGE={relay}\nMTA_IMAGE={mta}\nLOG_LEVEL=INFO\n")
+
+
+def test_ruecknahme_aus_dem_digest_geht_auf_denselben_digest_zurueck_nicht_auf_einen_tag(host):
+    """Normalfall nach dem ersten Update per Knopf: Die Datei trägt Digests. Scheitert die neue Fassung, stehen danach
+    wieder genau diese Digests dort — kein beweglicher Tag, den ein späteres `compose pull` auf die kaputte Fassung
+    schieben könnte."""
+    alt_relay = f"ghcr.io/azitc-ac/exo-smtp-relay@{D_ALT_RELAY}"
+    alt_mta = f"ghcr.io/azitc-ac/exo-smtp-relay-mta@{D_ALT_MTA}"
+    _umgebung_schreiben(host, alt_relay, alt_mta)
+    (host["fake"] / "start_fehler").touch()
+    st, _ = host["lauf"](AUFTRAG)
+    assert st["state"] == "error" and st["rolled_back"] is True, st
+    env = host["env"]()
+    assert f"RELAY_IMAGE={alt_relay}\n" in env and f"MTA_IMAGE={alt_mta}\n" in env
+    assert ":beta" not in env and ":stable" not in env
+    assert "WEBUI_PASSWORD=geheim" in env and "LOG_LEVEL=INFO" in env
+
+
+def test_ruecknahme_aus_dem_tag_geht_auf_denselben_tag_zurueck_bekannte_grenze(host):
+    """Erstes Update einer Installation, die per Kanal-Tag lief: Zurück gilt der Tag, mit dem sie lief. Erst nach einem
+    gelungenen Update steht ein Digest in der Datei."""
+    (host["fake"] / "start_fehler").touch()
+    st, _ = host["lauf"](AUFTRAG)
+    assert st["rolled_back"] is True
+    assert f"RELAY_IMAGE={RELAY_TAG}\n" in host["env"]()
