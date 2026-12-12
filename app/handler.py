@@ -291,7 +291,9 @@ class RelayHandler:
         try:
             # smtplib blockiert — nicht auf der Ereignisschleife des Listeners.
             if direkt:
-                z = await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt) or {}
+                # Post aus Exchange Online wird nur für Domänen des eigenen Mandanten signiert.
+                grenze = {"signieren_fuer": smtp_relay._eigene_domaenen()} if exo else {}
+                z = await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt, **grenze) or {}
                 teile.append(z)
                 auswerten(direkt, z)
                 direktweg.uebergeben_merken(schluessel, [r for r in direkt

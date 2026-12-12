@@ -107,7 +107,7 @@ def lage(einstellungen, monkeypatch, tmp_path):
     monkeypatch.setattr(smarthost, "verbinden", lambda host, port, timeout: _Smtp(host))
     monkeypatch.setattr(smarthost, "_client_tls_context", lambda: None)
     import dkim_signatur
-    monkeypatch.setattr(dkim_signatur, "signieren", lambda c: (c, "ohne Signatur"))
+    monkeypatch.setattr(dkim_signatur, "signieren", lambda c, **k: (c, "ohne Signatur"))
 
     class _S:
         peer, ssl = ("192.0.2.30", 5000), None

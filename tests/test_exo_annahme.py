@@ -103,8 +103,14 @@ def lage(einstellungen, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SMTP_TLS_KEY", str(tmp_path / "key.pem"))
     l = _Lage()
     l.gesendet = []
-    monkeypatch.setattr(direktweg, "senden", lambda f, r, c: l.gesendet.append((f, list(r), c)) or
-                        {"ziel": "mta", "antwort": "250 ok", "abgelehnt": {}})
+    l.grenzen = []
+    l.echt_senden = direktweg.senden
+
+    def _gesendet(f, r, c, **k):
+        l.gesendet.append((f, list(r), c))
+        l.grenzen.append(k)
+        return {"ziel": "mta", "antwort": "250 ok", "abgelehnt": {}}
+    monkeypatch.setattr(direktweg, "senden", _gesendet)
     from handler import RelayHandler
     # Wie Python ab 3.13: create_default_context prüft streng (VERIFY_X509_STRICT) — auch unter älteren Fassungen
     # erzwingen, damit eine Test-CA ohne Schlüsselkennungen/Verwendungszweck dort nicht erst in der CI auffällt.
@@ -344,3 +350,47 @@ def test_zaehlerdatei_einer_aelteren_fassung_ohne_die_neuen_zaehler_laesst_das_d
     assert r.status_code == 200, r.text[:300]
     assert r.json()["bilanz"]["abgewiesen"] == 2
     assert r.json()["exo_annahme"]["angenommen"] == 0 and r.json()["exo_annahme"]["abgewiesen"] == 0
+
+
+# ── Signatur nur für Domänen des eigenen Mandanten ───────────────────────────
+
+def test_post_aus_exchange_wird_nur_fuer_domaenen_des_eigenen_mandanten_signiert(lage):
+    assert _senden(lage) == ("ok", "250")
+    assert lage.grenzen == [{"signieren_fuer": {"firma.at", "firma.onmicrosoft.com"}}]
+
+
+def test_umschlag_des_mandanten_mit_fremdem_kopf_from_bekommt_keine_fremde_signatur(lage, monkeypatch, tmp_path):
+    """Die Annahme prüft den Umschlag, signiert wird nach dem Kopf-From: Ein Schlüssel einer fremden Domäne darf
+    für Post aus Exchange nie benutzt werden."""
+    import sys
+    import types
+    import dkim_signatur
+    monkeypatch.setattr(dkim_signatur, "_domaenen", lambda: {"fremd.example": "s1", "firma.at": "s1"})
+    pem = tmp_path / "k.pem"
+    pem.write_bytes(b"x")
+    monkeypatch.setattr(dkim_signatur, "_schluesselpfad", lambda d, s: pem)
+    monkeypatch.setitem(sys.modules, "dkim", types.SimpleNamespace(sign=lambda *a, **k: b"DKIM-Signature: t\r\n"))
+    fremd = b"From: Max <max@fremd.example>\r\nTo: kunde@example.net\r\nSubject: x\r\n\r\nHallo\r\n"
+    eigen = fremd.replace(b"fremd.example", b"firma.at")
+    assert _senden(lage, mail=_mail() + b"") == ("ok", "250")
+    grenze = lage.grenzen[0]["signieren_fuer"]
+    import direktweg
+    monkeypatch.setattr(direktweg, "helo", lambda: "relay.example.com")
+    import nur_docker
+    import smarthost
+    monkeypatch.setattr(nur_docker, "pruefen", lambda: None)
+    abgesendet = []
+
+    class _Smtp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def ehlo(self): pass
+    monkeypatch.setattr(smarthost, "verbinden", lambda *a, **k: _Smtp())
+    monkeypatch.setattr(smarthost, "_uebergeben",
+                        lambda smtp, von, an, inhalt: abgesendet.append(inhalt) or ("250 ok", {}))
+    lage.echt_senden(ABSENDER, [EXTERN], fremd, signieren_fuer=grenze)
+    lage.echt_senden(ABSENDER, [EXTERN], eigen, signieren_fuer=grenze)
+    lage.echt_senden("scanner@firma.at", [EXTERN], fremd)
+    assert b"DKIM-Signature" not in abgesendet[0], "fremde Domäne: nie signiert, obwohl ein Schlüssel vorliegt"
+    assert abgesendet[1].startswith(b"DKIM-Signature"), "eigene Domäne wird signiert"
+    assert abgesendet[2].startswith(b"DKIM-Signature"), "ohne Grenze (Geräte) gilt weiter jede Domäne mit Schlüssel"

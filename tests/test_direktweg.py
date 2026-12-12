@@ -203,7 +203,7 @@ def postfix(lage, monkeypatch):
     monkeypatch.setattr(direktversand, "MTA_HOST", "127.0.0.1")
     monkeypatch.setattr(direktversand, "MTA_PORT", port)
     # dkimpy gibt es nur im Image; ohne Schlüssel gibt signieren() den Inhalt ohnehin unverändert.
-    monkeypatch.setattr(dkim_signatur, "signieren", lambda c: (c, "ohne_schluessel"))
+    monkeypatch.setattr(dkim_signatur, "signieren", lambda c, **k: (c, "ohne_schluessel"))
     try:
         yield m
     finally:

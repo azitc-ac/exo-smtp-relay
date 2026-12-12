@@ -284,18 +284,29 @@ def uebergeben_vergessen(schluessel: str) -> None:
             _uebergeben_sichern()
 
 
-def senden(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
+def senden(mail_from: str, rcpt_tos: list[str], content: bytes, signieren_fuer=None) -> dict:
     """An den eigenen Postfix übergeben: Kopf für den Weg
     hinaus herrichten (Date/Message-ID ergänzen, Exchange-interne Zeilen weg), DKIM-signieren,
     im internen Docker-Netz ohne TLS einliefern. Zustellen, Wiederholen und
     Unzustellbarkeitsberichte macht Postfix. Wirft bei jedem Fehler (der Handler antwortet 451).
+    `signieren_fuer`: Domänen, für die signiert werden darf (Post aus Exchange Online: die des Mandanten);
+    None = jede Domäne mit Schlüssel.
     → {"ziel", "antwort", "abgelehnt"} wie smarthost.send."""
     nur_docker.pruefen()
     if helo() is None:
         raise RuntimeError(HINWEIS_HOSTNAME)
     import dkim_signatur
     import smarthost
-    inhalt, ergebnis = dkim_signatur.signieren(direktversand.kopf_bereinigen(content))
+    bereinigt = direktversand.kopf_bereinigen(content)
+    if signieren_fuer is not None and dkim_signatur._from_domain(bereinigt) not in {
+            str(d).strip().lower() for d in signieren_fuer}:
+        # Die Annahme prüft den Umschlag, signiert wird nach dem Kopf-From: Post aus Exchange Online bekommt nie
+        # die Signatur einer Domäne, die nicht zum eigenen Mandanten gehört.
+        log.warning("Direktversand ohne DKIM: Absenderdomäne %r gehört nicht zu den Domänen der Quelle",
+                    dkim_signatur._from_domain(bereinigt) or "(leer)")
+        inhalt, ergebnis = bereinigt, "fremde_domaene"
+    else:
+        inhalt, ergebnis = dkim_signatur.signieren(bereinigt)
     ziel = f"Direktversand ({direktversand.MTA_HOST}:{direktversand.MTA_PORT})"
     with smarthost.verbinden(direktversand.MTA_HOST, direktversand.MTA_PORT, 30) as smtp:
         smtp.ehlo()
