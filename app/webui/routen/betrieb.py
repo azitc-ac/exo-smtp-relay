@@ -65,11 +65,13 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
     from datetime import datetime, timezone
     import bilanz
     import exo_quelle
+    import proxy_meldung
     import speicher
     return JSONResponse({
         "ok": True,
         "speicher": speicher.stand(),
         "bilanz": bilanz.stand(),
+        "proxy_zuletzt": proxy_meldung.zuletzt(),
         "exo_annahme": exo_quelle.zustand(),
         "tage": tage,
         "relay_an": bool(settings_store.get("SMTP_RELAY_ENABLED")),

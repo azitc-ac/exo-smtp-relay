@@ -72,7 +72,8 @@ BAENDER_JS = """() => {
 ERWARTETE_BAENDER: dict[str, tuple] = {
     "aktualisierung-fehler": ("status:akt-lauf-titel:fehler",),
     "dashboard-meldungen": ("dashboard:1 Nachricht(en) wurden 20-mal oder öfter wied", "dashboard:2 Mailschleife(n) erkannt (letzte 30 Tage): P",
-                            "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 "),
+                            "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
+                            "dashboard:2 Verbindung(en) mit PROXY-Vorspann von einer"),
     "dashboard-rueckweg-oauth-alt": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
@@ -490,7 +491,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 ZUSTAND.clear()
                 ZUSTAND["bilanz"] = {**dict.fromkeys(bilanz.NAMEN, 0),
                                      "luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
-                                     "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1}
+                                     "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1, "proxy_unbekannt": 2}
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(1500)

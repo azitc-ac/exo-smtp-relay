@@ -26,6 +26,7 @@ WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL / "app"))
 
 import main          # noqa: E402
+import proxy_meldung  # noqa: E402
 import smtp_proxy    # noqa: E402
 from handler import RelayHandler   # noqa: E402
 
@@ -172,6 +173,62 @@ def test_vorspann_von_fremder_adresse_wird_nicht_geglaubt(listener):
     except (smtplib.SMTPException, OSError):
         pass
     assert URSPRUNG not in merker.peers
+
+
+@pytest.fixture
+def zaehler(monkeypatch, tmp_path):
+    import bilanz
+    import config
+    monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(proxy_meldung, "_gemeldet", {})
+    monkeypatch.setattr(proxy_meldung, "_letzte", {"ip": ""})
+    return bilanz
+
+
+def _fremder_vorspann(port):
+    try:
+        _senden(port, V1)
+    except (smtplib.SMTPException, OSError):
+        pass
+
+
+def test_vorspann_von_nicht_eingetragener_adresse_wird_gezaehlt_und_gemeldet(listener, zaehler, caplog):
+    """Wechselt die Adresse der Weiche (z. B. neues Docker-Netz), steht das nicht mehr still im Protokoll: Zähler,
+    Adresse und eine Zeile mit Abhilfe."""
+    caplog.set_level(logging.INFO)
+    port, werte, _merker = listener
+    werte["SMTP_PROXY_QUELLEN"] = ["10.99.0.1"]       # nicht der Testclient
+    _fremder_vorspann(port)
+    time.sleep(0.3)
+    assert zaehler.stand()["proxy_unbekannt"] == 1
+    assert proxy_meldung.zuletzt() == "127.0.0.1"
+    meldungen = [r.getMessage() for r in caplog.records if "sendet einen PROXY-Vorspann" in r.getMessage()]
+    assert len(meldungen) == 1 and "127.0.0.1" in meldungen[0] and "SMTP_PROXY_QUELLEN" in meldungen[0]
+    assert "Abhilfe" in meldungen[0]
+
+
+def test_protokollzeile_nur_einmal_je_adresse_gezaehlt_wird_jede_verbindung(listener, zaehler, caplog):
+    caplog.set_level(logging.INFO)
+    port, werte, _merker = listener
+    werte["SMTP_PROXY_QUELLEN"] = ["10.99.0.1"]
+    _fremder_vorspann(port)
+    _fremder_vorspann(port)
+    time.sleep(0.3)
+    assert zaehler.stand()["proxy_unbekannt"] == 2
+    assert len([r for r in caplog.records if "sendet einen PROXY-Vorspann" in r.getMessage()]) == 1
+
+
+@pytest.mark.parametrize("fall", ["eingetragen-mit-vorspann", "gerat-ohne-vorspann", "ohne-eintrag"])
+def test_regulaere_verbindungen_loesen_die_meldung_nicht_aus(listener, zaehler, fall):
+    port, werte, _merker = listener
+    if fall == "eingetragen-mit-vorspann":
+        werte["SMTP_PROXY_QUELLEN"] = ["127.0.0.1"]
+        _senden(port, V1)
+    else:
+        werte["SMTP_PROXY_QUELLEN"] = ["10.99.0.1"] if fall == "gerat-ohne-vorspann" else []
+        _senden(port)
+    time.sleep(0.3)
+    assert zaehler.stand()["proxy_unbekannt"] == 0 and proxy_meldung.zuletzt() == ""
 
 
 def test_ohne_eintrag_wie_bisher(listener):

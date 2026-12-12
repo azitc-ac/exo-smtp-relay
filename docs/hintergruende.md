@@ -145,6 +145,14 @@ ihre eigene umschreibt, sieht die Geräteliste nur diese Adresse. Unterstützt s
 mitgelieferte Ursprungsadresse. Von hier eingetragenen Adressen muss der Vorspann kommen, sonst wird die
 Verbindung geschlossen. Geräte, die direkt einliefern, sind nicht betroffen. Leer heißt: aus.
 
+Läuft die Weiche als Container auf demselben Rechner wie das Relay, ist die Adresse, die das Relay sieht, der
+Gateway des Docker-Netzes (z. B. `192.0.2.1`), nicht die des Rechners. Diese Adresse ist
+einzutragen. Sie ändert sich, wenn das Docker-Netz neu angelegt wird; empfohlen ist deshalb ein festes Subnetz
+in der Override-Datei von Docker Compose. Kommt ein PROXY-Vorspann von einer Adresse, die nicht eingetragen
+ist, wird er nicht beachtet. Das Dashboard zeigt dann einen Hinweis mit der Zahl der letzten 30 Tage und der
+zuletzt gemeldeten Adresse, im Protokoll steht eine Zeile mit der Abhilfe (je Adresse höchstens alle fünf
+Minuten).
+
 ## Smarthost-Adresse
 
 Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus `contoso.onmicrosoft.com` wird
@@ -257,6 +265,11 @@ angenommen, und nichts geht zu Exchange Online zurück. Eingeschaltet zeigt das 
 **Grenze bei Weiterleitungen:** Der Absender wird am Umschlag (MAIL FROM) geprüft, nicht am Kopf-From. Eine
 Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Mandanten, DMARC
 beim Empfänger richtet sich aber nach dem Kopf-From des ursprünglichen Absenders.
+
+**Signatur bei Post aus Exchange Online:** Das Relay signiert diese Post nur, wenn die Absenderdomäne im
+Kopf (From) zu den Domänen des eigenen Mandanten gehört. Trägt der Kopf eine andere Domäne, geht die Post
+unsigniert weiter, auch wenn für diese Domäne ein DKIM-Schlüssel hinterlegt ist. Post von Geräten ist davon
+nicht betroffen.
 
 ## Schutz vor Mailschleifen
 

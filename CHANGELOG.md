@@ -1,5 +1,19 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.25-beta — 2026-12-12 — PROXY-Hinweis im Dashboard, Signatur bei Post aus Exchange Online
+
+- **Neu: Das Dashboard meldet PROXY-Vorspann von einer nicht eingetragenen Adresse.** Sendet eine
+  vorgeschaltete Weiche den Vorspann, ihre Adresse ist aber unter „Adresse der Firewall“ nicht eingetragen
+  (z. B. nach dem Neuanlegen eines Docker-Netzes), zeigt das Dashboard die Zahl der letzten 30 Tage und die
+  zuletzt gemeldete Adresse, im Protokoll steht eine Zeile mit der Abhilfe. Bisher fiel das nur als abgewiesene
+  Verbindung auf.
+- **Geändert: Post aus Exchange Online wird nur noch für Domänen des eigenen Mandanten signiert.** Trägt der
+  Kopf eine andere Absenderdomäne, geht die Post unsigniert weiter. Post von Geräten bleibt unverändert.
+
+**Zu tun:** Es ist nichts zu tun. Läuft die Weiche als Container auf demselben Rechner, prüfe unter
+Einstellungen → Erweitert → Exchange Online als Absender, dass bei „Adresse der Firewall“ der Gateway des
+Docker-Netzes steht.
+
 ## 0.3.24-beta — 2026-12-12 — Reiter Erweitert, OAuth2-Anmeldung des Rückwegs entfällt
 
 - **Geändert: Selten gebrauchte Funktionen stehen im neuen Reiter „Erweitert“ der Einstellungen.** Dort liegen

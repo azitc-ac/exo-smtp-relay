@@ -156,6 +156,17 @@ class _LenientSMTP(_BaseSMTP):
             log.warning("SMTP: PROXY-Auswertung beim Verbindungsende fehlgeschlagen: %s", exc)
         super().connection_lost(error)
 
+    async def smtp_PROXY(self, arg):
+        """Ein PROXY-Vorspann kommt hier nur an, wenn die Adresse NICHT als Weiche eingetragen ist (von einer
+        eingetragenen liest aiosmtpd ihn vor dem Gruß). Er wird nicht geglaubt; Zähler und Protokollzeile mit
+        Abhilfe machen sichtbar, dass eine Weiche nicht mehr erkannt wird (proxy_meldung.unbekannte_quelle)."""
+        try:
+            import proxy_meldung
+            proxy_meldung.unbekannte_quelle((self.session.peer or ("",))[0])
+        except Exception as exc:         # noqa: BLE001
+            log.warning("SMTP: Meldung zum PROXY-Vorspann fehlgeschlagen: %s", exc)
+        await self.push("500 5.5.2 PROXY-Vorspann von dieser Adresse nicht erlaubt")
+
     @syntax('MAIL FROM: <address>', extended=' [SP <mail-parameters>]')
     async def smtp_MAIL(self, arg):
         if await self.check_helo_needed():
