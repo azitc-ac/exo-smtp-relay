@@ -1,5 +1,16 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.26-beta — 2026-12-12 — Exchange-Annahme nimmt Post mit leerem Absender an
+
+- **Behoben: Der Smarthost für Exchange Online wies Post mit leerem Umschlag-Absender ab.** Unzustellbarkeitsberichte,
+  Zustellbestätigungen, Abwesenheitsnotizen und die Testmail der Connector-Prüfung im Exchange Admin Center (alle mit
+  `MAIL FROM:<>`) bekamen „550 5.7.1“ und gingen verloren; die Prüfung des Connectors blieb rot. Ein leerer Absender
+  wird jetzt angenommen, wenn die Sitzung von Exchange Online kommt (Zertifikat geprüft) und die Post die Kennung
+  des eigenen Mandanten trägt. Ohne diesen Nachweis bleibt es bei 550. Empfänger im Mandanten und ein nicht bereiter
+  Direktversand werden wie bisher abgewiesen. Geräte mit leerem Absender werden weiterhin abgewiesen.
+
+**Zu tun:** Es ist nichts zu tun. Danach die Prüfung des Connectors im Exchange Admin Center wiederholen.
+
 ## 0.3.25-beta — 2026-12-12 — PROXY-Hinweis im Dashboard, Signatur bei Post aus Exchange Online
 
 - **Neu: Das Dashboard meldet PROXY-Vorspann von einer nicht eingetragenen Adresse.** Sendet eine

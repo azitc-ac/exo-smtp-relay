@@ -394,3 +394,41 @@ def test_umschlag_des_mandanten_mit_fremdem_kopf_from_bekommt_keine_fremde_signa
     assert b"DKIM-Signature" not in abgesendet[0], "fremde Domäne: nie signiert, obwohl ein Schlüssel vorliegt"
     assert abgesendet[1].startswith(b"DKIM-Signature"), "eigene Domäne wird signiert"
     assert abgesendet[2].startswith(b"DKIM-Signature"), "ohne Grenze (Geräte) gilt weiter jede Domäne mit Schlüssel"
+
+
+# ── leerer Umschlag-Absender (MAIL FROM:<>) ──────────────────────────────────
+
+def test_leerer_umschlag_absender_mit_passendem_mandanten_wird_angenommen_und_unveraendert_zugestellt(lage):
+    assert _senden(lage, absender="") == ("ok", "250")
+    assert lage.gesendet[0][0] == "" and lage.gesendet[0][1] == [EXTERN]
+
+
+def test_leerer_umschlag_absender_mit_fremdem_mandanten_wird_abgewiesen(lage):
+    art, antwort = _senden(lage, absender="", mail=_mail(tenant="00000000-0000-0000-0000-000000000000"))
+    assert art == "data" and antwort.startswith("550 5.7.1") and lage.gesendet == []
+
+
+def test_leerer_umschlag_absender_ohne_mandanten_kennung_wird_abgewiesen(lage):
+    art, antwort = _senden(lage, absender="", mail=_mail(tenant=""))
+    assert art == "data" and antwort.startswith("550 5.7.1") and lage.gesendet == []
+
+
+def test_leerer_umschlag_absender_ohne_nachweis_der_sitzung_wird_von_pruefe_abgewiesen(lage):
+    import exo_quelle
+    erlaubt, grund, antwort = exo_quelle.pruefe("", [EXTERN])
+    assert not erlaubt and antwort.startswith("550 5.7.1") and "(leer)" in grund
+    erlaubt, _, antwort = exo_quelle.pruefe("<>", [EXTERN], mandant_ok=False)
+    assert not erlaubt and antwort.startswith("550 5.7.1")
+
+
+def test_leerer_umschlag_absender_aendert_die_uebrigen_pruefungen_nicht(lage):
+    assert _senden(lage, absender="", empf=("postfach@firma.at",))[0] == "data"
+    assert lage.gesendet == []
+    assert _senden(lage, absender="jemand@example.org")[0] == "data"       # nicht leer, fremde Domäne: weiter 550
+
+
+def test_pruefe_behandelt_die_schreibweise_leer_und_spitze_klammern_gleich(lage):
+    import exo_quelle
+    assert exo_quelle.pruefe("", [EXTERN], mandant_ok=True)[0] is True
+    assert exo_quelle.pruefe("<>", [EXTERN], mandant_ok=True)[0] is True
+    assert exo_quelle.pruefe("<>", [EXTERN])[0] is False

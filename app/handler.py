@@ -126,6 +126,8 @@ class RelayHandler:
         except Exception:                                     # noqa: BLE001
             pass
         sender = envelope.mail_from or ""
+        if sender.strip() == "<>":                           # leerer Umschlag-Absender: aiosmtpd reicht ihn als „<>“ durch
+            sender = ""
         recipients = list(envelope.rcpt_tos or [])
         raw: bytes = envelope.content or b""
         tls = bool(getattr(session, "ssl", None))
@@ -174,7 +176,7 @@ class RelayHandler:
                 _audit("relay_abgelehnt", error="Mandanten-Kennung fehlt oder weicht ab")
                 antwort = "550 5.7.1 Mandant nicht zugelassen"
                 return antwort
-            erlaubt, grund, antwort = exo_quelle.pruefe(sender, recipients)
+            erlaubt, grund, antwort = exo_quelle.pruefe(sender, recipients, mandant_ok=True)
         else:
             erlaubt, grund, antwort = smtp_relay.pruefe(sender, recipients, test["geraet"] if test else peer_ip)
         if not erlaubt:

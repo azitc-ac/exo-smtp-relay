@@ -144,22 +144,28 @@ def quelle_exo(session) -> bool:
         return False
 
 
-def pruefe(absender: str, empfaenger: list[str]) -> tuple[bool, str, str]:
+def pruefe(absender: str, empfaenger: list[str], mandant_ok: bool = False) -> tuple[bool, str, str]:
     """Darf diese Post aus Exchange Online hinaus? → (erlaubt, Protokollgrund, SMTP-Antwort).
 
     Absender: der UMSCHLAG (MAIL FROM) muss eine Domäne des Mandanten tragen. Der Kopf-From zählt nicht:
     Exchange leitet Weiterleitungen mit SRS um — der Umschlag nennt dann die Mandantendomäne, der Kopf-From bleibt
     extern. Grenze: DMARC beim Empfänger richtet sich nach dem Kopf-From, die DKIM-Signatur des Relays trägt die
     Mandantendomäne.
+    Leerer Umschlag-Absender (MAIL FROM:<>: Unzustellbarkeitsberichte, Zustellbestätigungen, Abwesenheitsnotizen, die
+    Testmail der Connector-Prüfung): nur mit Nachweis des Mandanten (`mandant_ok`, vom Aufrufer nach `mandant_passt`
+    gesetzt; die Sitzung kommt dann schon nachweislich von Exchange Online). Ohne Nachweis bleibt es bei 550.
     Empfänger: nur externe. Ein Ziel im Mandanten würde zu Exchange zurücklaufen; das Relay stellt hier nie an
     Exchange Online zu."""
     import direktweg
     import exo_mailboxes
     import smtp_relay
     absender = (absender or "").strip().lower()
+    if absender == "<>":
+        absender = ""
     domain = absender.rsplit("@", 1)[-1] if "@" in absender else ""
     eigene = smtp_relay._eigene_domaenen()
-    if domain not in eigene:
+    leer_erlaubt = not absender and mandant_ok is True
+    if domain not in eigene and not leer_erlaubt:
         return (False, f"Exchange-Annahme abgelehnt — Umschlag-Absenderdomäne {domain or '(leer)'} gehört nicht zum Mandanten",
                 "550 5.7.1 Absenderdomäne gehört nicht zum Mandanten")
     adressen = exo_mailboxes.known_addresses()
