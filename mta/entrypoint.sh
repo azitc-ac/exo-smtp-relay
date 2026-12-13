@@ -27,6 +27,16 @@ log_packen() {
         fi
     done
 }
+# Zeitzone: dieselbe wie die der Anwendung (Datei $GW/zeitzone, vom Relay geschrieben). Ohne Datei oder bei einem Namen,
+# den es hier nicht gibt, bleibt es UTC. Nur Zeichen eines Zonennamens zählen, der Name muss unter dem Zonenverzeichnis liegen.
+ZONENVERZEICHNIS="${ZONENVERZEICHNIS:-/usr/share/zoneinfo}"
+zone_lesen() {
+    z=""
+    [ -r "$GW/zeitzone" ] && z=$(tr -dc 'A-Za-z0-9_/+-' < "$GW/zeitzone" 2>/dev/null)
+    if [ -n "$z" ] && [ -f "$ZONENVERZEICHNIS/$z" ]; then echo "$z"; else echo UTC; fi
+}
+ZONE=$(zone_lesen)
+export TZ="$ZONE"
 LOG_TAGE=$(tage_lesen)
 if [ "$LOG_TAGE" -gt 0 ]; then LOGDIR="$GW/log"; else LOGDIR=/var/log; fi
 LOG="$LOGDIR/postfix.log"
@@ -120,6 +130,13 @@ while kill -0 "$PF" 2>/dev/null; do
         echo "Konfiguration vom Gateway geändert — übernehme"
         anwenden && postfix reload
         stand=$neu
+    fi
+    # Postfix liest die Zeitzone nur beim Start: Ändert sie sich, beendet sich der Container und Docker startet ihn neu
+    # (restart: unless-stopped; die Warteschlange liegt im Volume).
+    if [ "$(zone_lesen)" != "$ZONE" ]; then
+        echo "Zeitzone geändert ($ZONE → $(zone_lesen)) — starte neu" >&2
+        postfix stop >/dev/null 2>&1
+        break
     fi
     # Protokoll je Tag: Die Zähler der Statusdatei gelten damit für „heute“.
     if [ "$(date +%Y%m%d)" != "$tag" ]; then

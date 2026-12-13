@@ -15,8 +15,8 @@
 FROM alpine:3.22@sha256:822614ea121e1d40a33655081af10ef85f0aa2ab9e61f649ceaf0c651822433c
 
 # Paketfassungen bewusst frei (Sicherheitsaktualisierungen, siehe Gateway-Dockerfile).
-# cyrus-sasl(-login): SMTP AUTH am Smarthost; jq: Statusdatei als sauberes JSON.
-RUN apk add --no-cache postfix cyrus-sasl cyrus-sasl-login ca-certificates jq \
+# cyrus-sasl(-login): SMTP AUTH am Smarthost; jq: Statusdatei als sauberes JSON; tzdata: Zeitzone der Anwendung.
+RUN apk add --no-cache postfix cyrus-sasl cyrus-sasl-login ca-certificates jq tzdata \
     && cp /etc/postfix/main.cf /etc/postfix/main.cf.orig
 
 COPY entrypoint.sh /entrypoint.sh

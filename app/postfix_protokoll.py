@@ -43,6 +43,19 @@ def tage_schreiben(ziel: Path | None = None) -> None:
         if not ziel.is_dir():
             return
     secure_io.write_secret_text(secure_io.ensure_dir(ziel) / "log_tage", f"{tage()}\n")
+    secure_io.write_secret_text(ziel / "zeitzone", f"{zone()}\n")
+
+
+def zone() -> str:
+    """Zeitzone der Oberfläche (`LOG_TIMEZONE`) als Name; ungültig oder leer → UTC. Der Postfix-Container schreibt
+    seine Zeilen damit in derselben Ortszeit wie das Protokoll der Anwendung."""
+    from zoneinfo import ZoneInfo
+    name = str(settings_store.get("LOG_TIMEZONE") or "").strip()
+    try:
+        ZoneInfo(name)
+    except Exception:
+        return "UTC"
+    return name
 
 
 def dateien() -> list[Path]:
