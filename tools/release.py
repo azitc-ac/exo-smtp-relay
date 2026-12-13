@@ -49,6 +49,9 @@ def kanal(tag: str) -> int:
     k = up.kanal_von(version)
     if k is None:
         return _fehler(f"Tag {tag!r}: erlaubt sind vX.Y.Z (stable) und vX.Y.Z-beta[.N] (beta)")
+    if k == "stable" and not version.endswith(".0"):
+        return _fehler(f"Tag {tag}: Stable-Fassungen heißen X.Y.0 (auch Fehlerbehebungen für eine Stable erscheinen "
+                       f"als nächste X.(Y+1).0); {version} ist keine")
     datei = (WURZEL / "VERSION").read_text(encoding="utf-8").strip()
     if datei != version:
         return _fehler(f"Tag {tag} passt nicht zu VERSION ({datei})")

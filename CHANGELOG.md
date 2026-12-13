@@ -1,5 +1,69 @@
 # Changelog — EXO SMTP Relay
 
+## 0.4.0 — 2026-12-13 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
+
+Zweite stabile Fassung, die erste seit **0.3.0**. Sie fasst die Fassungen 0.3.1-beta bis 0.3.27-beta zusammen;
+Einzelheiten stehen in deren Abschnitten weiter unten.
+
+**Zu tun beim Update** (Windows und Docker per Knopf unter *Aktualisierung*, sonst
+`docker compose pull && docker compose up -d`). Zu tun: nur in diesen Fällen etwas.
+
+- **Linux (systemd):** Diese Betriebsart und das Linux-Archiv gibt es nicht mehr; die letzte Fassung dafür ist
+  0.3.18-beta, und eine Installation mit 0.3.0 kann sich nicht mehr selbst aktualisieren. Auf Docker umsteigen,
+  Anleitung „Umstieg von systemd auf Docker“ in der README (Einstellungen, Zertifikate und Schlüssel ziehen mit,
+  sie liegen in `data/`).
+- **Docker mit selbst gebautem Abbild:** Der Update-Knopf gilt für das fertige Abbild von `ghcr.io`. Wer ihn
+  nutzen will, steigt einmal um (README → Docker → „Umstieg vom Selbstbau auf das fertige Abbild“, Dienst mit
+  `sudo linux/docker-update/install.sh` einrichten). Wer beim Selbstbau bleibt, muss nichts tun.
+- **Erlaubte Netze für Port 25 prüfen** (Einstellungen → Relay). Das Relay nimmt nur Post aus diesen Netzen an,
+  und das Gerät muss zusätzlich in der Geräteliste stehen; leer heißt: niemand. Beim ersten Start übernimmt es
+  die Adressen deiner Geräte; trage dein LAN ein, sonst antwortet es mit „554 5.7.1 Netz … nicht zugelassen“.
+- **Rückweg über Port 587:** Er meldet sich nur noch mit SMTP-Konto und Kennwort an. Lief er bisher nur über OAuth2,
+  trage unter Einstellungen → EXO-Anbindung → Rückweg ein Konto ein (SMTP AUTH am Konto, „Senden als“ für die
+  Absenderadressen) oder stelle auf den Smarthost (Port 25) um.
+- **Direktversand eingeschaltet?** Die Ausgangsadresse gehört in den SPF-Eintrag jeder Absenderdomäne; dazu
+  DKIM-Schlüssel und PTR-Eintrag (Leitfaden `docs/leitfaeden/direktversand.md`).
+- **Weiche oder Firewall als Container auf demselben Rechner:** Unter Einstellungen → Erweitert → Vorgeschaltete
+  Firewall (PROXY-Protokoll) muss bei „Adresse der Firewall“ der Gateway des Docker-Netzes stehen.
+- **Kommst du von einer Fassung vor 0.3.0:** Die Hinweise zum selbstsignierten Zertifikat, zu mehreren Relays im
+  Tenant und zum Testzertifikat stehen im Abschnitt 0.3.0.
+
+**Was sich ändert**
+
+- **Neu: Direktversand (nur Docker, Vorschau).** Post an Empfänger außerhalb deines Mandanten stellt das Relay
+  mit dem mitgelieferten Postfix selbst zu, per MX oder über einen Smarthost, mit Prüfung von SPF, DMARC und PTR,
+  Zustellprotokoll („Letzte Zustellungen“, Postfix-Protokoll mit Suche), Testmail mit Ergebnis und
+  Erkennen der Ausgangsadresse. Es ist ab Werk aus.
+- **Neu: Smarthost für Exchange Online (nur Docker, Vorschau).** Das Relay nimmt Post aus deinem Mandanten an
+  (Connector Partner → dieses Relay) und stellt sie direkt ins Internet zu; Exchange Online wird am Zertifikat
+  der Verbindung erkannt, dein Mandant an der Kennung im Kopf. Post mit leerem Absender (Unzustellbarkeitsberichte,
+  Connector-Test) wird bei diesem Nachweis angenommen.
+- **Neu: Mail-Routing und DKIM in der Oberfläche (Vorschau).** Du legst fest, wohin Post an externe
+  Empfänger geht, und wechselst DKIM-Schlüssel ohne Signaturlücke: Der neue Schlüssel liegt bereit, bis der
+  DNS-Eintrag da ist.
+- **Neu: Update per Knopf auch unter Docker.** Ein Dienst auf dem Host holt die neue Fassung nur nach dem
+  Digest, den das signierte Release nennt, startet neu und nimmt zurück, wenn sie nicht gesund hochkommt.
+  Das Abbild wählst du in der `.env` (`RELAY_IMAGE`, `MTA_IMAGE`); Relay und Postfix gibt es fertig für amd64 und
+  arm64.
+- **Neu: Erlaubte Netze für Port 25** und Betrieb hinter einer Firewall (PROXY-Protokoll); das Dashboard meldet
+  PROXY-Vorspann von einer nicht eingetragenen Adresse.
+- **Neu: Azure DNS selbst einrichten** für Let's Encrypt; das Zertifikat der App erneuert das Relay selbst.
+- **Neu: Anzeige und Warnung für den freien Speicherplatz;** Protokolle werden nach „Aufbewahrung (Tage)“
+  aufgeräumt, Postfix-Protokolle früherer Tage gepackt.
+- **Neu: Schutz vor verlorener und doppelter Post:** Jeder Empfänger bekommt genau ein Ergebnis, abgelehnte
+  Empfänger lösen eine Unzustellbarkeitsmeldung aus, Mailschleifen werden erkannt, Teilzustellungen überstehen
+  einen Neustart.
+- **Geändert: Die Einstellungen sind in Reiter geteilt** (Allgemein, EXO-Anbindung, Erweitert); selten gebrauchte
+  Funktionen stehen im Reiter „Erweitert“. Knöpfe zeigen, dass sie arbeiten; Zeiten in der Oberfläche folgen der
+  eingestellten Zeitzone; neues Zeichen für das Relay.
+- **Entfernt: Linux (systemd) und das Linux-Archiv; die OAuth2-Anmeldung des Rückwegs.**
+- **Behoben:** Das Postfix-Protokoll füllt sich (es blieb unter Docker leer), der Postfix-Container startet beim
+  ersten Start ohne Abbruch, die erste Verbindung zum SMTP-Listener wartet nicht mehr bis zu 35 Sekunden,
+  schreibende Anfragen ohne Anmeldung bekommen 401 statt einer Weiterleitung, dazu mehrere Fehler in der
+  Update-Anzeige und der mobilen Ansicht.
+- **Hinweis:** Direktversand, Mail-Routing, DKIM und Smarthost für Exchange Online tragen das Kennzeichen
+  „Vorschau“; sie sind eingebaut und getestet, ihr Umfang kann sich noch ändern.
+
 ## 0.3.27-beta — 2026-12-12 — Postfix-Protokoll füllt sich, ruhigerer Start unter Docker
 
 - **Behoben: Das dauerhafte Postfix-Protokoll blieb leer.** Postfix schrieb sein Zustellprotokoll in eine Datei
