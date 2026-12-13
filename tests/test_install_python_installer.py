@@ -138,21 +138,32 @@ def test_installer_wird_mit_protokolldatei_gestartet_und_der_pfad_ist_in_anfuehr
     assert '"/log", "`"$log`""' in f, f
 
 
-def _fake_python(tmp_path, pip_ok: bool):
-    skript = tmp_path / "python"
-    skript.write_text("#!/bin/sh\n" + ("exit 0\n" if pip_ok else 'case "$*" in *pip*) exit 1;; esac\nexit 0\n'),
-                      encoding="utf-8")
-    skript.chmod(0o755)
-    return str(skript)
+def _echtes_python_mit_pip() -> str:
+    """Das Python dieses Testlaufs. Ein nachgebautes Skript ginge unter Windows nicht (kein ausführbares Programm ohne
+    Endung); mit dem echten Python prüft der Test dort wirklich `python -m pip --version`."""
+    import sys
+    r = subprocess.run([sys.executable, "-m", "pip", "--version"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        pytest.skip("pip fehlt im Python dieses Testlaufs")
+    return sys.executable
 
 
-@pytest.mark.parametrize("pip_ok, erwartet", [(True, "True"), (False, "False")])
-def test_halb_installiertes_python_wird_nur_mit_funktionierendem_pip_genutzt(tmp_path, pip_ok, erwartet):
-    if _ps().lower().endswith(("powershell", "powershell.exe")) and not shutil.which("sh"):
-        pytest.skip("braucht ein Shell-Skript als Python-Ersatz")
-    exe = _fake_python(tmp_path, pip_ok)
-    aus = _lauf(f'$r = Test-RelayPythonHeil "{exe}" @()\n"HEIL=$r"\n')
-    assert f"HEIL={erwartet}" in aus, aus
+def test_python_mit_funktionierendem_pip_ist_heil():
+    exe = _echtes_python_mit_pip()
+    aus = _lauf(f"$r = Test-RelayPythonHeil '{exe}' @()\n\"HEIL=$r\"\n")
+    assert "HEIL=True" in aus, aus
+
+
+def test_python_ohne_funktionierendes_pip_ist_nicht_heil():
+    """Der Zusatz lässt das echte Python mit Exit 1 enden, wie es ein Python mit kaputtem pip täte."""
+    exe = _echtes_python_mit_pip()
+    aus = _lauf(f"$r = Test-RelayPythonHeil '{exe}' @('-c', 'import sys; sys.exit(1)')\n\"HEIL=$r\"\n")
+    assert "HEIL=False" in aus, aus
+
+
+def test_die_pruefung_ruft_pip_mit_der_versionsabfrage_auf():
+    f = _funktion("Test-RelayPythonHeil")
+    assert '@("-m", "pip", "--version")' in f, f
 
 
 def test_die_suche_und_die_installation_nehmen_nur_ein_heiles_python():
