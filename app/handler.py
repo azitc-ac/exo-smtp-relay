@@ -262,6 +262,14 @@ class RelayHandler:
                         bilanz.ABGEWIESEN, "Mailschleife")
         erledigt = direktweg.schon_uebergeben(schluessel)
         offen = [r for r in eindeutig if r not in erledigt]
+        # Wiederholung nach einer Zeitüberschreitung nach DATA: Es wird WIEDER an Exchange übergeben (Mailverlust
+        # wiegt schwerer als eine seltene Doppelzustellung); hier nur Protokoll und Zähler.
+        unsicher = direktweg.vermutlich_uebergeben(schluessel)
+        for r in eindeutig:
+            if r in unsicher and r in offen:
+                log.warning("Wiederholung nach Zeitüberschreitung nach DATA am %s: mögliche Doppelzustellung an %s",
+                            unsicher[r], r)
+                bilanz.zaehlen("zeit_nach_data")
         # Post aus Exchange Online geht nie dorthin zurück: alles Direktversand, Domänenrouten gelten nicht.
         direkt, ueber_exo = (list(offen), []) if exo else direktweg.aufteilen(offen)
         for r in eindeutig:
@@ -269,12 +277,6 @@ class RelayHandler:
                 bil.buche(r, bilanz.ZUGESTELLT, "früher übergeben")
         if erledigt:
             log.info("Wiederholung: %s schon übergeben, nicht noch einmal", sorted(erledigt))
-            unsicher = direktweg.vermutlich_uebergeben(schluessel)
-            for r in sorted(erledigt):
-                if r in unsicher:
-                    log.warning("Wiederholung: %s vermutlich bereits zugestellt (Zeitüberschreitung nach DATA am %s) — "
-                                "nicht erneut an Exchange übergeben, Antwort 250", r, unsicher[r])
-                    bilanz.zaehlen("zeit_nach_data")
         teile = []
         fest: dict[str, tuple] = {}
         vorlaeufig: dict[str, tuple] = {}
@@ -314,7 +316,7 @@ class RelayHandler:
                 auswerten(ueber_exo, z)
         except Exception as exc:                              # noqa: BLE001
             if isinstance(exc, smarthost.ZeitueberschreitungNachDaten):
-                # Das Gerät bekommt 451 und wiederholt; die Wiederholung wird nicht noch einmal an Exchange gegeben.
+                # Das Gerät bekommt 451 und wiederholt; die Wiederholung geht wieder an Exchange, der Fall wird nur vermerkt.
                 direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit)
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:

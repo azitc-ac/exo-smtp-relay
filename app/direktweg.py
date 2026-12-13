@@ -193,8 +193,8 @@ def _uebergeben_pfad():
     return Path(config.DATA_DIR) / UEBERGEBEN_DATEI
 
 
-# Empfänger, deren Übergabe an Exchange nach dem Datenende ohne Antwort blieb (Zeitüberschreitung): vermutlich
-# übergeben. Gleicher Speicher wie die übergebenen Empfänger, nur mit der Zeit dazu: {schlüssel: {empfänger: zeit}}.
+# Empfänger, deren Übergabe an Exchange nach dem Datenende ohne Antwort blieb (Zeitüberschreitung): nur ein Vermerk
+# für Protokoll und Zähler, sie werden bei einer Wiederholung erneut übergeben. Gleicher Speicher wie die übergebenen Empfänger, nur mit der Zeit dazu: {schlüssel: {empfänger: zeit}}.
 _vermutlich: dict[str, dict[str, str]] = {}
 
 
@@ -279,8 +279,9 @@ def schon_uebergeben(schluessel: str) -> frozenset[str]:
 
 
 def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | None = None) -> None:
-    """Empfänger als übergeben merken. `vermutlich` (Zeit): Die Übergabe an Exchange blieb nach dem Datenende ohne
-    Antwort, die Nachricht ist VERMUTLICH angekommen; eine Wiederholung wird dann nicht erneut übergeben."""
+    """Empfänger als übergeben merken. Mit `vermutlich` (Zeit) dagegen nur den Fall vermerken: Die Übergabe an
+    Exchange blieb nach dem Datenende ohne Antwort. Die Empfänger gelten NICHT als übergeben, eine Wiederholung
+    geht wieder an Exchange (kein Mailverlust); der Vermerk dient Protokoll und Zähler."""
     with _uebergeben_lock:
         g = _uebergeben_laden()
         if len(g) >= UEBERGEBEN_MAX and schluessel not in g:
@@ -288,14 +289,14 @@ def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | 
             del g[gestrichen]
             _vermutlich.pop(gestrichen, None)
         alt = g.get(schluessel, (0.0, frozenset()))[1]
-        g[schluessel] = (time.time(), alt | frozenset(empfaenger))
+        g[schluessel] = (time.time(), alt if vermutlich else alt | frozenset(empfaenger))
         if vermutlich:
             _vermutlich.setdefault(schluessel, {}).update({e: vermutlich for e in empfaenger})
         _uebergeben_sichern()
 
 
 def vermutlich_uebergeben(schluessel: str) -> dict[str, str]:
-    """{Empfänger: Zeit der Zeitüberschreitung} der nur vermutlich übergebenen Empfänger dieser Nachricht."""
+    """{Empfänger: Zeit der Zeitüberschreitung nach DATA} dieser Nachricht (nur zur Zählung und für das Protokoll)."""
     with _uebergeben_lock:
         _uebergeben_laden()
         return dict(_vermutlich.get(schluessel, {}))

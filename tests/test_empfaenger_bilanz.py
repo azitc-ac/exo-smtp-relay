@@ -377,23 +377,31 @@ def test_wiederholungszaehler_ist_begrenzt(monkeypatch):
 
 # ── Zeitüberschreitung nach dem Datenende: Wiederholung nicht noch einmal an Exchange ──
 
-def test_wiederholung_nach_zeitueberschreitung_nach_data_geht_nicht_noch_einmal_an_exchange(lage, monkeypatch):
+def test_wiederholung_nach_zeitueberschreitung_nach_data_geht_wieder_an_exchange_mit_log_und_zaehler(lage, monkeypatch, caplog):
+    """Kein Mailverlust: Nach einer Zeitüberschreitung nach DATA wird die Wiederholung erneut übergeben. Neu sind
+    nur die Logzeile (mögliche Doppelzustellung) und der Zähler."""
+    import logging
+
     import bilanz
     import smarthost
-    echt = smarthost.send
 
     def haengt(*a, **k):
         raise smarthost.ZeitueberschreitungNachDaten("read operation timed out")
     monkeypatch.setattr(smarthost, "send", haengt)
     inhalt = b"Subject: Scan\r\nMessage-ID: <77@x>\r\n\r\nAnbei.\r\n"
     assert lage.lauf([EXO_A], inhalt=inhalt).startswith("451"), "erster Versuch: Gerät soll wiederholen"
-    monkeypatch.setattr(smarthost, "send", lambda *a, **k: pytest.fail("noch einmal an Exchange übergeben"))
-    antwort = lage.lauf([EXO_A], inhalt=inhalt)                       # dieselbe Nachricht, dieselben Empfänger
+    gesendet = []
+    monkeypatch.setattr(smarthost, "send",
+                        lambda *a, **k: gesendet.append(1) or {"ziel": "x", "antwort": "250", "abgelehnt": {}})
+    with caplog.at_level(logging.WARNING):
+        antwort = lage.lauf([EXO_A], inhalt=inhalt)                   # dieselbe Nachricht, dieselben Empfänger
     assert antwort.startswith("250"), antwort
+    assert gesendet, "die Wiederholung muss erneut an Exchange übergeben werden"
+    assert any("mögliche Doppelzustellung" in m and EXO_A in m and "Zeitüberschreitung nach DATA am" in m
+               for m in caplog.messages), caplog.messages
     assert bilanz.stand()["zeit_nach_data"] == 1
     assert direktweg.vermutlich_uebergeben(direktweg.nachricht_schluessel(ABSENDER, [EXO_A], inhalt)) == {}, \
-        "nach der Antwort ist der Eintrag vergessen"
-    monkeypatch.setattr(smarthost, "send", echt)
+        "nach der Zustellung ist der Vermerk vergessen"
 
 
 def test_gegenprobe_normaler_4xx_fehler_wird_wiederholt_und_nicht_vermutet(lage, monkeypatch):
@@ -405,15 +413,16 @@ def test_gegenprobe_normaler_4xx_fehler_wird_wiederholt_und_nicht_vermutet(lage,
     gesendet = []
     monkeypatch.setattr(smarthost, "send", lambda *a, **k: gesendet.append(1) or {"ziel": "x", "antwort": "250", "abgelehnt": {}})
     assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250")
-    assert gesendet, "ohne Zeitüberschreitung nach DATA wird erneut übergeben"
-    assert bilanz.stand()["zeit_nach_data"] == 0
+    assert gesendet
+    assert bilanz.stand()["zeit_nach_data"] == 0, "ein gewöhnlicher Fehler zählt nicht als Zeitüberschreitung nach DATA"
 
 
 def test_vermutlich_uebergeben_ueberlebt_einen_neustart(lage, monkeypatch):
-    """Gleicher Speicher wie die übergebenen Empfänger: nach dem Neuladen aus data/ ist die Zeit noch da."""
+    """Gleicher Speicher wie die übergebenen Empfänger: nach dem Neuladen aus data/ ist die Zeit noch da, die Empfänger
+    gelten aber nicht als übergeben."""
     schluessel = direktweg.nachricht_schluessel(ABSENDER, [EXO_A], b"x")
     direktweg.uebergeben_merken(schluessel, [EXO_A], vermutlich="2026-12-13 21:47:43 UTC")
     monkeypatch.setattr(direktweg, "_uebergeben", None)
     monkeypatch.setattr(direktweg, "_vermutlich", {})
     assert direktweg.vermutlich_uebergeben(schluessel) == {EXO_A: "2026-12-13 21:47:43 UTC"}
-    assert EXO_A in direktweg.schon_uebergeben(schluessel)
+    assert EXO_A not in direktweg.schon_uebergeben(schluessel), "nur vermerkt, nicht als übergeben gebucht"
