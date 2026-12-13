@@ -265,9 +265,18 @@ def test_weiterleitung_mit_srs_umschlag_wird_angenommen_auch_bei_externem_kopf_f
     assert lage.gesendet[0][0] == srs
 
 
-def test_post_mit_stempel_dieses_relays_wird_als_schleife_abgewiesen(lage):
+def test_post_mit_einem_stempel_aus_exchange_wird_einmal_angenommen(lage):
+    """Der echte Ablauf: Gerät → Relay (Domänenroute) → Exchange → Signaturdienst → Exchange → Relay. Der Dienst behält
+    die Kopfzeilen samt Stempel; die Post geht jetzt nur noch per Direktversand hinaus."""
     import exo_quelle
     mail = exo_quelle.schleifen_kopf() + _mail()
+    art, antwort = _senden(lage, mail=mail)
+    assert (art, antwort[:3]) == ("ok", "250") and len(lage.gesendet) == 1
+
+
+def test_post_mit_zwei_stempeln_aus_exchange_ist_eine_schleife(lage):
+    import exo_quelle
+    mail = exo_quelle.schleifen_kopf() * 2 + _mail()
     art, antwort = _senden(lage, mail=mail)
     assert art == "data" and antwort.startswith("554 5.4.6") and lage.gesendet == []
 

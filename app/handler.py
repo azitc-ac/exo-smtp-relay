@@ -250,7 +250,7 @@ class RelayHandler:
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
         # Mailschleife: Post, die dieses Relay schon einmal Richtung Exchange Online verlassen hat (Stempel
         # beim Übergeben, exo_quelle.py), kommt nicht noch einmal hinein.
-        if exo_quelle.ist_schleife(raw):
+        if exo_quelle.ist_schleife(raw, aus_exo=bool(exo)):
             log.error("Mailschleife erkannt: Post von %s trägt den Durchlauf-Stempel dieses Relays — abgewiesen",
                       peer_ip or "?")
             bilanz.zaehlen("schleife")
