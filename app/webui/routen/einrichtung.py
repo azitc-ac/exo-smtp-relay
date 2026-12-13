@@ -51,12 +51,29 @@ def _lern_rest_min() -> int | None:
     return max(1, int((bis - datetime.now(timezone.utc)).total_seconds() // 60) + 1)
 
 
+def offene_schritte(z: dict) -> list[int]:
+    """Nummern der Schritte 1 bis 5, die noch offen sind (dieselben Bedingungen wie die Seite).
+
+    Schritt 6 ist der Abschluss selbst und zählt nicht mit: Ob die Einrichtung fertig ist,
+    folgt aus den Schritten davor, nicht aus dem Merker „abgeschlossen“ allein."""
+    tls = z.get("tls") or {}
+    dns = z.get("dns") or {}
+    erledigt = {
+        1: bool(z.get("password_ok")),
+        2: bool(z.get("hostname") and dns.get("ok") and tls.get("vorhanden") and not tls.get("fehler")),
+        3: bool(z.get("azure_app_created")),
+        4: bool(z.get("connector_created")),
+        5: bool(z.get("geraete")),
+    }
+    return [n for n in sorted(erledigt) if not erledigt[n]]
+
+
 def zustand() -> dict:
     """Was ist erledigt? Eine Quelle für Seite und Live-Aktualisierung."""
     s = settings_store.get_all()
     geraete = relay_hosts.liste()
     tls = tls_cert.info()
-    return {
+    z = {
         "password_ok": not _password_change_required(),
         "hostname": s.get("PUBLIC_HOSTNAME") or "",
         "dns": dns_pruefung.pruefen(s.get("PUBLIC_HOSTNAME") or ""),
@@ -94,6 +111,8 @@ def zustand() -> dict:
         "webui_port": config.WEBUI_PORT,
         "smtp_port": config.SMTP_PORT,
     }
+    z["offene_schritte"] = offene_schritte(z)
+    return z
 
 
 @router.get("/einrichtung", response_class=HTMLResponse)
