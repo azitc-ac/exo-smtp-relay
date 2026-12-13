@@ -698,6 +698,53 @@ function Test-RelayPythonPasst([string]$Fassung) {
     return ([version]$Fassung -ge [version]$RelayPythonMin) -and ([version]$Fassung -le [version]$RelayPythonMax)
 }
 
+# Ein Python, das nur halb installiert ist (Abbruch, Wartung, Sicherheitsprogramm), startet manchmal noch, hat aber
+# kein funktionierendes pip. Es wird nur genutzt, wenn auch "python -m pip --version" klappt.
+function Test-RelayPythonHeil([string]$Exe, [string[]]$Zusatz) {
+    $vorher = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $Exe @($Zusatz + @("-m", "pip", "--version")) 2>&1 | Out-Null
+        return ($LASTEXITCODE -eq 0)
+    } catch { return $false } finally { $ErrorActionPreference = $vorher }
+}
+
+# Haelt der Windows Installer gerade eine Installation? Er sperrt dafuer den Mutex Global\_MSIExecute - auch die
+# Wartung beim ersten Start eines frisch aufgesetzten Servers. Eine zweite Installation scheitert dann mit 1618
+# bzw. 1603 ("Failed to grab execution mutex").
+function Test-RelayInstallerBelegt {
+    $m = $null
+    try {
+        if (-not [System.Threading.Mutex]::TryOpenExisting("Global\_MSIExecute", [ref]$m)) { return $false }
+        try {
+            if ($m.WaitOne(0)) { $m.ReleaseMutex(); return $false }
+            return $true
+        } catch [System.Threading.AbandonedMutexException] { return $false }
+    } catch { return $false } finally { if ($m) { $m.Dispose() } }
+}
+
+# Wartet, solange der Windows Installer belegt ist (Obergrenze 10 Minuten, alle 30 Sekunden eine Zeile).
+# $true = frei, $false = Obergrenze erreicht (der Aufrufer versucht es trotzdem und meldet dann den Fehler).
+function Wait-RelayInstallerFrei([int]$MaxSekunden = 600, [int]$TaktSekunden = 5) {
+    if (-not (Test-RelayInstallerBelegt)) { return $true }
+    Write-Warn "Der Windows Installer ist belegt (zum Beispiel Wartung nach dem ersten Start des Servers) - ich warte bis zu $([int]($MaxSekunden / 60)) Minuten."
+    $gewartet = 0
+    while ($gewartet -lt $MaxSekunden) {
+        Start-Sleep -Seconds $TaktSekunden
+        $gewartet += $TaktSekunden
+        if (-not (Test-RelayInstallerBelegt)) { Write-Ok "Windows Installer ist frei (nach $gewartet s)"; return $true }
+        if ($gewartet % 30 -eq 0) { Write-Host "    ... Windows Installer noch belegt ($gewartet s von $MaxSekunden s)" -ForegroundColor Gray }
+    }
+    Write-Warn "Der Windows Installer ist nach $MaxSekunden s noch belegt - ich versuche es trotzdem."
+    return $false
+}
+
+# Steht im Protokoll des Python-Installers, dass nur der Windows Installer belegt war?
+function Test-RelayInstallerMutexFehler([string]$Log) {
+    if (-not (Test-Path -LiteralPath $Log)) { return $false }
+    return [bool](Select-String -LiteralPath $Log -Pattern "execution mutex|0x80070652" -Quiet)
+}
+
 # pythonservice.exe liegt im venv-Stamm (pywin32 kopiert es dorthin) und laedt python3XX.dll.
 # Die findet es nur ueber den Maschinen-PATH (Python-Installer "Add python.exe to PATH") - sonst
 # haengt der Dienst beim Start bis zum Zeitlimit (SCM-Ereignis 7009).
@@ -785,8 +832,20 @@ function Get-RelayDownload([string]$Url, [string]$Ziel) {
 function Install-RelayPython([string]$Installer) {
     Test-RelayDatei $Installer $RelayPythonInstaller
     Write-Ok "$($RelayPythonInstaller.Datei): Pruefsumme und Signatur ($($RelayPythonInstaller.Signierer)) gueltig"
-    $p = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @("/quiet", "InstallAllUsers=1", "PrependPath=1", "Include_test=0")
-    if ($p.ExitCode -notin @(0, 3010)) { throw "Python-Installer: Exit $($p.ExitCode)" }
+    $log = Join-Path ([IO.Path]::GetTempPath()) "python-installer.log"
+    for ($versuch = 1; $versuch -le 2; $versuch++) {
+        Wait-RelayInstallerFrei | Out-Null
+        Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
+        $p = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @("/quiet", "/log", "`"$log`"", "InstallAllUsers=1", "PrependPath=1", "Include_test=0")
+        if ($p.ExitCode -in @(0, 3010)) { return }
+        # Nur "Installer belegt" ist eine Wiederholung wert: 1618 (andere Installation laeuft) oder 1603 mit Mutex-Meldung im Protokoll.
+        $belegt = ($p.ExitCode -eq 1618) -or ($p.ExitCode -eq 1603 -and (Test-RelayInstallerMutexFehler $log))
+        if ($versuch -lt 2 -and $belegt) {
+            Write-Warn "Der Python-Installer fand den Windows Installer belegt (Exit $($p.ExitCode)) - ich warte und versuche es einmal erneut."
+            continue
+        }
+        throw "Python-Installer: Exit $($p.ExitCode)"
+    }
 }
 
 # nupkg pruefen, entpacken (ohne NuGet-Verwaltungsdateien), jede Skriptdatei auf die
@@ -897,6 +956,10 @@ if ($PythonExe -ne "") {
     foreach ($k in $kandidaten) {
         $ver = Get-RelayPythonFassung $k.Exe $k.Args
         if (Test-RelayPythonPasst $ver) {
+            if (-not (Test-RelayPythonHeil $k.Exe $k.Args)) {
+                Write-Warn "Python $ver ($($k.Exe)) ist unvollstaendig (pip laeuft nicht) - wird nicht verwendet."
+                continue
+            }
             $PythonExe = (Get-RelayPythonFassung $k.Exe $k.Args -Pfad)
             if ($PythonExe) { break }
         }
@@ -928,6 +991,9 @@ if ($PythonExe -eq "" -or -not (Test-Path $PythonExe)) {
             if (-not $RelayOffline) { Remove-Item $installer -ErrorAction SilentlyContinue }
             $py = Get-Command py -ErrorAction SilentlyContinue
             if ($py) { $PythonExe = Get-RelayPythonFassung $py.Source @("-$(($pq.Version -split '\.')[0..1] -join '.')") -Pfad }
+            if ($PythonExe -and (Test-Path $PythonExe) -and -not (Test-RelayPythonHeil $PythonExe @())) {
+                throw "Python wurde installiert, pip laeuft aber nicht ($PythonExe). In 'Apps und Features' Python reparieren oder entfernen und das Skript erneut ausfuehren"
+            }
             if ($PythonExe -and (Test-Path $PythonExe)) {
                 Write-Ok "Python installiert: $PythonExe"
             } else {
