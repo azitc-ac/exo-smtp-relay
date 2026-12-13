@@ -45,12 +45,12 @@ Einzelheiten stehen in deren Abschnitten weiter unten.
   Digest, den das signierte Release nennt, startet neu und nimmt zurück, wenn sie nicht gesund hochkommt.
   Das Abbild wählst du in der `.env` (`RELAY_IMAGE`, `MTA_IMAGE`); Relay und Postfix gibt es fertig für amd64 und
   arm64.
-- **Neu: Erlaubte Netze für Port 25** und Betrieb hinter einer Firewall (PROXY-Protokoll); das Dashboard meldet
+- **Neu: Einlieferung nur aus Erlaubten Netzen für Port 25** und Betrieb hinter einer Firewall (PROXY-Protokoll); das Dashboard meldet
   PROXY-Vorspann von einer nicht eingetragenen Adresse.
 - **Neu: Azure DNS selbst einrichten** für Let's Encrypt; das Zertifikat der App erneuert das Relay selbst.
 - **Neu: Anzeige und Warnung für den freien Speicherplatz;** Protokolle werden nach „Aufbewahrung (Tage)“
   aufgeräumt, Postfix-Protokolle früherer Tage gepackt.
-- **Neu: Schutz vor verlorener und doppelter Post:** Jeder Empfänger bekommt genau ein Ergebnis, abgelehnte
+- **Neu: Schutz vor Mailschleifen sowie verlorener und doppelter Post:** Jeder Empfänger bekommt genau ein Ergebnis, abgelehnte
   Empfänger lösen eine Unzustellbarkeitsmeldung aus, Mailschleifen werden erkannt, Teilzustellungen überstehen
   einen Neustart.
 - **Geändert: Die Einstellungen sind in Reiter geteilt** (Allgemein, EXO-Anbindung, Erweitert); selten gebrauchte
