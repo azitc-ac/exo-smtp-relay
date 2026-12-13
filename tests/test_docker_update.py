@@ -216,7 +216,14 @@ if [ "$1" = compose ]; then
   exit 0
 fi
 if [ "$1" = pull ]; then [ -f "$F/pull_fehler" ] && exit 1; exit 0; fi
-if [ "$1" = inspect ]; then cat "$F/health" 2>/dev/null || echo healthy; exit 0; fi
+if [ "$1" = image ] && [ "$2" = inspect ]; then
+  # RepoDigests des laufenden Abbilds; ohne Datei hat das Abbild keinen (lokal gebaut)
+  case "$*" in *RepoDigests*) cat "$F/repodigests" 2>/dev/null ;; esac; exit 0
+fi
+if [ "$1" = inspect ]; then
+  case "$*" in *.Image*) echo sha256:dddd; exit 0 ;; esac
+  cat "$F/health" 2>/dev/null || echo healthy; exit 0
+fi
 exit 0
 '''
 
@@ -479,3 +486,28 @@ def test_ruecknahme_aus_dem_tag_geht_auf_denselben_tag_zurueck_bekannte_grenze(h
     st, _ = host["lauf"](AUFTRAG)
     assert st["rolled_back"] is True
     assert f"RELAY_IMAGE={RELAY_TAG}\n" in host["env"]()
+
+
+def test_erstes_update_pinnt_die_ruecknahme_auf_den_digest_des_laufenden_abbilds(host):
+    """Läuft das Abbild über den Tag, zeigt der Tag nach dem Update woanders hin: Die Rücknahme muss auf
+    den Digest zurück, der lief, nicht auf den beweglichen Tag."""
+    d_alt_relay, d_alt_mta = "sha256:" + "1" * 64, "sha256:" + "2" * 64
+    (host["fake"] / "repodigests").write_text(
+        f"ghcr.io/azitc-ac/exo-smtp-relay@{d_alt_relay}\nghcr.io/azitc-ac/exo-smtp-relay-mta@{d_alt_mta}\n")
+    (host["fake"] / "start_fehler").touch()
+    st, _ = host["lauf"](AUFTRAG)
+    assert st["state"] == "error" and st["rolled_back"] is True, st
+    env = host["env"]()
+    assert f"RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay@{d_alt_relay}" in env, env
+    assert f"MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta@{d_alt_mta}" in env, env
+    assert RELAY_TAG not in env and MTA_TAG not in env
+    assert f"RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay@{d_alt_relay}" in \
+        (host["ordner"] / "data" / ".update-vorher").read_text()
+
+
+def test_ohne_bekannten_digest_bleibt_die_ruecknahme_beim_tag(host):
+    """Ein lokal gebautes oder nie gezogenes Abbild hat keinen Digest: dann wie bisher der Tag."""
+    (host["fake"] / "start_fehler").touch()
+    st, _ = host["lauf"](AUFTRAG)
+    assert st["rolled_back"] is True
+    assert f"RELAY_IMAGE={RELAY_TAG}" in host["env"]()
