@@ -53,3 +53,49 @@ def test_daten_ende_wartet_auch_wenn_der_socket_fehlt():
     smtp.sendmail = lambda von, an, inhalt: smtp.data(inhalt) and {}
     antwort, _ = smarthost._uebergeben(smtp, "a@example.org", ["b@example.net"], b"x")
     assert antwort.startswith("250")
+
+
+# ── Zeitüberschreitung NACH dem Datenende wird erkannt (und sonst nichts) ────
+
+import smtplib  # noqa: E402
+
+import pytest  # noqa: E402
+
+
+class _SmtpMitAntworten:
+    """Wie smtplib.data(): erste Antwort auf DATA, dann der Inhalt, zweite Antwort auf das Datenende."""
+
+    def __init__(self, scheitert_bei):
+        self.sock = _Sock()
+        self.scheitert_bei = scheitert_bei
+        self.n = 0
+
+    def getreply(self):
+        self.n += 1
+        if self.n == self.scheitert_bei:
+            try:
+                raise TimeoutError("The read operation timed out")
+            except TimeoutError as e:
+                raise smtplib.SMTPServerDisconnected(f"Connection unexpectedly closed: {e}")
+        return 250, b"ok"
+
+    def data(self, msg):
+        self.getreply()
+        return self.getreply()
+
+    def sendmail(self, von, an, inhalt):
+        self.data(inhalt)
+        return {}
+
+
+def test_timeout_auf_die_antwort_nach_dem_datenende_ist_zeitueberschreitung_nach_data():
+    smtp = _SmtpMitAntworten(scheitert_bei=2)
+    with pytest.raises(smarthost.ZeitueberschreitungNachDaten):
+        smarthost._uebergeben(smtp, "a@example.org", ["b@example.net"], b"x")
+
+
+def test_timeout_vor_dem_datenende_bleibt_ein_gewoehnlicher_fehler():
+    smtp = _SmtpMitAntworten(scheitert_bei=1)
+    with pytest.raises(smtplib.SMTPServerDisconnected) as e:
+        smarthost._uebergeben(smtp, "a@example.org", ["b@example.net"], b"x")
+    assert not isinstance(e.value, smarthost.ZeitueberschreitungNachDaten)

@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import smtplib
 import ssl
+from datetime import datetime, timezone
 from pathlib import Path
 
 import config
@@ -117,6 +118,13 @@ BEFEHL_WARTE_S = 300
 DATA_ENDE_WARTE_S = 600
 
 
+class ZeitueberschreitungNachDaten(Exception):
+    """Exchange antwortete nicht auf das Ende der Daten. Die Nachricht kann angenommen sein."""
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.zeit = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
 def _warte(smtp: smtplib.SMTP, sekunden: int) -> None:
     sock = getattr(smtp, "sock", None)
     if sock is not None:
@@ -132,7 +140,26 @@ def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content
 
     def _data_merkend(msg):
         _warte(smtp, DATA_ENDE_WARTE_S)
-        code, text = data(msg)
+        antworten = []
+        getreply = getattr(smtp, "getreply", None)
+        if getreply is not None:
+            def _zaehlend():
+                antworten.append(1)
+                return getreply()
+            smtp.getreply = _zaehlend
+        try:
+            code, text = data(msg)
+        except Exception as exc:                          # noqa: BLE001
+            # Zweite Antwort in DATA = die auf das Datenende: Die Nachricht ist ganz gesendet, ob Exchange sie
+            # angenommen hat, weiß das Relay nicht.
+            ursache = exc.__context__ if isinstance(exc, smtplib.SMTPServerDisconnected) else exc
+            if len(antworten) >= 2 and isinstance(ursache, TimeoutError):
+                raise ZeitueberschreitungNachDaten(
+                    f"Zeitüberschreitung nach dem Ende der Daten: {exc}") from exc
+            raise
+        finally:
+            if getreply is not None:
+                smtp.getreply = getreply
         antwort["text"] = f"{code} {text.decode(errors='replace') if isinstance(text, bytes) else text}"
         return code, text
     smtp.data = _data_merkend

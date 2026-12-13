@@ -373,3 +373,47 @@ def test_wiederholungszaehler_ist_begrenzt(monkeypatch):
     for i in range(50):
         direktweg.versuch_zaehlen(f"k{i}")
     assert len(direktweg._versuche) <= 5
+
+
+# ── Zeitüberschreitung nach dem Datenende: Wiederholung nicht noch einmal an Exchange ──
+
+def test_wiederholung_nach_zeitueberschreitung_nach_data_geht_nicht_noch_einmal_an_exchange(lage, monkeypatch):
+    import bilanz
+    import smarthost
+    echt = smarthost.send
+
+    def haengt(*a, **k):
+        raise smarthost.ZeitueberschreitungNachDaten("read operation timed out")
+    monkeypatch.setattr(smarthost, "send", haengt)
+    inhalt = b"Subject: Scan\r\nMessage-ID: <77@x>\r\n\r\nAnbei.\r\n"
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("451"), "erster Versuch: Gerät soll wiederholen"
+    monkeypatch.setattr(smarthost, "send", lambda *a, **k: pytest.fail("noch einmal an Exchange übergeben"))
+    antwort = lage.lauf([EXO_A], inhalt=inhalt)                       # dieselbe Nachricht, dieselben Empfänger
+    assert antwort.startswith("250"), antwort
+    assert bilanz.stand()["zeit_nach_data"] == 1
+    assert direktweg.vermutlich_uebergeben(direktweg.nachricht_schluessel(ABSENDER, [EXO_A], inhalt)) == {}, \
+        "nach der Antwort ist der Eintrag vergessen"
+    monkeypatch.setattr(smarthost, "send", echt)
+
+
+def test_gegenprobe_normaler_4xx_fehler_wird_wiederholt_und_nicht_vermutet(lage, monkeypatch):
+    import bilanz
+    import smarthost
+    inhalt = b"Subject: Scan\r\nMessage-ID: <78@x>\r\n\r\nAnbei.\r\n"
+    monkeypatch.setattr(smarthost, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("Verbindung abgelehnt")))
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("451")
+    gesendet = []
+    monkeypatch.setattr(smarthost, "send", lambda *a, **k: gesendet.append(1) or {"ziel": "x", "antwort": "250", "abgelehnt": {}})
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250")
+    assert gesendet, "ohne Zeitüberschreitung nach DATA wird erneut übergeben"
+    assert bilanz.stand()["zeit_nach_data"] == 0
+
+
+def test_vermutlich_uebergeben_ueberlebt_einen_neustart(lage, monkeypatch):
+    """Gleicher Speicher wie die übergebenen Empfänger: nach dem Neuladen aus data/ ist die Zeit noch da."""
+    schluessel = direktweg.nachricht_schluessel(ABSENDER, [EXO_A], b"x")
+    direktweg.uebergeben_merken(schluessel, [EXO_A], vermutlich="2026-12-13 21:47:43 UTC")
+    monkeypatch.setattr(direktweg, "_uebergeben", None)
+    monkeypatch.setattr(direktweg, "_vermutlich", {})
+    assert direktweg.vermutlich_uebergeben(schluessel) == {EXO_A: "2026-12-13 21:47:43 UTC"}
+    assert EXO_A in direktweg.schon_uebergeben(schluessel)

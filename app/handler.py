@@ -269,6 +269,12 @@ class RelayHandler:
                 bil.buche(r, bilanz.ZUGESTELLT, "früher übergeben")
         if erledigt:
             log.info("Wiederholung: %s schon übergeben, nicht noch einmal", sorted(erledigt))
+            unsicher = direktweg.vermutlich_uebergeben(schluessel)
+            for r in sorted(erledigt):
+                if r in unsicher:
+                    log.warning("Wiederholung: %s vermutlich bereits zugestellt (Zeitüberschreitung nach DATA am %s) — "
+                                "nicht erneut an Exchange übergeben, Antwort 250", r, unsicher[r])
+                    bilanz.zaehlen("zeit_nach_data")
         teile = []
         fest: dict[str, tuple] = {}
         vorlaeufig: dict[str, tuple] = {}
@@ -307,6 +313,9 @@ class RelayHandler:
                 teile.append(z)
                 auswerten(ueber_exo, z)
         except Exception as exc:                              # noqa: BLE001
+            if isinstance(exc, smarthost.ZeitueberschreitungNachDaten):
+                # Das Gerät bekommt 451 und wiederholt; die Wiederholung wird nicht noch einmal an Exchange gegeben.
+                direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit)
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:
                 testmail.merken(test, False, fehler=f"{weg}: {exc}"[:400])
