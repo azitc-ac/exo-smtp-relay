@@ -250,7 +250,7 @@ class RelayHandler:
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
         # Mailschleife: Post, die dieses Relay schon einmal Richtung Exchange Online verlassen hat (Stempel
         # beim Übergeben, exo_quelle.py), kommt nicht noch einmal hinein.
-        if exo_quelle.ist_schleife(raw):
+        if exo_quelle.ist_schleife(raw, aus_exo=bool(exo)):
             log.error("Mailschleife erkannt: Post von %s trägt den Durchlauf-Stempel dieses Relays — abgewiesen",
                       peer_ip or "?")
             bilanz.zaehlen("schleife")
@@ -262,6 +262,14 @@ class RelayHandler:
                         bilanz.ABGEWIESEN, "Mailschleife")
         erledigt = direktweg.schon_uebergeben(schluessel)
         offen = [r for r in eindeutig if r not in erledigt]
+        # Wiederholung nach einer Zeitüberschreitung nach DATA: Es wird WIEDER an Exchange übergeben (Mailverlust
+        # wiegt schwerer als eine seltene Doppelzustellung); hier nur Protokoll und Zähler.
+        unsicher = direktweg.vermutlich_uebergeben(schluessel)
+        for r in eindeutig:
+            if r in unsicher and r in offen:
+                log.warning("Wiederholung nach Zeitüberschreitung nach DATA am %s: mögliche Doppelzustellung an %s",
+                            unsicher[r], r)
+                bilanz.zaehlen("zeit_nach_data")
         # Post aus Exchange Online geht nie dorthin zurück: alles Direktversand, Domänenrouten gelten nicht.
         direkt, ueber_exo = (list(offen), []) if exo else direktweg.aufteilen(offen)
         for r in eindeutig:
@@ -307,6 +315,9 @@ class RelayHandler:
                 teile.append(z)
                 auswerten(ueber_exo, z)
         except Exception as exc:                              # noqa: BLE001
+            if isinstance(exc, smarthost.ZeitueberschreitungNachDaten):
+                # Das Gerät bekommt 451 und wiederholt; die Wiederholung geht wieder an Exchange, der Fall wird nur vermerkt.
+                direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit)
             _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
             if test:
                 testmail.merken(test, False, fehler=f"{weg}: {exc}"[:400])

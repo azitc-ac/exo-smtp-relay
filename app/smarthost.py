@@ -24,6 +24,7 @@ from __future__ import annotations
 import logging
 import smtplib
 import ssl
+from datetime import datetime, timezone
 from pathlib import Path
 
 import config
@@ -109,6 +110,27 @@ def _client_tls_context() -> ssl.SSLContext:
     return ctx
 
 
+# Wartezeiten nach RFC 5321 Abschnitt 4.5.3.2: Befehle (MAIL, RCPT) je 5 Minuten, DATA-Block 3 Minuten, die
+# Antwort auf das Ende der Daten („.“) 10 Minuten. Die Verbindung selbst baut `verbinden` mit 30 Sekunden auf.
+# Warum so lang: Hat Exchange die Nachricht schon angenommen und die Antwort kommt nur spät, ist ein Abbruch nach
+# 30 Sekunden eine 4xx an das Gerät, das dann wiederholt, und die Post käme doppelt an.
+BEFEHL_WARTE_S = 300
+DATA_ENDE_WARTE_S = 600
+
+
+class ZeitueberschreitungNachDaten(Exception):
+    """Exchange antwortete nicht auf das Ende der Daten. Die Nachricht kann angenommen sein."""
+    def __init__(self, text: str):
+        super().__init__(text)
+        self.zeit = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+def _warte(smtp: smtplib.SMTP, sekunden: int) -> None:
+    sock = getattr(smtp, "sock", None)
+    if sock is not None:
+        sock.settimeout(sekunden)
+
+
 def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple[str, dict]:
     """`sendmail`, aber mit der Antwort auf DATA und den abgelehnten Empfängern (smtp_senden). Exchange nennt darin die interne
     Kennung („250 2.6.0 <…> [InternalId=…] Queued mail for delivery“) — damit
@@ -117,10 +139,31 @@ def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content
     data = smtp.data
 
     def _data_merkend(msg):
-        code, text = data(msg)
+        _warte(smtp, DATA_ENDE_WARTE_S)
+        antworten = []
+        getreply = getattr(smtp, "getreply", None)
+        if getreply is not None:
+            def _zaehlend():
+                antworten.append(1)
+                return getreply()
+            smtp.getreply = _zaehlend
+        try:
+            code, text = data(msg)
+        except Exception as exc:                          # noqa: BLE001
+            # Zweite Antwort in DATA = die auf das Datenende: Die Nachricht ist ganz gesendet, ob Exchange sie
+            # angenommen hat, weiß das Relay nicht.
+            ursache = exc.__context__ if isinstance(exc, smtplib.SMTPServerDisconnected) else exc
+            if len(antworten) >= 2 and isinstance(ursache, TimeoutError):
+                raise ZeitueberschreitungNachDaten(
+                    f"Zeitüberschreitung nach dem Ende der Daten: {exc}") from exc
+            raise
+        finally:
+            if getreply is not None:
+                smtp.getreply = getreply
         antwort["text"] = f"{code} {text.decode(errors='replace') if isinstance(text, bytes) else text}"
         return code, text
     smtp.data = _data_merkend
+    _warte(smtp, BEFEHL_WARTE_S)
     try:
         abgelehnt = smtp_senden.senden(smtp, mail_from, rcpt_tos, content)
     finally:

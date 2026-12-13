@@ -193,6 +193,11 @@ def _uebergeben_pfad():
     return Path(config.DATA_DIR) / UEBERGEBEN_DATEI
 
 
+# Empfänger, deren Übergabe an Exchange nach dem Datenende ohne Antwort blieb (Zeitüberschreitung): nur ein Vermerk
+# für Protokoll und Zähler, sie werden bei einer Wiederholung erneut übergeben. Gleicher Speicher wie die übergebenen Empfänger, nur mit der Zeit dazu: {schlüssel: {empfänger: zeit}}.
+_vermutlich: dict[str, dict[str, str]] = {}
+
+
 def _uebergeben_laden() -> dict[str, tuple[float, frozenset[str]]]:
     """Gedächtnis aus data/ (einmal je Prozess); abgelaufene oder unlesbare Einträge entfallen."""
     global _uebergeben
@@ -202,9 +207,12 @@ def _uebergeben_laden() -> dict[str, tuple[float, frozenset[str]]]:
         try:
             roh = json.loads(_uebergeben_pfad().read_text(encoding="utf-8"))
             jetzt = time.time()
-            for k, (t, empf) in roh.items():
+            for k, eintrag in roh.items():
+                t, empf = eintrag[0], eintrag[1]
                 if jetzt - float(t) <= UEBERGEBEN_HALTEN_S:
                     _uebergeben[str(k)] = (float(t), frozenset(str(e) for e in empf))
+                    if len(eintrag) > 2 and eintrag[2]:
+                        _vermutlich[str(k)] = {str(e): str(z) for e, z in dict(eintrag[2]).items()}
         except FileNotFoundError:
             pass
         except Exception as exc:                      # beschädigt: lieber leer als gar nicht
@@ -216,7 +224,9 @@ def _uebergeben_laden() -> dict[str, tuple[float, frozenset[str]]]:
 def _uebergeben_sichern() -> None:
     import secure_io
     try:
-        secure_io.write_secret_json(_uebergeben_pfad(), {k: [t, sorted(e)] for k, (t, e) in (_uebergeben or {}).items()})
+        secure_io.write_secret_json(_uebergeben_pfad(), {
+            k: [t, sorted(e)] + ([_vermutlich[k]] if _vermutlich.get(k) else [])
+            for k, (t, e) in (_uebergeben or {}).items()})
     except OSError as exc:
         log.warning("Direktversand: Gedächtnis nicht gesichert (%s) — gilt nur bis zum Neustart", exc)
 
@@ -262,24 +272,40 @@ def schon_uebergeben(schluessel: str) -> frozenset[str]:
         alt = [k for k, (t, _) in g.items() if jetzt - t > UEBERGEBEN_HALTEN_S]
         for k in alt:
             del g[k]
+            _vermutlich.pop(k, None)
         if alt:
             _uebergeben_sichern()
         return g.get(schluessel, (0.0, frozenset()))[1]
 
 
-def uebergeben_merken(schluessel: str, empfaenger: list[str]) -> None:
+def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | None = None) -> None:
+    """Empfänger als übergeben merken. Mit `vermutlich` (Zeit) dagegen nur den Fall vermerken: Die Übergabe an
+    Exchange blieb nach dem Datenende ohne Antwort. Die Empfänger gelten NICHT als übergeben, eine Wiederholung
+    geht wieder an Exchange (kein Mailverlust); der Vermerk dient Protokoll und Zähler."""
     with _uebergeben_lock:
         g = _uebergeben_laden()
-        if len(g) >= UEBERGEBEN_MAX:
-            del g[min(g, key=lambda k: g[k][0])]
+        if len(g) >= UEBERGEBEN_MAX and schluessel not in g:
+            gestrichen = min(g, key=lambda k: g[k][0])
+            del g[gestrichen]
+            _vermutlich.pop(gestrichen, None)
         alt = g.get(schluessel, (0.0, frozenset()))[1]
-        g[schluessel] = (time.time(), alt | frozenset(empfaenger))
+        g[schluessel] = (time.time(), alt if vermutlich else alt | frozenset(empfaenger))
+        if vermutlich:
+            _vermutlich.setdefault(schluessel, {}).update({e: vermutlich for e in empfaenger})
         _uebergeben_sichern()
+
+
+def vermutlich_uebergeben(schluessel: str) -> dict[str, str]:
+    """{Empfänger: Zeit der Zeitüberschreitung nach DATA} dieser Nachricht (nur zur Zählung und für das Protokoll)."""
+    with _uebergeben_lock:
+        _uebergeben_laden()
+        return dict(_vermutlich.get(schluessel, {}))
 
 
 def uebergeben_vergessen(schluessel: str) -> None:
     with _uebergeben_lock:
         g = _uebergeben_laden()
+        _vermutlich.pop(schluessel, None)
         if g.pop(schluessel, None) is not None:
             _uebergeben_sichern()
 

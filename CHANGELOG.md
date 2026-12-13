@@ -1,5 +1,21 @@
 # Changelog — EXO SMTP Relay
 
+## 0.3.29-beta — 2026-12-13 — Rückweg zu Exchange Online: keine Fehler bei später Antwort, Rückkehr über Exchange erlaubt
+
+- **Behoben: Eine späte Antwort von Exchange Online ging als Fehler an das Gerät, die Post kam doppelt an.** Das Relay
+  wartete auf jede Antwort nur 30 Sekunden. Es wartet jetzt nach RFC 5321: auf Befehle bis zu 5 Minuten, auf die Antwort
+  nach dem Ende der Daten bis zu 10 Minuten. Das Gerät wartet entsprechend länger auf die Annahme; ein sehr kurzer
+  Zeitlimit-Wert am Gerät kann weiterhin zu einer Wiederholung führen.
+- **Neu: Bleibt die Antwort nach dem Ende der Daten dennoch aus, steht das im Protokoll und im Dashboard.** Die
+  Wiederholung derselben Nachricht geht wie bisher erneut an Exchange Online (es geht keine Post verloren). Das Protokoll
+  nennt Zeit und Empfänger („mögliche Doppelzustellung“), das Dashboard zählt diese Fälle.
+- **Behoben: Post, die über Exchange Online ans Relay zurückkehrte, wurde als Mailschleife abgewiesen.** Das passiert,
+  wenn ein Signaturdienst die Kopfzeilen samt Durchlauf-Stempel behält. Eine solche Rückkehr wird jetzt einmal
+  angenommen und geht per Direktversand hinaus; ein zweiter Stempel oder ein Stempel von einem anderen Weg bleibt eine
+  Schleife.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.4.0 — 2026-12-13 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
 
 Zweite stabile Fassung, die erste seit **0.3.0**. Sie fasst die Fassungen 0.3.1-beta bis 0.3.28-beta zusammen;

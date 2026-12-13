@@ -117,13 +117,25 @@ def schleifen_kopf() -> bytes:
     return f"{SCHLEIFEN_KOPF}: {_durchlauf_wert()}\r\n".encode("ascii")
 
 
-def ist_schleife(raw: bytes) -> bool:
-    """Trägt die Post den Stempel dieser Installation (sie kam schon einmal durch das Relay)?"""
+def schleifen_anzahl(raw: bytes) -> int:
+    """Wie oft trägt die Post den Stempel dieser Installation? Jeder Weg zu Exchange Online fügt einen hinzu."""
     try:
         kopf = _kopf(raw)
-        return _durchlauf_wert() in [str(w).strip() for w in kopf.get_all(SCHLEIFEN_KOPF, [])]
+        return sum(1 for w in kopf.get_all(SCHLEIFEN_KOPF, []) if str(w).strip() == _durchlauf_wert())
     except Exception:                                       # noqa: BLE001
-        return False
+        return 0
+
+
+def ist_schleife(raw: bytes, aus_exo: bool = False) -> bool:
+    """Ist das eine Mailschleife (die Post kam schon durch das Relay und darf nicht noch einmal hinein)?
+
+    EINE Rückkehr ist erlaubt, und zwar nur über die Annahme von Exchange Online (`aus_exo`): Ein Gerät sendet
+    über eine Domänenroute nach Exchange, ein weiterer Dienst dort (etwa ein Signaturdienst) behält die Kopfzeilen
+    samt Stempel und gibt die Post über Exchange an das Relay zurück. Diese Post geht dann nur noch per Direktversand
+    hinaus, nie wieder nach Exchange. Jede weitere Rückkehr (zwei Stempel) und jede Post mit Stempel von einem
+    anderen Weg ist eine Schleife."""
+    n = schleifen_anzahl(raw)
+    return n >= 2 or (n == 1 and not aus_exo)
 
 
 # ── Annahme von Post aus Exchange Online ─────────────────────────────────────

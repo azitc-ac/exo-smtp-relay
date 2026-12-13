@@ -47,10 +47,21 @@ def test_ohne_eingestellte_mandanten_id_nie(monkeypatch):
 def test_schleife(monkeypatch):
     monkeypatch.setattr(q.settings_store, "get", lambda k, *a: "aaaa-1111")
     stempel = q.schleifen_kopf()
-    assert q.ist_schleife(stempel + _mail("aaaa-1111"))
+    assert q.ist_schleife(stempel + _mail("aaaa-1111")), "ein Stempel von einem anderen Weg als Exchange: Schleife"
     assert not q.ist_schleife(_mail("aaaa-1111"))
     monkeypatch.setattr(q.settings_store, "get", lambda k, *a: "andere-installation")
     assert not q.ist_schleife(stempel + _mail()), "Stempel einer anderen Installation zählt nicht"
+
+
+def test_eine_rueckkehr_ueber_exchange_ist_erlaubt_die_zweite_nicht(monkeypatch):
+    monkeypatch.setattr(q.settings_store, "get", lambda k, *a: "aaaa-1111")
+    stempel = q.schleifen_kopf()
+    assert q.schleifen_anzahl(_mail("aaaa-1111")) == 0
+    assert q.schleifen_anzahl(stempel + _mail("aaaa-1111")) == 1
+    assert q.schleifen_anzahl(stempel * 2 + _mail("aaaa-1111")) == 2
+    assert not q.ist_schleife(stempel + _mail("aaaa-1111"), aus_exo=True)
+    assert q.ist_schleife(stempel * 2 + _mail("aaaa-1111"), aus_exo=True)
+    assert q.ist_schleife(stempel * 2 + _mail("aaaa-1111"), aus_exo=False)
 
 
 def test_geraete_bekommen_nie_eine_zertifikatsanforderung(monkeypatch):
