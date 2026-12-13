@@ -109,6 +109,20 @@ def _client_tls_context() -> ssl.SSLContext:
     return ctx
 
 
+# Wartezeiten nach RFC 5321 Abschnitt 4.5.3.2: Befehle (MAIL, RCPT) je 5 Minuten, DATA-Block 3 Minuten, die
+# Antwort auf das Ende der Daten („.“) 10 Minuten. Die Verbindung selbst baut `verbinden` mit 30 Sekunden auf.
+# Warum so lang: Hat Exchange die Nachricht schon angenommen und die Antwort kommt nur spät, ist ein Abbruch nach
+# 30 Sekunden eine 4xx an das Gerät, das dann wiederholt, und die Post käme doppelt an.
+BEFEHL_WARTE_S = 300
+DATA_ENDE_WARTE_S = 600
+
+
+def _warte(smtp: smtplib.SMTP, sekunden: int) -> None:
+    sock = getattr(smtp, "sock", None)
+    if sock is not None:
+        sock.settimeout(sekunden)
+
+
 def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple[str, dict]:
     """`sendmail`, aber mit der Antwort auf DATA und den abgelehnten Empfängern (smtp_senden). Exchange nennt darin die interne
     Kennung („250 2.6.0 <…> [InternalId=…] Queued mail for delivery“) — damit
@@ -117,10 +131,12 @@ def _uebergeben(smtp: smtplib.SMTP, mail_from: str, rcpt_tos: list[str], content
     data = smtp.data
 
     def _data_merkend(msg):
+        _warte(smtp, DATA_ENDE_WARTE_S)
         code, text = data(msg)
         antwort["text"] = f"{code} {text.decode(errors='replace') if isinstance(text, bytes) else text}"
         return code, text
     smtp.data = _data_merkend
+    _warte(smtp, BEFEHL_WARTE_S)
     try:
         abgelehnt = smtp_senden.senden(smtp, mail_from, rcpt_tos, content)
     finally:
