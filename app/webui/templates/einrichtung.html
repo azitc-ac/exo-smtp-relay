@@ -28,10 +28,14 @@
 <div class="alert error" style="margin-bottom:16px">Anmeldung fehlgeschlagen: {{ auth_error }}</div>
 {% endif %}
 
-{% if e.setup_complete %}
+{% if e.setup_complete and not e.offene_schritte %}
 <div class="alert success" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
   <span>Die Einrichtung ist abgeschlossen. Zum <a href="/">Dashboard</a>.</span>
   <button class="btn secondary btn-sm" style="margin-left:auto" onclick="knopfAktion(klickKnopf(), '', function(){return postJSON('/api/setup/reopen',{});}, {gesperrtLassen: true}).then(function(){location.reload();})">Erneut durchgehen</button>
+</div>
+{% elif e.setup_complete %}
+<div class="alert warn" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" id="abschluss-offen">
+  <span>Die Einrichtung ist als abgeschlossen markiert, aber {% if e.offene_schritte|length == 1 %}Schritt {{ e.offene_schritte[0] }} ist{% else %}die Schritte {{ e.offene_schritte|join(', ') }} sind{% endif %} noch offen.</span>
 </div>
 {% endif %}
 
@@ -437,10 +441,10 @@
 </div>
 
 <!-- ── 6 Abschluss ───────────────────────────────────────────────────────── -->
-<div class="wizard-step {% if e.setup_complete %}done{% endif %}" id="step-6">
+<div class="wizard-step {% if e.setup_complete and not e.offene_schritte %}done{% endif %}" id="step-6">
   <div class="step-header">
     <span class="step-badge">6</span><span class="step-title">Abschluss</span>
-    {% if e.setup_complete %}<span class="step-status done">Erledigt</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
+    {% if e.setup_complete and not e.offene_schritte %}<span class="step-status done">Erledigt</span>{% elif e.setup_complete %}<span class="step-status pending">Schritt {{ e.offene_schritte|join(', ') }} offen</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
     {#- Testmail empfohlen, nicht Pflicht: Sie braucht ein freigegebenes Gerät und die
@@ -450,7 +454,7 @@
     {% include "_testmail.html" %}
     <p class="hint" style="margin:14px 0 10px">Danach führt dich die Startseite zum Dashboard. Alles Weitere — Rückweg, Zertifikate, Adressen — findest du unter Einstellungen.</p>
     <div class="actions">
-      <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete %}disabled{% endif %}>Einrichtung abschließen</button>
+      <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete and not e.offene_schritte %}disabled{% endif %}>Einrichtung abschließen</button>
       <span id="abschluss-result" style="font-size:12px;margin-left:8px"></span>
     </div>
   </div>

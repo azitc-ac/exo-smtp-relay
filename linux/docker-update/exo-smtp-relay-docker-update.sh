@@ -111,6 +111,18 @@ env_setzen() {   # SCHLÜSSEL WERT — nur diese Zeile, Rest und Rechte bleiben
   mv -f "$tmp" "$ENVDATEI"
 }
 
+# Der Digest des Abbilds, das gerade läuft („abbild@sha256:…“), oder nichts. Ein Tag wie :beta zeigt nach
+# einem Update auf eine andere Fassung; die Rücknahme muss aber genau das Abbild wiederherstellen, das lief.
+laufender_digest() {   # dienst abbild
+  local cid img
+  cid=$(dc ps -q "$1" 2>/dev/null | head -n 1)
+  [ -n "$cid" ] || return 0
+  img=$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null)
+  [ -n "$img" ] || return 0
+  docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' "$img" 2>/dev/null \
+    | grep -E "^$2@sha256:[0-9a-f]{64}$" | head -n 1
+}
+
 laufende_version() { dc exec -T "$DIENST" cat /app/VERSION 2>/dev/null | tr -d '[:space:]'; }
 
 gesund_und_version() {   # zielversion → 0, wenn binnen HEALTH_FRIST_S gesund und richtige Fassung
@@ -179,6 +191,16 @@ bearbeiten() {
   fi
   protokoll "Abbilder geladen"
 
+  # Läuft das Abbild noch über einen Tag (erstes Update), die Rücknahme auf dessen Digest festlegen.
+  local fest
+  case "$relay_alt" in "$ABBILD_RELAY:"*)
+    fest="$(laufender_digest "$DIENST" "$ABBILD_RELAY")"
+    if [ -n "$fest" ]; then protokoll "Rücknahme-Ziel festgelegt: $fest"; relay_alt="$fest"; fi ;;
+  esac
+  case "$mta_alt" in "$ABBILD_MTA:"*)
+    fest="$(laufender_digest mta "$ABBILD_MTA")"
+    if [ -n "$fest" ]; then mta_alt="$fest"; fi ;;
+  esac
   printf 'RELAY_IMAGE=%s\nMTA_IMAGE=%s\n' "$relay_alt" "$mta_alt" > "$VORHER"
   env_setzen RELAY_IMAGE "$ABBILD_RELAY@$relay"
   env_setzen MTA_IMAGE "$ABBILD_MTA@$mta"

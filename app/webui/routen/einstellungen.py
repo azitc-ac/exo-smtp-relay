@@ -117,9 +117,9 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     direktweg.nach_aenderung(uebernommen)                     # Hostname = HELO des Direktversands
     if "ADRESSEN_ZUSAETZLICH" in uebernommen:
         exo_mailboxes.invalidate()
-    if "LOG_RETENTION_DAYS" in uebernommen:
+    if "LOG_RETENTION_DAYS" in uebernommen or "LOG_TIMEZONE" in uebernommen:
         import postfix_protokoll
-        postfix_protokoll.tage_schreiben()      # derselbe Wert gilt für das Postfix-Protokoll
+        postfix_protokoll.tage_schreiben()      # Aufbewahrung und Zeitzone gelten auch für das Postfix-Protokoll
     if "LOG_LEVEL" in uebernommen:
         import log_manager
         log_manager.stufe_anwenden()    # wirkt sofort, nicht erst nach dem Neustart

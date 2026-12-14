@@ -65,6 +65,28 @@ def test_aufbewahrung_geht_an_den_container_bei_start_und_beim_speichern(client,
     assert (tmp_path / "mta" / "log_tage").read_text().strip() == "45"
 
 
+def test_zeitzone_geht_an_den_container_bei_start_und_beim_speichern(client, tmp_path, monkeypatch):
+    """Der Postfix-Container schreibt in derselben Ortszeit wie das Protokoll der Anwendung (`LOG_TIMEZONE`)."""
+    import direktversand
+    import settings_store
+    monkeypatch.setattr(direktversand, "mta_verzeichnis", lambda: tmp_path / "mta")
+    monkeypatch.setattr(pp, "mta_verzeichnis", lambda: tmp_path / "mta")
+    settings_store.update({"LOG_TIMEZONE": "Europe/Vienna"})
+    direktversand.schreiben()
+    assert (tmp_path / "mta" / "zeitzone").read_text().strip() == "Europe/Vienna", "beim Schreiben der Konfiguration"
+    _anmelden(client)
+    r = client.post("/api/einstellungen", json={"LOG_TIMEZONE": "America/New_York"})
+    assert r.status_code == 200, r.text
+    assert (tmp_path / "mta" / "zeitzone").read_text().strip() == "America/New_York", "beim Speichern der Einstellung"
+
+
+def test_zeitzone_ungueltig_oder_mit_sonderzeichen_wird_utc(monkeypatch):
+    import settings_store
+    for wert in ("", "Nirgendwo/Gibtsnicht", "Europe/Berlin; rm -rf /", "../../tmp/x"):
+        monkeypatch.setattr(settings_store, "get", lambda k, d=None, w=wert: w if k == "LOG_TIMEZONE" else d)
+        assert pp.zone() == "UTC", wert
+
+
 def test_seite_und_api_nur_mit_anmeldung_und_zeigen_zeilen(client, protokoll):
     for pfad in ("/log/postfix", "/api/log/postfix"):
         assert client.get(pfad, follow_redirects=False).status_code in (302, 401), pfad
@@ -268,3 +290,58 @@ def test_das_relay_schreibt_keinen_pfad_des_zustellprotokolls_mehr():
     for e in ({"aktiv": False}, {"aktiv": True, "modus": "mx"}):
         zeilen = direktversand.postconf_zeilen(e, "relay.example.com")
         assert not [z for z in zeilen if z.startswith("maillog_file")], zeilen
+
+
+# ── Zeitzone des Postfix-Containers ──────────────────────────────────────────
+
+def _zone_lesen(tmp_path, inhalt, vorhandene=("Europe/Vienna", "UTC"), skript=None):
+    """Führt `zone_lesen()` des Entrypoints gegen ein nachgebautes Zonenverzeichnis aus und liefert den Namen."""
+    if sys.platform == "win32":
+        pytest.skip("Der Entrypoint läuft nur im Linux-Container; Laufwerkspfade passen nicht zur Shell")
+    skript = skript if skript is not None else _skript()
+    funktion = re.search(r"^zone_lesen\(\) \{.*?^\}", skript, re.S | re.M).group(0)
+    zonen, gw = tmp_path / "zonen", tmp_path / "gw"
+    for name in vorhandene:
+        (zonen / name).parent.mkdir(parents=True, exist_ok=True)
+        (zonen / name).write_text("x", encoding="utf-8")
+    gw.mkdir()
+    if inhalt is not None:
+        (gw / "zeitzone").write_text(inhalt, encoding="utf-8")
+    r = subprocess.run(["sh", "-c", f'GW="{gw}"\nZONENVERZEICHNIS="{zonen}"\n{funktion}\nzone_lesen'],
+                       capture_output=True, text=True, timeout=20)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+@pytest.mark.parametrize("inhalt, erwartet", [
+    ("Europe/Vienna\n", "Europe/Vienna"),
+    ("UTC\n", "UTC"),
+    (None, "UTC"),                              # Datei fehlt: wie bisher UTC
+    ("", "UTC"),
+    ("Nirgendwo/Gibtsnicht\n", "UTC"),          # Zone, die es im Container nicht gibt
+    ("Europe/../../etc/hostname\n", "UTC"),     # Pfadtricks
+    ("/etc/hostname\n", "UTC"),
+    ("Europe/Vienna; touch x\n", "UTC"),        # Sonderzeichen werden verworfen, der Rest ist keine Zone
+])
+def test_skript_zone_aus_der_datei_streng_und_sonst_utc(tmp_path, inhalt, erwartet):
+    assert _zone_lesen(tmp_path, inhalt) == erwartet
+
+
+def test_skript_zone_gegenprobe_ohne_pruefung_der_zonendatei_gewaenne_der_unbekannte_name(tmp_path):
+    alt = _skript().replace('[ -f "$ZONENVERZEICHNIS/$z" ]', "true")
+    assert _zone_lesen(tmp_path, "Nirgendwo/Gibtsnicht\n", skript=alt) == "Nirgendwo/Gibtsnicht"
+
+
+def test_skript_setzt_tz_vor_dem_start_von_postfix_und_startet_bei_aenderung_neu():
+    s = _skript()
+    assert s.index('export TZ="$ZONE"') < s.index("postfix start-fg &"), "Postfix erbt TZ nur, wenn sie vor dem Start steht"
+    schleife = s[s.index("while kill -0"):]
+    assert re.search(r'if \[ "\$\(zone_lesen\)" != "\$ZONE" \]; then.*?postfix stop.*?break', schleife, re.S), \
+        "Änderung der Zeitzone beendet den Container, Docker startet ihn neu"
+
+
+def test_mta_abbild_hat_die_zonendaten_und_compose_startet_es_neu():
+    assert re.search(r"apk add[^\n]*\btzdata\b", (WURZEL / "mta" / "Dockerfile").read_text(encoding="utf-8"))
+    c = (WURZEL / "docker-compose.yml").read_text(encoding="utf-8")
+    mta = c[c.index("  mta:"):c.index("\nvolumes:", c.index("  mta:"))]
+    assert "restart: unless-stopped" in mta and "mta-spool:/var/spool/postfix" in mta
