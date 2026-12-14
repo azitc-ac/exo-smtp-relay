@@ -140,9 +140,15 @@
     <label for="LOG_TIMEZONE">Zeitzone</label>
     <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
   </div>
+  <div class="settings-row">
+    <label for="SMTP_ARBEITER">Gleichzeitige Übergaben</label>
+    <input type="number" id="SMTP_ARBEITER" value="{{ s.SMTP_ARBEITER }}" min="1" max="256" style="width:90px">
+    <span class="hint">So viele Nachrichten bearbeitet das Relay zugleich (1–256). Ist das Maximum erreicht, antwortet es
+      den Geräten sofort mit 451, und sie wiederholen. Wirkt nach dem Neustart.</span>
+  </div>
   <div class="actions">
-    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE,SMTP_ARBEITER"
+            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE','SMTP_ARBEITER'])">Speichern</button>
   </div>
   <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
 </div>

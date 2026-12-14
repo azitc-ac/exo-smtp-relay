@@ -526,10 +526,10 @@ async def _run_smtp() -> None:
             controller.loop.call_soon_threadsafe(controller.server.close)
         except Exception as exc:                              # noqa: BLE001
             log.warning("SMTP-Listener schließt nicht sauber: %s", exc)
-        import handler as _handler
-        offen = await asyncio.to_thread(_handler.auf_laufende_warten)
+        import arbeiter_pool
+        offen = await asyncio.to_thread(arbeiter_pool.auf_laufende_warten)
         if offen:
-            log.warning("Beenden nach %.0f Sekunden: %d Übergabe(n) noch nicht fertig", _handler.ABSCHALT_FRIST_S, offen)
+            log.warning("Beenden nach %.0f Sekunden: %d Übergabe(n) noch nicht fertig", arbeiter_pool.ABSCHALT_FRIST_S, offen)
         controller.stop()
         scheduler.stop()
 

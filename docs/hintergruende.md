@@ -279,6 +279,17 @@ Dashboard zeigt die Zahl der letzten 30 Tage. Meist leitet eine Regel in Exchang
 diese Regel ist dann zu prüfen. Wiederholt ein Gerät dieselbe Nachricht 20-mal gegen 451, erscheint einmal ein
 Hinweis; verworfen wird nichts.
 
+## Gleichzeitige Übergaben sind begrenzt
+
+Das Relay bearbeitet nur so viele Nachrichten gleichzeitig, wie du in den Einstellungen unter „Gleichzeitige
+Übergaben“ einstellst (1 bis 256, Standard 32, wirkt nach dem Neustart). Jede bearbeitete Nachricht belegt einen Faden,
+solange die Übergabe an Exchange Online oder Postfix läuft; auf die Antwort nach dem Ende der Daten wartet das Relay
+bis zu 10 Minuten. Ist die Zahl erreicht, antwortet das Relay der nächsten Nachricht sofort mit „451 4.3.2“, das
+Gerät wiederholt später, und das Dashboard zählt diese Fälle. Dieselbe Nachricht bearbeitet das Relay nie zweimal
+gleichzeitig: Wiederholt das Gerät sie, während die erste Übergabe noch läuft, bekommt es ebenfalls „451 4.3.2“. Ist
+die erste Übergabe fertig, bleibt sie noch eine Stunde als übergeben vermerkt; eine Wiederholung in dieser Zeit
+bekommt 250, ohne dass die Nachricht noch einmal übergeben wird.
+
 ## Postfix-Protokolle werden gepackt
 
 Protokolle früherer Tage packt der Postfix-Container (gzip) und behält das Datum der Datei; die Aufbewahrung in Tagen

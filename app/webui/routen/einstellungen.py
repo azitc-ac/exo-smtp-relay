@@ -69,6 +69,16 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     if "UPDATE_PRUEF_STUNDEN" in uebernommen and \
             str(uebernommen["UPDATE_PRUEF_STUNDEN"]) not in {str(h) for h in aktualisierung.INTERVALLE_H}:
         return JSONResponse({"ok": False, "error": "Unzulässiges Prüfintervall."}, status_code=400)
+    if "SMTP_ARBEITER" in uebernommen:
+        import arbeiter_pool
+        try:
+            n = int(uebernommen["SMTP_ARBEITER"])
+        except (TypeError, ValueError):
+            n = 0
+        if not arbeiter_pool.GRENZE[0] <= n <= arbeiter_pool.GRENZE[1]:
+            return JSONResponse({"ok": False, "error": "Gleichzeitige Übergaben: eine Zahl von %d bis %d."
+                                 % arbeiter_pool.GRENZE}, status_code=400)
+        uebernommen["SMTP_ARBEITER"] = n
     if "LE_METHODE" in uebernommen and uebernommen["LE_METHODE"] not in ("http01", "dns01"):
         return JSONResponse({"ok": False, "error": "Methode muss http01 oder dns01 sein."}, status_code=400)
     if "DNS01_PROVIDER" in uebernommen:

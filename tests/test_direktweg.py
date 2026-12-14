@@ -351,7 +351,7 @@ def test_postfix_scheitert_nichts_zugestellt_wiederholung_vollstaendig(reihenfol
     assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
 
 
-def test_exchange_scheitert_wiederholung_nicht_doppelt_an_postfix(reihenfolge):
+def test_exchange_scheitert_wiederholung_nicht_doppelt_an_postfix(reihenfolge, monkeypatch):
     """Scheitert Exchange nach Postfix: 451 (sonst ginge der Exchange-Teil verloren). Die
     Wiederholung des Geräts geht nur noch an Exchange — der direkte Empfänger bekommt die Mail
     nicht ein zweites Mal."""
@@ -363,7 +363,13 @@ def test_exchange_scheitert_wiederholung_nicht_doppelt_an_postfix(reihenfolge):
     assert lauf(GEMISCHT).startswith("250")
     assert folge == ["direkt", "exo", "exo"]
     assert wege == {"exo": [["chefin@firma.at"]], "direkt": [["kunde@example.net"]]}
-    # Danach vergessen: Dieselbe Nachricht noch einmal ist eine neue Einlieferung.
+    # Nach der Zustellung bleibt der Vermerk noch kurz: Eine späte Wiederholung des Geräts wird nicht noch einmal
+    # übergeben ...
+    assert lauf(GEMISCHT).startswith("250")
+    assert wege["direkt"] == [["kunde@example.net"]]
+    # ... danach ist dieselbe Nachricht wieder eine neue Einlieferung.
+    echt = direktweg.time.time
+    monkeypatch.setattr(direktweg.time, "time", lambda: echt() + direktweg.ABGESCHLOSSEN_HALTEN_S + 60)
     assert lauf(GEMISCHT).startswith("250")
     assert wege["direkt"] == [["kunde@example.net"], ["kunde@example.net"]]
 

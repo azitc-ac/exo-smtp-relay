@@ -439,12 +439,12 @@ def test_uebergabe_an_exchange_wird_vor_der_quittung_ans_geraet_gemerkt(lage, mo
 
     def beendet(*a, **k):
         raise KeyboardInterrupt
-    echt = direktweg.uebergeben_vergessen
-    monkeypatch.setattr(direktweg, "uebergeben_vergessen", beendet)
+    echt = direktweg.uebergeben_abschliessen
+    monkeypatch.setattr(direktweg, "uebergeben_abschliessen", beendet)
     with pytest.raises(KeyboardInterrupt):
         lage.lauf([EXO_A], inhalt=inhalt)
     assert len(gesendet) == 1
-    monkeypatch.setattr(direktweg, "uebergeben_vergessen", echt)
+    monkeypatch.setattr(direktweg, "uebergeben_abschliessen", echt)
     assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250")
     assert len(gesendet) == 1, "die Wiederholung darf nicht noch einmal an Exchange gehen"
 

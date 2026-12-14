@@ -30,6 +30,7 @@ DEFAULTS: dict = {
     "GATEWAY_NAME": "EXO SMTP Relay",
     "LOG_LEVEL": "INFO",
     "LOG_RETENTION_DAYS": 30,
+    "SMTP_ARBEITER": 32,               # arbeiter_pool: gleichzeitig bearbeitete Nachrichten (1–256), wirkt nach Neustart
     "LOG_TIMEZONE": "Europe/Berlin",
     "WEBUI_USERNAME": "admin",
     "ADMIN_PASSWORD_HASH": "",

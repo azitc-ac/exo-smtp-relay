@@ -182,6 +182,7 @@ def aufteilen(empfaenger: list[str]) -> tuple[list[str], list[str]]:
 # des Relays; Einträge verfallen nach 24 h. Geschrieben wird nur bei einem Teilausfall.
 UEBERGEBEN_HALTEN_S = 24 * 3600
 UEBERGEBEN_MAX = 1000
+ABGESCHLOSSEN_HALTEN_S = 3600          # Vermerk einer zugestellten Nachricht: noch kurz, für späte Wiederholungen des Geräts
 UEBERGEBEN_DATEI = "direktversand_uebergeben.json"
 _uebergeben: dict[str, tuple[float, frozenset[str]]] | None = None
 _uebergeben_lock = threading.Lock()
@@ -300,6 +301,18 @@ def vermutlich_uebergeben(schluessel: str) -> dict[str, str]:
     with _uebergeben_lock:
         _uebergeben_laden()
         return dict(_vermutlich.get(schluessel, {}))
+
+
+def uebergeben_abschliessen(schluessel: str) -> None:
+    """Die Nachricht ist zugestellt und quittiert. Der Vermerk bleibt noch eine Stunde: Lief die Übergabe länger als das
+    Zeitlimit des Geräts, wiederholt es danach; diese Wiederholung bekommt 250, ohne dass die Nachricht noch einmal
+    übergeben wird. Danach gilt dieselbe Nachricht wieder als neu."""
+    with _uebergeben_lock:
+        g = _uebergeben_laden()
+        _vermutlich.pop(schluessel, None)
+        if schluessel in g:
+            g[schluessel] = (time.time() - (UEBERGEBEN_HALTEN_S - ABGESCHLOSSEN_HALTEN_S), g[schluessel][1])
+            _uebergeben_sichern()
 
 
 def uebergeben_vergessen(schluessel: str) -> None:

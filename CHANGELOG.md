@@ -1,5 +1,20 @@
 # Changelog — EXO SMTP Relay
 
+## 0.4.2-beta — 2026-12-14 — Gleichzeitige Übergaben begrenzt, Wiederholungen ohne doppelte Post
+
+- **Neu: Das Relay bearbeitet nur so viele Nachrichten gleichzeitig, wie du einstellst** (Einstellungen → Betrieb →
+  „Gleichzeitige Übergaben“, 1 bis 256, Standard 32, wirkt nach dem Neustart). Bisher teilten sich alle Übergaben an
+  Exchange Online und Postfix die wenigen Fäden des Listeners (8 bis 12, je nach Rechner); waren sie belegt, wartete
+  jede weitere Nachricht ohne Antwort, bis das Gerät aufgab und wiederholte. Jetzt antwortet das Relay über der Grenze
+  sofort mit „451 4.3.2“, das Gerät wiederholt, und das Dashboard zählt diese Fälle.
+- **Behoben: Wiederholte das Gerät eine Nachricht, während deren Übergabe noch lief, ging sie doppelt an Exchange
+  Online.** Dieselbe Nachricht wird nie zweimal gleichzeitig bearbeitet (die Wiederholung bekommt „451 4.3.2“), und
+  nach der Zustellung bleibt sie noch eine Stunde als übergeben vermerkt: Eine späte Wiederholung bekommt 250, ohne
+  dass sie erneut übergeben wird. Danach gilt eine byte-gleiche Nachricht wieder als neu.
+
+**Zu tun:** Es ist nichts zu tun. Bearbeitet das Relay viele Nachrichten gleichzeitig und das Dashboard meldet
+Ablehnungen wegen Auslastung, erhöhe die Zahl unter Einstellungen.
+
 ## 0.4.1-beta — 2026-12-14 — Beenden ohne doppelte Post, Zeitzone im Postfix-Container, Einrichtung und Update-Rücknahme
 
 - **Behoben: Wurde das Relay beendet (Neustart, Update), während eine Nachricht gerade an Exchange Online übergeben

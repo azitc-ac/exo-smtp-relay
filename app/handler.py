@@ -21,9 +21,11 @@ import email
 import email.header
 import email.utils
 import logging
-import threading
 import time
 
+import arbeiter_pool
+import bilanz
+import direktweg
 import mail_audit
 import mail_trace
 import relay_hosts
@@ -62,26 +64,6 @@ def abweisung_geraet(ip: str) -> str:
     first“ ließe den Betreiber den Fehler am Zertifikat suchen."""
     return (f"554 5.7.1 Gerät {ip or '?'} nicht freigegeben — in der Oberfläche des Relays "
             "unter Einrichtung Schritt 5 bzw. Relay → Geräte eintragen")
-
-
-# Nachrichten, die gerade angenommen und übergeben werden. Beim Beenden wartet das Relay darauf (main.py), damit
-# eine schon an Exchange Online übergebene Nachricht noch die 250 ans Gerät bekommt.
-ABSCHALT_FRIST_S = 25.0
-_LAUFEND_SPERRE = threading.Lock()
-_laufend = [0]
-
-
-def laufende_uebergaben() -> int:
-    with _LAUFEND_SPERRE:
-        return _laufend[0]
-
-
-def auf_laufende_warten(frist_s: float = ABSCHALT_FRIST_S, schritt_s: float = 0.2) -> int:
-    """Wartet, bis keine Nachricht mehr in Arbeit ist, höchstens `frist_s`. Gibt die Zahl der noch laufenden zurück."""
-    ende = time.monotonic() + frist_s
-    while laufende_uebergaben() and time.monotonic() < ende:
-        time.sleep(schritt_s)
-    return laufende_uebergaben()
 
 
 class RelayHandler:
@@ -140,13 +122,23 @@ class RelayHandler:
         return "250 OK"
 
     async def handle_DATA(self, server, session, envelope):
-        with _LAUFEND_SPERRE:
-            _laufend[0] += 1
+        sender = envelope.mail_from or ""
+        if sender.strip() == "<>":
+            sender = ""
+        schluessel = direktweg.nachricht_schluessel(sender, list(envelope.rcpt_tos or []), envelope.content or b"")
+        grund = arbeiter_pool.zulassen(schluessel)
+        if grund == arbeiter_pool.VOLL:
+            log.warning("Relay ausgelastet (%d gleichzeitige Übergaben): Nachricht von %s vorübergehend abgelehnt",
+                        arbeiter_pool.zaehler()["groesse"], (session.peer or ("?",))[0])
+            bilanz.zaehlen("ueberlast")
+            return "451 4.3.2 Das Relay ist ausgelastet, bitte erneut versuchen"
+        if grund == arbeiter_pool.IN_ARBEIT:
+            log.info("Wiederholung einer Nachricht, die noch bearbeitet wird: vorübergehend abgelehnt")
+            return "451 4.3.2 Diese Nachricht wird gerade bearbeitet, bitte später erneut versuchen"
         try:
             return await self._handle_data(server, session, envelope)
         finally:
-            with _LAUFEND_SPERRE:
-                _laufend[0] -= 1
+            arbeiter_pool.freigeben(schluessel)
 
     async def _handle_data(self, server, session, envelope):
         mail_trace.new_trace()
@@ -333,15 +325,15 @@ class RelayHandler:
             if direkt:
                 # Post aus Exchange Online wird nur für Domänen des eigenen Mandanten signiert.
                 grenze = {"signieren_fuer": smtp_relay._eigene_domaenen()} if exo else {}
-                z = await asyncio.to_thread(direktweg.senden, sender, direkt, inhalt, **grenze) or {}
+                z = await arbeiter_pool.ausfuehren(direktweg.senden, sender, direkt, inhalt, **grenze) or {}
                 teile.append(z)
                 auswerten(direkt, z)
                 direktweg.uebergeben_merken(schluessel, [r for r in direkt
                                                          if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN])
             weg = "Rückweg zu Exchange"
             if ueber_exo:
-                z = await asyncio.to_thread(smarthost.send, sender, ueber_exo,
-                                              _received_header(peer_ip, tls) + exo_quelle.schleifen_kopf() + raw) or {}
+                z = await arbeiter_pool.ausfuehren(smarthost.send, sender, ueber_exo,
+                                                   _received_header(peer_ip, tls) + exo_quelle.schleifen_kopf() + raw) or {}
                 teile.append(z)
                 auswerten(ueber_exo, z)
                 # Sofort merken, nicht erst nach der Quittung ans Gerät: Wird das Relay dazwischen beendet,
@@ -388,7 +380,7 @@ class RelayHandler:
             if test:
                 testmail.merken(test, False, fehler="Alle Empfänger abgelehnt: " + ", ".join(fest))
             return ende("550 5.1.1 Alle Empfänger wurden abgelehnt: " + ", ".join(sorted(fest))[:200])
-        direktweg.uebergeben_vergessen(schluessel)
+        direktweg.uebergeben_abschliessen(schluessel)
         if fest:
             await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
 
