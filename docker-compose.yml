@@ -7,6 +7,7 @@ services:
     image: ${RELAY_IMAGE:-exo-smtp-relay:latest}
     container_name: exo-smtp-relay
     restart: unless-stopped
+    stop_grace_period: 40s   # SMTP-Übergaben zu Ende führen (Frist im Relay 25 s), dann erst beenden
     ports:
       - "25:25"             # SMTP: Geräte im eigenen Netz → Relay
       - "8443:8080"         # Weboberfläche (HTTP bis zum ersten Zertifikat, danach HTTPS)

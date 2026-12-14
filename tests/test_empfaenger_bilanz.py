@@ -313,7 +313,7 @@ ERLAUBT_DATA = re.compile(r"^(abweisung_geraet\(peer_ip\)|antwort|ende\(.*)$", r
 
 
 def test_jede_rueckgabe_von_handle_data_ist_bekannt_und_geht_durch_die_bilanz():
-    rueckgaben = _returns("handle_DATA")
+    rueckgaben = _returns("_handle_data")
     unbekannt = [r for r in rueckgaben if not ERLAUBT_DATA.match(r)]
     assert not unbekannt, f"neue Rückgabe in handle_DATA ohne Bilanz: {unbekannt}"
     assert sum(r.startswith("ende(") for r in rueckgaben) >= 5
@@ -426,3 +426,34 @@ def test_vermutlich_uebergeben_ueberlebt_einen_neustart(lage, monkeypatch):
     monkeypatch.setattr(direktweg, "_vermutlich", {})
     assert direktweg.vermutlich_uebergeben(schluessel) == {EXO_A: "2026-01-02 03:04:05 UTC"}
     assert EXO_A not in direktweg.schon_uebergeben(schluessel), "nur vermerkt, nicht als übergeben gebucht"
+
+
+def test_uebergabe_an_exchange_wird_vor_der_quittung_ans_geraet_gemerkt(lage, monkeypatch):
+    """Wird das Relay nach der Annahme durch Exchange und vor der 250 ans Gerät beendet, wiederholt das Gerät;
+    die Nachricht geht dann nicht noch einmal an Exchange."""
+    import smarthost
+    inhalt = b"Subject: Scan\r\nMessage-ID: <79@x>\r\n\r\nAnbei.\r\n"
+    gesendet = []
+    monkeypatch.setattr(smarthost, "send",
+                        lambda *a, **k: gesendet.append(1) or {"ziel": "x", "antwort": "250", "abgelehnt": {}})
+
+    def beendet(*a, **k):
+        raise KeyboardInterrupt
+    echt = direktweg.uebergeben_vergessen
+    monkeypatch.setattr(direktweg, "uebergeben_vergessen", beendet)
+    with pytest.raises(KeyboardInterrupt):
+        lage.lauf([EXO_A], inhalt=inhalt)
+    assert len(gesendet) == 1
+    monkeypatch.setattr(direktweg, "uebergeben_vergessen", echt)
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250")
+    assert len(gesendet) == 1, "die Wiederholung darf nicht noch einmal an Exchange gehen"
+
+
+def test_zustellfehler_steht_im_protokoll(lage, monkeypatch, caplog):
+    import logging
+
+    import smarthost
+    monkeypatch.setattr(smarthost, "send", lambda *a, **k: (_ for _ in ()).throw(OSError("Connection refused")))
+    with caplog.at_level(logging.WARNING):
+        assert lage.lauf([EXO_A], inhalt=b"Subject: S\r\nMessage-ID: <80@x>\r\n\r\nx\r\n").startswith("451")
+    assert any("Zustellung fehlgeschlagen" in m and "Connection refused" in m for m in caplog.messages), caplog.messages

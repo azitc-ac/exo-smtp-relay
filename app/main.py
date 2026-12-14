@@ -521,6 +521,15 @@ async def _run_smtp() -> None:
         await _beenden.wait()
     finally:
         log.info("SMTP-Listener wird beendet")
+        # Keine neuen Verbindungen mehr; laufende Übergaben bis zur Antwort ans Gerät zu Ende führen.
+        try:
+            controller.loop.call_soon_threadsafe(controller.server.close)
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("SMTP-Listener schließt nicht sauber: %s", exc)
+        import handler as _handler
+        offen = await asyncio.to_thread(_handler.auf_laufende_warten)
+        if offen:
+            log.warning("Beenden nach %.0f Sekunden: %d Übergabe(n) noch nicht fertig", _handler.ABSCHALT_FRIST_S, offen)
         controller.stop()
         scheduler.stop()
 

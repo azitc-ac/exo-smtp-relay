@@ -1,5 +1,27 @@
 # Changelog — EXO SMTP Relay
 
+## 0.4.1-beta — 2026-12-14 — Beenden ohne doppelte Post, Zeitzone im Postfix-Container, Einrichtung und Update-Rücknahme
+
+- **Behoben: Wurde das Relay beendet (Neustart, Update), während eine Nachricht gerade an Exchange Online übergeben
+  wurde, kam sie doppelt an.** Das Relay schließt beim Beenden den Port 25, führt laufende Übergaben bis zur Antwort
+  ans Gerät zu Ende (bis zu 25 Sekunden) und merkt eine an Exchange übergebene Nachricht sofort; eine Wiederholung
+  des Geräts geht dann nicht noch einmal an Exchange Online. Docker wartet dafür 40 Sekunden statt 10
+  (`stop_grace_period` in der `docker-compose.yml`).
+- **Neu: Ein fehlgeschlagener Zustellversuch steht im Protokoll** (Weg, Absender, Empfänger, Fehler), nicht nur in
+  den Letzten Zustellungen.
+- **Geändert: Der Postfix-Container rechnet in der eingestellten Zeitzone.** Protokoll, Tageswechsel und Aufräumen
+  des Postfix-Protokolls folgen der Ortszeit statt UTC; eine geänderte Zeitzone startet den Container neu, die
+  Warteschlange bleibt erhalten.
+- **Behoben: Die Einrichtung meldete sich als abgeschlossen, obwohl ein Schritt noch offen war.** Die Seite zeigt
+  jetzt den offenen Schritt und lässt den letzten Schritt bedienbar.
+- **Behoben: Die Rücknahme eines Updates unter Docker stellte nicht das alte Abbild wieder her**, wenn die `.env`
+  noch einen Tag statt eines Digests trug. Der Update-Dienst merkt sich vor dem ersten Update den Digest des
+  laufenden Abbilds.
+- **Behoben: Das Postfix-Protokoll klebte mit der Beschreibung am Rand.**
+
+**Zu tun:** Unter Docker in der `docker-compose.yml` beim Dienst `exo-smtp-relay` die Zeile `stop_grace_period: 40s`
+ergänzen (neu eingerichtete Installationen haben sie schon) und danach `docker compose up -d`. Sonst ist nichts zu tun.
+
 ## 0.4.0 — 2026-12-14 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
 
 Zweite stabile Fassung, die erste seit **0.3.0**. Sie fasst die Fassungen 0.3.1-beta bis 0.3.29-beta zusammen;
