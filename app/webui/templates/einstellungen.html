@@ -328,7 +328,7 @@
   <div class="settings-row">
     <label for="conn-ips">Öffentliche IP(s)</label>
     <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:320px">
-    <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen oben — dann erkennt Exchange das Relay am Namen.</span>
+    <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen (Reiter „Allgemein“, Karte „Relay“) — dann erkennt Exchange das Relay am Namen.</span>
   </div>
   <div class="actions" style="flex-wrap:wrap;gap:8px">
     <button class="btn primary" onclick="connectorEinrichten(this)">Connector anlegen / nachziehen</button>
@@ -361,7 +361,7 @@
       <label for="direkt-aktiv">Selbst zustellen</label>
       <input type="checkbox" id="direkt-aktiv" data-schalter {% if direkt.aktiv %}checked{% endif %}
              {% if direkt.sperre and not direkt.aktiv %}disabled{% endif %}>
-      <span class="hint">Einschalten verlangt den Hostnamen des Relays{% if direkt.modus != 'smarthost' %} und offenen Port 25 ausgehend{% endif %}.</span>
+      <span class="hint">Zum Einschalten muss im Reiter „Allgemein“, Karte „Relay“, ein Hostname eingetragen sein{% if direkt.modus != 'smarthost' %} und offenen Port 25 ausgehend{% endif %}.</span>
     </div>
     <div class="settings-row">
       <label for="direkt-modus">Betriebsart</label>
@@ -373,7 +373,7 @@
     <div class="settings-row">
       <label>HELO-Name</label>
       <code class="wert" id="direkt-helo">{{ direkt.helo or '—' }}</code>
-      <span class="hint">Der Hostname des Relays (oben unter Relay). Er sollte zum PTR der Ausgangsadresse passen.</span>
+      <span class="hint">Der Hostname aus dem Reiter „Allgemein“, Karte „Relay“. Er sollte zum PTR der Ausgangsadresse passen.</span>
     </div>
     <div class="settings-row">
       <label for="direkt-ip">Ausgangsadresse</label>

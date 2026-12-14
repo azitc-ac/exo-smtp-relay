@@ -202,10 +202,10 @@ function zeichneEreignisse(liste) {
     const ok = ev.action === 'relay';
     const testmail = (ev.quelle || '').indexOf('Testmail (') === 0;
     return '<tr><td style="white-space:nowrap;font-size:12px">' + esc(ortszeitJs(ev.ts, true)) + '</td>'
-      + '<td><code>' + esc(ev.quelle || '—') + '</code></td>'
+      + '<td style="white-space:nowrap"><code>' + esc(ev.quelle || '—') + '</code></td>'
       + '<td style="font-size:12px">' + esc(ev.sender || '—') + '</td>'
       + '<td style="font-size:12px">' + esc((ev.recipients || []).slice(0, 3).join(', ')) + (ev.extern ? ' <span class="hint" style="display:inline">extern</span>' : '') + '</td>'
-      + '<td style="font-size:12px">' + esc(ev.subject || '') + '</td>'
+      + '<td style="font-size:12px;min-width:240px">' + esc(ev.subject || '') + '</td>'
       + '<td>' + (ev.tls ? '✓' : '<span data-state="err">Klartext</span>') + '</td>'
       + '<td><span data-state="' + (ok ? 'ok' : 'err') + '">' + esc(label[ev.action] || ev.action) + '</span>'
       + (testmail ? '<div class="hint testmail-nicht-gezaehlt" style="margin:2px 0 0">Testmail, nicht gezählt</div>' : '')
