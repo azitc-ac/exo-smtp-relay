@@ -961,8 +961,17 @@ function _wacheLabel(btn) {
   if (btn.dataset && btn.dataset.wacheLabel) return btn.dataset.wacheLabel.trim();
   var sec = btn.closest && btn.closest('.settings-card, .card, .wizard-step, section, fieldset');
   if (sec) {
-    var h = sec.querySelector('h1, h2, h3, h4, legend, .card-title, .step-title');
-    if (h && h.textContent.trim()) return h.textContent.trim();
+    // Die letzte Überschrift VOR dem Knopf in Dokumentreihenfolge, innerhalb der Karte: Hat die Karte mehrere
+    // Abschnitte, gehört der Knopf zum nächsten davor — nicht zum ersten. Steht keine davor, bleibt der Name leer
+    // (allgemeiner Text); nie eine Überschrift dahinter oder außerhalb der Karte.
+    var hs = sec.querySelectorAll('h1, h2, h3, h4, legend, .card-title, .step-title');
+    var name = '';
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING && hs[i].textContent.trim()) {
+        name = hs[i].textContent.trim();
+      }
+    }
+    return name;
   }
   return '';
 }

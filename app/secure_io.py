@@ -94,11 +94,14 @@ def _atomic_write(path: Path, data: bytes, mode: int) -> Path:
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
+            f.flush()
+            os.fsync(f.fileno())                 # Inhalt auf dem Datenträger, bevor die Datei den Namen bekommt
         tmp.chmod(mode)                          # ZWINGEND vor replace()
         # Schreiber auf dasselbe Ziel laufen im Prozess nacheinander: Unter Windows scheitert replace()
         # mit „Zugriff verweigert“, wenn ein anderer Thread dieselbe Zieldatei gerade ersetzt.
         with _pfad_sperre(path):
             _ersetzen(tmp, path)
+        _verzeichnis_sichern(path.parent)
     except BaseException:
         tmp.unlink(missing_ok=True)              # kein Rest bei einem Fehler
         raise
@@ -129,6 +132,23 @@ def _ersetzen(tmp: Path, path: Path) -> None:
         except PermissionError:
             if not _WINDOWS or i == len(ERSETZEN_PAUSEN_S):
                 raise
+
+
+def _verzeichnis_sichern(verzeichnis: Path) -> None:
+    """Das Umbenennen selbst auf den Datenträger bringen (POSIX). Unter Windows lässt sich ein Verzeichnis nicht
+    so öffnen; dort entfällt der Schritt. Ein Fehler hier ist keiner der Datei: sie ist geschrieben."""
+    if _WINDOWS:
+        return
+    try:
+        fd = os.open(str(verzeichnis), os.O_RDONLY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
 
 
 def write_secret_bytes(path: Path | str, data: bytes) -> Path:

@@ -1,5 +1,16 @@
 # Changelog — EXO SMTP Relay
 
+## 0.4.3-beta — 2026-12-14 — Dateien überstehen einen Stromausfall, Name in der Speicherleiste
+
+- **Behoben: Ein Stromausfall mitten im Speichern konnte eine leere Einstellungs- oder Zustelldatei hinterlassen.**
+  Das Relay schreibt Dateien (Einstellungen, Schlüssel, Zertifikate, das Gedächtnis der übergebenen Nachrichten) jetzt
+  erst auf den Datenträger und gibt ihnen danach den Namen; auch das Umbenennen sichert es ab (nicht unter Windows).
+  Jedes Speichern dauert dadurch ein wenig länger.
+- **Behoben: Die Speicherleiste nannte bei mehreren Abschnitten in einer Karte den falschen Namen.** Sie nennt jetzt den
+  Abschnitt, in dem du etwas geändert hast, nicht den ersten der Karte.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.4.2-beta — 2026-12-14 — Gleichzeitige Übergaben begrenzt, Wiederholungen ohne doppelte Post
 
 - **Neu: Das Relay bearbeitet nur so viele Nachrichten gleichzeitig, wie du einstellst** (Einstellungen → Betrieb →
