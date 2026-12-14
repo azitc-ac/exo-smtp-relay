@@ -1,24 +1,8 @@
 # Changelog — EXO SMTP Relay
 
-## 0.3.29-beta — 2026-12-13 — Rückweg zu Exchange Online: keine Fehler bei später Antwort, Rückkehr über Exchange erlaubt
+## 0.4.0 — 2026-12-14 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
 
-- **Behoben: Eine späte Antwort von Exchange Online ging als Fehler an das Gerät, die Post kam doppelt an.** Das Relay
-  wartete auf jede Antwort nur 30 Sekunden. Es wartet jetzt nach RFC 5321: auf Befehle bis zu 5 Minuten, auf die Antwort
-  nach dem Ende der Daten bis zu 10 Minuten. Das Gerät wartet entsprechend länger auf die Annahme; ein sehr kurzer
-  Zeitlimit-Wert am Gerät kann weiterhin zu einer Wiederholung führen.
-- **Neu: Bleibt die Antwort nach dem Ende der Daten dennoch aus, steht das im Protokoll und im Dashboard.** Die
-  Wiederholung derselben Nachricht geht wie bisher erneut an Exchange Online (es geht keine Post verloren). Das Protokoll
-  nennt Zeit und Empfänger („mögliche Doppelzustellung“), das Dashboard zählt diese Fälle.
-- **Behoben: Post, die über Exchange Online ans Relay zurückkehrte, wurde als Mailschleife abgewiesen.** Das passiert,
-  wenn ein Signaturdienst die Kopfzeilen samt Durchlauf-Stempel behält. Eine solche Rückkehr wird jetzt einmal
-  angenommen und geht per Direktversand hinaus; ein zweiter Stempel oder ein Stempel von einem anderen Weg bleibt eine
-  Schleife.
-
-**Zu tun:** Es ist nichts zu tun.
-
-## 0.4.0 — 2026-12-13 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
-
-Zweite stabile Fassung, die erste seit **0.3.0**. Sie fasst die Fassungen 0.3.1-beta bis 0.3.28-beta zusammen;
+Zweite stabile Fassung, die erste seit **0.3.0**. Sie fasst die Fassungen 0.3.1-beta bis 0.3.29-beta zusammen;
 Einzelheiten stehen in deren Abschnitten weiter unten.
 
 **Update** (Windows und Docker per Knopf unter *Aktualisierung*, sonst
@@ -77,9 +61,34 @@ Einzelheiten stehen in deren Abschnitten weiter unten.
   ersten Start ohne Abbruch, die erste Verbindung zum SMTP-Listener wartet nicht mehr bis zu 35 Sekunden,
   schreibende Anfragen ohne Anmeldung bekommen 401 statt einer Weiterleitung, die Installation unter Windows bricht auf einem frisch
   aufgesetzten Server nicht mehr mit „Python-Installer: Exit 1603“ ab (sie wartet, bis der Windows Installer frei ist),
-  dazu mehrere Fehler in der Update-Anzeige und der mobilen Ansicht.
+  dazu mehrere Fehler in der Update-Anzeige und der mobilen Ansicht. Auf dem Rückweg zu Exchange Online wartet
+  das Relay jetzt nach RFC 5321 (Befehle bis 5 Minuten, Antwort auf das Datenende bis 10 Minuten statt 30 Sekunden),
+  sodass eine späte Antwort nicht mehr als Fehler an das Gerät geht; Post, die über Exchange Online ans Relay
+  zurückkehrt (etwa nach einem Signaturdienst, der den Durchlauf-Stempel behält), wird einmal angenommen statt als
+  Mailschleife abgewiesen.
 - **Hinweis:** Direktversand, Mail-Routing, DKIM und Smarthost für Exchange Online tragen das Kennzeichen
   „Vorschau“; sie sind eingebaut und getestet, ihr Umfang kann sich noch ändern.
+- **Bekannte Grenze:** Wird das Relay beendet (Neustart, Update), nachdem Exchange Online die Nachricht angenommen
+  hat und bevor das Gerät die Annahme erhält, wiederholt das Gerät und die Nachricht geht ein zweites Mal an Exchange
+  Online. Exchange entdoppelt im Postfach über die Message-ID; bei Empfängern außerhalb deines Mandanten kann ein
+  Doppel ankommen. Verloren geht dabei keine Post. Bleibt nach dem Datenende die Antwort aus, steht das im Protokoll
+  („mögliche Doppelzustellung“) und im Dashboard.
+
+## 0.3.29-beta — 2026-12-13 — Rückweg zu Exchange Online: keine Fehler bei später Antwort, Rückkehr über Exchange erlaubt
+
+- **Behoben: Eine späte Antwort von Exchange Online ging als Fehler an das Gerät, die Post kam doppelt an.** Das Relay
+  wartete auf jede Antwort nur 30 Sekunden. Es wartet jetzt nach RFC 5321: auf Befehle bis zu 5 Minuten, auf die Antwort
+  nach dem Ende der Daten bis zu 10 Minuten. Das Gerät wartet entsprechend länger auf die Annahme; ein sehr kurzer
+  Zeitlimit-Wert am Gerät kann weiterhin zu einer Wiederholung führen.
+- **Neu: Bleibt die Antwort nach dem Ende der Daten dennoch aus, steht das im Protokoll und im Dashboard.** Die
+  Wiederholung derselben Nachricht geht wie bisher erneut an Exchange Online (es geht keine Post verloren). Das Protokoll
+  nennt Zeit und Empfänger („mögliche Doppelzustellung“), das Dashboard zählt diese Fälle.
+- **Behoben: Post, die über Exchange Online ans Relay zurückkehrte, wurde als Mailschleife abgewiesen.** Das passiert,
+  wenn ein Signaturdienst die Kopfzeilen samt Durchlauf-Stempel behält. Eine solche Rückkehr wird jetzt einmal
+  angenommen und geht per Direktversand hinaus; ein zweiter Stempel oder ein Stempel von einem anderen Weg bleibt eine
+  Schleife.
+
+**Zu tun:** Es ist nichts zu tun.
 
 ## 0.3.28-beta — 2026-12-13 — Installation auf einem frisch aufgesetzten Windows-Server
 
