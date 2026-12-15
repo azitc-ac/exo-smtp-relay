@@ -289,7 +289,7 @@ def _umgebung() -> None:
     # Die eigene Adresse des Rechners steht im Hinweis der Namensprüfung und ist je Rechner anders:
     # eine feste Adresse, sonst änderte jeder Läufer den Text.
     import bilanz
-    bilanz.stand = lambda: dict.fromkeys(bilanz.NAMEN, 0)
+    bilanz.stand = bilanz.stand_offen = lambda: dict.fromkeys(bilanz.NAMEN, 0)
     import dns_pruefung
     dns_pruefung.eigene_adressen = lambda: {"10.99.0.7"}
     dns_pruefung.ausgangsadressen = lambda: {"10.99.0.7"}
@@ -411,7 +411,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
     aktualisierung.zustand = lambda: ZUSTAND.get("seite") or ZUSTAND.get("api") or _akt(config.VERSION, "ruhe", "")
     # Zähler der Empfänger-Bilanz: sonst 0 (die Hinweise erscheinen dann nicht), in der Szene „dashboard-meldungen“ gesetzt.
     import bilanz
-    bilanz.stand = lambda: ZUSTAND.get("bilanz") or dict.fromkeys(bilanz.NAMEN, 0)
+    bilanz.stand = bilanz.stand_offen = lambda: ZUSTAND.get("bilanz") or dict.fromkeys(bilanz.NAMEN, 0)   # Dashboard liest stand_offen
 
     # Zustand der Karte „Smarthost für Exchange Online“: sonst der echte (Mandanten-ID unbekannt → gesperrt), in den
     # Szenen „einstellungen-annahme-…“ fest gesetzt (eingeschaltet, mit Zählern; mit und ohne laufenden Direktversand).

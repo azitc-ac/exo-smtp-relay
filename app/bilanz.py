@@ -9,6 +9,10 @@ Ergebnis = Lücke, zwei Ergebnisse = doppelt. Beides ist ein Fehler im Relay, ni
 prüft am Ende. Bei einer Lücke: `log.error`, Zähler (Dashboard), die Mail wird NICHT verworfen — der
 Handler antwortet 451, das Gerät wiederholt. Die Zähler liegen in `data/bilanz_zaehler.json`,
 je Tag eine Zeile, 30 Tage; geschrieben wird nur bei einem Ereignis, nicht je Mail.
+
+„Gesehen“ (Dashboard): `quittieren` hält je Zähler den Stand je Tag fest (`data/bilanz_gesehen.json`).
+`stand_offen` rechnet je Tag nur, was darüber liegt — so erscheint ein Hinweis erst wieder bei neuen
+Ereignissen, und Tage, die aus den 30 Tagen fallen, schieben den Stand nicht durcheinander.
 """
 from __future__ import annotations
 
@@ -23,6 +27,7 @@ ARTEN = (ZUGESTELLT, ABGEWIESEN, ZURUECKGEHALTEN)
 log = logging.getLogger(__name__)
 
 ZAEHLER_DATEI = "bilanz_zaehler.json"
+GESEHEN_DATEI = "bilanz_gesehen.json"
 HALTEN_TAGE = 30
 NAMEN = ("luecke", "doppelt", "abgewiesen", "ndr", "ndr_unterdrueckt", "zurueckgehalten", "schleife", "wiederholungen",
          "exo_angenommen", "exo_abgewiesen", "proxy_unbekannt", "zeit_nach_data", "ueberlast")
@@ -108,4 +113,51 @@ def stand() -> dict:
     for zeile in _laden().values():
         for k in NAMEN:
             summe[k] += int((zeile or {}).get(k, 0))
+    return summe
+
+
+def _gesehen_pfad():
+    from pathlib import Path
+    import config
+    return Path(config.DATA_DIR) / GESEHEN_DATEI
+
+
+def _gesehen_laden() -> dict:
+    import json
+    try:
+        d = json.loads(_gesehen_pfad().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:                                       # noqa: BLE001
+        log.warning("Bilanz-Gesehen unlesbar (%s) — neu begonnen", type(exc).__name__)
+        return {}
+
+
+def quittieren(namen: list[str]) -> None:
+    """Hinweise als gesehen vermerken: Je Zähler der Stand je Tag zum Zeitpunkt des Klicks."""
+    import secure_io
+    for n in namen:
+        if n not in NAMEN:
+            raise ValueError(f"unbekannter Zähler {n!r}")
+    with _lock:
+        tage = _laden()
+        gesehen = _gesehen_laden()
+        for n in namen:
+            gesehen[n] = {t: int((z or {}).get(n, 0)) for t, z in tage.items() if int((z or {}).get(n, 0)) > 0}
+        try:
+            secure_io.write_secret_json(_gesehen_pfad(), gesehen)
+        except OSError as exc:
+            log.warning("Bilanz-Gesehen nicht gesichert: %s", exc)
+            raise
+
+
+def stand_offen() -> dict:
+    """Wie `stand`, aber ohne das, was als gesehen vermerkt ist (je Tag: Zähler minus Vermerk, nie unter 0)."""
+    gesehen = _gesehen_laden()
+    summe = dict.fromkeys(NAMEN, 0)
+    for tag, zeile in _laden().items():
+        for k in NAMEN:
+            alt = int(((gesehen.get(k) or {}).get(tag)) or 0)
+            summe[k] += max(0, int((zeile or {}).get(k, 0)) - alt)
     return summe

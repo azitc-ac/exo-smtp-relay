@@ -70,7 +70,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
     return JSONResponse({
         "ok": True,
         "speicher": speicher.stand(),
-        "bilanz": bilanz.stand(),
+        "bilanz": bilanz.stand_offen(),
         "proxy_zuletzt": proxy_meldung.zuletzt(),
         "exo_annahme": exo_quelle.zustand(),
         "tage": tage,
@@ -98,6 +98,33 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "ereignisse": mail_audit.query_events(limit=25),
         "smtp_port": config.SMTP_PORT,
     })
+
+
+# Hinweise im Dashboard, die „Gesehen“ tragen: je Hinweis die Zähler, die er zeigt (bilanz.NAMEN).
+QUITTIERBAR = {
+    "bilanz": ("luecke", "doppelt"),
+    "schleife": ("schleife",),
+    "proxy": ("proxy_unbekannt",),
+    "ueberlast": ("ueberlast",),
+    "zeit_nach_data": ("zeit_nach_data",),
+    "wiederholungen": ("wiederholungen",),
+    "abgewiesen": ("abgewiesen", "ndr", "ndr_unterdrueckt"),
+}
+
+
+@router.post("/api/dashboard/gesehen")
+async def api_dashboard_gesehen(request: Request, user: str = Depends(_require_admin)):
+    """Hinweis als gesehen vermerken: Er erscheint erst wieder bei neuen Ereignissen."""
+    import bilanz
+    daten = await request.json()
+    hinweis = (daten or {}).get("hinweis") if isinstance(daten, dict) else None
+    if hinweis not in QUITTIERBAR:
+        return JSONResponse({"ok": False, "error": "Unbekannter Hinweis."}, status_code=400)
+    try:
+        await asyncio.to_thread(bilanz.quittieren, list(QUITTIERBAR[hinweis]))
+    except OSError:
+        return JSONResponse({"ok": False, "error": "Konnte nicht gespeichert werden."}, status_code=500)
+    return JSONResponse({"ok": True})
 
 
 @router.get("/log", response_class=HTMLResponse)

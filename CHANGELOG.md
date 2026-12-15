@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.1-beta — 2026-12-15 — Hinweise im Dashboard mit „Gesehen“
+
+- **Neu: Die gelben Hinweise im Dashboard (Mailschleifen, Auslastung, abgelehnte Empfänger, Wiederholungen, PROXY-Vorspann, Empfänger-Bilanz) haben einen Knopf „Gesehen“.** Der Hinweis verschwindet sofort und kommt erst wieder, wenn neue Ereignisse dazukommen, und zeigt dann nur die neuen; bisher blieb er 30 Tage stehen. Der Vermerk liegt in `data/bilanz_gesehen.json` und ist Teil der Sicherung.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.5.0 — 2026-12-14 — Beenden und Wiederholen ohne doppelte Post, begrenzte Übergaben, Dateien überstehen Stromausfall
 
 Diese Fassung fasst 0.4.1-beta bis 0.4.3-beta zusammen.

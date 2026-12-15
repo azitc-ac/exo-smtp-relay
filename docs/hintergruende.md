@@ -247,7 +247,10 @@ eigene Absenderdomäne); ist niemand zugestellt worden, antwortet das Relay dem 
 Das Relay rechnet am Ende jeder Verarbeitung nach. Stimmt die Bilanz nicht, steht „EMPFÄNGER-BILANZ“
 im Protokoll, das Dashboard zeigt einen Hinweis, und die Mail wird mit 451 zurückgewiesen statt
 bestätigt. Treffer in den letzten 30 Tagen zählt das Dashboard; ein Hinweis erscheint nur, wenn es
-welche gab.
+welche gab. Mit „Gesehen“ am Hinweis nimmst du ihn weg, ohne 30 Tage zu warten: Das Relay merkt sich in
+`data/bilanz_gesehen.json`, wie viele Ereignisse je Tag schon gezählt waren, und zeigt den Hinweis erst wieder,
+wenn neue dazukommen (dann nur die neuen). Die Zähler selbst und die Hinweise zu Speicher, Zertifikat,
+Rückweg und „Sonderbetrieb“ bleiben davon unberührt.
 
 ## Exchange Online als Absender (Smarthost-Modus)
 
