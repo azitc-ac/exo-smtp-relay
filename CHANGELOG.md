@@ -1,18 +1,14 @@
 # Changelog — EXO SMTP Relay
 
-## 0.4.3-beta — 2026-12-14 — Dateien überstehen einen Stromausfall, Name in der Speicherleiste
+## 0.5.0 — 2026-12-14 — Beenden und Wiederholen ohne doppelte Post, begrenzte Übergaben, Dateien überstehen Stromausfall
 
-- **Behoben: Ein Stromausfall mitten im Speichern konnte eine leere Einstellungs- oder Zustelldatei hinterlassen.**
-  Das Relay schreibt Dateien (Einstellungen, Schlüssel, Zertifikate, das Gedächtnis der übergebenen Nachrichten) jetzt
-  erst auf den Datenträger und gibt ihnen danach den Namen; auch das Umbenennen sichert es ab (nicht unter Windows).
-  Jedes Speichern dauert dadurch ein wenig länger.
-- **Behoben: Die Speicherleiste nannte bei mehreren Abschnitten in einer Karte den falschen Namen.** Sie nennt jetzt den
-  Abschnitt, in dem du etwas geändert hast, nicht den ersten der Karte.
+Diese Fassung fasst 0.4.1-beta bis 0.4.3-beta zusammen.
 
-**Zu tun:** Es ist nichts zu tun.
-
-## 0.4.2-beta — 2026-12-14 — Gleichzeitige Übergaben begrenzt, Wiederholungen ohne doppelte Post
-
+- **Behoben: Wurde das Relay beendet (Neustart, Update), während eine Nachricht gerade an Exchange Online übergeben
+  wurde, kam sie doppelt an.** Das Relay schließt beim Beenden den Port 25, führt laufende Übergaben bis zur Antwort
+  ans Gerät zu Ende (bis zu 25 Sekunden) und merkt eine an Exchange übergebene Nachricht sofort; eine Wiederholung
+  des Geräts geht dann nicht noch einmal an Exchange Online. Docker wartet dafür 40 Sekunden statt 10
+  (`stop_grace_period` in der `docker-compose.yml`).
 - **Neu: Das Relay bearbeitet nur so viele Nachrichten gleichzeitig, wie du einstellst** (Einstellungen → Betrieb →
   „Gleichzeitige Übergaben“, 1 bis 256, Standard 32, wirkt nach dem Neustart). Bisher teilten sich alle Übergaben an
   Exchange Online und Postfix die wenigen Fäden des Listeners (8 bis 12, je nach Rechner); waren sie belegt, wartete
@@ -22,17 +18,10 @@
   Online.** Dieselbe Nachricht wird nie zweimal gleichzeitig bearbeitet (die Wiederholung bekommt „451 4.3.2“), und
   nach der Zustellung bleibt sie noch eine Stunde als übergeben vermerkt: Eine späte Wiederholung bekommt 250, ohne
   dass sie erneut übergeben wird. Danach gilt eine byte-gleiche Nachricht wieder als neu.
-
-**Zu tun:** Es ist nichts zu tun. Bearbeitet das Relay viele Nachrichten gleichzeitig und das Dashboard meldet
-Ablehnungen wegen Auslastung, erhöhe die Zahl unter Einstellungen.
-
-## 0.4.1-beta — 2026-12-14 — Beenden ohne doppelte Post, Zeitzone im Postfix-Container, Einrichtung und Update-Rücknahme
-
-- **Behoben: Wurde das Relay beendet (Neustart, Update), während eine Nachricht gerade an Exchange Online übergeben
-  wurde, kam sie doppelt an.** Das Relay schließt beim Beenden den Port 25, führt laufende Übergaben bis zur Antwort
-  ans Gerät zu Ende (bis zu 25 Sekunden) und merkt eine an Exchange übergebene Nachricht sofort; eine Wiederholung
-  des Geräts geht dann nicht noch einmal an Exchange Online. Docker wartet dafür 40 Sekunden statt 10
-  (`stop_grace_period` in der `docker-compose.yml`).
+- **Behoben: Ein Stromausfall mitten im Speichern konnte eine leere Einstellungs- oder Zustelldatei hinterlassen.**
+  Das Relay schreibt Dateien (Einstellungen, Schlüssel, Zertifikate, das Gedächtnis der übergebenen Nachrichten) jetzt
+  erst auf den Datenträger und gibt ihnen danach den Namen; auch das Umbenennen sichert es ab (nicht unter Windows).
+  Jedes Speichern dauert dadurch ein wenig länger.
 - **Neu: Ein fehlgeschlagener Zustellversuch steht im Protokoll** (Weg, Absender, Empfänger, Fehler), nicht nur in
   den Letzten Zustellungen.
 - **Geändert: Der Postfix-Container rechnet in der eingestellten Zeitzone.** Protokoll, Tageswechsel und Aufräumen
@@ -40,13 +29,14 @@ Ablehnungen wegen Auslastung, erhöhe die Zahl unter Einstellungen.
   Warteschlange bleibt erhalten.
 - **Behoben: Die Einrichtung meldete sich als abgeschlossen, obwohl ein Schritt noch offen war.** Die Seite zeigt
   jetzt den offenen Schritt und lässt den letzten Schritt bedienbar.
-- **Behoben: Die Rücknahme eines Updates unter Docker stellte nicht das alte Abbild wieder her**, wenn die `.env`
-  noch einen Tag statt eines Digests trug. Der Update-Dienst merkt sich vor dem ersten Update den Digest des
-  laufenden Abbilds.
+- **Behoben: Die Rücknahme eines Updates unter Docker stellte nicht das alte Abbild wieder her, wenn die Umgebungsdatei noch einen Tag statt eines Digests trug.** Der Update-Dienst merkt sich vor dem ersten Update den Digest des laufenden Abbilds.
+- **Behoben: Die Speicherleiste nannte bei mehreren Abschnitten in einer Karte den falschen Namen.** Sie nennt jetzt den
+  Abschnitt, in dem du etwas geändert hast, nicht den ersten der Karte.
 - **Behoben: Das Postfix-Protokoll klebte mit der Beschreibung am Rand.**
 
 **Zu tun:** Unter Docker in der `docker-compose.yml` beim Dienst `exo-smtp-relay` die Zeile `stop_grace_period: 40s`
 ergänzen (neu eingerichtete Installationen haben sie schon) und danach `docker compose up -d`. Sonst ist nichts zu tun.
+Meldet das Dashboard Ablehnungen wegen Auslastung, erhöhe die Zahl unter Einstellungen → Betrieb → „Gleichzeitige Übergaben“.
 
 ## 0.4.0 — 2026-12-14 — Stable: Direktversand und Smarthost für Exchange Online, Update per Knopf unter Docker
 
