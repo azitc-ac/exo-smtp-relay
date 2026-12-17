@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.2-beta — 2026-12-17 — Dieselbe Empfängeradresse mehrfach im SMTP-Dialog
+
+- **Behoben: Nannte ein Gerät dieselbe Adresse mehrfach in unterschiedlicher Schreibweise (`Chefin@example.com` und `chefin@example.com`), bekam es die Antwort 451, obwohl die Nachricht schon übergeben war.** Das Relay fasst jetzt gleiche Adressen ohne Rücksicht auf Groß- und Kleinschreibung zusammen (die erste Schreibweise bleibt), übergibt die Nachricht einmal, und eine Wiederholung des Geräts bekommt 250, ohne dass sie noch einmal übergeben wird. Im Protokoll steht die Adresse nur einmal.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.5.1-beta — 2026-12-15 — Hinweise im Dashboard mit „Gesehen“
 
 - **Neu: Die gelben Hinweise im Dashboard (Mailschleifen, Auslastung, abgelehnte Empfänger, Wiederholungen, PROXY-Vorspann, Empfänger-Bilanz) haben einen Knopf „Gesehen“.** Der Hinweis verschwindet sofort und kommt erst wieder, wenn neue Ereignisse dazukommen, und zeigt dann nur die neuen; bisher blieb er 30 Tage stehen. Der Vermerk liegt in `data/bilanz_gesehen.json` und ist Teil der Sicherung.

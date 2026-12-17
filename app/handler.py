@@ -66,6 +66,16 @@ def abweisung_geraet(ip: str) -> str:
             "unter Einrichtung Schritt 5 bzw. Relay → Geräte eintragen")
 
 
+def _ohne_doppelte(adressen) -> list[str]:
+    """Adressen ohne Doppelte, Groß-/Kleinschreibung egal; die erste Schreibweise bleibt, die Reihenfolge auch.
+    Ein Absender darf dieselbe Adresse mehrfach nennen (RCPT TO x, RCPT TO X): Sie bekommt EIN Ergebnis in der Bilanz
+    (bilanz.py rechnet ohne Groß-/Kleinschreibung) und geht EINMAL in die Übergabe."""
+    gesehen: dict[str, str] = {}
+    for a in adressen:
+        gesehen.setdefault(a.strip().lower(), a)
+    return list(gesehen.values())
+
+
 class RelayHandler:
     async def handle_PROXY(self, server, session, envelope, proxy_data):
         """PROXY-Vorspann einer eingetragenen Weiche (smtp_proxy.py).
@@ -150,7 +160,7 @@ class RelayHandler:
         sender = envelope.mail_from or ""
         if sender.strip() == "<>":                           # leerer Umschlag-Absender: aiosmtpd reicht ihn als „<>“ durch
             sender = ""
-        recipients = list(envelope.rcpt_tos or [])
+        recipients = _ohne_doppelte(envelope.rcpt_tos or [])   # RCPT TO x, RCPT TO X: eine Adresse, die erste Schreibweise bleibt
         raw: bytes = envelope.content or b""
         tls = bool(getattr(session, "ssl", None))
         t0 = time.monotonic()
@@ -244,7 +254,7 @@ class RelayHandler:
         import ablehnung
         import bilanz
         import direktweg
-        eindeutig = list(dict.fromkeys(r for r in recipients))
+        eindeutig = list(recipients)                       # schon ohne Doppelte (Groß-/Kleinschreibung egal), siehe oben
         bil = bilanz.Bilanz(eindeutig)
 
         def ende(antwort: str, art: str | None = None, grund: str = "") -> str:
@@ -283,7 +293,8 @@ class RelayHandler:
             return ende("554 5.4.6 Mailschleife erkannt: Die Nachricht lief schon durch dieses Relay",
                         bilanz.ABGEWIESEN, "Mailschleife")
         erledigt = direktweg.schon_uebergeben(schluessel)
-        offen = [r for r in eindeutig if r not in erledigt]
+        erledigt_klein = {e.lower() for e in erledigt}     # der Vermerk kennt die Schreibweise der ersten Übergabe
+        offen = [r for r in eindeutig if r.lower() not in erledigt_klein]
         # Wiederholung nach einer Zeitüberschreitung nach DATA: Es wird WIEDER an Exchange übergeben (Mailverlust
         # wiegt schwerer als eine seltene Doppelzustellung); hier nur Protokoll und Zähler.
         unsicher = direktweg.vermutlich_uebergeben(schluessel)
@@ -295,7 +306,7 @@ class RelayHandler:
         # Post aus Exchange Online geht nie dorthin zurück: alles Direktversand, Domänenrouten gelten nicht.
         direkt, ueber_exo = (list(offen), []) if exo else direktweg.aufteilen(offen)
         for r in eindeutig:
-            if r in erledigt:
+            if r.lower() in erledigt_klein:
                 bil.buche(r, bilanz.ZUGESTELLT, "früher übergeben")
         if erledigt:
             log.info("Wiederholung: %s schon übergeben, nicht noch einmal", sorted(erledigt))
