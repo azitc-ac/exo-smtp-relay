@@ -433,6 +433,9 @@ von der ausgelieferten ab, bleibt die alte als `docker-compose.yml.vor-<Version>
 zeigt den Unterschied. Die Override-Datei fasst das Update nie an. Der Update-Dienst muss dafür einmal neu eingerichtet
 sein (`sudo linux/docker-update/install.sh`, siehe unten).
 
+Die Basisdatei veröffentlicht auch Port 587 (Sende-Identitäten, ab Werk ausgeschaltet). Belegt auf dem Host schon ein anderer
+Dienst diesen Port, setze die Ports in der Override-Datei mit `!override` ohne `587:587`, sonst startet das Relay nicht.
+
 **Fertiges Abbild** von `ghcr.io` (amd64 und arm64) statt Selbstbau: `docker-compose.yml` bleibt,
 wie sie ist. Neben ihr in die Datei `.env` schreiben (Kanal `stable` oder `beta`):
 
