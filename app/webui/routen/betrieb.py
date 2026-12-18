@@ -92,6 +92,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "exo": exo_mailboxes.zustand(),
         "rueckweg": {"modus": modus, "konfiguriert": rueckweg_ok,
                      "oauth_alt": smarthost.oauth_altwerte(),
+                     "basic": smarthost.basic_aktiv(),
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},
         "tls": tls_cert.info(),

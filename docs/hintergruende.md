@@ -160,6 +160,14 @@ Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus `con
 Online, für `contoso.com` also `contoso-com.mail.protection.outlook.com` (Punkte der Domäne werden zu
 Bindestrichen).
 
+## Port 587 mit Basic Authentication wird von Microsoft abgeschaltet
+
+Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden Tenants standardmäßig
+ab. Läuft der Rückweg auf Port 587 mit Konto und Kennwort, lehnt Exchange Online die Anmeldung dann mit 535 ab und
+das Relay kann nicht mehr zustellen. Die Karte Rückweg und das Dashboard weisen darauf hin; „Smarthost testen“ und
+das Protokoll nennen bei 535 mögliche Gründe. Der Umstieg ist der Smarthost auf Port 25 (Einstellungen →
+EXO-Anbindung → Rückweg); er braucht kein SMTP AUTH.
+
 ## Anmeldung des Rückwegs per OAuth2 entfällt
 
 Der Rückweg auf Port 587 (`smtp.office365.com`) meldet sich nur noch mit einem SMTP-Konto und Kennwort an.

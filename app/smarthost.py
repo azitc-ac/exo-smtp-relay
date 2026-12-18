@@ -79,6 +79,25 @@ def _konto() -> tuple[str, str]:
     return (settings_store.get("SUBMIT_USER") or "").strip(), settings_store.get("SUBMIT_PASSWORD") or ""
 
 
+BASIC_ABSCHALTUNG = ("Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden "
+                     "Tenants standardmäßig ab. Danach lehnt Exchange Online die Anmeldung auf Port 587 ab und das "
+                     "Relay kann nicht mehr zustellen. Stelle den Rückweg rechtzeitig auf den Smarthost (Port 25) um.")
+
+
+def basic_aktiv() -> bool:
+    """Läuft der Rückweg heute auf Port 587 mit Basic Authentication (Konto und Kennwort eingetragen)?"""
+    return (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") == "submit" and all(_konto())
+
+
+def anmeldung_abgelehnt_text(exc: smtplib.SMTPAuthenticationError) -> str:
+    """Verständlicher Text zu einer abgelehnten Anmeldung (535) statt des Rohtexts von smtplib."""
+    antwort = exc.smtp_error.decode(errors="replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
+    return ("Exchange Online hat die Anmeldung abgelehnt (%s). Mögliche Gründe: Microsoft hat SMTP AUTH mit Basic "
+            "Authentication abgeschaltet, SMTP AUTH ist am Konto nicht freigeschaltet, oder Konto und Kennwort stimmen "
+            "nicht. Lösung: Rückweg auf den Smarthost (Port 25) umstellen, Einstellungen → EXO-Anbindung → Rückweg. "
+            "Antwort des Servers: %s" % (exc.smtp_code, antwort.strip()[:200]))
+
+
 def konto_fehlt_text() -> str:
     """Warum Port 587 ohne Konto nicht geht — mit Umstiegshinweis, wenn Altwerte der OAuth2-Anmeldung
     da sind."""
@@ -196,7 +215,10 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
         smtp.ehlo()
         smtp.starttls(context=tls_vertrauen.client_kontext())
         smtp.ehlo()
-        smtp.login(user, pw)
+        try:
+            smtp.login(user, pw)
+        except smtplib.SMTPAuthenticationError as exc:
+            raise RuntimeError(anmeldung_abgelehnt_text(exc)) from exc
         antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
     return f"{host}:{port} als {user}", antwort, abgelehnt
 
@@ -234,7 +256,10 @@ def verbindungstest() -> dict:
                 smtp.starttls(context=tls_vertrauen.client_kontext())
                 smtp.ehlo()
                 if user and pw:
-                    smtp.login(user, pw)
+                    try:
+                        smtp.login(user, pw)
+                    except smtplib.SMTPAuthenticationError as exc:
+                        return {"ok": False, "text": anmeldung_abgelehnt_text(exc)}
                     return {"ok": True, "text": f"{host}:{port} — STARTTLS und Basic Auth erfolgreich"}
             return {"ok": True, "text": f"{host}:{port} — STARTTLS erfolgreich (kein Konto hinterlegt)"}
 

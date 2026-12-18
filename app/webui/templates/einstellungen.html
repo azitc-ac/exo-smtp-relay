@@ -163,7 +163,7 @@
     Angenommene Post wird unverändert an Exchange Online übergeben. Der
     <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
     Dienst über den Inbound-Connector und nimmt Post für beliebige Absender der
-    eigenen Domänen an. <strong>Port 587 mit Konto</strong> ist die Ausnahme für
+    eigenen Domänen an. <strong>Port 587 mit Basic Authentication</strong> ist die Ausnahme für
     Standorte ohne ausgehenden Port 25 — das Konto braucht dann „Senden als“ für jede
     Absenderadresse der Geräte, sonst lehnt Exchange die Mail ab (<code>SendAsDenied</code>).
   </p>
@@ -174,7 +174,7 @@
   </div>
   {% elif oauth_fall == 'ohne_konto' %}
   <div id="oauth-hinweis" class="alert warn" data-fall="ohne_konto" style="margin:0 0 14px;max-width:720px">
-    <strong>Anmeldung per OAuth2 entfällt.</strong> Das Relay meldet sich nicht mehr über eine App-Registrierung an; die gespeicherten Werte bleiben, werden aber nicht mehr benutzt. Trage unter „Port 587 mit Konto“ ein SMTP-Konto mit Kennwort ein oder stelle den Rückweg auf den Smarthost (Port 25) um.
+    <strong>Anmeldung per OAuth2 entfällt.</strong> Die gespeicherten Werte werden nicht mehr benutzt. Trage unter „Port 587 mit Basic Authentication“ ein SMTP-Konto mit Kennwort ein oder stelle den Rückweg auf den Smarthost (Port 25) um.
     <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
   </div>
   {% elif oauth_fall == 'smarthost' %}
@@ -186,7 +186,7 @@
   <div class="settings-row">
     <label>Weg</label>
     <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
-    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Konto</label>
+    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Basic Authentication</label>
   </div>
   <div id="teil-smarthost">
     <div class="settings-row">
@@ -200,6 +200,9 @@
     </div>
   </div>
   <div id="teil-submit" style="display:none">
+    <div id="basic-hinweis" class="alert warn" style="margin:0 0 14px;max-width:720px">
+      <strong>Basic Authentication wird abgeschaltet.</strong> {{ basic_abschaltung }}
+    </div>
     <div class="settings-row">
       <label for="SUBMIT_HOST">Server</label>
       <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">

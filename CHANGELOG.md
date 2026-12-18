@@ -1,10 +1,12 @@
 # Changelog — EXO SMTP Relay
 
-## 0.5.3-beta — 2026-12-18 — Empfehlung DNS-01 beim Zertifikat
+## 0.5.3-beta — 2026-12-18 — Warnung vor der Abschaltung von Basic Authentication, Empfehlung DNS-01
 
 - **Geändert: Beim Zertifikat über Let's Encrypt steht jetzt der Hinweis „DNS-01 wird empfohlen“** (Einstellungen und Einrichtung, dazu die Dokumentation). DNS-01 braucht keinen offenen Port 80. HTTP-01 läuft unverändert weiter, wird aber nicht weiterentwickelt; Fehler werden weiterhin behoben.
+- **Neu: Läuft der Rückweg auf Port 587 mit Basic Authentication, warnt das Relay vor der Abschaltung durch Microsoft.** Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden Tenants standardmäßig ab. Die Karte Rückweg und das Dashboard weisen darauf hin und nennen den Umstieg auf den Smarthost (Port 25). Die Auswahl heißt jetzt „Port 587 mit Basic Authentication“ statt „Port 587 mit Konto“.
+- **Geändert: Lehnt Exchange Online die Anmeldung auf Port 587 ab (535), nennt „Smarthost testen“ und das Protokoll jetzt mögliche Gründe und den Umstieg statt des Rohtexts.**
 
-**Zu tun:** Es ist nichts zu tun.
+**Zu tun:** Es ist nichts zu tun, außer wenn der Rückweg auf Port 587 mit Basic Authentication läuft: Dann unter Einstellungen → EXO-Anbindung → Rückweg auf den Smarthost (Port 25) umstellen, bevor Microsoft Basic Authentication abschaltet.
 
 ## 0.5.2-beta — 2026-12-17 — Dieselbe Empfängeradresse mehrfach im SMTP-Dialog
 

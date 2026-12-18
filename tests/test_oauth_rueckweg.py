@@ -125,7 +125,7 @@ def test_altwerte_ohne_konto_hinweis_fehlerband_testmeldung_und_warnung(speicher
     s = speicher(_alt())
     seite, dashboard = _seiten(s)
     assert 'id="oauth-hinweis"' in seite and "Anmeldung per OAuth2 entfällt" in seite
-    assert 'data-fall="ohne_konto"' in seite and "Trage unter „Port 587 mit Konto“" in seite
+    assert 'data-fall="ohne_konto"' in seite and "Trage unter „Port 587 mit Basic Authentication“" in seite
     assert 'id="oauth-hinweis" class="alert warn"' in seite, "ein Warnhinweis wird nicht gekürzt (kein Klassenname hint)"
     assert dashboard["rueckweg"]["konfiguriert"] is False and dashboard["rueckweg"]["oauth_alt"] is True
     assert smarthost.verbindungstest() == {"ok": False, "text": smarthost.konto_fehlt_text()}
@@ -211,7 +211,7 @@ def test_der_hinweis_passt_zum_zustand(speicher):
     faelle = [
         (_alt(EXO_SUBMIT_MODE="smarthost"), "smarthost", "Der Rückweg läuft über den Smarthost"),
         (_alt(SUBMIT_USER="relay@firma.at", SUBMIT_PASSWORD="x"), "mit_konto", "Der Versand läuft über das eingetragene Konto"),
-        (_alt(), "ohne_konto", "Trage unter „Port 587 mit Konto“"),
+        (_alt(), "ohne_konto", "Trage unter „Port 587 mit Basic Authentication“"),
     ]
     texte = set()
     for stand, fall, satz in faelle:
