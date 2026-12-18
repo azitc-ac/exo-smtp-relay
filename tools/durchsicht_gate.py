@@ -73,7 +73,7 @@ ERWARTETE_BAENDER: dict[str, tuple] = {
     "dashboard-meldungen": ("dashboard:1 Nachricht(en) wurden 20-mal oder öfter wied", "dashboard:2 Mailschleife(n) erkannt (letzte 30 Tage): P",
                             "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
                             "dashboard:2 Verbindung(en) mit PROXY-Vorspann von einer"),
-    "dashboard-rueckweg-oauth-alt": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
+    "dashboard-rueckweg-umstellung": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
 }
@@ -608,17 +608,12 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     aufnehmen(s, "einstellungen-erweitert-proxy-an", thema, breite)
                 finally:
                     _ss.update({"SMTP_PROXY_QUELLEN": []})
-                # Rückweg mit Altwerten der früheren OAuth2-Anmeldung: Hinweis in der Karte; einmal auf Port 587 ohne Konto
-                # (Dashboard mit Fehlerband), einmal mit Konto (Hinweis ohne Fehlerband)
-                for szene, werte, ziel_seite, erwartet in (
-                        ("einstellungen-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "einstellungen#rueckweg", "ohne_konto"),
-                        ("einstellungen-rueckweg-oauth-alt-mit-konto",
-                         {"EXO_SUBMIT_MODE": "submit", "SUBMIT_USER": "relay@firma.at", "SUBMIT_PASSWORD": "gate-festes-kennwort"},
-                         "einstellungen#rueckweg", "mit_konto"),
-                        ("einstellungen-rueckweg-oauth-alt-smarthost", {}, "einstellungen#rueckweg", "smarthost"),
-                        ("dashboard-rueckweg-oauth-alt", {"EXO_SUBMIT_MODE": "submit"}, "", "OAuth2")):
+                # Rückweg, der noch auf „Port 587 mit Basic Authentication“ steht: Hinweis in der Karte (Umstellung nötig)
+                # und im Dashboard (Fehlerband)
+                for szene, ziel_seite in (("einstellungen-rueckweg-umstellung", "einstellungen#rueckweg"),
+                                          ("dashboard-rueckweg-umstellung", "")):
                     ZUSTAND.clear()
-                    _ss.update({"SUBMIT_CLIENT_ID": "gate-altwert", "SUBMIT_CLIENT_" + "SECRET": "gate-altwert", **werte})
+                    _ss.update({"EXO_SUBMIT_MODE": "submit"})
                     try:
                         s.goto("about:blank")
                         s.goto("https://testserver/" + ziel_seite)
@@ -626,19 +621,16 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         s.wait_for_timeout(1500)
                         if ziel_seite:
                             s.evaluate("window.scrollTo(0, 0)")
-                            if s.locator("#oauth-hinweis").count() != 1:
-                                sys.exit(f"{szene}: der Hinweis auf den Wegfall der OAuth2-Anmeldung fehlt")
-                            if s.get_attribute("#oauth-hinweis", "data-fall") != erwartet:
-                                sys.exit(f"{szene}: der Hinweis gehört nicht zum Zustand (erwartet {erwartet!r})")
+                            if s.locator("#umstellung-hinweis").count() != 1:
+                                sys.exit(f"{szene}: der Hinweis auf die fällige Umstellung des Rückwegs fehlt")
                             # Der Kasten zeigt seinen ganzen Text: nichts abgeschnitten, nichts über den Rand
-                            if not s.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && !e.dataset.clamp", s.query_selector("#oauth-hinweis")):
+                            if not s.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && !e.dataset.clamp", s.query_selector("#umstellung-hinweis")):
                                 sys.exit(f"{szene}: der Hinweis ist gekürzt oder läuft über")
-                        elif "OAuth2" not in s.inner_text("#db-warnungen"):
-                            sys.exit(f"{szene}: das Fehlerband nennt den Wegfall der OAuth2-Anmeldung nicht")
+                        elif "gibt es nicht mehr" not in s.inner_text("#db-warnungen"):
+                            sys.exit(f"{szene}: das Fehlerband nennt die fällige Umstellung des Rückwegs nicht")
                         aufnehmen(s, szene, thema, breite)
                     finally:
-                        _ss.update({"SUBMIT_CLIENT_ID": "", "SUBMIT_CLIENT_" + "SECRET": "", "EXO_SUBMIT_MODE": "smarthost",
-                                    "SUBMIT_USER": "", "SUBMIT_PASSWORD": ""})
+                        _ss.update({"EXO_SUBMIT_MODE": "smarthost"})
                 # Dashboard mit dem Hinweis auf den Sonderbetrieb
                 ZUSTAND.clear()
                 ZUSTAND["exo_annahme"] = an

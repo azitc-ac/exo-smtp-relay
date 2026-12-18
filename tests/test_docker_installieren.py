@@ -16,6 +16,8 @@ import pytest
 
 from conftest import WURZEL
 
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="Skript für Linux-Hosts (bash, ss, docker)")
+
 SKRIPT = WURZEL / "linux" / "docker-installieren.sh"
 
 SS = r'''#!/usr/bin/env bash

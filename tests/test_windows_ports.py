@@ -28,7 +28,7 @@ function Get-NetTCPConnection {
 }
 function Get-Process {
     param([int]$Id, $ErrorAction)
-    foreach ($v in $global:Belegt.Values) { if ($v.Pid -eq $Id) { return [pscustomobject]@{ ProcessName = $v.Name } } }
+    foreach ($v in $global:Belegt.Values) { if ($v.Pid -eq $Id) { return [pscustomobject]@{ ProcessName = $v.Name; Path = $(if ($v.ContainsKey('Path')) { $v.Path } else { '' }) } } }
 }
 function Read-Host($p) { if ($global:Antworten.Count -eq 0) { return "" } return $global:Antworten.Dequeue() }
 '''
@@ -58,13 +58,13 @@ pytestmark = pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powers
 
 
 def test_freier_port_bleibt_ohne_nachfrage(tmp_path):
-    rc, aus = _lauf(tmp_path, 'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $true)"')
+    rc, aus = _lauf(tmp_path, 'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $null $true)"')
     assert rc == 0 and "ERG: 25" in aus and "WARN" not in aus
 
 
 def test_belegter_port_nennt_den_prozess_und_fragt_nach_ausweichport(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\n$global:Antworten.Enqueue("2525")\n'
-                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $false)"')
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $null $false)"')
     assert rc == 0, aus
     assert "belegt von: exim (PID 4321)" in aus
     assert "Weiche oder einen Proxy" in aus
@@ -74,31 +74,31 @@ def test_belegter_port_nennt_den_prozess_und_fragt_nach_ausweichport(tmp_path):
 def test_ausweichport_der_selbst_belegt_ist_wird_abgelehnt_und_nochmal_gefragt(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=1; Name="a"}\n$global:Belegt[2525] = @{Pid=2; Name="b"}\n'
                               '$global:Antworten.Enqueue("2525"); $global:Antworten.Enqueue("2526")\n'
-                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $false)"')
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $null $false)"')
     assert rc == 0 and "Port 2525 ist ebenfalls belegt von: b" in aus and "ERG: 2526" in aus
 
 
 def test_unbeaufsichtigt_bricht_ab_statt_still_auszuweichen(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\n$global:Antworten.Enqueue("2525")\n'
-                              'try { Resolve-RelayPort "SMTP" 25 25 @() 0 $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }')
+                              'try { Resolve-RelayPort "SMTP" 25 25 @() 0 $null $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }')
     assert rc == 3
     assert "belegt von exim" in aus and "vergibt der Installer keinen Ausweichport" in aus
 
 
 def test_leere_antwort_bricht_ab(tmp_path):
-    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\nResolve-RelayPort "SMTP" 25 25 @() 0 $false')
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\nResolve-RelayPort "SMTP" 25 25 @() 0 $null $false')
     assert rc != 0 and "Abgebrochen" in aus
 
 
 def test_der_eigene_dienst_gilt_nicht_als_belegung(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=777; Name="pythonservice"}\n'
-                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 777 $true)"')
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 777 '' $true)"')
     assert rc == 0 and "ERG: 25" in aus
 
 
 def test_ausweichport_darf_kein_anderer_port_des_relays_sein(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[587] = @{Pid=9; Name="x"}\n$global:Antworten.Enqueue("25"); $global:Antworten.Enqueue("1587")\n'
-                              'Write-Output "ERG: $(Resolve-RelayPort "Login" 587 587 @(25) 0 $false)"')
+                              'Write-Output "ERG: $(Resolve-RelayPort "Login" 587 587 @(25) 0 $null $false)"')
     assert rc == 0 and "schon fuer einen anderen Zweck" in aus and "ERG: 1587" in aus
 
 
@@ -109,3 +109,22 @@ def test_wahl_kommt_in_dienstumgebung_und_firewall_an():
     assert "Sync-RelayFirewall587 -Port $SubmissionPort" in code
     # Die Prüfung läuft VOR dem Anhalten des Dienstes.
     assert code.index("Resolve-RelayPort \"SMTP-Einlieferung\"") < code.index('Write-Step "Halte laufenden Dienst an"')
+
+
+def test_relay_prozess_unter_installdir_gilt_nicht_als_belegung(tmp_path):
+    """Der Dienst startet das Relay als eigenen python.exe unter InstallDir (andere PID als der Dienst selbst)."""
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=7376; Name="python"; Path="C:\ProgramData\exo-smtp-relay\venv\Scripts\python.exe"}
+Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 'C:\ProgramData\exo-smtp-relay' $true)" """)
+    assert rc == 0 and "ERG: 25" in aus and "WARN" not in aus
+
+
+def test_fremdes_python_ausserhalb_installdir_ist_eine_belegung(tmp_path):
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=7376; Name="python"; Path="C:\Python312\python.exe"}
+try { Resolve-RelayPort "SMTP" 25 25 @() 0 'C:\ProgramData\exo-smtp-relay' $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }""")
+    assert rc == 3 and "belegt von python (PID 7376)" in aus
+
+
+def test_aehnlicher_ordnername_zaehlt_nicht_als_installdir(tmp_path):
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=7376; Name="python"; Path="C:\ProgramData\exo-smtp-relay-fremd\python.exe"}
+try { Resolve-RelayPort "SMTP" 25 25 @() 0 'C:\ProgramData\exo-smtp-relay' $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }""")
+    assert rc == 3

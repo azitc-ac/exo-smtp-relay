@@ -279,11 +279,13 @@ function Set-RelaySchluesselAcl([string]$InstallDir) {
 # einen Proxy (Standardport -> Ausweichport). Unbeaufsichtigt (-Unattended oder ohne Konsole): Abbruch mit klarer
 # Meldung, nie eine stille Ausweichvergabe. Der eigene, laufende Dienst gilt nicht als Belegung.
 # Getestet in tests\test_windows_ports.py.
-function Get-RelayPortBelegung([int]$Port, [int]$EigenePid) {
+function Get-RelayPortBelegung([int]$Port, [int]$EigenePid, [string]$EigenerPfad = "") {
     $verbindungen = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
     foreach ($v in $verbindungen) {
         if ($EigenePid -gt 0 -and [int]$v.OwningProcess -eq $EigenePid) { continue }
         $prozess = Get-Process -Id $v.OwningProcess -ErrorAction SilentlyContinue
+        # Der Dienst startet das Relay als eigenen Prozess (python.exe aus der venv unter InstallDir): auch der gehoert dazu.
+        if ($EigenerPfad -and $prozess -and $prozess.Path -and ($prozess.Path -like ($EigenerPfad.TrimEnd("\") + "\*"))) { continue }
         if ($prozess) { return "$($prozess.ProcessName) (PID $($v.OwningProcess))" }
         return "unbekannter Prozess (PID $($v.OwningProcess))"
     }
@@ -300,8 +302,8 @@ function Get-RelayDienstUmgebungPort([string]$Schluessel, [int]$Standard) {
     return $Standard
 }
 
-function Resolve-RelayPort([string]$Bezeichnung, [int]$Standardport, [int]$Port, [int[]]$Vergeben, [int]$EigenePid, [bool]$Unbeaufsichtigt) {
-    $wer = Get-RelayPortBelegung -Port $Port -EigenePid $EigenePid
+function Resolve-RelayPort([string]$Bezeichnung, [int]$Standardport, [int]$Port, [int[]]$Vergeben, [int]$EigenePid, [string]$EigenerPfad, [bool]$Unbeaufsichtigt) {
+    $wer = Get-RelayPortBelegung -Port $Port -EigenePid $EigenePid -EigenerPfad $EigenerPfad
     if (-not $wer) { return $Port }
     Write-Warn "$Bezeichnung (Port $Port) ist belegt von: $wer"
     if ($Unbeaufsichtigt) {
@@ -314,7 +316,7 @@ function Resolve-RelayPort([string]$Bezeichnung, [int]$Standardport, [int]$Port,
         $neu = 0
         if (-not [int]::TryParse("$antwort".Trim(), [ref]$neu) -or $neu -lt 1 -or $neu -gt 65535) { Write-Warn "Bitte eine Zahl von 1 bis 65535."; continue }
         if ($Vergeben -contains $neu) { Write-Warn "Port $neu ist schon fuer einen anderen Zweck dieses Relays vorgesehen."; continue }
-        $belegtVon = Get-RelayPortBelegung -Port $neu -EigenePid $EigenePid
+        $belegtVon = Get-RelayPortBelegung -Port $neu -EigenePid $EigenePid -EigenerPfad $EigenerPfad
         if ($belegtVon) { Write-Warn "Port $neu ist ebenfalls belegt von: $belegtVon"; continue }
         Write-Ok "$Bezeichnung auf Ausweichport $neu"
         return $neu
@@ -1121,9 +1123,9 @@ if (-not $PSBoundParameters.ContainsKey("SmtpPort")) { $SmtpPort = Get-RelayDien
 if (-not $PSBoundParameters.ContainsKey("SubmissionPort")) { $SubmissionPort = Get-RelayDienstUmgebungPort "SUBMISSION_PORT" 587 }
 if (-not $PSBoundParameters.ContainsKey("WebPort")) { $WebPort = Get-RelayDienstUmgebungPort "WEBUI_PORT" $WebPort }
 Write-Step "Pruefe Ports"
-$SmtpPort = Resolve-RelayPort "SMTP-Einlieferung" 25 $SmtpPort @() $eigenePid $unbeaufsichtigt
-$SubmissionPort = Resolve-RelayPort "Einlieferung mit Login" 587 $SubmissionPort @($SmtpPort) $eigenePid $unbeaufsichtigt
-$WebPort = Resolve-RelayPort "Weboberflaeche" 8443 $WebPort @($SmtpPort, $SubmissionPort) $eigenePid $unbeaufsichtigt
+$SmtpPort = Resolve-RelayPort "SMTP-Einlieferung" 25 $SmtpPort @() $eigenePid $InstallDir $unbeaufsichtigt
+$SubmissionPort = Resolve-RelayPort "Einlieferung mit Login" 587 $SubmissionPort @($SmtpPort) $eigenePid $InstallDir $unbeaufsichtigt
+$WebPort = Resolve-RelayPort "Weboberflaeche" 8443 $WebPort @($SmtpPort, $SubmissionPort) $eigenePid $InstallDir $unbeaufsichtigt
 Write-Ok "Ports: SMTP $SmtpPort, Login-Einlieferung $SubmissionPort, Weboberflaeche $WebPort"
 
 # -- Dienst anhalten, falls vorhanden -------------------------------------------

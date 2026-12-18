@@ -38,6 +38,7 @@ def test_hin_und_zurueck_und_loeschen(ablage):
     assert ablage.lesen("a") is None and ablage.lesen("b") == "zwei"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX-Rechtebits; unter Windows schützt die ACL auf schluessel\\ (tests/test_windows_587.py)")
 def test_auf_der_platte_steht_kein_klartext_und_nur_der_besitzer_darf_lesen(ablage, tmp_path):
     ablage.schreiben("rt", GEHEIM)
     dateien = _dateien(tmp_path)
