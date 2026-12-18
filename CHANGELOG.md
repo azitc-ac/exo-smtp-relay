@@ -1,10 +1,15 @@
 # Changelog — EXO SMTP Relay
 
-## 0.5.3-beta — 2026-12-18 — Rückweg auf Port 587 mit OAuth, Warnung vor der Abschaltung von Basic Authentication, Empfehlung DNS-01
+## 0.5.4-beta — 2026-12-18 — Rückweg auf Port 587 mit OAuth
+
+- **Neu: Der Rückweg kann auf Port 587 mit OAuth laufen („Port 587 mit OAuth“ unter Einstellungen → Rückweg).** Drei Anmeldearten: App-Anmeldung mit dem Zertifikat der App (ohne Benutzer), Anmeldung im Browser und Gerätecode. „Anmelden“, „Abmelden“ und „Anmeldung prüfen“ stehen in der Karte; „Absender prüfen“ testet je Absenderadresse die Anmeldung und zeigt fehlende Rechte mit dem fertigen PowerShell-Befehl zum Kopieren (das Relay setzt selbst keine Rechte). Das Anmeldetoken liegt verschlüsselt im Datenordner (`data/geheim/`), steht nie im Klartext in den Einstellungen, im Backup oder im Protokoll; nach einer Wiederherstellung meldest du dich einmal neu an. Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Mandanten; prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail. Leitfaden: `docs/leitfaeden/rueckweg-587-oauth.md`.
+
+**Zu tun:** Es ist nichts zu tun.
+
+## 0.5.3-beta — 2026-12-18 — Warnung vor der Abschaltung von Basic Authentication, Empfehlung DNS-01
 
 - **Geändert: Beim Zertifikat über Let's Encrypt steht jetzt der Hinweis „DNS-01 wird empfohlen“** (Einstellungen und Einrichtung, dazu die Dokumentation). DNS-01 braucht keinen offenen Port 80. HTTP-01 läuft unverändert weiter, wird aber nicht weiterentwickelt; Fehler werden weiterhin behoben.
 - **Neu: Läuft der Rückweg auf Port 587 mit Basic Authentication, warnt das Relay vor der Abschaltung durch Microsoft.** Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden Tenants standardmäßig ab. Die Karte Rückweg und das Dashboard weisen darauf hin und nennen den Umstieg auf den Smarthost (Port 25). Die Auswahl heißt jetzt „Port 587 mit Basic Authentication“ statt „Port 587 mit Konto“.
-- **Neu: Der Rückweg kann auf Port 587 mit OAuth laufen („Port 587 mit OAuth“ unter Einstellungen → Rückweg).** Drei Anmeldearten: App-Anmeldung mit dem Zertifikat der App (ohne Benutzer), Anmeldung im Browser und Gerätecode. „Anmelden“, „Abmelden“ und „Anmeldung prüfen“ stehen in der Karte; „Absender prüfen“ testet je Absenderadresse die Anmeldung und zeigt fehlende Rechte mit dem fertigen PowerShell-Befehl zum Kopieren (das Relay setzt selbst keine Rechte). Das Anmeldetoken liegt verschlüsselt im Datenordner (`data/geheim/`), steht nie im Klartext in den Einstellungen, im Backup oder im Protokoll; nach einer Wiederherstellung meldest du dich einmal neu an. Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Mandanten; prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail. Leitfaden: `docs/leitfaeden/rueckweg-587-oauth.md`.
 - **Geändert: Lehnt Exchange Online die Anmeldung auf Port 587 ab (535), nennt „Smarthost testen“ und das Protokoll jetzt mögliche Gründe und den Umstieg statt des Rohtexts.**
 
 **Zu tun:** Es ist nichts zu tun, außer wenn der Rückweg auf Port 587 mit Basic Authentication läuft: Dann unter Einstellungen → EXO-Anbindung → Rückweg auf den Smarthost (Port 25) umstellen, bevor Microsoft Basic Authentication abschaltet.
