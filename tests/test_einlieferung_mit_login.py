@@ -52,6 +52,8 @@ def dienst(einstellungen, monkeypatch, tmp_path):
     senke_ctl = Controller(senke, hostname="127.0.0.1", server_hostname="localhost", port=senke_port)
     senke_ctl.start()
 
+    send_alt = smarthost.send
+
     def _send(mail_from, rcpt_tos, content):
         with smtplib.SMTP("127.0.0.1", senke_port, timeout=10) as s:
             s.sendmail(mail_from, rcpt_tos, content)
@@ -64,7 +66,7 @@ def dienst(einstellungen, monkeypatch, tmp_path):
                                   auth_require_tls=True, authenticator=main._submission_authenticator)
     ctl.start()
     try:
-        yield {"port": port, "senke": senke, "werte": einstellungen, "relay_hosts": relay_hosts, "audit": mail_audit}
+        yield {"port": port, "senke": senke, "werte": einstellungen, "relay_hosts": relay_hosts, "audit": mail_audit, "send_alt": send_alt}
     finally:
         ctl.stop()
         senke_ctl.stop()
@@ -134,3 +136,30 @@ def test_ohne_login_bleibt_die_anmeldung_pflicht(dienst):
         with pytest.raises(smtplib.SMTPSenderRefused) as e:
             s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
     assert e.value.smtp_code == 530
+
+
+def test_rueckweg_oauth_meldet_sich_als_das_postfach_der_identitaet_an(dienst, monkeypatch):
+    """Im Rückweg „Port 587 mit OAuth“ ist der Absender der Identität zugleich der Benutzer der Anmeldung bei Exchange."""
+    import smarthost
+    gesehen = []
+    monkeypatch.setattr(smarthost, "modus", lambda: "oauth")
+    monkeypatch.setattr(smarthost, "_send_submit", lambda von, an, inhalt: gesehen.append((von, an)) or ("x:587 als " + von, "250 OK", {}))
+    monkeypatch.setattr(smarthost, "send", dienst["send_alt"])
+    with _verbinden(dienst["port"]) as s:
+        s.login("drucker.eg", "geheim-1234")
+        s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
+    assert gesehen == [("drucker.eg@firma.at", ["chefin@firma.at"])]
+
+
+def test_430_von_exchange_ist_vorlaeufig_das_geraet_wiederholt(dienst, monkeypatch):
+    """Frisch angelegte Postfächer antworten bis zu einer Stunde mit 430 4.2.0: Das Gerät bekommt 451 und behält die Mail."""
+    import smarthost
+    def _fehler(von, an, inhalt):
+        raise RuntimeError("430 4.2.0 STOREDRV; mailbox logon failure")
+    monkeypatch.setattr(smarthost, "send", _fehler)
+    with _verbinden(dienst["port"]) as s:
+        s.login("drucker.eg", "geheim-1234")
+        with pytest.raises(smtplib.SMTPDataError) as e:
+            s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
+    assert e.value.smtp_code == 451
+    assert dienst["audit"].anzahl_heute("587:drucker.eg") == 0

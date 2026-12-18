@@ -14,7 +14,7 @@ REGISTER = {
     # ── offen ──
     "app/notbetrieb.py":     {"status": "bewusst_nicht", "grund": "Exchange-Schatten für den Notbetrieb: gehört nicht ins Relay, es hat keinen Notbetrieb"},
     "app/notbetrieb_eingang.py": {"status": "bewusst_nicht", "grund": "Annahme von außen im Notfall: gehört zum Notbetrieb, den das Relay nicht hat"},
-    "app/web_proxys.py":     {"status": "offen", "grund": "Vertraute Proxys vor der Weboberfläche (echte Client-Adresse für Anmelde-Bremse und Sperren): im Relay nicht enthalten"},
+    "app/web_proxys.py":     {"status": "bewusst_nicht", "grund": "Vertraute Proxys vor der Weboberfläche: die Oberfläche des Relays ist nur im lokalen Netz erreichbar, ein Proxy davor entfällt"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "Zertifikatsausstellung als Hintergrundauftrag: im Relay nicht enthalten"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},

@@ -33,6 +33,7 @@ Sende von dem Gerät eine Mail an ein internes Postfach. Sie erscheint im Protok
 ## Typische Fehlerbilder und Lösung
 
 - **Anmeldung abgelehnt:** Passwort falsch, Identität nicht aktiv oder Einlieferung nicht eingeschaltet. Nach mehreren Fehlversuchen bremst das Relay die Anmeldung kurz.
+- **Neu angelegte Identität, Mail wird mit 451 zurückgestellt:** Exchange braucht nach dem Anlegen bis zu einer Stunde, bis die Freigabe wirkt, und antwortet bis dahin mit 430 4.2.0. Das Relay meldet dem Gerät 451, das Gerät wiederholt, die Mail geht nicht verloren. Meist genügt Abwarten.
 - **Postfach nicht bereit:** **Postfach prüfen** wiederholt das Anlegen und die Freigabe in Exchange.
 - **Externer Empfänger abgelehnt:** Bei der Identität den Haken „Extern“ setzen.
 
