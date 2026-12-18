@@ -202,6 +202,7 @@
   </div>
   <div id="teil-oauth" style="display:none">
     {{ statuszeile('oauth-status', 'laedt', 'Wird geladen …', versteckt=false) }}
+    <p class="hint" id="oauth-schluessel-hinweis" style="display:none">Der Schlüssel der Anmeldung liegt neben den Daten, weil in der Compose-Datei das Volume „./schluessel:/app/schluessel“ fehlt. Trage es ein und starte neu, dann liegt er getrennt.</p>
     <div class="settings-row">
       <label for="OAUTH_FLOW">Anmeldeart</label>
       <select id="OAUTH_FLOW" onchange="oauthFlowZeigen()" style="width:300px">
@@ -756,6 +757,7 @@ async function oauthStatus() {
   const r = await (await fetch('/api/oauth/status')).json();
   if (!r.ok) return;
   document.getElementById('oauth-rueckleitung').textContent = r.rueckleitung || '';
+  document.getElementById('oauth-schluessel-hinweis').style.display = r.schluessel_ort === 'im-datenordner' ? '' : 'none';
   const delegiert = wert('OAUTH_FLOW') !== 'clientcredentials';
   if (!delegiert) statusZeigen('oauth-status', r.app_bereit ? 'ok' : 'warnung', r.app_bereit
     ? 'App-Anmeldung eingerichtet — „Anmeldung prüfen“ führt die Anmeldung durch' : 'App-Anmeldung fehlt (Zertifikat oder App-ID) — Karte „App-Anmeldung“ unten einrichten');

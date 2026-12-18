@@ -23,7 +23,10 @@ def ablage(monkeypatch, tmp_path):
 
 
 def _dateien(tmp_path):
-    return [d for d in (tmp_path / "geheim").rglob("*") if d.is_file()]
+    """Bestand und Schlüsseldatei: der Bestand im Datenordner, der Schlüssel außerhalb davon."""
+    import geheimspeicher
+    return ([d for d in (tmp_path / "geheim").rglob("*") if d.is_file()]
+            + [d for d in geheimspeicher.schluessel_ordner().rglob("*") if d.is_file()])
 
 
 def test_hin_und_zurueck_und_loeschen(ablage):
@@ -83,3 +86,22 @@ def test_backup_enthaelt_die_geheimablage_nie(ablage, tmp_path, monkeypatch):
     namen = zipfile.ZipFile(io.BytesIO(inhalt)).namelist()
     assert not [n for n in namen if "geheim" in n], namen
     assert any(n.endswith("settings.json") for n in namen), "Gegenprobe: normale Dateien sind im Backup"
+
+
+def test_schluessel_liegt_ausserhalb_des_datenordners(ablage, tmp_path):
+    ablage.schreiben("rt", GEHEIM)
+    schluessel = next(d for d in _dateien(tmp_path) if d.name == ablage.SCHLUESSELDATEI)
+    assert tmp_path not in schluessel.parents, schluessel
+    assert ablage.schluessel_ort() == "getrennt"
+    assert (tmp_path / "geheim" / ablage.BESTAND).is_file()
+
+
+def test_ohne_volume_in_docker_faellt_der_schluessel_in_den_datenordner_und_wird_gemeldet(ablage, tmp_path, monkeypatch):
+    monkeypatch.delenv("SCHLUESSEL_DIR", raising=False)
+    monkeypatch.setattr(ablage, "_in_docker", lambda: True)
+    monkeypatch.setattr(ablage.os.path, "ismount", lambda p: False)
+    assert ablage.schluessel_ort() == "im-datenordner"
+    ablage.schreiben("rt", GEHEIM)
+    assert (tmp_path / "geheim" / ablage.SCHLUESSELDATEI).is_file()
+    monkeypatch.setattr(ablage.os.path, "ismount", lambda p: True)
+    assert ablage.schluessel_ort() == "getrennt"

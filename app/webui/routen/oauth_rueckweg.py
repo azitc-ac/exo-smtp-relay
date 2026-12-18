@@ -45,7 +45,8 @@ def _app_und_mandant(daten: dict) -> tuple[str, str]:
 async def api_oauth_status(request: Request, user: str = Depends(_require_admin)):
     return JSONResponse({"ok": True, "angemeldet": _angemeldet(), "bereit": smarthost.oauth_bereit(), "app_bereit": smarthost.oauth_bereit("clientcredentials"),
                          "flow": smarthost.oauth_flow(), "rueckleitung": _rueckleitung(request),
-                         "benutzer": (settings_store.get("OAUTH_USER") or "")})
+                         "benutzer": (settings_store.get("OAUTH_USER") or ""),
+                         "schluessel_ort": geheimspeicher.schluessel_ort()})
 
 
 @router.post("/api/oauth/anmelden")

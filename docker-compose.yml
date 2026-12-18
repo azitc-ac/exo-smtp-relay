@@ -18,6 +18,7 @@ services:
       - NET_BIND_SERVICE
     volumes:
       - ./data:/app/data
+      - ./schluessel:/app/schluessel   # Schlüssel der Geheimablage (OAuth-Anmeldung): getrennt von data/, nicht im Backup
     environment:
       # Startwerte — nur beim allerersten Start relevant, solange settings.json
       # noch nicht existiert. Danach ist settings.json massgeblich.

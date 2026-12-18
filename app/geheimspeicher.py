@@ -3,9 +3,11 @@
 
 Aufrufer kennen nur `lesen / schreiben / loeschen / namen`. WIE verschlüsselt wird, steht hinter dem `Backend`:
 Austauschen genügt (`backend_setzen`), kein Aufrufer ändert sich. Das Standard-Backend legt einen zufälligen
-Schlüssel als eigene Datei neben den Daten ab (Verzeichnis `data/geheim/`, Dateirechte 600). Das ganze Verzeichnis
-`geheim/` ist vom Backup ausgenommen: Ein Backup enthält weder Schlüssel noch verschlüsselten Bestand; nach einer
-Wiederherstellung muss die Anmeldung einmal neu erfolgen.
+Schlüssel als eigene Datei AUSSERHALB des Datenordners ab (Ordner `schluessel/` neben `data/`, Dateirechte 600; in
+Docker ein eigenes Volume). Der verschlüsselte Bestand liegt in `data/geheim/`. Dieses Verzeichnis ist vom Backup
+ausgenommen: Ein Backup enthält weder Schlüssel noch Bestand; nach einer Wiederherstellung muss die Anmeldung einmal
+neu erfolgen. Fehlt in Docker das Volume für den Schlüssel (ältere Compose-Datei), liegt der Schlüssel notgedrungen
+neben dem Bestand in `data/geheim/` — `schluessel_ort()` meldet das, die Oberfläche zeigt einen Hinweis.
 
 Format der Bestandsdatei: `G1` + Nonce (12 Byte) + AES-GCM(JSON {name: wert}) mit fester zusätzlicher Authentifizierung.
 """
@@ -44,11 +46,37 @@ def ordner() -> Path:
     return Path(config.DATA_DIR) / UNTERORDNER
 
 
+SCHLUESSEL_UNTERORDNER = "schluessel"
+
+
+def _in_docker() -> bool:
+    return Path("/.dockerenv").exists()
+
+
+def schluessel_ordner() -> Path:
+    """Ordner der Schlüsseldatei: `SCHLUESSEL_DIR`, sonst `schluessel/` neben dem Datenordner."""
+    festgelegt = os.environ.get("SCHLUESSEL_DIR", "").strip()
+    return Path(festgelegt) if festgelegt else Path(config.DATA_DIR).parent / SCHLUESSEL_UNTERORDNER
+
+
+def schluessel_ort() -> str:
+    """`getrennt` (eigener Ordner/Volume), `im-datenordner` (Docker ohne Volume: Notlösung)."""
+    ziel = schluessel_ordner()
+    if _in_docker() and not os.environ.get("SCHLUESSEL_DIR", "").strip() and not os.path.ismount(ziel):
+        return "im-datenordner"
+    return "getrennt"
+
+
+def _schluesselpfad() -> Path:
+    basis = ordner() if schluessel_ort() == "im-datenordner" else schluessel_ordner()
+    return basis / SCHLUESSELDATEI
+
+
 class SchluesseldateiBackend:
-    """Zufälliger 256-Bit-Schlüssel als Datei im Verzeichnis `geheim/`; entsteht beim ersten Schreiben."""
+    """Zufälliger 256-Bit-Schlüssel als Datei außerhalb des Datenordners; entsteht beim ersten Schreiben."""
 
     def _schluessel(self, anlegen: bool) -> bytes | None:
-        pfad = ordner() / SCHLUESSELDATEI
+        pfad = _schluesselpfad()
         if pfad.exists():
             roh = pfad.read_bytes()
             if len(roh) != 32:
@@ -72,7 +100,7 @@ class SchluesseldateiBackend:
             raise GeheimFehler("Die Geheimablage hat ein unbekanntes Format.")
         schluessel = self._schluessel(False)
         if schluessel is None:
-            raise GeheimFehler("Der Schlüssel der Geheimablage fehlt (Verzeichnis data/geheim). "
+            raise GeheimFehler("Der Schlüssel der Geheimablage fehlt (Ordner schluessel neben data). "
                                "Die Anmeldung muss einmal neu erfolgen.")
         try:
             return AESGCM(schluessel).decrypt(blob[2:14], blob[14:], _ZUSATZ)

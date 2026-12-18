@@ -97,6 +97,14 @@ def _zeitlimit_je_test(request):
 
 
 @pytest.fixture(autouse=True)
+def _schluesselordner_je_test(monkeypatch, tmp_path_factory):
+    """Der Schlüssel der Geheimablage liegt außerhalb des Datenordners; jeder Test bekommt einen eigenen Ordner,
+    damit kein Test einen Schlüssel im gemeinsamen Elternordner hinterlässt oder von dort erbt."""
+    monkeypatch.setenv("SCHLUESSEL_DIR", str(tmp_path_factory.mktemp("schluessel")))
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _kein_dns_fuer_den_rechnernamen(monkeypatch):
     """socket.getfqdn() fragt das DNS und wartet auf manchen Rechnern 35 s — jeder smtplib-Client im
     Test (ohne local_hostname) und jeder aiosmtpd-Server (ohne Servername) hinge daran. Der
