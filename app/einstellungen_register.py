@@ -97,6 +97,7 @@ REGISTER: dict[str, E] = {
     "OAUTH_CLIENT_ID": E(OPTION, _ES),
     "OAUTH_TENANT": E(OPTION, _ES),
     "OAUTH_USER": E(OPTION, _ES),
+    "OAUTH_ABSENDER": E(OPTION, _ES),
     "SUBMIT_PASSWORD": E(GEHEIMNIS, _ES),
     "SUBMIT_CLIENT_ID": E(NOTNAGEL, grund="Altbestand der entfallenen OAuth2-Anmeldung des Rückwegs: bleibt "
                                           "beim Laden und Speichern erhalten (nie still gelöscht), wird aber "

@@ -231,13 +231,20 @@
       <input type="text" id="OAUTH_USER" value="{{ s.OAUTH_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
       <span class="hint" id="oauth-user-hinweis"></span>
     </div>
+    <div class="settings-row">
+      <label for="OAUTH_ABSENDER">Weitere Absender</label>
+      <textarea id="OAUTH_ABSENDER" rows="3" style="width:100%;max-width:420px" placeholder="z. B. scanner@example.com — eine Adresse je Zeile">{{ (s.OAUTH_ABSENDER or [])|join('\n') }}</textarea>
+      <span class="hint">Die Absender der letzten 30 Tage prüft das Relay immer mit; hier kommen Adressen dazu, die noch nie eingeliefert haben.</span>
+    </div>
     <div id="oauth-geraetecode" class="alert info" style="display:none;margin:0 0 14px;max-width:720px"></div>
     <div class="actions">
       <button class="btn secondary" id="oauth-anmelden-btn" onclick="oauthAnmelden(this)">Anmelden</button>
       <button class="btn secondary" id="oauth-abmelden-btn" onclick="oauthAbmelden(this)">Abmelden</button>
       <button class="btn secondary" id="oauth-pruefen-btn" onclick="oauthPruefen(this)">Anmeldung prüfen</button>
+      <button class="btn secondary" id="oauth-absender-btn" onclick="oauthAbsender(this)">Absender prüfen</button>
       <span id="oauth-result" style="font-size:12px;margin-left:8px"></span>
     </div>
+    <div id="oauth-absender-liste" style="display:none;margin-top:10px"></div>
   </div>
   <div id="teil-submit" style="display:none">
     <div id="basic-hinweis" class="alert warn" style="margin:0 0 14px;max-width:720px">
@@ -260,7 +267,7 @@
   </div>
   <div class="actions">
     <button class="btn secondary" id="rueckweg-btn"
-            data-wache="modus-smarthost,modus-oauth,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD,OAUTH_FLOW,OAUTH_CLIENT_ID,OAUTH_TENANT,OAUTH_USER"
+            data-wache="modus-smarthost,modus-oauth,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD,OAUTH_FLOW,OAUTH_CLIENT_ID,OAUTH_TENANT,OAUTH_USER,OAUTH_ABSENDER"
             onclick="rueckwegSpeichern()">Speichern</button>
     <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
     <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
@@ -790,6 +797,23 @@ async function oauthGeraetAbfragen(sek) {
   showMsg('oauth-result', g.text || '', !!g.ok);
   oauthStatus();
 }
+async function oauthAbsender(knopf) {
+  const zusatz = wert('OAUTH_ABSENDER').split(/[\s,;]+/).filter(Boolean);
+  const r = await knopfAktion(knopf, 'prüft …', () => postJSON('/api/oauth/absender', {zusaetzlich: zusatz}));
+  const liste = document.getElementById('oauth-absender-liste');
+  if (!r.ok) { liste.style.display = 'none'; showMsg('oauth-result', r.error || 'Prüfung fehlgeschlagen', false); return; }
+  showMsg('oauth-result', r.fehlend ? r.fehlend + ' von ' + r.ergebnisse.length + ' Adressen mit fehlendem Recht — Befehle unten.'
+    : 'Alle ' + r.ergebnisse.length + ' Adressen sind in Ordnung.', !r.fehlend);
+  let h = '';
+  if (r.fehlend && r.dienstprinzipal) h += '<p class="hint">Falls alle Adressen scheitern, fehlt vermutlich der Dienstprinzipal in Exchange Online. Einmalig in Exchange Online PowerShell:<br><code>' + esc(r.dienstprinzipal) + '</code></p>';
+  h += '<table class="config-table"><thead><tr><th>Absender</th><th>Ergebnis</th><th>Befehl zum Kopieren</th></tr></thead><tbody>';
+  r.ergebnisse.forEach(function (e) {
+    h += '<tr><td>' + esc(e.absender) + '</td><td><span class="statuszeile" data-zustand="' + (e.ok ? 'ok' : 'fehler') + '"><span class="statuszeile-text">'
+      + esc(e.ok ? 'in Ordnung' : e.text) + '</span></span></td><td>' + (e.befehl ? '<code>' + esc(e.befehl) + '</code>' : '') + '</td></tr>';
+  });
+  liste.innerHTML = h + '</tbody></table>';
+  liste.style.display = '';
+}
 async function oauthAbmelden(knopf) {
   const r = await knopfAktion(knopf, '', () => postJSON('/api/oauth/abmelden', {}));
   showMsg('oauth-result', r.ok ? 'Abgemeldet. Die gespeicherte Anmeldung ist gelöscht.' : (r.error || 'Fehler'), !!r.ok);
@@ -819,6 +843,7 @@ async function rueckwegSpeichern() {
       : document.getElementById('modus-submit').checked ? 'submit' : 'smarthost',
     OAUTH_FLOW: wert('OAUTH_FLOW'), OAUTH_CLIENT_ID: wert('OAUTH_CLIENT_ID'),
     OAUTH_TENANT: wert('OAUTH_TENANT'), OAUTH_USER: wert('OAUTH_USER'),
+    OAUTH_ABSENDER: wert('OAUTH_ABSENDER').split(/[\s,;]+/).filter(Boolean),
     EXO_SMARTHOST: wert('EXO_SMARTHOST'), EXO_PORT: wert('EXO_PORT'),
     SUBMIT_HOST: wert('SUBMIT_HOST'), SUBMIT_PORT: wert('SUBMIT_PORT'),
     SUBMIT_USER: wert('SUBMIT_USER'), SUBMIT_PASSWORD: wert('SUBMIT_PASSWORD'),

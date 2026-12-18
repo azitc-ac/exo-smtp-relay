@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
 import geheimspeicher
+import oauth_absender
 import oauth_rueckweg
 import settings_store
 import smarthost
@@ -100,6 +101,25 @@ async def api_oauth_pruefen(request: Request, user: str = Depends(_require_admin
         daten = {}
     absender = str(daten.get("absender") or "").strip()
     return JSONResponse(await asyncio.to_thread(smarthost.verbindungstest, absender))
+
+
+@router.post("/api/oauth/absender")
+async def api_oauth_absender(request: Request, user: str = Depends(_require_admin)):
+    """Absenderadressen prüfen: je Adresse eine Testanmeldung, fehlende Rechte mit PowerShell-Befehl zum Kopieren.
+    Das Relay setzt nichts."""
+    try:
+        daten = await request.json()
+    except ValueError:
+        daten = {}
+    zusatz = [z.strip() for z in (daten.get("zusaetzlich") or []) if isinstance(z, str) and z.strip()]
+    if "zusaetzlich" in daten:
+        settings_store.update({"OAUTH_ABSENDER": zusatz})
+    adressen = oauth_absender.zu_pruefende(zusatz)
+    if not adressen:
+        return JSONResponse({"ok": False, "error": "Noch keine Absender bekannt. Adressen unten eintragen oder erst "
+                                                   "Post einliefern lassen."}, status_code=400)
+    erg = await asyncio.to_thread(oauth_absender.pruefen, adressen)
+    return JSONResponse({"ok": True, **erg})
 
 
 def _seite(ok: bool, text: str) -> str:
