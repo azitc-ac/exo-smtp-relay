@@ -196,3 +196,10 @@ def test_seite_meldet_die_ersetzte_compose_datei_mit_dem_unterschied(client, doc
     assert 'id="compose-ersetzt"' in html and "docker-compose.yml.vor-0.3.10-beta" in html
     assert "docker-compose.override.yml" in html and "2525:25" in html
     assert "&lt;587&gt;" in html, "der Unterschied ist maskiert"
+
+
+def test_install_skript_startet_den_dienst_neu():
+    """Ein schon laufender Dienst würde sonst mit der alten Fassung des Skripts weiterarbeiten (kein Ersetzen der Compose-Datei)."""
+    text = (WURZEL / "linux" / "docker-update" / "install.sh").read_text(encoding="utf-8")
+    assert "systemctl restart exo-smtp-relay-docker-update.service" in text
+    assert "enable --now" not in text

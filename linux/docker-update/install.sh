@@ -26,6 +26,8 @@ fi
 chmod 755 "$SKRIPT"
 sed -e "s|@SKRIPT@|$SKRIPT|g" -e "s|@ORDNER@|$ORDNER|g" "$HIER/exo-smtp-relay-docker-update.service" > "$UNIT"
 systemctl daemon-reload
-systemctl enable --now exo-smtp-relay-docker-update.service
+systemctl enable exo-smtp-relay-docker-update.service
+# Neu starten: Ein bereits laufender Dienst arbeitet sonst weiter mit der alten Fassung des Skripts.
+systemctl restart exo-smtp-relay-docker-update.service
 systemctl --no-pager status exo-smtp-relay-docker-update.service | head -n 5 || true
 echo "Eingerichtet für $ORDNER. Die Oberfläche (Aktualisierung) zeigt den Knopf, sobald der Dienst sich meldet."
