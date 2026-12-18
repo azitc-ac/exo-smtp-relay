@@ -92,13 +92,15 @@ REGISTER: dict[str, E] = {
     "EXO_SUBMIT_MODE": E(OPTION, _ES),
     "SUBMIT_HOST": E(OPTION, _ES),
     "SUBMIT_PORT": E(OPTION, _ES),
-    "SUBMIT_USER": E(OPTION, _ES),
+    "SUBMIT_USER": E(NOTNAGEL, grund="Altbestand von „Port 587 mit Basic Authentication“ (entfallen): Beim Start in die "
+                                     "Geheimablage gesichert und geleert, nie ohne Kopie gelöscht; die Oberfläche kennt kein Feld mehr."),
     "OAUTH_FLOW": E(OPTION, _ES),
     "OAUTH_CLIENT_ID": E(OPTION, _ES),
     "OAUTH_TENANT": E(OPTION, _ES),
     "OAUTH_USER": E(OPTION, _ES),
     "OAUTH_ABSENDER": E(OPTION, _ES),
-    "SUBMIT_PASSWORD": E(GEHEIMNIS, _ES),
+    "SUBMIT_PASSWORD": E(GEHEIMNIS, grund="Altbestand von „Port 587 mit Basic Authentication“ (entfallen): Beim Start in die "
+                                          "Geheimablage gesichert und geleert; es gibt kein Eingabefeld mehr."),
     "SUBMIT_CLIENT_ID": E(NOTNAGEL, grund="Altbestand der entfallenen OAuth2-Anmeldung des Rückwegs: bleibt "
                                           "beim Laden und Speichern erhalten (nie still gelöscht), wird aber "
                                           "nicht mehr benutzt; die Oberfläche weist darauf hin."),

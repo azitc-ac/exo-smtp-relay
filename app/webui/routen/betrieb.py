@@ -58,10 +58,10 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         g["statistik"] = auswertung["quellen"].get(g["ip"]) or {
             "zugestellt": 0, "tls": 0, "klartext": 0, "intern": 0, "extern": 0, "abgelehnt": 0, "fehler": 0}
     adressen = exo_mailboxes.known_addresses()
-    modus = settings_store.get("EXO_SUBMIT_MODE") or "smarthost"
+    modus = smarthost.modus()
     rueckweg_ok = bool((settings_store.get("EXO_SMARTHOST") or "").strip()) if modus == "smarthost" \
         else smarthost.oauth_bereit() if modus == "oauth" \
-        else bool(settings_store.get("SUBMIT_USER") and settings_store.get("SUBMIT_PASSWORD"))
+        else False
     bis = smtp_relay.lernmodus_bis()
     from datetime import datetime, timezone
     import bilanz
@@ -92,8 +92,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "adressen": len(adressen),
         "exo": exo_mailboxes.zustand(),
         "rueckweg": {"modus": modus, "konfiguriert": rueckweg_ok,
-                     "oauth_alt": smarthost.oauth_altwerte(),
-                     "basic": smarthost.basic_aktiv(),
+                     "umstellung": modus == "umstellung",
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},
         "tls": tls_cert.info(),

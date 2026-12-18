@@ -151,9 +151,8 @@ function zeichneWarnungen(r) {
   // (base.html, deps.py) — hier stünden sie doppelt.
   const w = [];
   if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden.'
-    + (r.rueckweg.oauth_alt ? ' Die Anmeldung per OAuth2 (App-Registrierung) wird nicht mehr unterstützt: Trage ein SMTP-Konto mit Kennwort ein oder stelle auf den Smarthost (Port 25) um.' : '')
+    + (r.rueckweg.umstellung ? ' „Port 587 mit Basic Authentication“ gibt es nicht mehr: Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an, die Geräte wiederholen sie.' : '')
     + ' <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
-  if (r.rueckweg.basic) w.push('<strong>Rückweg: 587 mit Basic Authentication.</strong> Microsoft schaltet das ab Ende Dezember 2026 in bestehenden Tenants standardmäßig ab, danach kann das Relay nicht mehr zustellen. Umstieg auf den Smarthost (Port 25): <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an.');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
   if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' Geräte abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');

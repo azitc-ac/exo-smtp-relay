@@ -8,19 +8,20 @@ ZWEI WEGE
     Absender der eigenen Domänen an — genau das braucht ein Relay, dessen
     Drucker als `scanner@example.com` senden. Braucht ausgehenden Port 25.
 
-`submit` — SMTP AUTH auf Port 587 (`smtp.office365.com`) mit einem Dienstkonto.
-    Für Standorte ohne ausgehenden Port 25. Anmeldung mit SUBMIT_USER + SUBMIT_PASSWORD:
-    ohne „Senden als“ für die Absenderadresse lehnt Exchange die Mail ab (SendAsDenied, 5.2.252) —
-    es schreibt NICHT um (Microsoft Q&A, geprüft 02.12.2026). SMTP AUTH muss am Konto aktiviert sein.
+`oauth` — SMTP AUTH auf Port 587 (`smtp.office365.com`) mit einem OAuth-Token (XOAUTH2), in drei
+    Anmeldearten (siehe `oauth_rueckweg`). Für Standorte ohne ausgehenden Port 25. Ohne „Senden als“ bzw. Vollzugriff
+    für die Absenderadresse lehnt Exchange die Mail ab (`oauth_absender` prüft das je Adresse).
 
-    Die frühere Anmeldung per OAuth2 mit einer App-Registrierung gibt es nicht mehr. Gespeicherte
-    Werte bleiben unberührt in den Einstellungen (`oauth_altwerte`), werden aber nicht benutzt.
+Port 587 mit Basic Authentication (Konto und Kennwort) gibt es nicht mehr. Stand eines Rückwegs, der darauf stand:
+`umstellung` — das Relay nimmt keine Post an (451 an die Geräte), bis der Rückweg umgestellt ist; Konto, Kennwort und
+Client-Werte liegen gesichert in der Geheimablage (`altstand_sichern`), nicht mehr in den Einstellungen.
 
 Beide Wege werfen bei einem Fehler. Der Handler übersetzt das in `451`, damit
 das Gerät es erneut versucht — die Nachricht ist dann NICHT angenommen.
 """
 from __future__ import annotations
 
+import json
 import logging
 import smtplib
 import ssl
@@ -58,44 +59,57 @@ def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
     return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name() or rechnername())
 
 
-def oauth_altwerte() -> bool:
-    """Steht von der früheren OAuth2-Anmeldung noch etwas in den Einstellungen? Jede gespeicherte
-    Datei trägt beide Schlüssel, meist leer — „vorhanden“ heißt hier: nicht leer."""
-    return any(str(settings_store.get(k) or "").strip()
-               for k in ("SUBMIT_CLIENT_ID", "SUBMIT_CLIENT_" + "SECRET"))
+ALTWERTE_NAME = "BASIC_ALTWERTE"
+# Einstellungen der entfallenen Wege (Port 587 mit Basic Authentication, frühere OAuth2-Anmeldung mit Client-Geheimnis).
+_ALTE_SCHLUESSEL = ("SUBMIT_USER", "SUBMIT_PASSWORD", "SUBMIT_CLIENT_ID", "SUBMIT_CLIENT_" + "SECRET")
+
+UMSTELLUNG_TEXT = ("Der Rückweg ist noch nicht umgestellt: „Port 587 mit Basic Authentication“ gibt es nicht mehr, weil "
+                   "Microsoft SMTP AUTH mit Basic Authentication abschaltet. Wähle unter Einstellungen → EXO-Anbindung → "
+                   "Rückweg „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an "
+                   "(die Geräte wiederholen sie).")
 
 
-def oauth_fall() -> str:
-    """Welcher Hinweis zu den Altwerten passt zum Zustand: "" (keine Altwerte), "smarthost" (Rückweg über Port 25),
-    "mit_konto" (Port 587, Konto und Kennwort eingetragen) oder "ohne_konto" (Port 587, keine Anmeldung)."""
-    if not oauth_altwerte():
+def modus() -> str:
+    """„smarthost“, „oauth“ oder „umstellung“ (Rückweg stand auf Basic Authentication und ist noch nicht umgestellt)."""
+    m = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
+    return m if m in ("smarthost", "oauth") else "umstellung"
+
+
+def altstand_sichern() -> str:
+    """Einmal beim Start (und nach einer Wiederherstellung): Konto, Kennwort und Client-Werte der entfallenen Wege in
+    die Geheimablage legen, zurücklesen, erst dann aus den Einstellungen leeren. Stand „Port 587 mit Basic Authentication“
+    wird zu „umstellung“. Gelingt das Sichern nicht, bleibt alles unverändert.
+    → "" (nichts zu tun), "gesichert" oder "fehler"."""
+    import geheimspeicher
+    alt = {k: str(settings_store.get(k) or "") for k in _ALTE_SCHLUESSEL if str(settings_store.get(k) or "").strip()}
+    war_basic = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip() == "submit"
+    if not alt and not war_basic:
         return ""
-    if (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") != "submit":
-        return "smarthost"
-    return "mit_konto" if all(_konto()) else "ohne_konto"
+    try:
+        if alt:
+            bestand = json.loads(geheimspeicher.lesen(ALTWERTE_NAME) or "{}")
+            bestand.update(alt)
+            geheimspeicher.schreiben(ALTWERTE_NAME, json.dumps(bestand))
+            if json.loads(geheimspeicher.lesen(ALTWERTE_NAME) or "{}") != bestand:
+                raise geheimspeicher.GeheimFehler("Zurücklesen ergab etwas anderes")
+    except Exception as exc:                                       # noqa: BLE001 — nie leeren ohne sichere Kopie
+        log.error("Altwerte des Rückwegs konnten nicht gesichert werden (%s); nichts wurde gelöscht", exc)
+        return "fehler"
+    patch = {k: "" for k in alt}
+    if war_basic:
+        patch["EXO_SUBMIT_MODE"] = "umstellung"
+    settings_store.update(patch)
+    log.warning("Rückweg: Port 587 mit Basic Authentication gibt es nicht mehr — Werte gesichert, Rückweg steht auf "
+                "„umstellung“ (451 an die Geräte, bis unter Einstellungen → Rückweg umgestellt ist)")
+    return "gesichert"
 
 
-def _konto() -> tuple[str, str]:
-    return (settings_store.get("SUBMIT_USER") or "").strip(), settings_store.get("SUBMIT_PASSWORD") or ""
-
-
-BASIC_ABSCHALTUNG = ("Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden "
-                     "Tenants standardmäßig ab. Danach lehnt Exchange Online die Anmeldung auf Port 587 ab und das "
-                     "Relay kann nicht mehr zustellen. Stelle den Rückweg rechtzeitig auf den Smarthost (Port 25) um.")
-
-
-def basic_aktiv() -> bool:
-    """Läuft der Rückweg heute auf Port 587 mit Basic Authentication (Konto und Kennwort eingetragen)?"""
-    return (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") == "submit" and all(_konto())
-
-
-def anmeldung_abgelehnt_text(exc: smtplib.SMTPAuthenticationError) -> str:
-    """Verständlicher Text zu einer abgelehnten Anmeldung (535) statt des Rohtexts von smtplib."""
-    antwort = exc.smtp_error.decode(errors="replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
-    return ("Exchange Online hat die Anmeldung abgelehnt (%s). Mögliche Gründe: Microsoft hat SMTP AUTH mit Basic "
-            "Authentication abgeschaltet, SMTP AUTH ist am Konto nicht freigeschaltet, oder Konto und Kennwort stimmen "
-            "nicht. Lösung: Rückweg auf den Smarthost (Port 25) umstellen, Einstellungen → EXO-Anbindung → Rückweg. "
-            "Antwort des Servers: %s" % (exc.smtp_code, antwort.strip()[:200]))
+def altwerte_gesichert() -> bool:
+    import geheimspeicher
+    try:
+        return bool(json.loads(geheimspeicher.lesen(ALTWERTE_NAME) or "{}"))
+    except Exception:                                              # noqa: BLE001
+        return False
 
 
 def oauth_flow() -> str:
@@ -157,24 +171,6 @@ def _oauth_anmelden(smtp, absender: str) -> str:
         antwort = exc.smtp_error.decode(errors="replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
         raise RuntimeError(oauth_rueckweg.smtp_text(exc.smtp_code, antwort)) from exc
     return user
-
-
-def konto_fehlt_text() -> str:
-    """Warum Port 587 ohne Konto nicht geht — mit Umstiegshinweis, wenn Altwerte der OAuth2-Anmeldung
-    da sind."""
-    if oauth_altwerte():
-        return ("SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert; die Anmeldung über eine "
-                "App-Registrierung (OAuth2) wird nicht mehr unterstützt")
-    return "SUBMIT_USER/SUBMIT_PASSWORD sind nicht konfiguriert"
-
-
-def warnung_beim_start() -> None:
-    """Einmal beim Start: Der Rückweg steht auf Port 587, hat aber nur Altwerte der OAuth2-Anmeldung."""
-    if (settings_store.get("EXO_SUBMIT_MODE") or "smarthost") == "submit" and oauth_altwerte():
-        user, pw = _konto()
-        if not (user and pw):
-            log.warning("Rückweg: Die Anmeldung per OAuth2 (App-Registrierung) wird nicht mehr unterstützt — "
-                        "SMTP-Konto mit Kennwort eintragen oder auf den Smarthost (Port 25) umstellen")
 
 
 def _client_tls_context() -> ssl.SSLContext:
@@ -268,25 +264,14 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
     host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
     port = int(settings_store.get("SUBMIT_PORT") or 587)
 
-    oauth = (settings_store.get("EXO_SUBMIT_MODE") or "") == "oauth"
-    user, pw = _konto()
-    if not oauth and not (user and pw):
-        raise RuntimeError(konto_fehlt_text())
-
     with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
         smtp.starttls(context=tls_vertrauen.client_kontext())
         smtp.ehlo()
-        if oauth:
-            try:
-                user = _oauth_anmelden(smtp, mail_from)
-            except Exception as exc:                              # OAuthFehler: Text ist schon verständlich
-                raise RuntimeError(str(exc)) from exc
-        else:
-            try:
-                smtp.login(user, pw)
-            except smtplib.SMTPAuthenticationError as exc:
-                raise RuntimeError(anmeldung_abgelehnt_text(exc)) from exc
+        try:
+            user = _oauth_anmelden(smtp, mail_from)
+        except Exception as exc:                                  # OAuthFehler: Text ist schon verständlich
+            raise RuntimeError(str(exc)) from exc
         antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
     return f"{host}:{port} als {user}", antwort, abgelehnt
 
@@ -295,9 +280,11 @@ def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
     """Nachricht unverändert weiterreichen. Wirft bei jedem Fehler.
     → {"ziel": Host:Port, "antwort": Antwort von Exchange auf DATA,
        "abgelehnt": {adresse: (code, text)} der Empfänger, die Exchange nicht angenommen hat}."""
-    modus = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
+    weg = modus()
     try:
-        if modus in ("submit", "oauth"):
+        if weg == "umstellung":
+            raise RuntimeError(UMSTELLUNG_TEXT)
+        if weg == "oauth":
             ziel, antwort, abgelehnt = _send_submit(mail_from, rcpt_tos, content)
         else:
             ziel, antwort, abgelehnt = _send_smarthost(mail_from, rcpt_tos, content)
@@ -311,9 +298,11 @@ def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
 def verbindungstest(absender: str = "") -> dict:
     """Nur EHLO + STARTTLS (+ Anmeldung auf Port 587), keine Nachricht. `absender`: bei „587 mit OAuth“ und App-Anmeldung
     das Postfach, für das die Anmeldung geprüft wird."""
-    modus = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
+    weg = modus()
     try:
-        if modus == "oauth":
+        if weg == "umstellung":
+            return {"ok": False, "text": UMSTELLUNG_TEXT}
+        if weg == "oauth":
             host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
             port = int(settings_store.get("SUBMIT_PORT") or 587)
             with verbinden(host, port, 20) as smtp:
@@ -325,25 +314,6 @@ def verbindungstest(absender: str = "") -> dict:
                 except RuntimeError as exc:
                     return {"ok": False, "text": str(exc)}
             return {"ok": True, "text": f"{host}:{port} — STARTTLS und OAuth erfolgreich (als {user})"}
-        if modus == "submit":
-            host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
-            port = int(settings_store.get("SUBMIT_PORT") or 587)
-
-            user, pw = _konto()
-            if not (user and pw) and oauth_altwerte():
-                return {"ok": False, "text": konto_fehlt_text()}
-            with verbinden(host, port, 20) as smtp:
-                smtp.ehlo()
-                smtp.starttls(context=tls_vertrauen.client_kontext())
-                smtp.ehlo()
-                if user and pw:
-                    try:
-                        smtp.login(user, pw)
-                    except smtplib.SMTPAuthenticationError as exc:
-                        return {"ok": False, "text": anmeldung_abgelehnt_text(exc)}
-                    return {"ok": True, "text": f"{host}:{port} — STARTTLS und Basic Auth erfolgreich"}
-            return {"ok": True, "text": f"{host}:{port} — STARTTLS erfolgreich (kein Konto hinterlegt)"}
-
         host = (settings_store.get("EXO_SMARTHOST") or "").strip()
         port = int(settings_store.get("EXO_PORT") or 25)
         if not host:

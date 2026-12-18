@@ -100,7 +100,7 @@ def test_aktualisierung_laedt_mit_gemeinsamem_kontext(monkeypatch):
     assert gesehen["context"] is marke
 
 
-@pytest.mark.parametrize("modus", ["smarthost", "submit"])
+@pytest.mark.parametrize("modus", ["smarthost", "oauth"])
 def test_smarthost_starttls_mit_gemeinsamem_kontext(monkeypatch, einstellungen, modus):
     marke = ssl.create_default_context()
     kontexte = []
@@ -124,7 +124,8 @@ def test_smarthost_starttls_mit_gemeinsamem_kontext(monkeypatch, einstellungen, 
         def login(self, *a):
             pass
 
-    einstellungen.update({"EXO_SUBMIT_MODE": modus, "SUBMIT_USER": "u@firma.at", "SUBMIT_PASSWORD": "x"})
+    einstellungen.update({"EXO_SUBMIT_MODE": modus, "OAUTH_USER": "u@firma.at"})
+    monkeypatch.setattr(smarthost, "_oauth_anmelden", lambda smtp, absender: "u@firma.at")
     monkeypatch.setattr(tls_vertrauen, "client_kontext", lambda: marke)
     monkeypatch.setattr(smarthost.smtplib, "SMTP", _SMTP)
     assert smarthost.verbindungstest()["ok"]

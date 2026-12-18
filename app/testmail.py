@@ -107,7 +107,7 @@ def zustand() -> dict:
     lauf = settings_store.get("TESTMAIL_LAUF") or {}
     geraete = [g for g in relay_hosts.liste() if not g.get("gesperrt")]
     return {"lauf": lauf, "geraete": geraete,
-            "von": lauf.get("von") or (settings_store.get("SUBMIT_USER") or ""),
+            "von": lauf.get("von") or (settings_store.get("OAUTH_USER") or ""),
             "an": lauf.get("an") or ""}
 
 

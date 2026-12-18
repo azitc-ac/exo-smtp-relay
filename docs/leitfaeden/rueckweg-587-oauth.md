@@ -16,6 +16,10 @@ berechtigt, und du kannst alles zurücknehmen.
 
 Nicht nötig, wenn der Smarthost auf Port 25 läuft. Das ist der Regelfall und braucht kein SMTP AUTH.
 
+Stand der Rückweg bisher auf „Port 587 mit Basic Authentication“: Diesen Weg gibt es nicht mehr. Das Relay hat Konto und
+Kennwort gesichert, stellt nichts mehr zu (die Geräte wiederholen) und zeigt in der Karte „Rückweg“, dass er umzustellen ist.
+Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“ (dieser Leitfaden).
+
 **Stand der Prüfung:** Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten
 Mandanten. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail.
 
@@ -98,5 +102,6 @@ verschwindet das Fehlerband „Kein Rückweg konfiguriert“. „Anmeldung prüf
 ## Rückbau
 
 Karte Rückweg: „Abmelden“ löscht die gespeicherte Anmeldung. Danach den Weg wieder auf den Smarthost stellen und „Speichern“.
-Die gespeicherte Anmeldung liegt verschlüsselt im Datenordner und ist nicht Teil des Backups; nach einer Wiederherstellung
-meldest du dich einmal neu an.
+Die gespeicherte Anmeldung liegt verschlüsselt in `data/geheim`, der Schlüssel getrennt davon im Ordner `schluessel`
+(Docker: Volume `./schluessel:/app/schluessel`). Beides ist nicht Teil des Backups; nach einer Wiederherstellung meldest du
+dich einmal neu an.

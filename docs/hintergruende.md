@@ -160,27 +160,22 @@ Die Einrichtung trägt in Schritt 3 die Adresse deiner Erstdomäne ein: aus `con
 Online, für `contoso.com` also `contoso-com.mail.protection.outlook.com` (Punkte der Domäne werden zu
 Bindestrichen).
 
-## Port 587 mit Basic Authentication wird von Microsoft abgeschaltet
+## Port 587 mit Basic Authentication entfällt
 
 Microsoft schaltet SMTP AUTH mit Basic Authentication ab Ende Dezember 2026 in bestehenden Tenants standardmäßig
-ab. Läuft der Rückweg auf Port 587 mit Konto und Kennwort, lehnt Exchange Online die Anmeldung dann mit 535 ab und
-das Relay kann nicht mehr zustellen. Die Karte Rückweg und das Dashboard weisen darauf hin; „Smarthost testen“ und
-das Protokoll nennen bei 535 mögliche Gründe. Der Umstieg ist der Smarthost auf Port 25 (Einstellungen →
-EXO-Anbindung → Rückweg); er braucht kein SMTP AUTH.
+ab. Das Relay bietet „Port 587 mit Basic Authentication“ deshalb nicht mehr an. Die Alternative auf Port 587 ist
+„Port 587 mit OAuth“ (Leitfaden `docs/leitfaeden/rueckweg-587-oauth.md`); der Regelfall bleibt der Smarthost auf
+Port 25, der kein SMTP AUTH braucht.
 
-## Anmeldung des Rückwegs per OAuth2 entfällt
+Stand der Rückweg auf Basic Authentication, passiert beim ersten Start der neuen Fassung Folgendes: Konto, Kennwort
+und frühere Client-Werte kommen verschlüsselt in die Geheimablage und werden zurückgelesen. Erst dann werden sie aus
+den Einstellungen geleert; gelingt das Sichern nicht, bleibt alles unverändert. Der Rückweg steht danach auf
+„umstellung“: Das Relay nimmt keine Post an, die Geräte bekommen 451 und wiederholen, bis unter Einstellungen →
+EXO-Anbindung → Rückweg „Smarthost, Port 25“ oder „Port 587 mit OAuth“ gewählt ist. Dashboard und Karte sagen das.
+Der Rückweg läuft nicht still weiter und nicht still ins Leere.
 
-Der Rückweg auf Port 587 (`smtp.office365.com`) meldet sich nur noch mit einem SMTP-Konto und Kennwort an.
-Die frühere Anmeldung über eine eigene App-Registrierung (OAuth2, nur über die Konfigurationsdatei
-einstellbar) gibt es nicht mehr. Gespeicherte Werte (`SUBMIT_CLIENT_ID` und das zugehörige Geheimnis) bleiben
-in den Einstellungen stehen und werden nicht gelöscht, aber auch nicht benutzt.
-
-Stand der Rückweg auf Port 587 und ist nur diese Anmeldung hinterlegt, fehlt dem Rückweg die Anmeldung:
-Das Dashboard zeigt ein Fehlerband, „Smarthost testen“ nennt den Grund, und beim Start steht eine Warnung
-im Protokoll. Zwei Wege führen heraus: unter Einstellungen → EXO-Anbindung → Rückweg ein SMTP-Konto mit
-Kennwort eintragen (SMTP AUTH am Konto freischalten, „Senden als“ für die Absenderadressen vergeben), oder den
-Rückweg auf den Smarthost (Port 25) umstellen. Ist neben den Altwerten ein Konto mit Kennwort eingetragen,
-läuft der Versand ohne Fehlerband weiter; die Karte weist nur darauf hin, dass die Altwerte nicht mehr gelten.
+Die gesicherten Werte kommen nicht in ein Backup. Wer sie braucht, liest sie mit dem Schlüssel aus `./schluessel`
+und `./data/geheim`; eine Oberfläche dafür gibt es nicht.
 
 ## Reiter Erweitert
 

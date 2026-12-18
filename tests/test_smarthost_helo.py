@@ -3,7 +3,7 @@ Windows-Name (etwa „relay.home.local“) als „Received: from …“ in jeder
 das Zertifikat und die eigene Received-Zeile den eingestellten Namen tragen.
 
 Geprüft an einem echten SMTP-Server, der das EHLO mitschreibt, über JEDEN Weg nach außen
-(Zustellung und Verbindungstest, smarthost und submit). Zusätzlich die Struktur: Nur
+(Zustellung und Verbindungstest, smarthost und oauth). Zusätzlich die Struktur: Nur
 `smarthost.verbinden` darf eine SMTP-Verbindung öffnen, damit ein neuer Weg den Namen nicht vergisst.
 """
 import re
@@ -44,7 +44,7 @@ def server(einstellungen, monkeypatch):
     ctl = Controller(m, hostname="127.0.0.1", server_hostname="localhost", port=port)   # ohne TLS: STARTTLS scheitert NACH dem EHLO
     ctl.start()
     einstellungen.update({"EXO_SMARTHOST": "127.0.0.1", "EXO_PORT": port, "SUBMIT_HOST": "127.0.0.1",
-                          "SUBMIT_PORT": port, "SUBMIT_USER": "konto@firma.at", "SUBMIT_PASSWORD": "x",
+                          "SUBMIT_PORT": port, "OAUTH_USER": "konto@firma.at",
                           "PUBLIC_HOSTNAME": NAME})
     try:
         yield m, einstellungen
@@ -53,7 +53,7 @@ def server(einstellungen, monkeypatch):
 
 
 def _alle_wege(smarthost, einstellungen):
-    for modus in ("smarthost", "submit"):
+    for modus in ("smarthost", "oauth"):
         einstellungen.update({"EXO_SUBMIT_MODE": modus})
         with pytest.raises(Exception):
             smarthost.send("a@firma.at", ["b@firma.at"], b"Subject: x\r\n\r\nx\r\n")

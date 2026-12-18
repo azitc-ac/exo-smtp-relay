@@ -57,7 +57,7 @@ async def api_relay_liste(namen: int = 0, user: str = Depends(_require_admin)):
         "relay_an": bool(settings_store.get("SMTP_RELAY_ENABLED")),
         "adressen_bekannt": len(exo_mailboxes.known_addresses()),
         "smarthost": bool((settings_store.get("EXO_SMARTHOST") or "").strip()
-                          or (settings_store.get("EXO_SUBMIT_MODE") == "submit")),
+                          or (settings_store.get("EXO_SUBMIT_MODE") == "oauth")),
     })
 
 

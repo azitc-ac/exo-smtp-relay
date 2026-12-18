@@ -90,16 +90,17 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
   - Den Connector legt der Einrichtungsassistent selbst an (Schritt 4). Er nutzt dafür intern
     PowerShell mit dem Modul ExchangeOnlineManagement; du tippst nichts
 
-**submit** — Port 587 + Authentifizierung
+**oauth** — Port 587 mit OAuth
   - Für Standorte **ohne ausgehenden Port 25**
-  - Braucht ein **Dienstkonto** in deinem Tenant (kann auch der Gateway-Account sein)
-  - Konto muss SMTP AUTH-berechtigt sein und „Senden als" für die Geräte-Absender haben
-  - Achtung: Fehlt dem Konto „Senden als" für eine Absenderadresse, lehnt Exchange die Mail ab
-    (`SendAsDenied`); der Absender wird nicht umgeschrieben
-  - In der Web-Oberfläche unter *Einstellungen → Rückweg* auf „submit" umschalten
-  - Die Anmeldung per OAuth2 mit einer App-Registrierung gibt es nicht mehr; sie war nur über die
-    Konfigurationsdatei möglich. Gespeicherte Werte bleiben erhalten, werden aber nicht benutzt
-    ([Hintergrund](docs/hintergruende.md#anmeldung-des-rückwegs-per-oauth2-entfällt))
+  - Drei Anmeldearten: App-Anmeldung mit dem Zertifikat der App (ohne Benutzer), Anmeldung im Browser und
+    Gerätecode ([Leitfaden](docs/leitfaeden/rueckweg-587-oauth.md))
+  - Achtung: Fehlt der Anmeldung das Recht auf eine Absenderadresse, lehnt Exchange die Mail ab
+    (`SendAsDenied`); der Absender wird nicht umgeschrieben. „Absender prüfen“ zeigt fehlende Rechte samt Befehl
+  - In der Web-Oberfläche unter *Einstellungen → Rückweg* „Port 587 mit OAuth“ wählen
+  - „Port 587 mit Basic Authentication“ (Konto und Kennwort) gibt es nicht mehr, weil Microsoft SMTP AUTH mit Basic
+    Authentication abschaltet. Stand ein Rückweg darauf, sichert das Relay Konto und Kennwort verschlüsselt, stellt
+    nichts mehr zu (die Geräte wiederholen) und zeigt, dass der Rückweg umzustellen ist
+    ([Hintergrund](docs/hintergruende.md#port-587-mit-basic-authentication-entfällt))
 
 Der Inbound-Connector ist **in beiden Modi nötig** — er sagt Exchange, welche Adressen vom Relay kommen dürfen.
 Willst du ihn selbst einrichten, nutze `app/scripts/setup_relay_connector.ps1`; das Skript läuft auf jedem
@@ -494,6 +495,12 @@ beim Start den Besitz auf `appuser` (uid 1000), bevor er den Dienst als
 `appuser` startet (`docker-entrypoint.sh`). Der Dienst läuft nie als root.
 Liegt `./data` auf einem Speicher, auf dem root nicht umschreiben darf (z. B.
 NFS mit `root_squash`), setze den Besitz selbst: `sudo chown -R 1000:1000 data`.
+
+**Schlüssel der Anmeldung (Port 587 mit OAuth):** Die gespeicherte Anmeldung liegt verschlüsselt in
+`./data/geheim`, ihr Schlüssel getrennt davon in `./schluessel` (Bind-Mount nach `/app/schluessel`). Beides ist
+nicht im Backup. Hat deine `docker-compose.yml` die Zeile `- ./schluessel:/app/schluessel` unter `volumes:` des
+Dienstes `exo-smtp-relay` noch nicht, trage sie ein und starte neu; bis dahin liegt der Schlüssel notgedrungen neben
+dem Bestand, und die Oberfläche weist darauf hin.
 
 **Direktversand, Mail-Routing und DKIM (nur Docker, Vorschau):** Diese Funktionen sind neu und können sich in kommenden
 Fassungen noch ändern; die Oberfläche kennzeichnet sie mit *PREVIEW*. Prüfe sie vor dem Einsatz mit

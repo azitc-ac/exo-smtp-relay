@@ -3,8 +3,10 @@
 ## 0.5.4-beta — 2026-12-18 — Rückweg auf Port 587 mit OAuth
 
 - **Neu: Der Rückweg kann auf Port 587 mit OAuth laufen („Port 587 mit OAuth“ unter Einstellungen → Rückweg).** Drei Anmeldearten: App-Anmeldung mit dem Zertifikat der App (ohne Benutzer), Anmeldung im Browser und Gerätecode. „Anmelden“, „Abmelden“ und „Anmeldung prüfen“ stehen in der Karte; „Absender prüfen“ testet je Absenderadresse die Anmeldung und zeigt fehlende Rechte mit dem fertigen PowerShell-Befehl zum Kopieren (das Relay setzt selbst keine Rechte). Das Anmeldetoken liegt verschlüsselt im Datenordner (`data/geheim/`), steht nie im Klartext in den Einstellungen, im Backup oder im Protokoll; nach einer Wiederherstellung meldest du dich einmal neu an. Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Mandanten; prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail. Leitfaden: `docs/leitfaeden/rueckweg-587-oauth.md`.
+- **Geändert: „Port 587 mit Basic Authentication“ gibt es nicht mehr** — Microsoft schaltet SMTP AUTH mit Basic Authentication ab. Stand der Rückweg darauf, sichert das Relay Konto und Kennwort beim Start verschlüsselt (nie ohne Kopie gelöscht), stellt nichts mehr zu (die Geräte bekommen 451 und wiederholen) und zeigt in Dashboard und Karte Rückweg, dass er umzustellen ist: „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Stelle den Rückweg vor dem Update um, dann merkst du nichts.
+- **Geändert: Der Schlüssel der gespeicherten Anmeldung liegt getrennt von den Daten.** Docker: in der `docker-compose.yml` unter `volumes:` des Dienstes `exo-smtp-relay` die Zeile `- ./schluessel:/app/schluessel` ergänzen und neu starten; ohne sie liegt der Schlüssel neben dem verschlüsselten Bestand, und die Karte weist darauf hin. Weder Schlüssel noch Bestand sind im Backup.
 
-**Zu tun:** Es ist nichts zu tun.
+**Zu tun:** Läuft der Rückweg auf Port 587 mit Basic Authentication, stelle ihn vor dem Update auf den Smarthost (Port 25) oder „Port 587 mit OAuth“ um. Docker: die Zeile `- ./schluessel:/app/schluessel` in der `docker-compose.yml` ergänzen. Sonst ist nichts zu tun.
 
 ## 0.5.3-beta — 2026-12-18 — Warnung vor der Abschaltung von Basic Authentication, Empfehlung DNS-01
 

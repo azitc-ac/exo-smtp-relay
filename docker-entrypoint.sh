@@ -21,6 +21,7 @@
 set -eu
 
 DATEN="${RELAY_DATEN:-${DATA_DIR:-/app/data}}"
+SCHLUESSEL="${RELAY_SCHLUESSEL:-/app/schluessel}"   # Schlüssel der Geheimablage: eigenes Volume, getrennt von data/
 NUTZER="${RELAY_NUTZER:-appuser}"
 
 if [ "$(id -u)" = "0" ]; then
@@ -29,6 +30,13 @@ if [ "$(id -u)" = "0" ]; then
         echo "exo-smtp-relay: setze Besitz von $DATEN auf $NUTZER" >&2
         find "$DATEN" ! -user "$NUTZER" -exec chown -h "$NUTZER:$NUTZER" {} + \
             || echo "exo-smtp-relay: WARNUNG: chown auf $DATEN fehlgeschlagen — Besitz bitte selbst auf uid $(id -u "$NUTZER") setzen" >&2
+    fi
+    # Ist das Volume für den Schlüssel eingebunden (docker-compose.yml: ./schluessel:/app/schluessel), gehört es
+    # beim ersten Start root. Ohne Einbindung bleibt der Ordner unberührt (die Geheimablage weicht dann aus).
+    if mountpoint -q "$SCHLUESSEL" 2>/dev/null && [ -n "$(find "$SCHLUESSEL" ! -user "$NUTZER" -print -quit)" ]; then
+        chown -R "$NUTZER:$NUTZER" "$SCHLUESSEL" \
+            || echo "exo-smtp-relay: WARNUNG: chown auf $SCHLUESSEL fehlgeschlagen — Besitz bitte selbst auf uid $(id -u "$NUTZER") setzen" >&2
+        chmod 700 "$SCHLUESSEL" 2>/dev/null || true
     fi
     # setpriv lässt die Umgebung stehen; pwsh legt Modul-Cache unter $HOME an.
     HOME="$(getent passwd "$NUTZER" | cut -d: -f6)"

@@ -1,16 +1,6 @@
-"""Die Anmeldung des Rückwegs per OAuth2 (App-Registrierung) ist ausgebaut; gespeicherte Werte bleiben.
-
-Regeln:
-* Gespeicherte Werte der früheren Anmeldung werden beim Laden und Speichern nicht gelöscht (sonst ginge ein Wert
-  still verloren, den ein Betreiber vielleicht noch braucht).
-* „Altwerte vorhanden“ heißt NICHT LEER. Jede gespeicherte Datei trägt beide Schlüssel, meist leer: Mit leeren
-  Schlüsseln erscheint weder Hinweis noch Fehlerband noch Warnung, und der Test nennt keinen Grund.
-* Port 587 mit Konto und Kennwort läuft ohne Fehlerband, auch mit Altwerten; die Karte weist nur darauf hin.
-* Port 587 nur mit Altwerten (kein Konto): Fehlerband im Dashboard, Testmeldung und Start-Warnung nennen den Grund.
-* Der Versand nutzt nie mehr XOAUTH2.
-"""
+"""Gespeicherte Werte der früheren Wege gehen beim Laden und Speichern nicht verloren; der Tokenerwerb steht nur im
+OAuth-Modul. (Das Sichern der Altwerte und der Stand „umstellung“ prüft test_basic_entfallen.py.)"""
 import json
-import logging
 import sys
 from pathlib import Path
 
@@ -83,101 +73,9 @@ def test_die_schluessel_stehen_in_den_vorgaben_sonst_loescht_speichern_sie_still
 
 # ── nicht leer ─────────────────────────────────────────────────────────────────
 
-def test_leere_schluessel_zeigen_keinen_hinweis_kein_fehlerband_keine_warnung(speicher, caplog):
-    """Jede gespeicherte Datei trägt die Schlüssel leer. Port 587 ohne Konto zeigt das bisherige Fehlerband, aber
-    keinen Satz über OAuth2."""
-    import smarthost
-    s = speicher({SCHLUESSEL_ID: "", SCHLUESSEL_GEHEIM: "", "EXO_SUBMIT_MODE": "submit"})
-    assert smarthost.oauth_altwerte() is False
-    assert "OAuth2" not in smarthost.konto_fehlt_text()
-    with caplog.at_level(logging.WARNING):
-        smarthost.warnung_beim_start()
-    assert "OAuth2" not in caplog.text
-    seite, dashboard = _seiten(s)
-    assert 'id="oauth-hinweis"' not in seite
-    assert dashboard["rueckweg"]["oauth_alt"] is False
-
-
-def test_gespeicherte_datei_aus_den_vorgaben_hat_beide_schluessel_leer_und_zeigt_nichts(speicher):
-    """Der Normalfall auf einem Rechner ohne je gesetzte Werte: Nach dem Speichern stehen beide Schlüssel leer in
-    der Datei."""
-    import smarthost
-    s = speicher({})
-    s.update({"GATEWAY_NAME": "Relay"})
-    auf_platte = json.loads(speicher.datei.read_text(encoding="utf-8"))
-    assert auf_platte[SCHLUESSEL_ID] == "" and auf_platte[SCHLUESSEL_GEHEIM] == ""
-    assert smarthost.oauth_altwerte() is False
-    seite, _ = _seiten(s)
-    assert 'id="oauth-hinweis"' not in seite
-
-
-@pytest.mark.parametrize("nur", [SCHLUESSEL_ID, SCHLUESSEL_GEHEIM])
-def test_ein_einzelner_altwert_genuegt_fuer_den_hinweis(speicher, nur):
-    import smarthost
-    speicher({nur: "irgendwas"})
-    assert smarthost.oauth_altwerte() is True
-
-
 # ── Altwerte ohne Konto: Fehlerband, Testmeldung, Warnung ──────────────────────
 
-def test_altwerte_ohne_konto_hinweis_fehlerband_testmeldung_und_warnung(speicher, caplog):
-    import smarthost
-    s = speicher(_alt())
-    seite, dashboard = _seiten(s)
-    assert 'id="oauth-hinweis"' in seite and "Anmeldung per OAuth2 entfällt" in seite
-    assert 'data-fall="ohne_konto"' in seite and "Trage unter „Port 587 mit Basic Authentication“" in seite
-    assert 'id="oauth-hinweis" class="alert warn"' in seite, "ein Warnhinweis wird nicht gekürzt (kein Klassenname hint)"
-    assert dashboard["rueckweg"]["konfiguriert"] is False and dashboard["rueckweg"]["oauth_alt"] is True
-    assert smarthost.verbindungstest() == {"ok": False, "text": smarthost.konto_fehlt_text()}
-    assert "OAuth2" in smarthost.konto_fehlt_text()
-    with caplog.at_level(logging.WARNING):
-        smarthost.warnung_beim_start()
-    assert "OAuth2" in caplog.text
-    with pytest.raises(RuntimeError, match="OAuth2"):
-        smarthost.send("a@firma.at", ["b@example.net"], b"Subject: x\r\n\r\nx\r\n")
-
-
-def test_die_warnung_beim_start_gilt_nur_auf_port_587(speicher, caplog):
-    """Im Smarthost-Modus (Port 25) stört der Altbestand nicht — dort wird nichts davon benutzt."""
-    import smarthost
-    speicher(_alt(EXO_SUBMIT_MODE="smarthost"))
-    with caplog.at_level(logging.WARNING):
-        smarthost.warnung_beim_start()
-    assert caplog.text == ""
-
-
 # ── Altwerte mit Konto: läuft, ohne Fehlerband ─────────────────────────────────
-
-def test_altwerte_mit_konto_laufen_weiter_ohne_fehlerband_mit_hinweis(speicher, monkeypatch, caplog):
-    """Der Fall, der bisher per OAuth lief und danach mit Konto und Kennwort weiterläuft: Kein Fehlerband, die Karte
-    weist auf die ungenutzten Altwerte hin, der Versand meldet sich mit Konto und Kennwort an — nie mit XOAUTH2."""
-    import smarthost
-    s = speicher(_alt(SUBMIT_USER="relay@firma.at", SUBMIT_PASSWORD="geheim-test"))
-    seite, dashboard = _seiten(s)
-    assert dashboard["rueckweg"]["konfiguriert"] is True and dashboard["rueckweg"]["oauth_alt"] is True
-    assert 'data-fall="mit_konto"' in seite
-    assert "Der Versand läuft über das eingetragene Konto" in seite and "Trage unter" not in seite
-    schritte = []
-
-    class _Smtp:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def ehlo(self): schritte.append("ehlo")
-        def starttls(self, context=None): schritte.append("starttls")
-        def login(self, u, p): schritte.append(("login", u, p))
-        def auth(self, *a, **k): schritte.append("auth")
-        def data(self, msg): return 250, b"ok"
-
-    monkeypatch.setattr(smarthost, "verbinden", lambda *a, **k: _Smtp())
-    monkeypatch.setattr(smarthost, "_uebergeben", lambda smtp, f, r, c: ("250 ok", {}))
-    with caplog.at_level(logging.WARNING):
-        smarthost.warnung_beim_start()
-        antwort = smarthost.send("a@firma.at", ["b@example.net"], b"Subject: x\r\n\r\nx\r\n")
-    assert ("login", "relay@firma.at", "geheim-test") in schritte and "auth" not in schritte
-    assert antwort["ziel"].endswith("als relay@firma.at")
-    assert "OAuth2" not in caplog.text                             # keine Start-Warnung: der Versand ist möglich
-    assert smarthost.verbindungstest()["ok"] is True
-
 
 def test_tokenerwerb_steht_nur_im_oauth_modul():
     """Struktur: Token holen und Erneuern liegen in oauth_rueckweg.py; smarthost.py ruft es nur auf."""
@@ -203,26 +101,6 @@ def test_bestehende_einschaltungen_bleiben_und_die_bereiche_zeigen_eingeschaltet
     import re
     kurz = lambda kennung: re.search(r'id="%s"[^>]*>([^<]*)<' % kennung, seite).group(1).strip()   # noqa: E731
     assert kurz("proxy-kurz") == "eingeschaltet" and kurz("exo-annahme-kurz") == "eingeschaltet"
-
-
-def test_der_hinweis_passt_zum_zustand(speicher):
-    """Drei Zustände, drei Sätze: Smarthost (Port 25), Port 587 mit Konto, Port 587 ohne Konto."""
-    import smarthost
-    faelle = [
-        (_alt(EXO_SUBMIT_MODE="smarthost"), "smarthost", "Der Rückweg läuft über den Smarthost"),
-        (_alt(SUBMIT_USER="relay@firma.at", SUBMIT_PASSWORD="x"), "mit_konto", "Der Versand läuft über das eingetragene Konto"),
-        (_alt(), "ohne_konto", "Trage unter „Port 587 mit Basic Authentication“"),
-    ]
-    texte = set()
-    for stand, fall, satz in faelle:
-        s = speicher(stand)
-        assert smarthost.oauth_fall() == fall
-        seite, _ = _seiten(s)
-        assert f'data-fall="{fall}"' in seite and satz in seite, fall
-        texte.add(satz)
-    assert len(texte) == 3
-    speicher({SCHLUESSEL_ID: "", SCHLUESSEL_GEHEIM: "", "EXO_SUBMIT_MODE": "submit"})
-    assert smarthost.oauth_fall() == ""
 
 
 def test_postfix_bereich_zeigt_einen_kurzzustand_und_die_firewall_ihre_adresse(speicher):

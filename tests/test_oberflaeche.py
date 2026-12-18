@@ -160,7 +160,7 @@ def test_geheimnisse_werden_maskiert_und_maske_nicht_zurueckgeschrieben(client):
     client.post("/api/einstellungen", json=_kontodaten(PROBEWERT))
     r = client.get("/einstellungen")
     assert PROBEWERT not in r.text
-    assert settings_store.MASK in r.text
+    assert settings_store.public_view()["SUBMIT_PASSWORD"] == settings_store.MASK
     # Das Formular schickt die Maske zurück — sie darf das Passwort nicht ersetzen.
     client.post("/api/einstellungen", json=_kontodaten(settings_store.MASK))
     assert settings_store.get("SUBMIT_PASSWORD") == PROBEWERT

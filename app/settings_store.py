@@ -60,18 +60,18 @@ DEFAULTS: dict = {
     # ── Rückweg zu Exchange Online ───────────────────────────────────────────
     "EXO_SMARTHOST": "",            # <tenant>.mail.protection.outlook.com
     "EXO_PORT": 25,
-    "EXO_SUBMIT_MODE": "smarthost", # "smarthost" (Port 25, Connector) | "submit" (Port 587, Konto)
+    "EXO_SUBMIT_MODE": "smarthost", # "smarthost" (Port 25, Connector) | "oauth" (Port 587, OAuth) | "umstellung" (stand auf Basic)
     "SUBMIT_HOST": "smtp.office365.com",
     "SUBMIT_PORT": 587,
-    "SUBMIT_USER": "",
+    "SUBMIT_USER": "",              # Altbestand (Basic Authentication entfallen): beim Start gesichert und geleert
     "OAUTH_FLOW": "clientcredentials",   # "clientcredentials" | "authcode" | "devicecode" (Rückweg „587 mit OAuth“)
     "OAUTH_CLIENT_ID": "",          # App-ID der delegierten Anmeldung (authcode/devicecode)
     "OAUTH_TENANT": "",             # Mandant der delegierten Anmeldung, leer = organizations
     "OAUTH_ABSENDER": [],           # zusätzliche Absenderadressen für „Absender prüfen“ (Rückweg 587 mit OAuth)
     "OAUTH_USER": "",               # Anmelde-Benutzer (delegiert) bzw. Prüf-Absender
-    "SUBMIT_PASSWORD": "",          # Basic Auth fallback, wenn kein OAuth2
-    "SUBMIT_CLIENT_ID": "",         # Optional: OAuth2 mit SMTP.SendAsApp
-    "SUBMIT_CLIENT_SECRET": "",     # für dedizierte App-Registrierung
+    "SUBMIT_PASSWORD": "",          # Altbestand wie SUBMIT_USER
+    "SUBMIT_CLIENT_ID": "",         # Altbestand der entfallenen OAuth2-Anmeldung, wie SUBMIT_USER
+    "SUBMIT_CLIENT_SECRET": "",     # Altbestand wie SUBMIT_USER
     "REINJECT_MODE": "smtp",        # FEST — siehe Modulkopf
 
     # ── Tenant und Adressquelle ──────────────────────────────────────────────

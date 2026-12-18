@@ -393,7 +393,7 @@ def _run_webui() -> None:
     tls_stand.merken_beim_start(bool(ssl_kwargs))
 
     import smarthost
-    smarthost.warnung_beim_start()
+    smarthost.altstand_sichern()
 
     import zugriffslog
     zugriffslog.anschliessen()
