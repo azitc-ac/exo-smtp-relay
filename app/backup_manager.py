@@ -90,7 +90,9 @@ ART = "exo-smtp-relay"
 
 # update/: heruntergeladene Release-Pakete und Zustand des Tauschers
 # (aktualisierung.py) — gehören zur Maschine, nicht zu den Daten des Relays.
-_EXCLUDE_DATA_SUBDIRS = {"logs", "le-config", "le-work", "le-logs", "acme-webroot", "update"}
+# geheim/: verschlüsselte Geheimablage samt Schlüssel (geheimspeicher.py) — nie im Backup, auch nicht verschlüsselt:
+# ohne den Schlüssel wäre der Bestand wertlos, mit ihm läge beides in einer Datei.
+_EXCLUDE_DATA_SUBDIRS = {"logs", "le-config", "le-work", "le-logs", "acme-webroot", "update", "geheim"}
 # mta/postfix.tail: Protokollende des Postfix mit Empfängeradressen und Antworten fremder Server —
 # entsteht laufend neu und gehört in kein Backup.
 # direktversand_uebergeben.json: Gedächtnis des Teilausfalls (24 h) — gehört zur Warteschlange DIESES Systems zu

@@ -322,7 +322,10 @@ def test_scopes_der_anmeldung_sind_festgeschrieben():
     # Einzige Ausnahme: Azure DNS selbst einrichten holt das Graph-Token per Refresh-Token
     # (eine Anmeldung, zwei Ressourcen; das Code-Einlösen nimmt nur eine). Die Anmeldung
     # der Einrichtung (Schritt 3) bleibt ohne.
-    ausnahmen = {app_dir / "azure_dns_app.py"}
+    # Zweite Ausnahme: der Rückweg auf Port 587 („587 mit OAuth“) braucht für den Dauerbetrieb ein Refresh-Token
+    # (oauth_rueckweg.py); es liegt nur in der verschlüsselten Geheimablage und hat mit der Anmeldung der Einrichtung
+    # nichts zu tun (andere App, anderer Scope).
+    ausnahmen = {app_dir / "azure_dns_app.py", app_dir / "oauth_rueckweg.py"}
     for f in app_dir.rglob("*.py"):
         if f in ausnahmen:
             continue
