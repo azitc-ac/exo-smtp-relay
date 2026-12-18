@@ -14,8 +14,15 @@
 #      wenn die Ed25519-Signatur gegen den eingebauten Schlüssel gilt.
 #   4. docker pull <abbild>@<digest> (inhaltsadressiert: geholt wird genau das signierte Abbild),
 #      alte Werte von RELAY_IMAGE/MTA_IMAGE nach data/.update-vorher, neue in .env, compose up -d.
+#      Davor, im selben Container: docker_bild <version> compose holt die Compose-Datei der Fassung (gleiche
+#      Signatur, COMPOSE-DIGEST). Der Dienst prüft ihren sha256 selbst und ersetzt damit docker-compose.yml
+#      im Ordner. Ist die vorhandene Datei keine früher ausgelieferte Fassung (Handänderung), wird sie als
+#      docker-compose.yml.vor-<Version> gesichert und der Unterschied in Status und Protokoll gemeldet;
+#      ersetzt wird trotzdem. Örtliches gehört in docker-compose.override.yml, die der Dienst nie anfasst.
+#      Fehlt die Datei im Release oder ist sie nicht prüfbar, bleibt docker-compose.yml unberührt.
 #   5. Gesund = Container-Health „healthy“ UND /app/VERSION == Zielversion, binnen HEALTH_FRIST_S.
-#      Sonst Rücknahme: alte Werte zurück in .env, compose up -d, Status error + rolled_back.
+#      Sonst Rücknahme: alte Werte zurück in .env, alte docker-compose.yml zurück, compose up -d,
+#      Status error + rolled_back.
 #
 # FESTE REGELN
 #   * Ein Digest kommt NUR aus einer gültig signierten IMAGE-DIGESTS (Schritt 3) — nie aus dem
@@ -45,6 +52,9 @@ TRIGGER="$DATA/.update-trigger"
 STATUS="$DATA/.update-status"
 HEARTBEAT="$DATA/.update-heartbeat"
 VORHER="$DATA/.update-vorher"
+COMPOSE_DATEI="$ORDNER/docker-compose.yml"
+COMPOSE_ABLAGE="$DATA/.update-compose"            # vom Container geholt und geprüft
+COMPOSE_VORHER="$DATA/.update-vorher-compose"     # die ersetzte Datei, für die Rücknahme
 DIENST=exo-smtp-relay
 ABBILD_RELAY=ghcr.io/azitc-ac/exo-smtp-relay
 ABBILD_MTA=ghcr.io/azitc-ac/exo-smtp-relay-mta
@@ -67,11 +77,12 @@ fi
 dc() { (cd "$ORDNER" && "${DC[@]}" "$@"); }
 
 LOG=""
+COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""
 protokoll() { LOG="${LOG}$(date -u +%H:%M:%S) $*"$'\n'; echo "$*"; }
 
 # Status als JSON — die Werte gehen als Argumente an Python, nie in den Programmtext.
 status_schreiben() {   # state [schlüssel wert]...
-  python3 -I - "$STATUS" "$@" "log" "$LOG" <<'PY'
+  python3 -I - "$STATUS" "$@" "compose_sicherung" "$COMPOSE_SICHERUNG" "compose_diff" "$COMPOSE_DIFF" "log" "$LOG" <<'PY'
 import json, os, sys
 ziel, state, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 d = {"state": state}
@@ -141,6 +152,70 @@ gesund_und_version() {   # zielversion → 0, wenn binnen HEALTH_FRIST_S gesund 
   return 1
 }
 
+# ── docker-compose.yml der Fassung ───────────────────────────────────────────
+hash_datei() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
+
+compose_holen() {   # holt und prüft die Compose-Datei der Zielfassung; setzt COMPOSE_NEU und COMPOSE_BEKANNT
+  COMPOSE_NEU=""; COMPOSE_BEKANNT=""
+  rm -f "$COMPOSE_ABLAGE"
+  local aus err zeile neu="" bekannt="" ist
+  err="$(mktemp)"
+  if ! aus="$(dc exec -T "$DIENST" python -m docker_bild "$ZIEL" compose 2>"$err")"; then
+    protokoll "docker-compose.yml: nicht aus dem Release übernommen, die Datei bleibt ($(tail -n 1 "$err"))"
+    rm -f "$err" "$COMPOSE_ABLAGE"; return 0
+  fi
+  rm -f "$err"
+  while IFS= read -r zeile; do
+    case "$zeile" in
+      "compose "*) neu="${zeile#compose }" ;;
+      "bekannt "*) bekannt="$bekannt ${zeile#bekannt }" ;;
+      *) protokoll "docker-compose.yml: unerwartete Ausgabe der Prüfung, die Datei bleibt"; rm -f "$COMPOSE_ABLAGE"; return 0 ;;
+    esac
+  done <<< "$aus"
+  ist="$(hash_datei "$COMPOSE_ABLAGE")"
+  if ! [[ "$neu" =~ $DIGEST_RE ]] || [ -z "$ist" ] || [ "sha256:$ist" != "$neu" ]; then
+    protokoll "docker-compose.yml: Prüfsumme der geholten Datei stimmt nicht, die Datei bleibt"
+    rm -f "$COMPOSE_ABLAGE"; return 0
+  fi
+  COMPOSE_NEU="$neu"; COMPOSE_BEKANNT="$bekannt"
+}
+
+compose_ersetzen() {   # vor dem Neustart: docker-compose.yml durch die geprüfte Datei ersetzen
+  [ -n "$COMPOSE_NEU" ] || return 0
+  local jetzt_hash sicherung tmp bekannt=0 h
+  jetzt_hash="sha256:$(hash_datei "$COMPOSE_DATEI")"
+  if [ "$jetzt_hash" = "$COMPOSE_NEU" ]; then
+    protokoll "docker-compose.yml entspricht schon dieser Fassung"; rm -f "$COMPOSE_ABLAGE"; return 0
+  fi
+  cp -p "$COMPOSE_DATEI" "$COMPOSE_VORHER"
+  for h in $COMPOSE_BEKANNT; do [ "$h" = "$jetzt_hash" ] && bekannt=1; done
+  if [ "$bekannt" = 0 ]; then
+    sicherung="docker-compose.yml.vor-${VOR:-unbekannt}"
+    [ -e "$ORDNER/$sicherung" ] && sicherung="$sicherung.$(date -u +%Y%m%d%H%M%S)"
+    cp -p "$COMPOSE_DATEI" "$ORDNER/$sicherung"
+    COMPOSE_SICHERUNG="$sicherung"
+    COMPOSE_DIFF="$(diff -u "$COMPOSE_DATEI" "$COMPOSE_ABLAGE" | head -n 60 | cut -c1-200 | head -c 4000)"
+    protokoll "ACHTUNG: docker-compose.yml wich von der ausgelieferten Fassung ab und wurde ersetzt. Die alte Datei liegt als $sicherung. Örtliches gehört in docker-compose.override.yml."
+  fi
+  tmp="$COMPOSE_DATEI.tmp.$$"
+  cp "$COMPOSE_ABLAGE" "$tmp"
+  chmod --reference="$COMPOSE_DATEI" "$tmp" 2>/dev/null
+  chown --reference="$COMPOSE_DATEI" "$tmp" 2>/dev/null
+  mv -f "$tmp" "$COMPOSE_DATEI"
+  COMPOSE_ERSETZT=1
+  rm -f "$COMPOSE_ABLAGE"
+  protokoll "docker-compose.yml durch die Datei dieser Fassung ersetzt"
+}
+
+compose_zuruecknehmen() {   # Rücknahme: die vorige docker-compose.yml zurück
+  [ -n "$COMPOSE_ERSETZT" ] || return 0
+  if [ -f "$COMPOSE_VORHER" ]; then
+    cp -p "$COMPOSE_VORHER" "$COMPOSE_DATEI.tmp.$$" && mv -f "$COMPOSE_DATEI.tmp.$$" "$COMPOSE_DATEI"
+    protokoll "docker-compose.yml der vorigen Fassung zurückgelegt"
+  fi
+  COMPOSE_ERSETZT=""; COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""
+}
+
 fehler() {   # text → Status error, ohne Rücknahme (es wurde noch nichts umgestellt)
   protokoll "$1"
   status_schreiben error finished "$(jetzt)" version_before "${VOR:-}" target_version "${ZIEL:-}" rolled_back false
@@ -184,6 +259,8 @@ bearbeiten() {
     fehler "Abgelehnt: Prüfung lieferte keine zwei gültigen Digests"; return
   fi
   protokoll "Signatur gültig: relay $relay, mta $mta"
+  COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""
+  compose_holen
 
   herzschlag
   if ! docker pull "$ABBILD_RELAY@$relay" >/dev/null 2>&1 || ! docker pull "$ABBILD_MTA@$mta" >/dev/null 2>&1; then
@@ -204,6 +281,7 @@ bearbeiten() {
   printf 'RELAY_IMAGE=%s\nMTA_IMAGE=%s\n' "$relay_alt" "$mta_alt" > "$VORHER"
   env_setzen RELAY_IMAGE "$ABBILD_RELAY@$relay"
   env_setzen MTA_IMAGE "$ABBILD_MTA@$mta"
+  compose_ersetzen
   protokoll "Neustart mit der neuen Fassung"
   dc up -d >/dev/null 2>&1 || protokoll "docker compose up -d meldete einen Fehler"
   if gesund_und_version "$ZIEL"; then
@@ -213,6 +291,7 @@ bearbeiten() {
   fi
 
   protokoll "Rücknahme auf die vorige Fassung"
+  compose_zuruecknehmen
   env_setzen RELAY_IMAGE "$relay_alt"
   if [ -n "$mta_alt" ]; then env_setzen MTA_IMAGE "$mta_alt"; else
     { grep -v '^MTA_IMAGE=' "$ENVDATEI" > "$ENVDATEI.tmp.$$" && mv -f "$ENVDATEI.tmp.$$" "$ENVDATEI"; } || true

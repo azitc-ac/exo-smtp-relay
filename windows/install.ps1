@@ -6,7 +6,7 @@
     Legt das Installationsverzeichnis an (Vorgabe C:\ProgramData\exo-smtp-relay),
     kopiert die Anwendung, erstellt eine Python-venv, installiert die
     Abhaengigkeiten aus requirements.lock, registriert den Dienst "ExoSmtpRelay"
-    und oeffnet die Firewall fuer Port 25 und den Web-Port.
+    und oeffnet die Firewall fuer Port 25, Port 587 und den Web-Port.
 
     Voraussetzungen:
       * Windows Server 2016+ oder Windows 10/11, als Administrator ausfuehren
@@ -37,7 +37,7 @@
     ExchangeOnlineManagement nicht installieren/pruefen.
 
 .PARAMETER NurDatenRechte
-    NUR die Rechte auf data\ erzwingen (Set-RelayDataAcl) und beenden - sonst nichts. So ruft der
+    NUR die Rechte auf data\ und schluessel\ erzwingen (Set-RelayDataAcl) und beenden - sonst nichts. So ruft der
     Updater (app\update_tausch.py) nach einem Knopf-Update DIESELBE Logik auf wie die Installation;
     wer nur per Knopf aktualisiert, bekommt die Rechte sonst nie (eingefuehrt 0.2.45).
 
@@ -139,6 +139,22 @@ function Get-RelayKontoName($Identitaet) {
     try { return $Identitaet.Translate([System.Security.Principal.NTAccount]).Value } catch { return "$($Identitaet.Value)" }
 }
 
+# Port 587 (Einlieferung mit Login, Sende-Identitaeten): eine eigene Regel, nur anlegen wenn es sie nicht gibt.
+# Eine vorhandene Regel (auch eingeschraenkt oder abgeschaltet) bleibt unveraendert. Solange der Schalter
+# "Einlieferung mit Login einschalten" aus ist, weist das Relay jede Anmeldung ab. Getestet in
+# tests\test_windows_587.py.
+function Sync-RelayFirewall587 {
+    $name = "EXO SMTP Relay - SMTP 587"
+    $vorhanden = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
+    if ($vorhanden.Count -eq 0) {
+        New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP `
+            -LocalPort 587 -Action Allow -Profile Any | Out-Null
+        Write-Ok "Port 587 eingehend (alle Netzwerkprofile)"
+    } else {
+        Write-Ok "Regel '$name' vorhanden - Einschraenkungen unveraendert"
+    }
+}
+
 function Reset-RelayAclErbe([string]$Pfad) {
     # icacls /reset: nur geerbte Rechte, Vererbung an; Eigentuemer bleibt unberuehrt.
     # Fall einer Datei mit Eigentuemer SYSTEM, nur SYSTEM:F: Unter PS 5.1 wird mit
@@ -164,17 +180,17 @@ function Reset-RelayAclErbe([string]$Pfad) {
     return $false
 }
 
-function Set-RelayDataAcl([string]$Pfad) {
+function Set-RelayDataAcl([string]$Pfad, [string]$Bezeichnung = "data") {
     # Nie beendend: Ein Fehler hier darf das Upgrade nicht abbrechen -
     # er wird als WARNUNG gemeldet, der Installer laeuft weiter und startet den Dienst.
     try {
-        Set-RelayDataAclKern -Pfad $Pfad
+        Set-RelayDataAclKern -Pfad $Pfad -Bezeichnung $Bezeichnung
     } catch {
-        Write-Warn "Rechte auf data\ nicht vollstaendig gesetzt: $($_.Exception.Message) - bitte pruefen: icacls `"$Pfad`""
+        Write-Warn "Rechte auf $Bezeichnung\ nicht vollstaendig gesetzt: $($_.Exception.Message) - bitte pruefen: icacls `"$Pfad`""
     }
 }
 
-function Set-RelayDataAclKern([string]$Pfad) {
+function Set-RelayDataAclKern([string]$Pfad, [string]$Bezeichnung = "data") {
     $script:RelayIcaclsMeldung = ""
     $soll = @("S-1-5-18", "S-1-5-32-544")
     $sidTyp = [System.Security.Principal.SecurityIdentifier]
@@ -220,10 +236,23 @@ function Set-RelayDataAclKern([string]$Pfad) {
         } else { Write-Warn "nicht zurueckgesetzt: $name ($($script:RelayIcaclsMeldung); von Hand: icacls `"$($o.FullName)`" /reset)"; $probleme++ }
     }
     if ($probleme -eq 0) {
-        Write-Ok "data\ nur fuer SYSTEM und Administratoren lesbar ($entfernt fremde Eintraege entfernt, $zurueck Unterobjekte zurueckgesetzt)"
+        Write-Ok "$Bezeichnung\ nur fuer SYSTEM und Administratoren lesbar ($entfernt fremde Eintraege entfernt, $zurueck Unterobjekte zurueckgesetzt)"
     } else {
-        Write-Warn "data\ auf SYSTEM und Administratoren gesetzt, aber $probleme Unterobjekt(e) weichen ab - siehe oben"
+        Write-Warn "$Bezeichnung\ auf SYSTEM und Administratoren gesetzt, aber $probleme Unterobjekt(e) weichen ab - siehe oben"
     }
+}
+
+# Der Schluessel der Geheimablage liegt in schluessel\ neben data\ (nicht im Backup). Er bekommt dieselbe Haertung
+# wie data\: nur SYSTEM und Administratoren. Der Ordner wird angelegt, falls er fehlt. Nie beendend.
+function Set-RelaySchluesselAcl([string]$InstallDir) {
+    $pfad = Join-Path $InstallDir "schluessel"
+    try {
+        if (-not (Test-Path -LiteralPath $pfad)) { New-Item -ItemType Directory -Force -Path $pfad | Out-Null }
+    } catch {
+        Write-Warn "Ordner schluessel\ nicht angelegt: $($_.Exception.Message)"
+        return
+    }
+    Set-RelayDataAcl -Pfad $pfad -Bezeichnung "schluessel"
 }
 
 # Was install.ps1 aus dem Paket nach InstallDir kopiert - und beim Upgrade vorher nach
@@ -914,6 +943,7 @@ if (-not (Test-Path (Join-Path $quelle "app\main.py"))) {
 if ($NurDatenRechte) {
     Write-Step "Setze Rechte auf data\ (Updater)"
     Set-RelayDataAcl -Pfad (Join-Path $InstallDir "data")
+    Set-RelaySchluesselAcl -InstallDir $InstallDir
     exit 0
 }
 
@@ -1115,6 +1145,7 @@ try {
     $schritt = "Rechte"
     Write-Step "Setze Rechte auf data\"
     Set-RelayDataAcl -Pfad $dataDir
+    Set-RelaySchluesselAcl -InstallDir $InstallDir
 
     # -- ExchangeOnlineManagement (Fassung, Pruefsumme und Signatur fest) -------------
     # Nicht ueber Install-Module/PSGallery-Aufloesung, sondern das festgelegte nupkg: online
@@ -1187,6 +1218,7 @@ try {
         Write-Step "Firewall-Regeln"
         $firewallGesetzt = $true
         Sync-RelayFirewall -WebPort $WebPort
+        Sync-RelayFirewall587
     }
 
     # -- Port 25 frei? -----------------------------------------------------------------

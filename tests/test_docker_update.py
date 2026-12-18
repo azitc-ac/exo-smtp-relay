@@ -202,6 +202,11 @@ if [ "$1" = compose ]; then
       shift; shift; shift            # -T exo-smtp-relay
       if [ "$1" = cat ]; then cat "$F/version"; exit 0; fi
       if [ "$1" = python ]; then
+        case "$*" in *" compose")      # Compose-Datei der Fassung: der Container legt sie nach data/.update-compose
+          if [ -f "$F/compose_fehler" ]; then cat "$F/compose_fehler" >&2; exit 1; fi
+          [ -f "$F/compose_datei" ] && cp "$F/compose_datei" "$ORDNER/data/.update-compose"
+          cat "$F/compose_aus" 2>/dev/null; exit 0 ;;
+        esac
         if [ -f "$F/bild_fehler" ]; then cat "$F/bild_fehler" >&2; exit 1; fi
         echo "WARN[0000] Docker meldet etwas auf stderr" >&2   # darf die Prüfung nicht stören
         cat "$F/bild_aus"; exit 0

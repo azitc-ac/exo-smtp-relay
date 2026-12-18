@@ -203,6 +203,62 @@ def bilder_pruefen(text: bytes, signatur: bytes, version: str,
     return bilder_lesen(text, version)
 
 
+# ── Compose-Datei des Releases (Docker-Update) ───────────────────────────────
+# COMPOSE-DIGEST: „sha256:<hex>  docker-compose.yml“ (die Datei dieser Fassung) und je eine Zeile
+# „sha256:<hex>  bekannt“ für jede früher ausgelieferte Fassung der Datei. Dieselbe Signatur
+# (Ed25519, derselbe Schlüssel) wie bei IMAGE-DIGESTS; eine eigene Datei, damit ältere Relays,
+# die IMAGE-DIGESTS streng lesen, nichts Unerwartetes sehen.
+COMPOSE = "COMPOSE-DIGEST"
+COMPOSE_SIGNATUR = "COMPOSE-DIGEST.sig"
+COMPOSE_DATEI = "docker-compose.yml"
+
+
+def compose_schreiben(inhalt: bytes, bekannt: list[str]) -> str:
+    """COMPOSE-DIGEST für die Compose-Datei `inhalt` und die Hashes der früheren Fassungen."""
+    ausgabe = [f"sha256:{hashlib.sha256(inhalt).hexdigest()}  {COMPOSE_DATEI}\n"]
+    for h in sorted(set(bekannt)):
+        if not _DIGEST_RE.match(h or ""):
+            raise PaketFehler(f"{COMPOSE}: kein sha256-Hash: {h!r}")
+        ausgabe.append(f"{h}  bekannt\n")
+    return "".join(ausgabe)
+
+
+def compose_lesen(text: bytes | str) -> tuple[str, set[str]]:
+    """COMPOSE-DIGEST → (Hash der neuen Datei, Hashes der früheren Fassungen). Streng: jede andere Zeile,
+    eine fehlende oder doppelte Dateizeile ist ein Fehler."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8")
+    neu: str | None = None
+    bekannt: set[str] = set()
+    for zeile in text.splitlines():
+        if not zeile.strip():
+            continue
+        m = re.match(r"^(sha256:[0-9a-f]{64})  (\S+)$", zeile.strip())
+        if not m or m.group(2) not in (COMPOSE_DATEI, "bekannt"):
+            raise PaketFehler(f"{COMPOSE}: Zeile unerwartet: {zeile[:120]!r}")
+        if m.group(2) == "bekannt":
+            bekannt.add(m.group(1))
+        elif neu is not None:
+            raise PaketFehler(f"{COMPOSE}: {COMPOSE_DATEI} doppelt")
+        else:
+            neu = m.group(1)
+    if neu is None:
+        raise PaketFehler(f"{COMPOSE}: Zeile für {COMPOSE_DATEI} fehlt")
+    return neu, bekannt
+
+
+def compose_pruefen(text: bytes, signatur: bytes, inhalt: bytes,
+                    schluessel: tuple[str, ...] | None = None) -> tuple[str, set[str]]:
+    """ERST die Signatur über COMPOSE-DIGEST, DANN lesen, DANN der Hash der Datei. Wirft PaketFehler."""
+    signatur_pruefen(text, signatur, schluessel)
+    neu, bekannt = compose_lesen(text)
+    ist = "sha256:" + hashlib.sha256(inhalt).hexdigest()
+    if ist != neu:
+        raise PaketFehler(f"{COMPOSE_DATEI} stimmt nicht mit {COMPOSE} überein "
+                          f"(erwartet {neu[:19]}…, erhalten {ist[:19]}…).")
+    return neu, bekannt
+
+
 def paket_pruefen(paket: Path, summen: bytes, signatur: bytes,
                   schluessel: tuple[str, ...] | None = None) -> str:
     """Signatur UND Prüfsumme eines Pakets prüfen. Rückgabe: Version im Namen."""

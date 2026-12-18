@@ -34,6 +34,13 @@ schritt "Knöpfe über knopfAktion (spinnercheck)" node tools/spinnercheck.js ap
 schritt "Keine doppelten Skriptnamen" node tools/doppelte_skriptnamen.js app/webui
 schritt "Spiegelprüfung (driftcheck)" "$PY" tools/driftcheck.py
 schritt "Keine Reste von Mutationsläufen" "$PY" tools/gegenprobe.py --reste
+# Windows: mitgeprüft, damit Lücken unter Windows vor der Windows-CI auffallen.
+if command -v pwsh >/dev/null 2>&1; then
+    schritt "Windows: PowerShell-Skripte parsen (pwsh)" pwsh -NoProfile -File tools/ps_parse.ps1
+else
+    ergebnis="$ergebnis\nHINWEIS PowerShell (pwsh) fehlt: Parse-Test der Windows-Skripte und Nachbau-Tests laufen erst in der Windows-CI"
+fi
+schritt "Windows: Docker gegen Windows (Abgleich, Firewall 587, Rechte)" "$PY" -m pytest -q -p no:cacheprovider tests/test_windows_abgleich.py tests/test_windows_587.py tests/test_windows_data_acl.py tests/test_windows_upgrade_meldungen.py
 schritt "Release-Pakete bauen (Probe)" sh -c "$PY tools/release.py bauen '$LOG/dist-probe' && cd '$LOG/dist-probe' && shasum -a 256 -c SHA256SUMS"
 
 if [ "$1" != "--schnell" ]; then

@@ -15,6 +15,9 @@
     python tools/release.py signieren dist-bilder/IMAGE-DIGESTS   → IMAGE-DIGESTS.sig
     python tools/release.py bilder-pruefen dist-bilder <version>   Signatur gegen den EINGEBAUTEN
                                                      Schlüssel, Inhalt genau dieser Fassung
+    python tools/release.py compose dist-bilder      docker-compose.yml und COMPOSE-DIGEST schreiben
+    python tools/release.py signieren dist-bilder/COMPOSE-DIGEST   → COMPOSE-DIGEST.sig
+    python tools/release.py compose-pruefen dist-bilder   Signatur und Hash der Datei prüfen
     python tools/release.py schluessel-erzeugen <datei.pem>
                                  NUR für den Herausgeber, lokal: privaten Schlüssel anlegen
                                  (Datei 0600, nie ins Repository) und den öffentlichen ausgeben
@@ -103,7 +106,7 @@ def signieren(summen: str) -> int:
         return _fehler("RELEASE_SIGNING_KEY ist kein Ed25519-Schlüssel")
     pfad = Path(summen)
     sig = base64.b64encode(schluessel.sign(pfad.read_bytes())).decode()
-    name = up.BILDER_SIGNATUR if pfad.name == up.BILDER else up.SIGNATUR
+    name = {up.BILDER: up.BILDER_SIGNATUR, up.COMPOSE: up.COMPOSE_SIGNATUR}.get(pfad.name, up.SIGNATUR)
     (pfad.parent / name).write_text(sig + "\n", encoding="ascii")
     print(f"{name} geschrieben")
     return 0
@@ -133,6 +136,39 @@ def bilder(verzeichnis: str, version: str, relay: str, mta: str) -> int:
         return _fehler(str(exc))
     (d / up.BILDER).write_text(text, encoding="utf-8")
     print(text, end="")
+    return 0
+
+
+def compose_hashen() -> list[str]:
+    """Hashes aller bisher ausgelieferten Fassungen der Compose-Datei (tools/compose-hashen.txt)."""
+    pfad = WURZEL / "tools" / "compose-hashen.txt"
+    return [z.split()[0] for z in pfad.read_text(encoding="utf-8").splitlines()
+            if z.strip() and not z.lstrip().startswith("#")]
+
+
+def compose(verzeichnis: str) -> int:
+    d = Path(verzeichnis)
+    d.mkdir(parents=True, exist_ok=True)
+    inhalt = (WURZEL / up.COMPOSE_DATEI).read_bytes()
+    try:
+        text = up.compose_schreiben(inhalt, compose_hashen())
+    except up.PaketFehler as exc:
+        return _fehler(str(exc))
+    (d / up.COMPOSE_DATEI).write_bytes(inhalt)
+    (d / up.COMPOSE).write_text(text, encoding="utf-8")
+    print(text, end="")
+    return 0
+
+
+def compose_pruefen(verzeichnis: str) -> int:
+    d = Path(verzeichnis)
+    try:
+        neu, bekannt = up.compose_pruefen((d / up.COMPOSE).read_bytes(), (d / up.COMPOSE_SIGNATUR).read_bytes(),
+                                          (d / up.COMPOSE_DATEI).read_bytes())
+    except (OSError, up.PaketFehler) as exc:
+        return _fehler(f"{exc} — passt der Schlüssel in RELEASE_SIGNING_KEY zu "
+                       "RELEASE_SCHLUESSEL in app/update_paket.py?")
+    print(f"OK {up.COMPOSE_DATEI} {neu} ({len(bekannt)} frühere Fassungen)")
     return 0
 
 
@@ -182,7 +218,7 @@ def oeffentlich(datei: str) -> int:
 
 
 BEFEHLE = {"kanal": kanal, "bauen": bauen, "notizen": notizen, "signieren": signieren,
-           "pruefen": pruefen, "schluessel-erzeugen": schluessel_erzeugen,
+           "pruefen": pruefen, "compose": compose, "compose-pruefen": compose_pruefen, "schluessel-erzeugen": schluessel_erzeugen,
            "oeffentlich": oeffentlich}
 
 if __name__ == "__main__":

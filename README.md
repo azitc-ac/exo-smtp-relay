@@ -427,6 +427,12 @@ services:
 
 Beim Wechsel auf HTTPS bleibt die Oberfläche auf dem Port, über den du sie aufrufst.
 
+**Eigene Änderungen gehören in die `docker-compose.override.yml`, nie in die `docker-compose.yml`.** Das Docker-Update
+per Knopf bringt die `docker-compose.yml` der neuen Fassung mit und ersetzt die Datei im Ordner. Weicht deine Datei
+von der ausgelieferten ab, bleibt die alte als `docker-compose.yml.vor-<Version>` liegen, und die Seite „Aktualisierung“
+zeigt den Unterschied. Die Override-Datei fasst das Update nie an. Der Update-Dienst muss dafür einmal neu eingerichtet
+sein (`sudo linux/docker-update/install.sh`, siehe unten).
+
 **Fertiges Abbild** von `ghcr.io` (amd64 und arm64) statt Selbstbau: `docker-compose.yml` bleibt,
 wie sie ist. Neben ihr in die Datei `.env` schreiben (Kanal `stable` oder `beta`):
 

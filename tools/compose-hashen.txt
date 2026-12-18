@@ -1,0 +1,8 @@
+# Hashes (sha256) aller bisher ausgelieferten Fassungen von docker-compose.yml, je Zeile: sha256:<hex> <erste Fassung>.
+# Ändert sich docker-compose.yml, kommt der neue Hash HIER dazu (tests/test_compose_update.py).
+sha256:c3280679ec95d0b16f7bc15129b0992ec3f9a6bb804284549d025622e4038ade 0.2.42
+sha256:9d224cd1a20db29d60f57e777f78e6640b5e8906bfa3b4b622d90bb5b696e3be 0.2.68-beta
+sha256:774b1dde9ed6198399f5238ee7f580f766f797522100cf9e9253dab85c900269 0.3.2-beta
+sha256:e8ffa19f05cd0a32b2b79be150e86ab883a01858616317abb00bccb59e8499d6 0.3.11-beta
+sha256:8d474f614b4b4103d4f8f2cf4aea6e6e0c85acd1bec665302158f6f4c360f44a 0.4.1-beta
+sha256:3f2e1c9101f832b28ef78d3c7903757b76898ad61f60213d2c4ab89a1910a770 0.5.4-beta

@@ -280,6 +280,15 @@ jobs:
           python tools/release.py bilder dist-bilder "$VERSION" "$relay" "$mta"
           python tools/release.py signieren dist-bilder/IMAGE-DIGESTS
           python tools/release.py bilder-pruefen dist-bilder "$VERSION"
+      # Compose-Datei der Fassung: Das Docker-Update ersetzt die Datei beim Betreiber durch genau diese,
+      # nach demselben Schlüssel (COMPOSE-DIGEST). Alles Örtliche gehört in docker-compose.override.yml.
+      - name: Compose-Datei und COMPOSE-DIGEST schreiben, signieren, gegen den eingebauten Schlüssel prüfen
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          python tools/release.py compose dist-bilder
+          python tools/release.py signieren dist-bilder/COMPOSE-DIGEST
+          python tools/release.py compose-pruefen dist-bilder
       - uses: actions/upload-artifact@v4
         with:
           name: bilder

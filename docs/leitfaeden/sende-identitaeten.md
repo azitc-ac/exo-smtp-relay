@@ -14,7 +14,7 @@ Wenn ein Gerät nicht über seine IP-Adresse erkannt werden soll oder kann, aber
 
 - Das Relay hat ein TLS-Zertifikat, denn die Anmeldung gibt es nur mit STARTTLS.
 - Der Rückweg steht auf „Port 587 mit OAuth“ mit einer eigenen App (siehe [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](rueckweg-587-oauth.md)).
-- In der `docker-compose.yml` ist unter `ports:` die Zeile `- "587:587"` eingetragen.
+- Docker: In der `docker-compose.yml` ist unter `ports:` die Zeile `- "587:587"` eingetragen (die Datei der Fassung enthält sie; eigene Anpassungen stehen in der `docker-compose.override.yml`). Windows: Der Installer legt eine Firewall-Regel für Port 587 an.
 
 ## Schritte
 

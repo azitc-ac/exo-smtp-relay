@@ -106,6 +106,8 @@ def test_zu_kurzes_passwort_abgelehnt(store):
         si.anlegen("A", "a", "kurz")
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX-Dateimodi gibt es unter Windows nicht; die Rechte auf data\\ "
+                    "(dort liegt die Datei) erzwingt der Installer per ACL — geprüft in tests/test_windows_data_acl.py")
 def test_speicherdatei_ist_600(store):
     si.anlegen("A", "a", "passwort1")
     modus = stat.S_IMODE(si.PFAD.stat().st_mode)

@@ -20,6 +20,7 @@ ERLAUBT = {
     "update_auftrag.py": "Auftragsdatei: Zwischendatei + os.replace",
     "backup_manager.py": "SQLite-Wiederherstellung über die Backup-Schnittstelle",
     "dns_provider/__init__.py": "Entwicklerwerkzeug: Manifest des Katalogs neu schreiben",
+    "docker_bild.py": "legt die geprüfte Compose-Datei des Releases als data/.update-compose ab (Zwischendatei + replace), vom Host-Dienst abgeholt; keine Geheimnisse",
     "secure_io.py": "der eine Schreibweg selbst",
 }
 MUSTER = re.compile(r"\.write_text\(|\.write_bytes\(|open\([^)]*[\"'][wa]b?[\"']")

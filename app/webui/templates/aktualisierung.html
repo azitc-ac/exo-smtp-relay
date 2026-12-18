@@ -110,6 +110,14 @@ sudo linux/docker-update/install.sh</pre>
     Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): {% set _zw = {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) %}<strong>{{ _zw }}</strong>{% if z.status.text and (z.status.text|lower) != (_zw|lower) %} — {{ z.status.text }}{% endif %}
     {% endif %}
   </div>
+  {% if z.status.compose_sicherung and not lauf_aktiv %}
+  <div class="alert warn" id="compose-ersetzt" style="margin-top:12px">
+    <strong>docker-compose.yml wurde ersetzt.</strong> Sie wich von der ausgelieferten Fassung ab. Die alte Datei liegt als
+    <code>{{ z.status.compose_sicherung }}</code> neben der neuen. Eigene Änderungen gehören in die
+    <code>docker-compose.override.yml</code>, die das Update nie anfasst. Unterschied (alt → neu):
+    <pre style="white-space:pre-wrap;margin:8px 0 0;font-size:12px">{{ z.status.compose_diff }}</pre>
+  </div>
+  {% endif %}
 </div>
 
 <!-- ── Einstellungen ──────────────────────────────────────────────────────── -->

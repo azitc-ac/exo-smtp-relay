@@ -357,7 +357,9 @@ def test_firewall_gegenprobe_0244_waehlt_offene_regel(tmp_path):
 def test_firewall_statisch_kein_loeschen_und_neu_anlegen():
     funktion = _funktion()
     # Ausserhalb der Funktion keine Firewall-Cmdlets; der Firewall-Schritt ruft nur sie.
-    rest = "\n".join(z for z in INSTALL.read_text(encoding="utf-8-sig").replace(funktion, "").splitlines()
+    quelle = INSTALL.read_text(encoding="utf-8-sig")
+    f587 = re.search(r"^function Sync-RelayFirewall587\b.*?^\}", quelle, re.S | re.M).group(0)   # eigener Test: test_windows_587.py
+    rest = "\n".join(z for z in quelle.replace(funktion, "").replace(f587, "").splitlines()
                      if not z.lstrip().startswith("#"))
     for cmdlet in ("New-NetFirewallRule", "Remove-NetFirewallRule", "Set-NetFirewallRule"):
         assert cmdlet not in rest, cmdlet
