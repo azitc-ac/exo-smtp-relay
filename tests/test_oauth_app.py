@@ -55,13 +55,10 @@ def test_ohne_nachweis_sagt_der_fehler_was_zu_tun_ist(speicher):
         oauth_app.credential()
 
 
-def test_interaktive_anmeldearten_brauchen_weder_zertifikat_noch_secret(speicher):
-    import geheimspeicher
-    import oauth_rueckweg
+def test_ohne_nachweis_ist_die_app_nicht_bereit(speicher):
     import smarthost
-    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "devicecode", "OAUTH_CLIENT_ID": "app-1"})
-    geheimspeicher.schreiben(oauth_rueckweg.REFRESH_NAME, "R")
-    assert smarthost.oauth_bereit() is True, "kein Zertifikat und kein Secret nötig"
+    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1", "OAUTH_TENANT": "t-1"})
+    assert smarthost.oauth_bereit() is False, "App-ID und Mandant allein genügen nicht"
 
 
 def test_routen_speichern_und_zeigen_nie_den_wert(client):
@@ -84,7 +81,7 @@ def test_cer_ohne_zertifikat_gibt_404(client):
     assert client.get("/api/oauth/app/zertifikat.cer").status_code == 404
 
 
-def test_felder_je_anmeldeart_im_browser(client):
+def test_felder_je_nachweis_im_browser(client):
     sync_api = pytest.importorskip("playwright.sync_api")
 
     def weiter(route):
@@ -105,20 +102,11 @@ def test_felder_je_anmeldeart_im_browser(client):
         seite.goto("https://testserver/einstellungen")
         seite.click("[data-reiter='exo']")
         seite.check("#modus-oauth")
-        sichtbar = {}
-        for flow in ("clientcredentials", "authcode", "devicecode"):
-            seite.select_option("#OAUTH_FLOW", flow)
-            sichtbar[flow] = {n: seite.is_visible(n) for n in ("#oauth-appteil", "#oauth-rueckleitung-zeile", "#OAUTH_CLIENT_ID",
-                                                              "#OAUTH_TENANT", "#oauth-anmelden-btn")}
-        seite.select_option("#OAUTH_FLOW", "clientcredentials")
+        immer = seite.is_visible("#OAUTH_CLIENT_ID"), seite.is_visible("#OAUTH_TENANT")
         seite.select_option("#OAUTH_APP_AUTH", "secret")
         secret_sichtbar = seite.is_visible("#oauth-secret"), seite.is_visible("#oauth-zert")
         seite.select_option("#OAUTH_APP_AUTH", "zertifikat")
         zert_sichtbar = seite.is_visible("#oauth-secret"), seite.is_visible("#oauth-zert")
         b.close()
-    cc, ac, dc = sichtbar["clientcredentials"], sichtbar["authcode"], sichtbar["devicecode"]
-    assert cc["#oauth-appteil"] and not cc["#oauth-rueckleitung-zeile"] and not cc["#oauth-anmelden-btn"]
-    assert not ac["#oauth-appteil"] and ac["#oauth-rueckleitung-zeile"] and ac["#oauth-anmelden-btn"]
-    assert not dc["#oauth-appteil"] and not dc["#oauth-rueckleitung-zeile"] and dc["#oauth-anmelden-btn"]
-    assert all(v["#OAUTH_CLIENT_ID"] and v["#OAUTH_TENANT"] for v in sichtbar.values()), "App-ID und Mandant immer"
+    assert immer == (True, True), "App-ID und Mandant immer"
     assert secret_sichtbar == (True, False) and zert_sichtbar == (False, True)

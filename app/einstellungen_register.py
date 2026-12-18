@@ -94,7 +94,6 @@ REGISTER: dict[str, E] = {
     "SUBMIT_PORT": E(OPTION, _ES),
     "SUBMIT_USER": E(NOTNAGEL, grund="Altbestand von „Port 587 mit Basic Authentication“ (entfallen): Beim Start in die "
                                      "Geheimablage gesichert und geleert, nie ohne Kopie gelöscht; die Oberfläche kennt kein Feld mehr."),
-    "OAUTH_FLOW": E(OPTION, _ES),
     "OAUTH_CLIENT_ID": E(OPTION, _ES),
     "OAUTH_TENANT": E(OPTION, _ES),
     "OAUTH_USER": E(OPTION, _ES),

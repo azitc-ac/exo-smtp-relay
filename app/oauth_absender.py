@@ -4,17 +4,13 @@ angezeigt. Das Relay setzt selbst KEINE Rechte.
 
 Was geprüft wird:
 
-* App-Anmeldung (clientcredentials): `user=` ist der Absender selbst; die Anmeldung gelingt nur, wenn der
-  Dienstprinzipal der App Vollzugriff auf dieses Postfach hat.
-* Anmeldung mit Benutzer (authcode/devicecode): der Benutzer meldet sich an; „Senden als“ für die Absenderadresse
-  prüft Exchange beim Absender der Nachricht (`MAIL FROM`). Das Relay fragt genau das ab (ohne Nachricht, danach `RSET`).
+Die App-Anmeldung: `user=` ist der Absender selbst; sie gelingt nur, wenn der Dienstprinzipal der App Vollzugriff auf
+dieses Postfach hat.
 """
 from __future__ import annotations
 
 import re
-import smtplib
 
-import oauth_rueckweg
 import ps_text
 import settings_store
 import smarthost
@@ -39,16 +35,12 @@ def zu_pruefende(zusaetzlich: list[str] | None = None) -> list[str]:
     return sorted(gesehen.values(), key=str.lower)
 
 
-def befehl(flow: str, absender: str) -> str:
+def befehl(absender: str) -> str:
     """PowerShell-Befehl, der das fehlende Recht erteilt (zum Kopieren). Leer, wenn die Adresse nicht gefahrlos einsetzbar ist."""
     if not adresse_ok(absender):
         return ""
-    if flow == "clientcredentials":
-        sp = (settings_store.get("OAUTH_SP_ID") or "").strip() or "<Objekt-ID der Unternehmens-App>"
-        return (f"Add-MailboxPermission -Identity {ps_text.quoted(absender)} -User {ps_text.quoted(sp)} -AccessRights FullAccess")
-    benutzer = (settings_store.get("OAUTH_USER") or "").strip()
-    benutzer = benutzer if adresse_ok(benutzer) else "<Anmelde-Benutzer>"
-    return f"Add-RecipientPermission -Identity {ps_text.quoted(absender)} -Trustee {ps_text.quoted(benutzer)} -AccessRights SendAs"
+    sp = (settings_store.get("OAUTH_SP_ID") or "").strip() or "<Objekt-ID der Unternehmens-App>"
+    return f"Add-MailboxPermission -Identity {ps_text.quoted(absender)} -User {ps_text.quoted(sp)} -AccessRights FullAccess"
 
 
 def dienstprinzipal_befehl() -> str:
@@ -62,9 +54,8 @@ def _antwort_text(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-def pruefen_einen(absender: str, flow: str | None = None) -> dict:
+def pruefen_einen(absender: str) -> dict:
     """Eine Adresse prüfen → {absender, ok, text, befehl}."""
-    flow = flow or smarthost.oauth_flow()
     ergebnis = {"absender": absender, "ok": False, "text": "", "befehl": ""}
     if not adresse_ok(absender):
         ergebnis["text"] = "Das ist keine gültige Absenderadresse."
@@ -77,33 +68,19 @@ def pruefen_einen(absender: str, flow: str | None = None) -> dict:
             smtp.starttls(context=tls_vertrauen.client_kontext())
             smtp.ehlo()
             smarthost._oauth_anmelden(smtp, absender)
-            if flow != "clientcredentials":
-                code, antwort = smtp.mail(absender)
-                smtp.rset()
-                if code >= 400:
-                    text = antwort.decode(errors="replace") if isinstance(antwort, bytes) else str(antwort)
-                    ergebnis["text"] = oauth_rueckweg.smtp_text(code, text)
-                    ergebnis["befehl"] = befehl(flow, absender)
-                    return ergebnis
         ergebnis["ok"] = True
         ergebnis["text"] = "Anmeldung für diese Adresse möglich."
-    except smtplib.SMTPSenderRefused as exc:
-        ergebnis["text"] = oauth_rueckweg.smtp_text(exc.smtp_code, exc.smtp_error.decode(errors="replace")
-                                                    if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error))
-        ergebnis["befehl"] = befehl(flow, absender)
     except RuntimeError as exc:                               # Text der Anmeldung ist schon verständlich
         ergebnis["text"] = str(exc)
-        ergebnis["befehl"] = befehl(flow, absender)
+        ergebnis["befehl"] = befehl(absender)
     except Exception as exc:                                  # noqa: BLE001
         ergebnis["text"] = _antwort_text(exc)
     return ergebnis
 
 
-def pruefen(adressen: list[str] | None = None, flow: str | None = None) -> dict:
-    """Alle Adressen prüfen → {ergebnisse: [...], fehlend: n, dienstprinzipal: Befehl (nur App-Anmeldung)}."""
-    flow = flow or smarthost.oauth_flow()
+def pruefen(adressen: list[str] | None = None) -> dict:
+    """Alle Adressen prüfen → {ergebnisse: [...], fehlend: n, dienstprinzipal: Befehl}."""
     liste = adressen if adressen is not None else zu_pruefende()
-    ergebnisse = [pruefen_einen(a, flow) for a in liste]
-    aus = {"ergebnisse": ergebnisse, "fehlend": sum(1 for e in ergebnisse if not e["ok"]), "flow": flow,
-           "dienstprinzipal": dienstprinzipal_befehl() if flow == "clientcredentials" else ""}
-    return aus
+    ergebnisse = [pruefen_einen(a) for a in liste]
+    return {"ergebnisse": ergebnisse, "fehlend": sum(1 for e in ergebnisse if not e["ok"]),
+            "dienstprinzipal": dienstprinzipal_befehl()}

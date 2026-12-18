@@ -64,13 +64,12 @@ DEFAULTS: dict = {
     "SUBMIT_HOST": "smtp.office365.com",
     "SUBMIT_PORT": 587,
     "SUBMIT_USER": "",              # Altbestand (Basic Authentication entfallen): beim Start gesichert und geleert
-    "OAUTH_FLOW": "clientcredentials",   # "clientcredentials" | "authcode" | "devicecode" (Rückweg „587 mit OAuth“)
-    "OAUTH_CLIENT_ID": "",          # App-ID der delegierten Anmeldung (authcode/devicecode)
+    "OAUTH_CLIENT_ID": "",          # App-ID der eigenen OAuth-App (Rückweg „587 mit OAuth“)
     "OAUTH_TENANT": "",             # Mandant der delegierten Anmeldung, leer = organizations
     "OAUTH_APP_AUTH": "zertifikat",  # App-Anmeldung: "zertifikat" | "secret" (der Wert selbst liegt in der Geheimablage)
     "OAUTH_SP_ID": "",              # Objekt-ID der Unternehmens-App (für den Befehl zu den Postfachrechten)
     "OAUTH_ABSENDER": [],           # zusätzliche Absenderadressen für „Absender prüfen“ (Rückweg 587 mit OAuth)
-    "OAUTH_USER": "",               # Anmelde-Benutzer (delegiert) bzw. Prüf-Absender
+    "OAUTH_USER": "",               # Postfach, mit dem „Anmeldung prüfen“ und die Testmail senden
     "SUBMIT_PASSWORD": "",          # Altbestand wie SUBMIT_USER
     "SUBMIT_CLIENT_ID": "",         # Altbestand der entfallenen OAuth2-Anmeldung, wie SUBMIT_USER
     "SUBMIT_CLIENT_SECRET": "",     # Altbestand wie SUBMIT_USER

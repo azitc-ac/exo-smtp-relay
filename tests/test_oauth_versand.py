@@ -46,29 +46,31 @@ def kanal(monkeypatch):
     return _Kanal
 
 
-def _delegiert(speicher, monkeypatch, **mehr):
+def _app(speicher, monkeypatch, **mehr):
+    """App-Anmeldung mit ersetztem Token- und Nachweis-Abruf (kein Netz, keine Geheimablage)."""
+    import oauth_app
     import oauth_rueckweg
-    s = speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "authcode", "OAUTH_CLIENT_ID": "app-1",
+    s = speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1", "OAUTH_TENANT": "t-1",
                   "OAUTH_USER": "admin@example.com", **mehr})
-    monkeypatch.setattr(oauth_rueckweg, "token_delegiert",
-                        lambda c, t: oauth_rueckweg.Token("TOK", 1e12, "admin@example.com"))
+    monkeypatch.setattr(oauth_app, "credential", lambda: "SECRET")
+    monkeypatch.setattr(oauth_rueckweg, "token_app", lambda c, t, cred: oauth_rueckweg.Token("TOK", 1e12))
     return s
 
 
 def test_xoauth2_wird_im_richtigen_format_gesendet(speicher, monkeypatch, kanal):
     import smarthost
-    _delegiert(speicher, monkeypatch)
+    _app(speicher, monkeypatch)
     kanal.erlaubt = ("user=admin@example.com\x01auth=Bearer TOK\x01\x01",)
-    r = smarthost.verbindungstest()
+    r = smarthost.verbindungstest("admin@example.com")
     assert r["ok"] is True and "OAuth erfolgreich (als admin@example.com)" in r["text"]
     assert [c for c in kanal.aufgezeichnet if c[0] == "AUTH"][0][1].startswith("XOAUTH2 ")
 
 
 def test_falscher_benutzer_gibt_klartext_statt_rohantwort(speicher, monkeypatch, kanal):
     import smarthost
-    _delegiert(speicher, monkeypatch)
+    _app(speicher, monkeypatch)
     kanal.erlaubt = ("user=jemand-anderes@example.com\x01auth=Bearer TOK\x01\x01",)
-    r = smarthost.verbindungstest()
+    r = smarthost.verbindungstest("admin@example.com")
     assert r["ok"] is False and "Benutzer in der Anmeldung" in r["text"] and "5.7.3" not in r["text"]
 
 
@@ -76,7 +78,7 @@ def test_clientcredentials_nimmt_den_absender_als_benutzer(speicher, monkeypatch
     import oauth_app
     import oauth_rueckweg
     import smarthost
-    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
+    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1",
               "OAUTH_TENANT": "t-1", "OAUTH_APP_AUTH": "secret"})
     oauth_app.secret_setzen("das-secret")
     aufrufe = []
@@ -91,7 +93,7 @@ def test_clientcredentials_mit_zertifikat_reicht_schluessel_und_fingerabdruck_we
     import oauth_app
     import oauth_rueckweg
     import smarthost
-    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
+    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1",
               "OAUTH_TENANT": "t-1"})
     info = oauth_app.zertifikat_erzeugen()
     aufrufe = []
@@ -104,7 +106,7 @@ def test_clientcredentials_mit_zertifikat_reicht_schluessel_und_fingerabdruck_we
 def test_clientcredentials_ohne_absender_sagt_was_fehlt(speicher, kanal):
     import oauth_app
     import smarthost
-    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
+    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1",
               "OAUTH_TENANT": "t-1"})
     oauth_app.zertifikat_erzeugen()
     r = smarthost.verbindungstest()
@@ -113,7 +115,7 @@ def test_clientcredentials_ohne_absender_sagt_was_fehlt(speicher, kanal):
 
 def test_clientcredentials_ohne_zertifikat_und_secret_sagt_was_fehlt(speicher, kanal):
     import smarthost
-    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
+    speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1",
               "OAUTH_TENANT": "t-1"})
     r = smarthost.verbindungstest("app@example.com")
     assert r["ok"] is False and "Zertifikat der App fehlt" in r["text"]
@@ -122,30 +124,24 @@ def test_clientcredentials_ohne_zertifikat_und_secret_sagt_was_fehlt(speicher, k
 
 def test_versand_meldet_fehler_im_klartext_und_ohne_token(speicher, monkeypatch, kanal):
     import smarthost
-    _delegiert(speicher, monkeypatch)
+    _app(speicher, monkeypatch)
     kanal.erlaubt = ()
     with pytest.raises(RuntimeError) as e:
         smarthost._send_submit("a@example.com", ["b@example.com"], b"x")
     assert "TOK" not in str(e.value) and "Exchange" in str(e.value)
 
 
-def test_bereit_je_flow(speicher, monkeypatch, tmp_path):
+def test_bereit_erst_mit_app_mandant_und_nachweis(speicher, monkeypatch, tmp_path):
     import geheimspeicher
     import oauth_app
-    import oauth_rueckweg
     import smarthost
     import config
     monkeypatch.setattr(config, "DATA_DIR", str(tmp_path))
     alt = geheimspeicher.backend_setzen(geheimspeicher.SchluesseldateiBackend())
     try:
-        speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "authcode", "OAUTH_CLIENT_ID": "app-1"})
-        assert smarthost.oauth_bereit() is False, "ohne gespeicherte Anmeldung nicht bereit"
-        geheimspeicher.schreiben(oauth_rueckweg.REFRESH_NAME, "R")
-        assert smarthost.oauth_bereit() is True
-        speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1"})
+        speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1"})
         assert smarthost.oauth_bereit() is False, "ohne Mandant, Zertifikat und Secret nicht bereit"
-        speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
-                  "OAUTH_TENANT": "t-1"})
+        speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_CLIENT_ID": "app-1", "OAUTH_TENANT": "t-1"})
         assert smarthost.oauth_bereit() is False, "ohne Zertifikat und Secret nicht bereit"
         oauth_app.zertifikat_erzeugen()
         assert smarthost.oauth_bereit() is True

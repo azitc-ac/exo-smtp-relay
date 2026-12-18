@@ -112,21 +112,12 @@ def altwerte_gesichert() -> bool:
         return False
 
 
-def oauth_flow() -> str:
-    return (settings_store.get("OAUTH_FLOW") or "clientcredentials").strip()
-
-
-def oauth_bereit(flow: str = "") -> bool:
-    """Ist „587 mit OAuth“ eingerichtet (ohne Netzaufruf)? clientcredentials: App-ID, Mandant und Zertifikat bzw. Secret
-    der eigenen App da; sonst: gespeicherte Anmeldung (Refresh-Token) und App-ID da."""
+def oauth_bereit() -> bool:
+    """Ist „587 mit OAuth“ eingerichtet (ohne Netzaufruf)? App-ID, Mandant und Zertifikat bzw. Secret der eigenen App."""
     import geheimspeicher
-    import oauth_rueckweg
+    import oauth_app
     try:
-        if (flow or oauth_flow()) == "clientcredentials":
-            import oauth_app
-            return oauth_app.app_bereit()
-        return bool((settings_store.get("OAUTH_CLIENT_ID") or "").strip()
-                    and geheimspeicher.lesen(oauth_rueckweg.REFRESH_NAME))
+        return oauth_app.app_bereit()
     except geheimspeicher.GeheimFehler:
         return False
 
@@ -134,28 +125,22 @@ def oauth_bereit(flow: str = "") -> bool:
 def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
     """→ (user für XOAUTH2, Access-Token). Wirft OAuthFehler mit verständlichem Text."""
     import geheimspeicher
+    import oauth_app
     import oauth_rueckweg
-    flow = oauth_flow()
     client_id = (settings_store.get("OAUTH_CLIENT_ID") or "").strip()
-    if flow == "clientcredentials":
-        import oauth_app
-        tenant = (settings_store.get("OAUTH_TENANT") or "").strip()
-        if not client_id or not tenant:
-            raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Mandant. "
-                                             "Einstellungen → EXO-Anbindung → Rückweg.")
-        if not absender:
-            raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
-                                             "(das Postfach, in dessen Namen gesendet wird).")
-        try:
-            credential = oauth_app.credential()
-        except (ValueError, geheimspeicher.GeheimFehler) as exc:
-            raise oauth_rueckweg.OAuthFehler(str(exc)) from exc
-        t = oauth_rueckweg.token_app(client_id, tenant, credential)
-        return absender, t.zugang
-    if not client_id:
-        raise oauth_rueckweg.OAuthFehler("Die App-ID der Anmeldung ist nicht eingetragen.")
-    t = oauth_rueckweg.token_delegiert(client_id, (settings_store.get("OAUTH_TENANT") or "organizations").strip())
-    return ((settings_store.get("OAUTH_USER") or "").strip() or t.benutzer or absender), t.zugang
+    tenant = (settings_store.get("OAUTH_TENANT") or "").strip()
+    if not client_id or not tenant:
+        raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Mandant. "
+                                         "Einstellungen → Rückweg.")
+    if not absender:
+        raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
+                                         "(das Postfach, in dessen Namen gesendet wird).")
+    try:
+        credential = oauth_app.credential()
+    except (ValueError, geheimspeicher.GeheimFehler) as exc:
+        raise oauth_rueckweg.OAuthFehler(str(exc)) from exc
+    t = oauth_rueckweg.token_app(client_id, tenant, credential)
+    return absender, t.zugang
 
 
 def _oauth_anmelden(smtp, absender: str) -> str:

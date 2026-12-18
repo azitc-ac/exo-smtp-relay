@@ -11,11 +11,17 @@
 # Maßgeblich für das Format ist der Kopf dieser Datei.
 REGISTER = {
     # ── offen ──
+    "app/sende_identitaeten.py": {"status": "offen", "grund": "Sende-Identitäten (587 mit eigenem Login, nur Hash gespeichert, Anmelde-Bremse): im Relay noch nicht enthalten"},
+    "app/notbetrieb.py":     {"status": "bewusst_nicht", "grund": "Exchange-Schatten für den Notbetrieb: gehört nicht ins Relay, es hat keinen Notbetrieb"},
+    "app/notbetrieb_eingang.py": {"status": "bewusst_nicht", "grund": "Annahme von außen im Notfall: gehört zum Notbetrieb, den das Relay nicht hat"},
+    "app/web_proxys.py":     {"status": "offen", "grund": "Vertraute Proxys vor der Weboberfläche (echte Client-Adresse für Anmelde-Bremse und Sperren): im Relay nicht enthalten"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "Zertifikatsausstellung als Hintergrundauftrag: im Relay nicht enthalten"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     "app/arbeiter_pool.py":  {"status": "offen", "grund": "Arbeiterpool für eingelieferte Mails: im Relay nicht enthalten, die Übergabe läuft über den Standard-Executor"},
     # ── portiert (eigene Relay-Fassung) ──
+    "app/exo_erkennung.py":  {"status": "portiert", "ziel": "app/exo_quelle.py", "grund": "eigene Fassung: Erkennung von Exchange Online an Name und Client-Zertifikat gegen smtp_clientzert_wurzeln.pem"},
+    "app/scheduler.py":      {"status": "portiert", "ziel": "app/scheduler.py", "grund": "eigene Fassung mit zwei Takten (Postfachliste, Zertifikat, Aufräumen); Berichte und S/MIME-Lebenszyklus des Gateways gehören nicht ins Relay"},
     "app/domain_routing.py": {"status": "portiert", "ziel": "app/direktweg.py", "grund": "Entscheidung je Empfänger über den gespiegelten routing_kern.py; Relay-Nähte in direktweg.aufteilen, Ziele nur exo und direkt"},
     "compose:mta":           {"status": "portiert", "ziel": "docker-compose.yml", "grund": "Postfix-Dienst mit Spool, nur Docker-Variante"},
     "app/smtp_acl.py":       {"status": "portiert", "ziel": "app/smtp_acl.py", "grund": "eigene Fassung: Netze der Geräte als Vorfilter, im Zweifel verweigern"},
@@ -38,6 +44,7 @@ REGISTER = {
     "app/webui/routen/settings.py": {"status": "portiert", "ziel": "app/webui/routen/einstellungen.py", "grund": "REINJECT_MODE/SMTP_PROXY_QUELLEN-Teile"},
     "app/webui/routen/setup.py":    {"status": "portiert", "ziel": "app/webui/routen/einrichtung.py", "grund": "EXO_SMARTHOST-Teil des Assistenten"},
     "compose:signature-gateway":    {"status": "portiert", "ziel": "docker-compose.yml", "grund": "Relay-eigener Dienst in docker-compose.yml"},
+    "app/graph_reinject.py": {"status": "bewusst_nicht", "grund": "Zustellung über Graph sendMail: das Relay hat keinen Graph-Weg, die Zustellung läuft über Smarthost, Direktversand oder 587 mit OAuth"},
     # ── bewusst nicht ──
     "app/abnahme.py":                {"status": "bewusst_nicht", "grund": "Abnahme des Gateway-Tenant-Solls"},
     "app/acme_state.py":             {"status": "bewusst_nicht", "grund": "S/MIME über CASTLE ACME, kein Relay-Thema"},

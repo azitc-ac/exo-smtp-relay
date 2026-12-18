@@ -92,8 +92,8 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
 
 **oauth** — Port 587 mit OAuth
   - Für Standorte **ohne ausgehenden Port 25**
-  - Drei Anmeldearten: App-Anmeldung mit dem Zertifikat der App (ohne Benutzer), Anmeldung im Browser und
-    Gerätecode ([Leitfaden](docs/leitfaeden/rueckweg-587-oauth.md))
+  - App-Anmeldung mit Zertifikat oder Secret einer eigenen App, ohne Benutzer
+    ([Leitfaden](docs/leitfaeden/rueckweg-587-oauth.md))
   - Achtung: Fehlt der Anmeldung das Recht auf eine Absenderadresse, lehnt Exchange die Mail ab
     (`SendAsDenied`); der Absender wird nicht umgeschrieben. „Absender prüfen“ zeigt fehlende Rechte samt Befehl
   - In der Web-Oberfläche unter *Einstellungen → Rückweg* „Port 587 mit OAuth“ wählen

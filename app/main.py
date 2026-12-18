@@ -394,6 +394,8 @@ def _run_webui() -> None:
 
     import smarthost
     smarthost.altstand_sichern()
+    import oauth_rueckweg
+    oauth_rueckweg.benutzeranmeldung_aufgeben()
 
     import zugriffslog
     zugriffslog.anschliessen()
