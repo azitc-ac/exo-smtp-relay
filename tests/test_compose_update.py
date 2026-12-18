@@ -203,3 +203,48 @@ def test_install_skript_startet_den_dienst_neu():
     text = (WURZEL / "linux" / "docker-update" / "install.sh").read_text(encoding="utf-8")
     assert "systemctl restart exo-smtp-relay-docker-update.service" in text
     assert "enable --now" not in text
+
+
+# ── Portkonflikt beim Start: Rücknahme ───────────────────────────────────────
+
+def _lauf_mit_skript(host, skript: Path):
+    """Den Host-Dienst aus einer anderen Skriptdatei einmal laufen lassen (für Gegenproben)."""
+    import json
+    import os
+    import subprocess as sp
+    (host["ordner"] / "data" / ".update-trigger").write_text(json.dumps(AUFTRAG))
+    env = {**os.environ, "PATH": f"{host['ordner'].parent / 'bin'}:{os.environ['PATH']}", "FAKE": str(host["fake"]),
+           "ORDNER": str(host["ordner"]), "EINMAL": "1", "TAKT_S": "0", "HEALTH_FRIST_S": "1", "HEALTH_TAKT_S": "0"}
+    r = sp.run(["bash", str(skript), str(host["ordner"])], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    return json.loads((host["ordner"] / "data" / ".update-status").read_text())
+
+
+def test_portkonflikt_nach_dem_ersetzen_wird_zurueckgenommen(host):
+    """Belegt ein anderer Dienst Port 587, startet das Relay mit der neuen Compose-Datei nicht. Der Update-Dienst legt
+    dann die alte Datei und die alten Abbilder zurück, und die vorige Fassung läuft wieder."""
+    _einrichten(host)
+    (host["fake"] / "port_konflikt").touch()
+    env_vorher = host["env"]()
+    st, aufrufe = host["lauf"](AUFTRAG)
+    assert st["state"] == "error" and st["rolled_back"] is True, st
+    assert _compose(host) == ALT_COMPOSE, "die alte Compose-Datei ist zurück"
+    assert sorted(host["env"]().splitlines()) == sorted(env_vorher.splitlines()), "die alten Abbilder sind zurück"
+    assert "docker-compose.yml der vorigen Fassung zurückgelegt" in st["log"]
+    assert "Vorige Fassung v0.3.10-beta läuft wieder" in st["log"]
+    assert aufrufe.count("compose up -d") == 2
+    assert st["version_after"] == "0.3.10-beta"
+
+
+def test_portkonflikt_gegenprobe_ohne_ruecknahme_bleibt_das_relay_unten(host):
+    """Gegenprobe: Ohne das Zurücklegen der Compose-Datei scheitert auch der zweite Start; der Test oben erkennt das."""
+    skript = WURZEL / "linux" / "docker-update" / "exo-smtp-relay-docker-update.sh"
+    text = skript.read_text(encoding="utf-8")
+    assert "  compose_zuruecknehmen\n" in text
+    kaputt = host["ordner"].parent / "ohne-ruecknahme.sh"
+    kaputt.write_text(text.replace("  compose_zuruecknehmen\n", "  true\n", 1), encoding="utf-8")
+    _einrichten(host)
+    (host["fake"] / "port_konflikt").touch()
+    st = _lauf_mit_skript(host, kaputt)
+    assert _compose(host) == NEU_COMPOSE, "ohne Rücknahme bleibt die neue Datei liegen"
+    assert "WARNUNG: Auch die vorige Fassung meldet sich nicht gesund" in st["log"]

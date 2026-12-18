@@ -62,7 +62,7 @@ def test_vorhandene_regel_fuer_587_bleibt_unveraendert(tmp_path):
 
 def test_installer_ruft_die_regel_im_firewall_schritt_auf():
     code = INSTALL.read_text(encoding="utf-8-sig")
-    block = code.split('Write-Step "Firewall-Regeln"', 1)[1].split("# -- Port 25 frei?", 1)[0]
+    block = code.split('Write-Step "Firewall-Regeln"', 1)[1].split("# -- Ports frei?", 1)[0]
     assert "Sync-RelayFirewall -WebPort $WebPort" in block and "Sync-RelayFirewall587" in block
     assert "-not $SkipFirewall" in code.split('Write-Step "Firewall-Regeln"', 1)[0][-200:]
 

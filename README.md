@@ -296,6 +296,7 @@ Schritt 2 der Einrichtung).
 | `-InstallDir <Pfad>` | Zielverzeichnis, Vorgabe `C:\ProgramData\exo-smtp-relay` |
 | `-PythonExe <Pfad>` | ein bestimmtes `python.exe` (3.11 bis 3.13) statt der Suche |
 | `-SkipFirewall` | keine Firewall-Regeln anlegen |
+| `-SmtpPort`, `-SubmissionPort` | Ports für die Einlieferung (Vorgabe 25 und 587; bei einem Upgrade bleiben die bisherigen). Der Installer prüft vorab alle Ports samt Web-Port und nennt den belegenden Prozess; bei Belegung fragt er nach einem Ausweichport (Geräte erreichen das Relay dann nur über eine vorgeschaltete Weiche oder einen Proxy). Mit `-Unattended` bricht er stattdessen ab. Der Ausweichport gilt in Dienst-Umgebung und Firewall-Regel |
 | `-SkipExoModule` | ExchangeOnlineManagement nicht installieren oder prüfen |
 | `-Unattended` | keine Rückfragen (für Skripte und Fernausführung): Fehlt Python 3.11–3.13 oder das Modul ExchangeOnlineManagement, lädt und installiert der Installer beides **ohne Nachfrage** (geprüft wie unten beschrieben). Ohne Modul: zusätzlich `-SkipExoModule` |
 
@@ -401,7 +402,8 @@ Release-Tags, oder du nimmst das fertige Abbild von `ghcr.io` (amd64 und arm64).
 
 ```bash
 git clone --branch v<version> https://github.com/azitc-ac/exo-smtp-relay.git && cd exo-smtp-relay
-docker compose up -d --build
+linux/docker-installieren.sh   # prüft Ports, fragt bei Belegung nach Ausweichports, startet
+# oder von Hand: docker compose up -d --build
 ```
 
 **Selbst gebaut aktualisieren:** im vorhandenen Ordner bleiben, nicht neu klonen. Die Daten liegen

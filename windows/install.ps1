@@ -27,6 +27,13 @@
     Port der Weboberflaeche. Vorgabe: 8443 bei der Erstinstallation; bei einem Upgrade
     ohne Angabe bleibt der bisherige Port.
 
+.PARAMETER SmtpPort
+    Port, an dem die Geraete einliefern. Vorgabe: 25; bei einem Upgrade ohne Angabe bleibt der bisherige
+    Port. Ist ein Port belegt, fragt der Installer nach einem Ausweichport (mit -Unattended: Abbruch).
+
+.PARAMETER SubmissionPort
+    Port fuer die Einlieferung mit Login (Sende-Identitaeten). Vorgabe: 587; sonst wie -SmtpPort.
+
 .PARAMETER SkipFirewall
     Keine Firewall-Regeln anlegen.
 
@@ -57,6 +64,8 @@ param(
     [string]$InstallDir = "C:\ProgramData\exo-smtp-relay",
     [string]$PythonExe = "",
     [int]$WebPort = 8443,
+    [int]$SmtpPort = 25,
+    [int]$SubmissionPort = 587,
     [switch]$SkipFirewall,
     [switch]$SkipExoModule,
     [switch]$Unattended,
@@ -74,16 +83,21 @@ function Write-Warn([string]$msg) { Write-Host "    WARNUNG: $msg" -ForegroundCo
 # NIE loeschen und neu anlegen - eigene Einschraenkungen (RemoteAddress, Profile, Enabled) blieben
 # sonst auf der Strecke und das Relay waere danach weiter offen als vorher. Angepasst wird nur der
 # Port; nach einem Portwechsel bleibt genau eine Web-Regel. Getestet in tests\test_windows_upgrade_meldungen.py.
-function Sync-RelayFirewall([int]$WebPort) {
+function Sync-RelayFirewall([int]$WebPort, [int]$SmtpPort = 25) {
     $smtpName = "EXO SMTP Relay - SMTP 25"
     $webName = "EXO SMTP Relay - Web $WebPort"
     $smtp = @(Get-NetFirewallRule -DisplayName $smtpName -ErrorAction SilentlyContinue)
     if ($smtp.Count -eq 0) {
         New-NetFirewallRule -DisplayName $smtpName -Direction Inbound -Protocol TCP `
-            -LocalPort 25 -Action Allow -Profile Any | Out-Null
-        Write-Ok "Port 25 eingehend (alle Netzwerkprofile)"
+            -LocalPort $SmtpPort -Action Allow -Profile Any | Out-Null
+        Write-Ok "Port $SmtpPort eingehend (alle Netzwerkprofile)"
     } else {
-        Write-Ok "Regel '$smtpName' vorhanden - Einschraenkungen unveraendert"
+        # Nur der Port wird angepasst (Ausweichport), Einschraenkungen bleiben.
+        $filter25 = Get-NetFirewallPortFilter -AssociatedNetFirewallRule $smtp[0]
+        if ("$($filter25.LocalPort)" -ne "$SmtpPort") {
+            Set-NetFirewallPortFilter -InputObject $filter25 -LocalPort $SmtpPort
+        }
+        Write-Ok "Regel '$smtpName' auf Port $SmtpPort - Einschraenkungen unveraendert"
     }
     $web = @(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - Web *" -ErrorAction SilentlyContinue)
     if ($web.Count -eq 0) {
@@ -143,15 +157,19 @@ function Get-RelayKontoName($Identitaet) {
 # Eine vorhandene Regel (auch eingeschraenkt oder abgeschaltet) bleibt unveraendert. Solange der Schalter
 # "Einlieferung mit Login einschalten" aus ist, weist das Relay jede Anmeldung ab. Getestet in
 # tests\test_windows_587.py.
-function Sync-RelayFirewall587 {
+function Sync-RelayFirewall587([int]$Port = 587) {
     $name = "EXO SMTP Relay - SMTP 587"
     $vorhanden = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
     if ($vorhanden.Count -eq 0) {
         New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP `
-            -LocalPort 587 -Action Allow -Profile Any | Out-Null
-        Write-Ok "Port 587 eingehend (alle Netzwerkprofile)"
+            -LocalPort $Port -Action Allow -Profile Any | Out-Null
+        Write-Ok "Port $Port eingehend (alle Netzwerkprofile)"
     } else {
-        Write-Ok "Regel '$name' vorhanden - Einschraenkungen unveraendert"
+        $filter587 = Get-NetFirewallPortFilter -AssociatedNetFirewallRule $vorhanden[0]
+        if ("$($filter587.LocalPort)" -ne "$Port") {
+            Set-NetFirewallPortFilter -InputObject $filter587 -LocalPort $Port
+        }
+        Write-Ok "Regel '$name' auf Port $Port - Einschraenkungen unveraendert"
     }
 }
 
@@ -253,6 +271,54 @@ function Set-RelaySchluesselAcl([string]$InstallDir) {
         return
     }
     Set-RelayDataAcl -Pfad $pfad -Bezeichnung "schluessel"
+}
+
+# -- Ports vor der Installation pruefen (25, 587, Web-Port) -----------------------------------------
+# Alles frei: Standardports ohne Nachfrage. Belegt: anzeigen, WER den Port belegt, und nach einem Ausweichport
+# fragen. Der Hinweis nennt die Folge: Geraete erreichen das Relay dann nur ueber eine vorgeschaltete Weiche oder
+# einen Proxy (Standardport -> Ausweichport). Unbeaufsichtigt (-Unattended oder ohne Konsole): Abbruch mit klarer
+# Meldung, nie eine stille Ausweichvergabe. Der eigene, laufende Dienst gilt nicht als Belegung.
+# Getestet in tests\test_windows_ports.py.
+function Get-RelayPortBelegung([int]$Port, [int]$EigenePid) {
+    $verbindungen = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+    foreach ($v in $verbindungen) {
+        if ($EigenePid -gt 0 -and [int]$v.OwningProcess -eq $EigenePid) { continue }
+        $prozess = Get-Process -Id $v.OwningProcess -ErrorAction SilentlyContinue
+        if ($prozess) { return "$($prozess.ProcessName) (PID $($v.OwningProcess))" }
+        return "unbekannter Prozess (PID $($v.OwningProcess))"
+    }
+    return ""
+}
+
+function Get-RelayDienstUmgebungPort([string]$Schluessel, [int]$Standard) {
+    try {
+        $umgebung = @((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay" -ErrorAction Stop).Environment)
+        foreach ($e in $umgebung) {
+            if ("$e" -match "^$Schluessel=(\d+)$") { return [int]$Matches[1] }
+        }
+    } catch { }
+    return $Standard
+}
+
+function Resolve-RelayPort([string]$Bezeichnung, [int]$Standardport, [int]$Port, [int[]]$Vergeben, [int]$EigenePid, [bool]$Unbeaufsichtigt) {
+    $wer = Get-RelayPortBelegung -Port $Port -EigenePid $EigenePid
+    if (-not $wer) { return $Port }
+    Write-Warn "$Bezeichnung (Port $Port) ist belegt von: $wer"
+    if ($Unbeaufsichtigt) {
+        throw "Port $Port ($Bezeichnung) ist belegt von $wer. Unbeaufsichtigt vergibt der Installer keinen Ausweichport. Port freigeben oder den Parameter mit einem freien Ausweichport angeben (Geraete erreichen das Relay dann nur ueber eine vorgeschaltete Weiche oder einen Proxy: $Standardport -> Ausweichport)."
+    }
+    Write-Host "    Hinweis: Mit einem Ausweichport erreichen Geraete das Relay nur ueber eine vorgeschaltete Weiche oder einen Proxy (Standardport $Standardport -> Ausweichport)." -ForegroundColor Yellow
+    while ($true) {
+        $antwort = Read-Host "Ausweichport fuer $Bezeichnung (leer = abbrechen)"
+        if (-not "$antwort".Trim()) { throw "Abgebrochen: Port $Port ($Bezeichnung) ist belegt von $wer." }
+        $neu = 0
+        if (-not [int]::TryParse("$antwort".Trim(), [ref]$neu) -or $neu -lt 1 -or $neu -gt 65535) { Write-Warn "Bitte eine Zahl von 1 bis 65535."; continue }
+        if ($Vergeben -contains $neu) { Write-Warn "Port $neu ist schon fuer einen anderen Zweck dieses Relays vorgesehen."; continue }
+        $belegtVon = Get-RelayPortBelegung -Port $neu -EigenePid $EigenePid
+        if ($belegtVon) { Write-Warn "Port $neu ist ebenfalls belegt von: $belegtVon"; continue }
+        Write-Ok "$Bezeichnung auf Ausweichport $neu"
+        return $neu
+    }
 }
 
 # Was install.ps1 aus dem Paket nach InstallDir kopiert - und beim Upgrade vorher nach
@@ -1044,8 +1110,23 @@ if ($PythonExe -eq "" -or -not (Test-Path $PythonExe)) {
 }
 Write-Ok "Python: $PythonExe"
 
-# -- Dienst anhalten, falls vorhanden -------------------------------------------
+# -- Ports pruefen (vor jeder Aenderung; der eigene laufende Dienst gilt nicht als Belegung) ---------
 $dienst = Get-Service -Name "ExoSmtpRelay" -ErrorAction SilentlyContinue
+$eigenePid = 0
+if ($dienst -and $dienst.Status -eq "Running") {
+    try { $eigenePid = [int](Get-CimInstance Win32_Service -Filter "Name='ExoSmtpRelay'" -ErrorAction Stop).ProcessId } catch { $eigenePid = 0 }
+}
+$unbeaufsichtigt = [bool]($Unattended -or -not [Environment]::UserInteractive)
+if (-not $PSBoundParameters.ContainsKey("SmtpPort")) { $SmtpPort = Get-RelayDienstUmgebungPort "SMTP_PORT" 25 }
+if (-not $PSBoundParameters.ContainsKey("SubmissionPort")) { $SubmissionPort = Get-RelayDienstUmgebungPort "SUBMISSION_PORT" 587 }
+if (-not $PSBoundParameters.ContainsKey("WebPort")) { $WebPort = Get-RelayDienstUmgebungPort "WEBUI_PORT" $WebPort }
+Write-Step "Pruefe Ports"
+$SmtpPort = Resolve-RelayPort "SMTP-Einlieferung" 25 $SmtpPort @() $eigenePid $unbeaufsichtigt
+$SubmissionPort = Resolve-RelayPort "Einlieferung mit Login" 587 $SubmissionPort @($SmtpPort) $eigenePid $unbeaufsichtigt
+$WebPort = Resolve-RelayPort "Weboberflaeche" 8443 $WebPort @($SmtpPort, $SubmissionPort) $eigenePid $unbeaufsichtigt
+Write-Ok "Ports: SMTP $SmtpPort, Login-Einlieferung $SubmissionPort, Weboberflaeche $WebPort"
+
+# -- Dienst anhalten, falls vorhanden -------------------------------------------
 $istUpgrade = [bool]$dienst
 $dienstLief = [bool]($dienst -and $dienst.Status -eq "Running")
 if ($dienstLief) {
@@ -1205,7 +1286,7 @@ try {
     # WEBUI_PASSWORD bleiben, ohne -WebPort bleibt der bisherige Port (8443 nur bei Erstinstallation).
     $sp = Join-Path $venv "Lib\site-packages"
     $umgebungArgs = @((Join-Path $InstallDir "windows\dienst_umgebung.py"), "--setzen", "PYTHONPATH=$sp;$sp\win32;$sp\win32\lib")
-    if ($PSBoundParameters.ContainsKey("WebPort")) { $umgebungArgs += @("--port", "$WebPort") }
+    $umgebungArgs += @("--setzen", "SMTP_PORT=$SmtpPort", "--setzen", "SUBMISSION_PORT=$SubmissionPort", "--port", "$WebPort")
     $umgebungGesetzt = $true
     $umgebungAusgabe = @(Invoke-RelayNativ "Dienst-Umgebung (dienst_umgebung.py)" { & $venvPython @umgebungArgs })
     $WebPort = [int]($umgebungAusgabe[-1])
@@ -1217,15 +1298,17 @@ try {
     if (-not $SkipFirewall) {
         Write-Step "Firewall-Regeln"
         $firewallGesetzt = $true
-        Sync-RelayFirewall -WebPort $WebPort
-        Sync-RelayFirewall587
+        Sync-RelayFirewall -WebPort $WebPort -SmtpPort $SmtpPort
+        Sync-RelayFirewall587 -Port $SubmissionPort
     }
 
-    # -- Port 25 frei? -----------------------------------------------------------------
-    $belegt = Get-NetTCPConnection -LocalPort 25 -State Listen -ErrorAction SilentlyContinue
-    if ($belegt) {
-        $prozess = Get-Process -Id $belegt[0].OwningProcess -ErrorAction SilentlyContinue
-        Write-Warn "Port 25 ist bereits belegt (Prozess: $($prozess.ProcessName)). Der Dienst kann nicht starten, bis er frei ist."
+    # -- Ports frei? (geprueft wurde vor dem Anhalten; hier nur noch: hat sich etwas geaendert?) ----------
+    foreach ($pruef in @(@("SMTP-Port", $SmtpPort), @("Login-Port", $SubmissionPort))) {
+        $belegt = Get-NetTCPConnection -LocalPort $pruef[1] -State Listen -ErrorAction SilentlyContinue
+        if ($belegt) {
+            $prozess = Get-Process -Id $belegt[0].OwningProcess -ErrorAction SilentlyContinue
+            Write-Warn "$($pruef[0]) $($pruef[1]) ist bereits belegt (Prozess: $($prozess.ProcessName)). Der Dienst kann nicht starten, bis er frei ist."
+        }
     }
 
     # -- Web-Port frei? ------------------------------------------------------------------

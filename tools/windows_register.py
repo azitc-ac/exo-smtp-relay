@@ -20,6 +20,7 @@ FUNKTIONEN = {
     "weboberflaeche": {"windows": "portiert", "beleg": ["windows/install.ps1", "tests/test_windows_upgrade_meldungen.py"]},
     "sende_identitaeten_587": {"windows": "portiert", "beleg": ["windows/install.ps1", "tests/test_windows_587.py", "app/sende_identitaeten.py"]},
     "geheimablage_schluessel": {"windows": "portiert", "beleg": ["windows/install.ps1", "tests/test_windows_587.py", "app/geheimspeicher.py"]},
+    "ausweichports_installation": {"windows": "portiert", "beleg": ["windows/install.ps1", "tests/test_windows_ports.py", "linux/docker-installieren.sh", "tests/test_docker_installieren.py"]},
     "rueckweg_587_oauth": {"windows": "portiert", "beleg": ["app/smarthost.py", "app/oauth_app.py", "tests/test_oauth_versand.py"]},
     "exchange_anbindung_powershell": {"windows": "portiert", "beleg": ["app/exo_setup.py", "app/config.py", "windows/install.ps1"]},
     "aktualisierung": {"windows": "portiert", "beleg": ["app/update_tausch.py", "app/aktualisierung.py"]},

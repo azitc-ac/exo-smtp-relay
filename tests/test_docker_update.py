@@ -212,6 +212,11 @@ if [ "$1" = compose ]; then
         cat "$F/bild_aus"; exit 0
       fi ;;
     up)
+      # Portkonflikt: Mit einer Compose-Datei, die Port 587 veröffentlicht, startet der Dienst nicht (Port belegt).
+      if [ -f "$F/port_konflikt" ] && grep -q '"587:587"' "$ORDNER/docker-compose.yml"; then
+        echo "Error response from daemon: failed to bind host port 0.0.0.0:587/tcp: address already in use" >&2
+        : > "$F/version"; exit 1          # der alte Container ist beim Neuanlegen schon weg
+      fi
       bild=$(sed -n 's/^RELAY_IMAGE=//p' "$ORDNER/.env" | tail -n 1)
       if [ "$bild" = "$(cat "$F/neu_ref")" ] && [ ! -f "$F/start_fehler" ]; then cat "$F/ziel" > "$F/version";
       elif [ "$bild" != "$(cat "$F/neu_ref")" ]; then cat "$F/alt_version" > "$F/version"; fi

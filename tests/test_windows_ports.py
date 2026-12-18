@@ -1,0 +1,111 @@
+"""Windows-Installer: Ports vor der Installation prüfen, Ausweichport erfragen.
+
+Die ECHTEN Funktionen aus windows/install.ps1 laufen gegen Nachbauten von Get-NetTCPConnection, Get-Process, Read-Host.
+Diese Tests MÜSSEN fehlschlagen, wenn:
+  - ein belegter Port nicht gemeldet wird (mit dem Namen des belegenden Prozesses),
+  - unbeaufsichtigt still ein anderer Port vergeben statt abgebrochen wird,
+  - der eigene laufende Dienst als Belegung gilt,
+  - die Wahl nicht in Dienst-Umgebung und Firewall-Regeln ankommt.
+"""
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from conftest import WURZEL
+
+INSTALL = WURZEL / "windows" / "install.ps1"
+
+MOCKS = r'''
+function Write-Warn($t) { Write-Host "WARN: $t" }
+function Write-Ok($t) { Write-Host "OK: $t" }
+$global:Belegt = @{}      # Port -> @{Pid; Name}
+$global:Antworten = New-Object System.Collections.Queue
+function Get-NetTCPConnection {
+    param([int]$LocalPort, $State, $ErrorAction)
+    if ($global:Belegt.ContainsKey($LocalPort)) { [pscustomobject]@{ LocalPort = $LocalPort; OwningProcess = $global:Belegt[$LocalPort].Pid } }
+}
+function Get-Process {
+    param([int]$Id, $ErrorAction)
+    foreach ($v in $global:Belegt.Values) { if ($v.Pid -eq $Id) { return [pscustomobject]@{ ProcessName = $v.Name } } }
+}
+function Read-Host($p) { if ($global:Antworten.Count -eq 0) { return "" } return $global:Antworten.Dequeue() }
+'''
+
+
+def _ps():
+    return shutil.which("pwsh") or shutil.which("powershell")
+
+
+def _funktion(name):
+    m = re.search(rf"^function {re.escape(name)}\b.*?^\}}", INSTALL.read_text(encoding="utf-8-sig"), re.S | re.M)
+    assert m, f"{name} fehlt in install.ps1"
+    return m.group(0)
+
+
+def _lauf(tmp_path, text):
+    skript = tmp_path / "t.ps1"
+    funcs = _funktion("Get-RelayPortBelegung") + "\n" + _funktion("Resolve-RelayPort") + "\n"
+    skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n" + MOCKS + funcs + text,
+                      encoding="utf-8-sig")
+    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+                       capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+
+
+pytestmark = pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
+
+
+def test_freier_port_bleibt_ohne_nachfrage(tmp_path):
+    rc, aus = _lauf(tmp_path, 'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $true)"')
+    assert rc == 0 and "ERG: 25" in aus and "WARN" not in aus
+
+
+def test_belegter_port_nennt_den_prozess_und_fragt_nach_ausweichport(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\n$global:Antworten.Enqueue("2525")\n'
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $false)"')
+    assert rc == 0, aus
+    assert "belegt von: exim (PID 4321)" in aus
+    assert "Weiche oder einen Proxy" in aus
+    assert "ERG: 2525" in aus
+
+
+def test_ausweichport_der_selbst_belegt_ist_wird_abgelehnt_und_nochmal_gefragt(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=1; Name="a"}\n$global:Belegt[2525] = @{Pid=2; Name="b"}\n'
+                              '$global:Antworten.Enqueue("2525"); $global:Antworten.Enqueue("2526")\n'
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 $false)"')
+    assert rc == 0 and "Port 2525 ist ebenfalls belegt von: b" in aus and "ERG: 2526" in aus
+
+
+def test_unbeaufsichtigt_bricht_ab_statt_still_auszuweichen(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\n$global:Antworten.Enqueue("2525")\n'
+                              'try { Resolve-RelayPort "SMTP" 25 25 @() 0 $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }')
+    assert rc == 3
+    assert "belegt von exim" in aus and "vergibt der Installer keinen Ausweichport" in aus
+
+
+def test_leere_antwort_bricht_ab(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=4321; Name="exim"}\nResolve-RelayPort "SMTP" 25 25 @() 0 $false')
+    assert rc != 0 and "Abgebrochen" in aus
+
+
+def test_der_eigene_dienst_gilt_nicht_als_belegung(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[25] = @{Pid=777; Name="pythonservice"}\n'
+                              'Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 777 $true)"')
+    assert rc == 0 and "ERG: 25" in aus
+
+
+def test_ausweichport_darf_kein_anderer_port_des_relays_sein(tmp_path):
+    rc, aus = _lauf(tmp_path, '$global:Belegt[587] = @{Pid=9; Name="x"}\n$global:Antworten.Enqueue("25"); $global:Antworten.Enqueue("1587")\n'
+                              'Write-Output "ERG: $(Resolve-RelayPort "Login" 587 587 @(25) 0 $false)"')
+    assert rc == 0 and "schon fuer einen anderen Zweck" in aus and "ERG: 1587" in aus
+
+
+def test_wahl_kommt_in_dienstumgebung_und_firewall_an():
+    code = INSTALL.read_text(encoding="utf-8-sig")
+    assert '"SMTP_PORT=$SmtpPort"' in code and '"SUBMISSION_PORT=$SubmissionPort"' in code
+    assert "Sync-RelayFirewall -WebPort $WebPort -SmtpPort $SmtpPort" in code
+    assert "Sync-RelayFirewall587 -Port $SubmissionPort" in code
+    # Die Prüfung läuft VOR dem Anhalten des Dienstes.
+    assert code.index("Resolve-RelayPort \"SMTP-Einlieferung\"") < code.index('Write-Step "Halte laufenden Dienst an"')
