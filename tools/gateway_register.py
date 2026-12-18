@@ -10,8 +10,8 @@
 #          offen          im Relay nicht vorhanden (Grund)
 # Maßgeblich für das Format ist der Kopf dieser Datei.
 REGISTER = {
+    "app/sende_identitaeten.py": {"status": "portiert", "ziel": "app/sende_identitaeten.py", "grund": "Sende-Identitäten: Einlieferung auf Port 587 mit eigenem Login, nur der Hash gespeichert, Anmelde-Bremse"},
     # ── offen ──
-    "app/sende_identitaeten.py": {"status": "offen", "grund": "Sende-Identitäten (587 mit eigenem Login, nur Hash gespeichert, Anmelde-Bremse): im Relay noch nicht enthalten"},
     "app/notbetrieb.py":     {"status": "bewusst_nicht", "grund": "Exchange-Schatten für den Notbetrieb: gehört nicht ins Relay, es hat keinen Notbetrieb"},
     "app/notbetrieb_eingang.py": {"status": "bewusst_nicht", "grund": "Annahme von außen im Notfall: gehört zum Notbetrieb, den das Relay nicht hat"},
     "app/web_proxys.py":     {"status": "offen", "grund": "Vertraute Proxys vor der Weboberfläche (echte Client-Adresse für Anmelde-Bremse und Sperren): im Relay nicht enthalten"},

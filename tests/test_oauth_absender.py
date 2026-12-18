@@ -62,13 +62,28 @@ def test_adresse_mit_anfuehrungszeichen_kommt_nie_in_einen_befehl(speicher):
         assert oauth_absender.pruefen_einen(boese)["text"] == "Das ist keine gültige Absenderadresse."
 
 
-def test_zu_pruefende_ist_nur_die_liste_des_betreibers_ohne_doppelte(speicher):
+@pytest.fixture
+def identitaeten(monkeypatch, tmp_path):
+    import sende_identitaeten
+    monkeypatch.setattr(sende_identitaeten, "PFAD", tmp_path / "sende_identitaeten.json")
+    monkeypatch.setattr(sende_identitaeten, "_cache", None)
+    return sende_identitaeten
+
+
+def test_zu_pruefende_ist_die_liste_des_betreibers_ohne_doppelte(speicher, identitaeten):
     import oauth_absender
     speicher({"OAUTH_ABSENDER": ["b@example.com", "B@Example.com", "a@example.com", ""]})
     assert oauth_absender.zu_pruefende() == ["a@example.com", "b@example.com"]
 
 
-def test_es_gibt_keine_liste_aus_dem_protokoll(speicher):
+def test_zu_pruefende_nimmt_die_adressen_der_sende_identitaeten_dazu(speicher, identitaeten):
+    import oauth_absender
+    speicher({"OAUTH_ABSENDER": ["a@example.com"]})
+    identitaeten.anlegen("Drucker", "drucker.eg", "geheim-1234", domaene="example.com")
+    assert oauth_absender.zu_pruefende() == ["a@example.com", "drucker.eg@example.com"]
+
+
+def test_es_gibt_keine_liste_aus_dem_protokoll(speicher, identitaeten):
     """Geprüft wird nur, was der Betreiber eingetragen hat: Das Protokoll liefert keine Absender mehr."""
     import mail_audit
     import oauth_absender

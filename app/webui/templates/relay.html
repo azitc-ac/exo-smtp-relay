@@ -118,6 +118,72 @@
   </div>
 </div>
 
+<!-- ── Sende-Identitäten ─────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px">
+  <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+    <h2 style="margin:0">Sende-Identitäten</h2>
+    <span class="hint" id="identitaeten-anzahl"></span>
+  </div>
+  <p style="font-size:13px;color:#555;margin:10px 0 12px">
+    Geräte, die sich mit Benutzer und Passwort über TLS am Port <code id="ident-port">587</code> anmelden, statt nur über ihre
+    IP-Adresse. Jede Identität sendet als genau eine Adresse: <code>login@domäne</code>, ein Postfach ohne Lizenz,
+    das beim Anlegen in Exchange entsteht.
+  </p>
+  <label class="checkbox-label" style="margin-bottom:6px">
+    <input type="checkbox" id="SUBMISSION_ENABLED" onchange="submissionUmschalten(this)">
+    Einlieferung mit Login einschalten
+    <span id="submission-result" style="font-size:12px;margin-left:8px"></span>
+  </label>
+  <p class="hint" id="submission-hinweis" style="margin:0 0 14px;display:none"></p>
+  <div class="tabellen-rollbereich">
+    <table class="config-table" style="min-width:760px">
+      <thead>
+        <tr>
+          <th>Name</th><th>Login</th><th>Absenderadresse</th><th>Zuletzt</th><th>Heute / Kontingent</th>
+          <th style="text-align:center">Extern</th><th style="text-align:center">Aktiv</th><th></th>
+        </tr>
+      </thead>
+      <tbody id="identitaeten-body"><tr><td colspan="8" style="color:#888">Wird geladen …</td></tr></tbody>
+    </table>
+  </div>
+  <div class="msg" id="identitaeten-meldung" style="display:none;margin-top:8px"></div>
+  <div style="border-top:1px solid #e2e8f0;margin-top:16px;padding-top:14px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 12px;align-items:start">
+      <div>
+        <label for="neu-id-name" style="display:block;margin:0 0 3px;font-size:12px;color:#555">Anzeigename</label>
+        <input type="text" id="neu-id-name" placeholder="Drucker EG" autocomplete="off" style="width:100%;margin:0;box-sizing:border-box">
+      </div>
+      <div>
+        <label for="neu-id-login" style="display:block;margin:0 0 3px;font-size:12px;color:#555">Login (ist der Alias des Postfachs)</label>
+        <input spellcheck="false" autocorrect="off" autocapitalize="none" type="text" id="neu-id-login" placeholder="drucker.eg"
+               oninput="idAdressVorschau()" autocomplete="off" style="width:100%;margin:0;box-sizing:border-box">
+      </div>
+      <div>
+        <label for="neu-id-pw" style="display:block;margin:0 0 3px;font-size:12px;color:#555">Passwort</label>
+        <input type="password" id="neu-id-pw" placeholder="mind. 8 Zeichen" autocomplete="new-password" style="width:100%;margin:0;box-sizing:border-box">
+        <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+          <button type="button" class="btn secondary btn-sm" onclick="idPwGenerieren()"
+                  title="Zufallspasswort erzeugen, anzeigen und in die Zwischenablage kopieren">Generieren</button>
+          <span class="field-msg" id="neu-id-pw-hint" style="display:none;font-size:12px"></span>
+        </div>
+      </div>
+      <div>
+        <label for="neu-id-domaene" style="display:block;margin:0 0 3px;font-size:12px;color:#555">Domäne</label>
+        <select id="neu-id-domaene" onchange="idAdressVorschau()" style="width:100%;margin:0;box-sizing:border-box">
+          <option value="">— lädt …</option>
+        </select>
+      </div>
+    </div>
+    <div id="neu-id-vorschau" class="hint" style="margin:10px 0 0;display:none"></div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px">
+      <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-extern"> auch an externe Empfänger senden</label>
+      <button class="btn secondary" onclick="identitaetHinzufuegen(this)">Identität anlegen</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Das Anlegen dauert bis zu einer Minute: Exchange erzeugt das Postfach und gibt es für die OAuth-App frei.</p>
+    <div id="neu-id-result" style="display:none;margin-top:10px"></div>
+  </div>
+</div>
+
 <script>
 const FENSTER = {{ fenster|tojson }};
 let _stand = null;
@@ -285,6 +351,147 @@ setInterval(function () {
   const offen = !knopf.disabled || 'laeuft' in knopf.dataset;
   const tippt = document.activeElement && document.getElementById('geraete-body').contains(document.activeElement);
   if (!offen && !tippt) laden(false);
+
 }, 10000);
+
+// ── Sende-Identitäten ─────────────────────────────────────────────────────────
+async function submissionUmschalten(cb) {
+  const r = await knopfAktion(cb, '', () => postJSON('/api/einstellungen', { SUBMISSION_ENABLED: cb.checked }));
+  if (!r.ok) { cb.checked = !cb.checked; showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false); return; }
+  showMsg('submission-result', '✓ gespeichert', true);
+  zeigeSubmissionHinweis(cb.checked, document.getElementById('ident-port').textContent);
+}
+
+function zeigeSubmissionHinweis(an, port) {
+  const h = document.getElementById('submission-hinweis');
+  if (!an) { h.style.display = 'none'; return; }
+  h.innerHTML = 'Am Gerät als Postausgangsserver <code>' + esc(location.hostname) + ':' + esc(port)
+    + '</code> mit STARTTLS eintragen, dazu das Login der Identität.';
+  h.style.display = '';
+}
+
+async function identitaetenLaden() {
+  const r = await getJSON('/api/relay/identitaeten');
+  const tb = document.getElementById('identitaeten-body');
+  if (!r.ok) { tb.innerHTML = '<tr><td colspan="8" style="color:#991b1b">Nicht abrufbar: ' + esc(errText(r)) + '</td></tr>'; return; }
+  document.getElementById('SUBMISSION_ENABLED').checked = !!r.submission_an;
+  document.getElementById('ident-port').textContent = r.port;
+  zeigeSubmissionHinweis(!!r.submission_an, r.port);
+  const liste = r.identitaeten || [];
+  document.getElementById('identitaeten-anzahl').textContent = liste.length ? liste.length + (liste.length === 1 ? ' Identität' : ' Identitäten') : '';
+  if (!liste.length) { tb.innerHTML = '<tr><td colspan="8" style="color:#888">Noch keine Identität angelegt.</td></tr>'; return; }
+  tb.innerHTML = '';
+  liste.forEach(function (i) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + esc(i.name || '—') + '</td>'
+      + '<td style="white-space:nowrap"><code>' + esc(i.login) + '</code></td>'
+      + '<td style="font-size:12px;color:#555">' + esc(i.absender || '—') + '</td>'
+      + '<td style="font-size:12px;color:#555">' + (i.zuletzt ? esc(zeitKurz(i.zuletzt)) : '<span style="color:#94a3b8">nie</span>') + '</td>'
+      + '<td style="white-space:nowrap;font-size:12px">' + (i.heute || 0) + ' / '
+        + '<input type="number" min="0" value="' + escAttr(i.kontingent || '') + '" placeholder="∞" style="width:60px"'
+        + ' title="Tageskontingent (leer = unbegrenzt, nur Warnung)" onchange="identitaetKontingent(\'' + escAttr(i.id) + '\', this)">'
+        + ((i.kontingent && i.heute > i.kontingent) ? ' <span title="Tageskontingent überschritten">⚠</span>' : '') + '</td>'
+      + '<td style="text-align:center"><input type="checkbox"' + (i.extern ? ' checked' : '')
+        + ' title="auch an externe Empfänger senden" onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'extern\', this)"></td>'
+      + '<td style="text-align:center"><input type="checkbox"' + (i.aktiv ? ' checked' : '')
+        + ' onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'aktiv\', this)"></td>'
+      + '<td style="white-space:nowrap">'
+        + '<button class="btn secondary btn-sm" title="Postfach und Freigaben in Exchange noch einmal herstellen" onclick="identitaetPostfach(\'' + escAttr(i.id) + '\', this)">Postfach prüfen</button> '
+        + '<button class="btn secondary btn-sm" onclick="identitaetPasswort(\'' + escAttr(i.id) + '\', this)">Neues Passwort</button> '
+        + '<button class="btn danger btn-sm" onclick="identitaetLoeschen(\'' + escAttr(i.id) + '\', this)">Löschen</button></td>';
+    tb.appendChild(tr);
+  });
+}
+
+function idPwGenerieren() {
+  const alpha = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const arr = new Uint32Array(20);
+  crypto.getRandomValues(arr);
+  let pw = '';
+  for (let i = 0; i < arr.length; i++) pw += alpha[arr[i] % alpha.length];
+  const f = document.getElementById('neu-id-pw');
+  f.type = 'text'; f.value = pw; f.focus(); f.select();
+  zwischenablage(pw).then(function () {
+    showMsg('neu-id-pw-hint', 'erzeugt und kopiert', true);
+  }).catch(function () { showMsg('neu-id-pw-hint', 'erzeugt (Zwischenablage nicht verfügbar)', false); });
+}
+
+async function idDomaenenLaden() {
+  const sel = document.getElementById('neu-id-domaene');
+  const r = await getJSON('/api/relay/domaenen');
+  if (!r.ok || !(r.domaenen || []).length) { sel.innerHTML = '<option value="">— keine Domäne bekannt —</option>'; idAdressVorschau(); return; }
+  sel.innerHTML = r.domaenen.map(function (d) {
+    return '<option value="' + escAttr(d) + '"' + (d === r.standard ? ' selected' : '') + '>' + esc(d) + '</option>';
+  }).join('');
+  idAdressVorschau();
+}
+
+function idAdressVorschau() {
+  const v = document.getElementById('neu-id-vorschau');
+  const login = feldWert('neu-id-login').toLowerCase();
+  const domaene = document.getElementById('neu-id-domaene').value || '';
+  if (login && domaene) {
+    v.innerHTML = '→ Absenderadresse und Postfach: <code>' + esc(login) + '@' + esc(domaene) + '</code>';
+    v.style.display = '';
+  } else { v.style.display = 'none'; }
+}
+
+async function identitaetHinzufuegen(btn) {
+  const box = document.getElementById('neu-id-result');
+  const login = feldWert('neu-id-login');
+  const pw = document.getElementById('neu-id-pw').value || '';
+  const domaene = document.getElementById('neu-id-domaene').value || '';
+  if (!login || !pw) { showAlert(box, 'error', 'Login und Passwort sind nötig.'); return; }
+  if (!domaene) { showAlert(box, 'error', 'Bitte eine Domäne wählen.'); return; }
+  const r = await knopfAktion(btn, 'lege an … (bis zu 1 Min)', () => postJSON('/api/relay/identitaet',
+    { name: feldWert('neu-id-name'), login: login, passwort: pw, domaene: domaene,
+      extern: document.getElementById('neu-id-extern').checked }));
+  if (!r.ok) { showAlert(box, 'error', esc(errText(r))); return; }
+  const adr = (r.identitaet && r.identitaet.adresse) || (login + '@' + domaene);
+  const pf = r.postfach;
+  if (pf && pf.ok) showAlert(box, 'success', 'Identität angelegt: <code>' + esc(adr) + '</code>. ' + esc(pf.text));
+  else showAlert(box, 'error', 'Identität angelegt, aber das Postfach <code>' + esc(adr) + '</code> ist noch nicht bereit: '
+    + esc(pf ? pf.text : '') + ' Mit „Postfach prüfen“ lässt es sich wiederholen.');
+  ['neu-id-name', 'neu-id-login', 'neu-id-pw'].forEach(function (id) { document.getElementById(id).value = ''; });
+  document.getElementById('neu-id-pw').type = 'password';
+  document.getElementById('neu-id-pw-hint').style.display = 'none';
+  document.getElementById('neu-id-extern').checked = false;
+  idAdressVorschau();
+  identitaetenLaden();
+}
+
+async function identitaetPostfach(id, btn) {
+  const r = await knopfAktion(btn, 'prüfe … (bis zu 1 Min)', () => postJSON('/api/relay/identitaet/postfach', { id: id }));
+  showMsg('identitaeten-meldung', r.ok ? r.text : 'Postfach nicht bereit: ' + (r.text || errText(r)), !!r.ok);
+}
+
+async function identitaetSchalter(id, feld, cb) {
+  const r = await postJSON('/api/relay/identitaet', { id: id, [feld]: cb.checked });
+  if (!r.ok) { cb.checked = !cb.checked; showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false); }
+}
+
+async function identitaetKontingent(id, input) {
+  const wert = parseInt(input.value, 10);
+  const r = await postJSON('/api/relay/identitaet', { id: id, kontingent: isNaN(wert) ? 0 : wert });
+  if (!r.ok) showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false);
+  else identitaetenLaden();
+}
+
+async function identitaetPasswort(id, btn) {
+  const pw = prompt('Neues Passwort (mindestens 8 Zeichen):');
+  if (pw === null) return;
+  const r = await knopfAktion(btn, 'speichere …', () => postJSON('/api/relay/identitaet', { id: id, passwort: pw }));
+  showMsg('identitaeten-meldung', r.ok ? 'Passwort gesetzt.' : 'Nicht gespeichert: ' + errText(r), !!r.ok);
+}
+
+async function identitaetLoeschen(id, btn) {
+  if (!confirm('Diese Identität entfernen? Das Login kann sich danach nicht mehr anmelden. Das Postfach in Exchange bleibt bestehen.')) return;
+  await knopfAktion(btn, null, () => postJSON('/api/relay/identitaet/loeschen', { id: id }), {gesperrtLassen: true});
+  identitaetenLaden();
+}
+
+idDomaenenLaden();
+identitaetenLaden();
 </script>
 {% endblock %}

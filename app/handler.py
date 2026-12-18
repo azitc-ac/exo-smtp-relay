@@ -47,6 +47,14 @@ def _decode_subject(raw: str) -> str:
         return raw or ""
 
 
+def _identitaet(session) -> dict | None:
+    """Die Sende-Identität, mit deren Login sich die Verbindung angemeldet hat (Einlieferung auf 587), sonst None.
+    Eine angemeldete Verbindung ersetzt die Prüfung der Quelladresse: Wer ein gültiges Login hat, liefert aus jedem
+    Netz ein; was er senden darf, entscheidet `sende_identitaeten.pruefe`."""
+    daten = getattr(session, "auth_data", None) if getattr(session, "authenticated", False) else None
+    return daten if isinstance(daten, dict) and daten.get("login") else None
+
+
 def _received_header(peer_ip: str, tls: bool) -> bytes:
     """Eine `Received:`-Zeile, wie sie jedes Relay setzt — damit im Kopf der
     Nachricht steht, von welchem Gerät sie kam. Exchange hängt seine eigenen
@@ -105,6 +113,11 @@ class RelayHandler:
             peer_ip = (session.peer or ("",))[0]
         except Exception:                                     # noqa: BLE001
             peer_ip = ""
+        if _identitaet(session):
+            # Angemeldete Einlieferung (587): Absender und Ziele prüft DATA gegen die Grenzen der Identität.
+            envelope.rcpt_tos.append(address)
+            envelope.rcpt_options.extend(rcpt_options)
+            return "250 OK"
         import exo_quelle
         if exo_quelle.quelle_exo(session):
             # Exchange Online (Annahme eingeschaltet, Zertifikat von Exchange): weder Netzvorfilter noch Geräteliste
@@ -166,6 +179,7 @@ class RelayHandler:
         t0 = time.monotonic()
         import exo_quelle
         exo = exo_quelle.quelle_exo(session)               # Post aus Exchange Online (Zertifikat, Einstellung)
+        ident = _identitaet(session) if not exo else None   # angemeldete Einlieferung auf 587
 
         def _audit(action: str, *, subject: str = "", mid: str = "", error: str | None = None,
                    extern: bool = False) -> None:
@@ -173,7 +187,7 @@ class RelayHandler:
                 mail_audit.log_event(sender=sender, recipients=recipients, subject=subject,
                                      message_id=mid, action=action, size_bytes=len(raw),
                                      processing_ms=int((time.monotonic() - t0) * 1000),
-                                     error=error, quelle=("exo" if exo else mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
+                                     error=error, quelle=("exo" if exo else f"587:{ident['login']}" if ident else mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
                                      tls=tls, extern=extern)
             except Exception as exc:                          # noqa: BLE001
                 log.warning("mail_audit: %s nicht protokolliert: %s", action, exc)
@@ -181,8 +195,8 @@ class RelayHandler:
         # ── 1. Quelle ────────────────────────────────────────────────────────
         # Testmail aus der Oberfläche (testmail.py): Einmal-Kennung statt Geräteliste,
         # geprüft im Namen des gewählten Geräts. Sonst wie jede Einlieferung.
-        test = testmail.einloesen(raw, peer_ip) if peer_ip and not exo else None
-        aus_relay_netz = exo or bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
+        test = testmail.einloesen(raw, peer_ip) if peer_ip and not exo and not ident else None
+        aus_relay_netz = exo or bool(ident) or bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
         if not aus_relay_netz:
             log.warning("SMTP: %s abgewiesen — nicht in der Geräteliste", peer_ip or "?")
             # Nur bei eingeschaltetem Relay merken: Sonst sammelte die Liste
@@ -193,7 +207,10 @@ class RelayHandler:
             return abweisung_geraet(peer_ip)
 
         # ── 2. Absender und Ziel ─────────────────────────────────────────────
-        if exo:
+        if ident:
+            import sende_identitaeten
+            erlaubt, grund, antwort = sende_identitaeten.pruefe(ident, sender, recipients)
+        elif exo:
             # Mandantengate, im Zweifel zu: Der Kopf X-MS-Exchange-CrossTenant-Id muss der eigenen Mandanten-ID
             # entsprechen. Fehlt er, ist er ungültig oder wirft die Prüfung, wird abgewiesen — nie durchgelassen.
             try:
@@ -217,11 +234,22 @@ class RelayHandler:
             if exo:
                 import bilanz
                 bilanz.zaehlen("exo_abgewiesen")
+            elif ident:
+                pass                                          # keine Gerät in der Abweisungsliste: es hat ein Login
             elif test:
                 testmail.merken(test, False, fehler=grund, antwort_listener=antwort)
             else:
                 relay_hosts.merke_abweisung(peer_ip, sender, recipients, grund)
             return antwort
+        if ident:
+            log.info("Einlieferung mit Login: %s → %s (Identität %s, von %s)", sender, ", ".join(recipients[:3]),
+                     ident.get("name") or ident.get("login"), peer_ip)
+            kontingent = int(ident.get("kontingent") or 0)
+            if kontingent:
+                heute = mail_audit.anzahl_heute(f"587:{ident['login']}")
+                if heute >= kontingent:
+                    log.warning("Sende-Identität %s über dem Tageskontingent (%d von %d) — die Einlieferung läuft weiter",
+                                ident.get("login"), heute + 1, kontingent)
 
         # ── 3. Zustellen ─────────────────────────────────────────────────────
         # Fürs Dashboard: ging etwas nach draussen? Gemessen an den bekannten
@@ -397,6 +425,8 @@ class RelayHandler:
 
         if exo:
             bilanz.zaehlen("exo_angenommen")
+        elif ident:
+            pass                                              # Zählung je Identität über das Protokoll (quelle 587:<login>)
         elif test:
             # Keine Gerätezähler: Die Testmail kam nicht vom Gerät, sie galt nur seinen Regeln.
             testmail.merken(test, True, antwort=zustellung.get("antwort", ""), ziel=zustellung.get("ziel", ""))

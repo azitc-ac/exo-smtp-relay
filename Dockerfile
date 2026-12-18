@@ -92,7 +92,7 @@ RUN mkdir -p /app/data && useradd -m -u 1000 appuser && chown -R appuser /app \
     && chmod 0755 /usr/local/bin/docker-entrypoint.sh \
     && command -v setpriv
 
-EXPOSE 25 80 8080
+EXPOSE 25 587 80 8080
 VOLUME ["/app/data"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s \

@@ -118,6 +118,8 @@ REGISTER: dict[str, E] = {
     "SMTP_PROXY_QUELLEN": E(OPTION, _ES),
     "SMTP_RELAY_LERN_NETZE": E(OPTION, "/api/relay/lernmodus"),
     "SMTP_RELAY_EXTERN_VORGABE": E(OPTION, "/api/relay/lernmodus"),
+    "SUBMISSION_ENABLED": E(OPTION, "relay.html"),
+    "RELAY_IDENT_DEFAULT_DOMAIN": E(OPTION, "/api/relay/identitaet"),
     "SMTP_RELAY_LERN_BIS": E(ZUSTAND),
     # ── Direktversand, DKIM, Mail-Routing ───────────────────────────────────
     "DIREKT_ENABLED": E(OPTION, "/api/direkt/einstellungen"),

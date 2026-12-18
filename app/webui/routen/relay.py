@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+import config
 import exo_mailboxes
 import relay_hosts
 import settings_store
@@ -135,3 +136,103 @@ async def api_relay_abweisungen_leeren(user: str = Depends(_require_admin)):
     n = relay_hosts.abweisungen_leeren()
     log.info("SMTP-Relay: %d Abweisungen durch %s geleert", n, user)
     return JSONResponse({"ok": True, "geloescht": n})
+
+
+# ── Sende-Identitäten (Port 587) ──────────────────────────────────────────────
+
+def _identitaeten_liste() -> list:
+    import mail_audit
+    import sende_identitaeten
+    liste = sende_identitaeten.liste()
+    zuletzt = mail_audit.zuletzt_je_quelle("587:")
+    for i in liste:
+        quelle = "587:" + (i.get("login") or "")
+        i["zuletzt"] = zuletzt.get(quelle, "")
+        i["heute"] = mail_audit.anzahl_heute(quelle)
+    return liste
+
+
+@router.get("/api/relay/identitaeten")
+async def api_relay_identitaeten(user: str = Depends(_require_admin)):
+    return JSONResponse({
+        "ok": True,
+        "identitaeten": _identitaeten_liste(),
+        "submission_an": bool(settings_store.get("SUBMISSION_ENABLED")),
+        "port": config.SUBMISSION_PORT,
+    })
+
+
+@router.get("/api/relay/domaenen")
+async def api_relay_domaenen(user: str = Depends(_require_admin)):
+    """Die Domänen des Tenants für die Auswahl; Vorauswahl = zuletzt gewählte, sonst die erste, die nicht `onmicrosoft.com` ist."""
+    domaenen = sorted(smtp_relay._eigene_domaenen())
+    gewaehlt = (settings_store.get("RELAY_IDENT_DEFAULT_DOMAIN") or "").strip().lower()
+    if gewaehlt in domaenen:
+        standard = gewaehlt
+    else:
+        eigene = [d for d in domaenen if not d.endswith(".onmicrosoft.com")]
+        standard = (eigene or domaenen or [""])[0]
+    return JSONResponse({"ok": bool(domaenen), "domaenen": domaenen, "standard": standard,
+                         "error": "" if domaenen else "Noch keine Domäne bekannt — erst die Postfachliste abrufen."})
+
+
+@router.post("/api/relay/identitaet")
+async def api_relay_identitaet(request: Request, user: str = Depends(_require_admin)):
+    """Sende-Identität anlegen (ohne `id`, samt Postfach in Exchange) oder ändern (mit `id`).
+    Ein leeres Feld lässt beim Ändern den gespeicherten Wert unverändert; der Hash geht nie nach außen."""
+    import asyncio
+    import identitaet_postfach
+    import sende_identitaeten
+    daten = await request.json()
+    id_ = (daten.get("id") or "").strip()
+    try:
+        if id_:
+            ok = sende_identitaeten.aktualisieren(
+                id_, name=daten.get("name"), aktiv=daten.get("aktiv"), passwort=(daten.get("passwort") or None),
+                extern=daten.get("extern"), kontingent=daten.get("kontingent"))
+            if not ok:
+                return JSONResponse({"ok": False, "error": "Identität nicht gefunden."}, status_code=404)
+            log.info("Sende-Identität %s durch %s geändert", id_, user)
+            return JSONResponse({"ok": True})
+        domaene = (daten.get("domaene") or "").strip().lower().lstrip("@")
+        rec = sende_identitaeten.anlegen(name=daten.get("name") or "", login=daten.get("login") or "",
+                                         passwort=daten.get("passwort") or "", domaene=domaene,
+                                         extern=bool(daten.get("extern")))
+        log.info("Sende-Identität %s (%s) durch %s angelegt", rec["id"], rec["login"], user)
+        if domaene:
+            settings_store.update({"RELAY_IDENT_DEFAULT_DOMAIN": domaene})
+        postfach = None
+        if rec.get("adresse"):
+            postfach = await asyncio.to_thread(identitaet_postfach.einrichten, rec["login"], rec["name"], rec["adresse"])
+            if postfach.get("ok"):
+                exo_mailboxes.invalidate()
+        return JSONResponse({"ok": True, "identitaet": rec, "postfach": postfach})
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+@router.post("/api/relay/identitaet/postfach")
+async def api_relay_identitaet_postfach(request: Request, user: str = Depends(_require_admin)):
+    """Postfach und Freigaben einer vorhandenen Identität noch einmal herstellen (wiederholbar)."""
+    import asyncio
+    import identitaet_postfach
+    import sende_identitaeten
+    daten = await request.json()
+    rec = next((i for i in sende_identitaeten.liste() if i["id"] == (daten.get("id") or "").strip()), None)
+    if not rec or not rec.get("adresse"):
+        return JSONResponse({"ok": False, "error": "Identität nicht gefunden."}, status_code=404)
+    r = await asyncio.to_thread(identitaet_postfach.einrichten, rec["login"], rec["name"], rec["adresse"])
+    if r.get("ok"):
+        exo_mailboxes.invalidate()
+    return JSONResponse(r)
+
+
+@router.post("/api/relay/identitaet/loeschen")
+async def api_relay_identitaet_loeschen(request: Request, user: str = Depends(_require_admin)):
+    import sende_identitaeten
+    daten = await request.json()
+    id_ = (daten.get("id") or "").strip()
+    weg = sende_identitaeten.entfernen(id_)
+    if weg:
+        log.info("Sende-Identität %s durch %s entfernt (das Postfach in Exchange bleibt)", id_, user)
+    return JSONResponse({"ok": weg})

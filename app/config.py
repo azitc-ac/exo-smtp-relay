@@ -33,6 +33,7 @@ DATA_DIR = _optional("DATA_DIR", str(APP_DIR.parent / "data"))
 # ── Listener ──────────────────────────────────────────────────────────────────
 SMTP_PORT = int(_optional("SMTP_PORT", "25"))
 SMTP_BIND = _optional("SMTP_BIND", "0.0.0.0")
+SUBMISSION_PORT = int(_optional("SUBMISSION_PORT", "587"))   # Einlieferung mit Login (Sende-Identitäten)
 WEBUI_PORT = int(_optional("WEBUI_PORT", "8080"))
 WEBUI_BIND = _optional("WEBUI_BIND", "0.0.0.0")
 

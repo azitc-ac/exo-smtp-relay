@@ -148,6 +148,34 @@ def testmail_quelle(geraet: str) -> str:
     return f"{TESTMAIL_PRAEFIX}{geraet})"
 
 
+def anzahl_heute(quelle: str) -> int:
+    """Wie viele Nachrichten von dieser Quelle (UTC-Tag) zugestellt wurden, z. B. `587:drucker.eg` für eine Sende-Identität."""
+    if not _initialised:
+        return 0
+    heute = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    try:
+        with _conn() as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM mail_log WHERE ts >= ? AND quelle = ? AND action = 'relay'",
+                                    (f"{heute}T00:00:00Z", quelle)).fetchone()[0])
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("mail_audit: Tageszähler je Quelle fehlgeschlagen: %s", exc)
+        return 0
+
+
+def zuletzt_je_quelle(praefix: str = "587:") -> dict[str, str]:
+    """Der Zeitpunkt (UTC, ISO) der letzten Zustellung je Quelle mit diesem Präfix → {quelle: ts}."""
+    if not _initialised:
+        return {}
+    try:
+        with _conn() as conn:
+            return {r[0]: r[1] for r in conn.execute(
+                "SELECT quelle, MAX(ts) FROM mail_log WHERE quelle LIKE ? AND action = 'relay' GROUP BY quelle",
+                (praefix + "%",))}
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("mail_audit: letzte Zustellung je Quelle fehlgeschlagen: %s", exc)
+        return {}
+
+
 def zaehler_heute() -> dict[str, int]:
     """Je Aktion die Zahl der Ereignisse des laufenden Tages (UTC)."""
     if not _initialised:

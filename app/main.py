@@ -118,6 +118,8 @@ class _LenientSMTP(_BaseSMTP):
         self._tls_kontext_waehlen()
         if not self.require_starttls:
             return                       # ohne Zertifikat gibt es keine Pflicht
+        if getattr(self, "_auth_required", False):
+            return                       # Einlieferung mit Login (587): TLS bleibt Pflicht, nie gelockert
         try:
             ip = (self.session.peer or ("",))[0]
         except Exception:                # noqa: BLE001
@@ -232,6 +234,36 @@ class _LenientSMTP(_BaseSMTP):
             status = '250 OK'
         log.info('%r sender: %s', self.session.peer, address)
         await self.push(status)
+
+
+def _submission_authenticator(server, session, envelope, mechanism, auth_data):
+    """Prüft die Anmeldung am Listener für Einlieferung mit Login (587) gegen die Sende-Identitäten. Bei Erfolg wird die
+    Identität als `auth_data` an die Sitzung gehängt — der Handler liest sie später aus `session.auth_data`.
+
+    Solange `SUBMISSION_ENABLED` aus ist, wird jede Anmeldung abgewiesen; der Port ist dann zwar offen, nimmt aber
+    niemanden an (live umschaltbar, ohne Neustart)."""
+    from aiosmtpd.smtp import AuthResult, LoginPassword
+    if not settings_store.get("SUBMISSION_ENABLED"):
+        return AuthResult(success=False, handled=False)
+    if not isinstance(auth_data, LoginPassword):
+        return AuthResult(success=False, handled=False)
+    quelle = ""
+    try:
+        peer = getattr(session, "peer", None)
+        if peer:
+            quelle = peer[0]
+    except Exception:                                         # noqa: BLE001
+        pass
+    try:
+        import sende_identitaeten
+        ident = sende_identitaeten.pruefe_login(auth_data.login, auth_data.password, quelle)
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("Einlieferung mit Login: Prüfung fehlgeschlagen: %s", exc)
+        return AuthResult(success=False, handled=False)
+    if ident:
+        return AuthResult(success=True, auth_data=ident)
+    log.warning("Einlieferung mit Login: Anmeldung von %s abgewiesen", quelle or "?")
+    return AuthResult(success=False, handled=False)
 
 
 def _tls_stempel() -> tuple | None:
@@ -482,8 +514,9 @@ async def _run_smtp() -> None:
     global _beenden
     _beenden = asyncio.Event()
     tls_ctx = _build_tls_context()
+    handler = RelayHandler()
     controller = _LenientController(
-        RelayHandler(), hostname=config.SMTP_BIND, port=config.SMTP_PORT,
+        handler, hostname=config.SMTP_BIND, port=config.SMTP_PORT,
         tls_context=tls_ctx, require_starttls=tls_ctx is not None,
     )
     controller.start()
@@ -491,6 +524,20 @@ async def _run_smtp() -> None:
     runtime_state.smtp_controller = controller
     log.info("SMTP-Listener auf %s:%d gestartet (STARTTLS: %s)",
              config.SMTP_BIND, config.SMTP_PORT, "ja" if tls_ctx else "nein")
+    # Einlieferung mit Login (587): nur mit TLS-Zertifikat — ohne wäre die Anmeldung ein Klartext-Login. Die Freischaltung
+    # steuert SUBMISSION_ENABLED (im Authenticator geprüft, live umschaltbar).
+    sub_controller = None
+    if tls_ctx is not None:
+        sub_controller = _LenientController(
+            handler, hostname=config.SMTP_BIND, port=config.SUBMISSION_PORT, tls_context=tls_ctx,
+            require_starttls=True, auth_required=True, auth_require_tls=True,
+            authenticator=_submission_authenticator)
+        sub_controller.start()
+        log.info("Listener für Einlieferung mit Login auf %s:%d gestartet (Anmeldung und TLS Pflicht)",
+                 config.SMTP_BIND, config.SUBMISSION_PORT)
+    else:
+        log.info("Listener für Einlieferung mit Login nicht gestartet — kein TLS-Zertifikat (Port %d bleibt zu)",
+                 config.SUBMISSION_PORT)
     # Lebenszeichen für den Tauscher (update_tausch.gesund_abwarten): Erst
     # jetzt bedient der Listener — eine Fassung, die vorher abstürzt, wird
     # zurückgerollt.
@@ -532,7 +579,14 @@ async def _run_smtp() -> None:
         offen = await asyncio.to_thread(arbeiter_pool.auf_laufende_warten)
         if offen:
             log.warning("Beenden nach %.0f Sekunden: %d Übergabe(n) noch nicht fertig", arbeiter_pool.ABSCHALT_FRIST_S, offen)
+        if sub_controller is not None:
+            try:
+                sub_controller.loop.call_soon_threadsafe(sub_controller.server.close)
+            except Exception as exc:                          # noqa: BLE001
+                log.warning("Listener für Einlieferung mit Login schließt nicht sauber: %s", exc)
         controller.stop()
+        if sub_controller is not None:
+            sub_controller.stop()
         scheduler.stop()
 
 

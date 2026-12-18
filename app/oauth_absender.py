@@ -25,10 +25,13 @@ def adresse_ok(adresse: str) -> bool:
 
 
 def zu_pruefende(zusaetzlich: list[str] | None = None) -> list[str]:
-    """Die Absenderadressen, die der Betreiber gepflegt hat — ohne Doppelte und ohne leere Einträge.
-    Eine Liste aus dem Protokoll gibt es bewusst nicht: Geprüft wird nur, was der Betreiber eingetragen hat."""
+    """Die Absenderadressen, die zu prüfen sind: die Liste des Betreibers und die Adressen der Sende-Identitäten — ohne
+    Doppelte und ohne leere Einträge. Eine Liste aus dem Protokoll gibt es bewusst nicht."""
+    import sende_identitaeten
     gesehen: dict[str, str] = {}
-    for a in list(zusaetzlich if zusaetzlich is not None else settings_store.get("OAUTH_ABSENDER") or []):
+    eigene = list(zusaetzlich if zusaetzlich is not None else settings_store.get("OAUTH_ABSENDER") or [])
+    eigene += [i.get("absender") or "" for i in sende_identitaeten.liste()]
+    for a in eigene:
         a = (a or "").strip()
         if a:
             gesehen.setdefault(a.lower(), a)

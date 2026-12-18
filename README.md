@@ -511,6 +511,8 @@ Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen
 Schritt für Schritt: [Leitfaden Direktversand einrichten und prüfen](docs/leitfaeden/direktversand.md).
 
 Rückweg auf Port 587 mit OAuth: [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](docs/leitfaeden/rueckweg-587-oauth.md).
+
+Geräte mit eigenem Login am Port 587: [Leitfaden Sende-Identitäten einrichten und prüfen](docs/leitfaeden/sende-identitaeten.md).
 Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei
 großen Mailanbietern (ohne Mail zu senden) und liest aus deren Antwort die Adresse, die Empfänger
 sehen. Ist Port 25 ausgehend gesperrt, fragt es ersatzweise einen Webdienst und sagt das dazu. Der

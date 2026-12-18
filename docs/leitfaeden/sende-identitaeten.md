@@ -1,0 +1,41 @@
+# Leitfaden: Sende-Identitäten einrichten und prüfen
+
+Gilt für das **EXO SMTP Relay**. Geräte liefern am Port 587 mit eigenem Login ein; jede Identität sendet als genau eine Adresse, `login@domäne`.
+
+## Ziel
+
+Ein Gerät meldet sich mit Benutzer und Passwort über TLS am Relay an und sendet nur als die Adresse seiner Identität. Am Ende weißt du: Anmeldung und Absender werden geprüft, das Postfach in Exchange besteht, und du kannst alles zurücknehmen.
+
+## Wann brauche ich das
+
+Wenn ein Gerät nicht über seine IP-Adresse erkannt werden soll oder kann, aber Benutzer und Passwort beherrscht.
+
+## Voraussetzungen
+
+- Das Relay hat ein TLS-Zertifikat, denn die Anmeldung gibt es nur mit STARTTLS.
+- Der Rückweg steht auf „Port 587 mit OAuth“ mit einer eigenen App (siehe [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](rueckweg-587-oauth.md)).
+- In der `docker-compose.yml` ist unter `ports:` die Zeile `- "587:587"` eingetragen.
+
+## Schritte
+
+1. Seite **Relay**, Karte **Sende-Identitäten**: **Einlieferung mit Login einschalten** ankreuzen.
+2. Anzeigename, Login, Passwort und Domäne eintragen und **Identität anlegen** wählen. Das dauert bis zu einer Minute: Exchange erzeugt das Postfach ohne Lizenz und gibt es für die OAuth-App frei.
+3. Am Gerät als Postausgangsserver `Relay-Name:587` mit STARTTLS und das Login eintragen. Absender ist `login@domäne`.
+
+## Was du danach siehst
+
+Die Identität steht in der Tabelle, die Spalte „Zuletzt“ zeigt die letzte Zustellung, „Heute / Kontingent“ die Zahl der Mails des Tages.
+
+## So prüfst du es
+
+Sende von dem Gerät eine Mail an ein internes Postfach. Sie erscheint im Protokoll mit der Quelle `587:<login>`. Mit einer anderen Absenderadresse lehnt das Relay die Mail ab.
+
+## Typische Fehlerbilder und Lösung
+
+- **Anmeldung abgelehnt:** Passwort falsch, Identität nicht aktiv oder Einlieferung nicht eingeschaltet. Nach mehreren Fehlversuchen bremst das Relay die Anmeldung kurz.
+- **Postfach nicht bereit:** **Postfach prüfen** wiederholt das Anlegen und die Freigabe in Exchange.
+- **Externer Empfänger abgelehnt:** Bei der Identität den Haken „Extern“ setzen.
+
+## Rückbau
+
+**Löschen** entfernt die Identität; das Login meldet sich danach nicht mehr an. Das Postfach in Exchange bleibt bestehen und wird bei Bedarf dort gelöscht. Mit dem Schalter **Einlieferung mit Login einschalten** aus ist der Port für alle Logins gesperrt.

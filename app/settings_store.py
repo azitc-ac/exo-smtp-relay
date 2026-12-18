@@ -64,6 +64,8 @@ DEFAULTS: dict = {
     "SUBMIT_HOST": "smtp.office365.com",
     "SUBMIT_PORT": 587,
     "SUBMIT_USER": "",              # Altbestand (Basic Authentication entfallen): beim Start gesichert und geleert
+    "SUBMISSION_ENABLED": False,       # Port 587: Geräte liefern mit dem Login einer Sende-Identität ein (live umschaltbar)
+    "RELAY_IDENT_DEFAULT_DOMAIN": "",  # zuletzt gewählte Domäne beim Anlegen einer Sende-Identität
     "OAUTH_CLIENT_ID": "",          # App-ID der eigenen OAuth-App (Rückweg „587 mit OAuth“)
     "OAUTH_TENANT": "",             # Mandant der delegierten Anmeldung, leer = organizations
     "OAUTH_APP_AUTH": "zertifikat",  # App-Anmeldung: "zertifikat" | "secret" (der Wert selbst liegt in der Geheimablage)
