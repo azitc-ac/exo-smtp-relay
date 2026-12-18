@@ -30,6 +30,12 @@ function Get-Process {
     param([int]$Id, $ErrorAction)
     foreach ($v in $global:Belegt.Values) { if ($v.Pid -eq $Id) { return [pscustomobject]@{ ProcessName = $v.Name; Path = $(if ($v.ContainsKey('Path')) { $v.Path } else { '' }) } } }
 }
+$global:Prozesse = @{}     # PID -> @{Eltern; Befehl}
+function Get-CimInstance {
+    param($ClassName, $Filter, $ErrorAction)
+    $id = [int]($Filter -replace '\D', '')
+    if ($global:Prozesse.ContainsKey($id)) { [pscustomobject]@{ ProcessId = $id; ParentProcessId = $global:Prozesse[$id].Eltern; CommandLine = $global:Prozesse[$id].Befehl } }
+}
 function Read-Host($p) { if ($global:Antworten.Count -eq 0) { return "" } return $global:Antworten.Dequeue() }
 '''
 
@@ -46,7 +52,7 @@ def _funktion(name):
 
 def _lauf(tmp_path, text):
     skript = tmp_path / "t.ps1"
-    funcs = _funktion("Get-RelayPortBelegung") + "\n" + _funktion("Resolve-RelayPort") + "\n"
+    funcs = _funktion("Test-RelayEigenerProzess") + "\n" + _funktion("Get-RelayPortBelegung") + "\n" + _funktion("Resolve-RelayPort") + "\n"
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n" + MOCKS + funcs + text,
                       encoding="utf-8-sig")
     r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
@@ -128,3 +134,27 @@ def test_aehnlicher_ordnername_zaehlt_nicht_als_installdir(tmp_path):
     rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=7376; Name="python"; Path="C:\ProgramData\exo-smtp-relay-fremd\python.exe"}
 try { Resolve-RelayPort "SMTP" 25 25 @() 0 'C:\ProgramData\exo-smtp-relay' $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }""")
     assert rc == 3
+
+
+def test_kindprozess_des_dienstes_gilt_nicht_als_belegung(tmp_path):
+    """Das venv-python.exe startet den Basis-Interpreter als Kind: anderer Pfad, andere PID, Nachkomme des Dienstes."""
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=6852; Name="python"; Path="C:\hostedtoolcache\Python\python.exe"}
+$global:Prozesse[6852] = @{Eltern=6000; Befehl="python.exe -X utf8 x.py"}
+$global:Prozesse[6000] = @{Eltern=700; Befehl="python.exe"}
+Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 700 'C:\ProgramData\exo-smtp-relay' $true)" """.replace("\\\\", "\\"))
+    assert rc == 0 and "ERG: 25" in aus and "WARN" not in aus
+
+
+def test_installdir_in_der_befehlszeile_gilt_als_eigen(tmp_path):
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=6852; Name="python"; Path="C:\hostedtoolcache\Python\python.exe"}
+$global:Prozesse[6852] = @{Eltern=1; Befehl='"C:\hostedtoolcache\Python\python.exe" "C:\ProgramData\exo-smtp-relay\app\main.py"'}
+Write-Output "ERG: $(Resolve-RelayPort "SMTP" 25 25 @() 0 'C:\ProgramData\exo-smtp-relay' $true)" """.replace("\\\\", "\\"))
+    assert rc == 0 and "ERG: 25" in aus
+
+
+def test_fremder_prozess_mit_anderem_elternprozess_ist_eine_belegung(tmp_path):
+    rc, aus = _lauf(tmp_path, r"""$global:Belegt[25] = @{Pid=6852; Name="python"; Path="C:\Python\python.exe"}
+$global:Prozesse[6852] = @{Eltern=4; Befehl="python.exe mail.py"}
+$global:Prozesse[4] = @{Eltern=0; Befehl=""}
+try { Resolve-RelayPort "SMTP" 25 25 @() 700 'C:\ProgramData\exo-smtp-relay' $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }""".replace("\\\\", "\\"))
+    assert rc == 3 and "belegt von python (PID 6852)" in aus

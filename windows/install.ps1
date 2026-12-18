@@ -279,13 +279,30 @@ function Set-RelaySchluesselAcl([string]$InstallDir) {
 # einen Proxy (Standardport -> Ausweichport). Unbeaufsichtigt (-Unattended oder ohne Konsole): Abbruch mit klarer
 # Meldung, nie eine stille Ausweichvergabe. Der eigene, laufende Dienst gilt nicht als Belegung.
 # Getestet in tests\test_windows_ports.py.
+# Gehoert der Prozess zum Relay? Der Dienst startet das Relay nicht als eigenen Prozess: das venv-python.exe ist nur ein
+# Starter, der den Basis-Interpreter als Kindprozess startet (anderer Pfad, andere PID). Eigen ist daher: der Dienstprozess
+# selbst, ein Prozess unter InstallDir, ein Prozess mit InstallDir in der Befehlszeile, oder ein Nachkomme des Dienstprozesses.
+function Test-RelayEigenerProzess([int]$ProzessId, [int]$EigenePid, [string]$EigenerPfad, $Prozess) {
+    if ($EigenePid -gt 0 -and $ProzessId -eq $EigenePid) { return $true }
+    $vorsatz = ""
+    if ($EigenerPfad) { $vorsatz = $EigenerPfad.TrimEnd("\") + "\" }
+    if ($vorsatz -and $Prozess -and $Prozess.Path -and $Prozess.Path.StartsWith($vorsatz, [StringComparison]::OrdinalIgnoreCase)) { return $true }
+    $aktuell = $ProzessId
+    for ($i = 0; $i -lt 8 -and $aktuell -gt 0; $i++) {
+        $c = Get-CimInstance Win32_Process -Filter "ProcessId=$aktuell" -ErrorAction SilentlyContinue
+        if (-not $c) { break }
+        if ($vorsatz -and $c.CommandLine -and $c.CommandLine.IndexOf($vorsatz, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        $aktuell = [int]$c.ParentProcessId
+        if ($EigenePid -gt 0 -and $aktuell -eq $EigenePid) { return $true }
+    }
+    return $false
+}
+
 function Get-RelayPortBelegung([int]$Port, [int]$EigenePid, [string]$EigenerPfad = "") {
     $verbindungen = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
     foreach ($v in $verbindungen) {
-        if ($EigenePid -gt 0 -and [int]$v.OwningProcess -eq $EigenePid) { continue }
         $prozess = Get-Process -Id $v.OwningProcess -ErrorAction SilentlyContinue
-        # Der Dienst startet das Relay als eigenen Prozess (python.exe aus der venv unter InstallDir): auch der gehoert dazu.
-        if ($EigenerPfad -and $prozess -and $prozess.Path -and ($prozess.Path -like ($EigenerPfad.TrimEnd("\") + "\*"))) { continue }
+        if (Test-RelayEigenerProzess -ProzessId ([int]$v.OwningProcess) -EigenePid $EigenePid -EigenerPfad $EigenerPfad -Prozess $prozess) { continue }
         if ($prozess) { return "$($prozess.ProcessName) (PID $($v.OwningProcess))" }
         return "unbekannter Prozess (PID $($v.OwningProcess))"
     }
