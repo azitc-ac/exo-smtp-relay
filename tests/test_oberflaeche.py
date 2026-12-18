@@ -407,6 +407,7 @@ def test_assistent_bietet_lets_encrypt_als_empfohlenen_weg_auf_denselben_wegen(c
                  'id="le-teil-http01"', "Zertifikat über DNS-01 ausstellen"):
         assert feld in block, feld
     assert "feste" in block and "IP" in block.split('id="le-alternative"', 1)[1], "IP-Variante nicht als Alternative"
+    assert "DNS-01 wird empfohlen" in block, "Empfehlung DNS-01 fehlt in der Einrichtung"
     # Ein Pfad: derselbe Block, dieselben Felder, dieselben Endpunkte wie unter Einstellungen.
     einst = client.get("/einstellungen").text
     # Der Aufbau darf abweichen (Einstellungen: eigene Karte „DNS-Provider“, Seltenes aufklappbar), die

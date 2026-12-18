@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.3-beta — 2026-12-18 — Empfehlung DNS-01 beim Zertifikat
+
+- **Geändert: Beim Zertifikat über Let's Encrypt steht jetzt der Hinweis „DNS-01 wird empfohlen“** (Einstellungen und Einrichtung, dazu die Dokumentation). DNS-01 braucht keinen offenen Port 80. HTTP-01 läuft unverändert weiter, wird aber nicht weiterentwickelt; Fehler werden weiterhin behoben.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.5.2-beta — 2026-12-17 — Dieselbe Empfängeradresse mehrfach im SMTP-Dialog
 
 - **Behoben: Nannte ein Gerät dieselbe Adresse mehrfach in unterschiedlicher Schreibweise (`Chefin@example.com` und `chefin@example.com`), bekam es die Antwort 451, obwohl die Nachricht schon übergeben war.** Das Relay fasst jetzt gleiche Adressen ohne Rücksicht auf Groß- und Kleinschreibung zusammen (die erste Schreibweise bleibt), übergibt die Nachricht einmal, und eine Wiederholung des Geräts bekommt 250, ohne dass sie noch einmal übergeben wird. Im Protokoll steht die Adresse nur einmal.

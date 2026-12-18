@@ -80,7 +80,7 @@ Let's Encrypt ruft `http://<Name>/.well-known/acme-challenge/…` auf. Das Relay
 während der Ausstellung bzw. Erneuerung. Der Port muss aus dem Internet erreichbar sein, unter Docker
 mit `80:80`.
 
-HTTP-01 wird nicht weiterentwickelt; es läuft unverändert weiter, Fehler werden weiterhin behoben.
+DNS-01 wird empfohlen, weil es keinen offenen Port 80 braucht. HTTP-01 wird nicht weiterentwickelt; es läuft unverändert weiter, Fehler werden weiterhin behoben.
 
 ## Zertifikat ohne öffentlichen DNS-Namen
 

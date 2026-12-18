@@ -70,6 +70,7 @@
 
   <div id="le-teil-http01" {% if le.methode != 'http01' %}style="display:none"{% endif %}>
   <h4 style="margin:14px 0 4px;font-size:13px">HTTP-01 (Port 80, automatische Erneuerung)</h4>
+  <p class="hint" id="le-dns01-empfohlen" style="margin-top:0"><strong>DNS-01 wird empfohlen:</strong> Es braucht keinen offenen Port 80. HTTP-01 läuft unverändert weiter, wird aber nicht weiterentwickelt.</p>
   {% if le.certbot %}
   <p class="hint" style="margin-top:0">Let's Encrypt ruft <code>http://&lt;Name&gt;/.well-known/acme-challenge/…</code> auf. Port 80 muss dafür aus dem Internet erreichbar sein (Docker: <code>80:80</code>). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#port-80-und-lets-encrypt-http-01" target="_blank" rel="noopener">Mehr dazu</a>{% if le.verwaltet %} <strong>Das aktuelle Zertifikat wird so verwaltet und automatisch erneuert.</strong>{% endif %}</p>
   <div class="actions">
