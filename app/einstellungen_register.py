@@ -99,6 +99,8 @@ REGISTER: dict[str, E] = {
     "OAUTH_TENANT": E(OPTION, _ES),
     "OAUTH_USER": E(OPTION, _ES),
     "OAUTH_ABSENDER": E(OPTION, _ES),
+    "OAUTH_APP_AUTH": E(OPTION, _ES),
+    "OAUTH_SP_ID": E(OPTION, _ES),
     "SUBMIT_PASSWORD": E(GEHEIMNIS, grund="Altbestand von „Port 587 mit Basic Authentication“ (entfallen): Beim Start in die "
                                           "Geheimablage gesichert und geleert; es gibt kein Eingabefeld mehr."),
     "SUBMIT_CLIENT_ID": E(NOTNAGEL, grund="Altbestand der entfallenen OAuth2-Anmeldung des Rückwegs: bleibt "

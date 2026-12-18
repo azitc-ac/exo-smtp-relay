@@ -2,7 +2,7 @@
 
 Drei Flows:
 
-* **clientcredentials** — App-only mit dem Zertifikat der EXO-Anbindung (`auth_cert`), Scope `…/.default`,
+* **clientcredentials** — App-only mit Zertifikat ODER Secret der eigenen OAuth-App (`oauth_app`), Scope `…/.default`,
   `user=` ist der Absender (From).
 * **authcode** — Anmeldung des Admins im Browser (PKCE), Rückleitung auf die Relay-Adresse; danach trägt das
   Refresh-Token den Betrieb. `user=` ist der Anmelde-Benutzer.
@@ -145,8 +145,9 @@ def _token_aus(antwort: dict, tenant_hinweis: str = "") -> Token:
 
 # ── Flow clientcredentials (App-only, Zertifikat) ────────────────────────────
 
-def token_app(client_id: str, tenant: str, schluessel_pem: str, fingerabdruck: str) -> Token:
-    """App-only mit Zertifikat über msal; Scope `…/.default`. Zwischengespeichert bis kurz vor Ablauf."""
+def token_app(client_id: str, tenant: str, credential) -> Token:
+    """App-only über msal; Scope `…/.default`. `credential`: das Secret (Text) oder {"private_key", "thumbprint"}
+    (Zertifikat). Zwischengespeichert bis kurz vor Ablauf."""
     import msal
     with _lock:
         t = _cache.get("app:" + client_id)
@@ -154,7 +155,7 @@ def token_app(client_id: str, tenant: str, schluessel_pem: str, fingerabdruck: s
             return t
     app = msal.ConfidentialClientApplication(
         client_id, authority=f"https://login.microsoftonline.com/{tenant}",
-        client_credential={"private_key": schluessel_pem, "thumbprint": fingerabdruck})
+        client_credential=credential)
     r = app.acquire_token_for_client(scopes=[SCOPE_APP])
     if "access_token" not in r:
         raise OAuthFehler(aadsts_text(r))

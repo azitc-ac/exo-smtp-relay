@@ -159,6 +159,9 @@ def test_app_token_nutzt_scope_default_und_zertifikat(oauth, monkeypatch):
             gesehen["scopes"] = scopes
             return {"access_token": "APP", "expires_in": 3600}
     monkeypatch.setitem(sys.modules, "msal", types.SimpleNamespace(ConfidentialClientApplication=FakeApp))
-    t = oauth.token_app("app-1", "t-1", "PEM", "ABCD")
+    t = oauth.token_app("app-1", "t-1", {"private_key": "PEM", "thumbprint": "ABCD"})
     assert t.zugang == "APP" and gesehen["scopes"] == [oauth.SCOPE_APP]
     assert gesehen["cred"] == {"private_key": "PEM", "thumbprint": "ABCD"}
+    oauth._cache.clear()
+    oauth.token_app("app-1", "t-1", "das-secret")
+    assert gesehen["cred"] == "das-secret", "ein Secret geht als Text an msal"

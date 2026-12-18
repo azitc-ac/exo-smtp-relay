@@ -117,14 +117,14 @@ def oauth_flow() -> str:
 
 
 def oauth_bereit(flow: str = "") -> bool:
-    """Ist „587 mit OAuth“ eingerichtet (ohne Netzaufruf)? clientcredentials: Zertifikat und App-ID da;
-    sonst: gespeicherte Anmeldung (Refresh-Token) und App-ID da."""
+    """Ist „587 mit OAuth“ eingerichtet (ohne Netzaufruf)? clientcredentials: App-ID, Mandant und Zertifikat bzw. Secret
+    der eigenen App da; sonst: gespeicherte Anmeldung (Refresh-Token) und App-ID da."""
     import geheimspeicher
     import oauth_rueckweg
     try:
         if (flow or oauth_flow()) == "clientcredentials":
-            import auth_cert
-            return bool((settings_store.get("CLIENT_ID") or "").strip() and auth_cert.PFX_PATH.exists())
+            import oauth_app
+            return oauth_app.app_bereit()
         return bool((settings_store.get("OAUTH_CLIENT_ID") or "").strip()
                     and geheimspeicher.lesen(oauth_rueckweg.REFRESH_NAME))
     except geheimspeicher.GeheimFehler:
@@ -133,25 +133,25 @@ def oauth_bereit(flow: str = "") -> bool:
 
 def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
     """→ (user für XOAUTH2, Access-Token). Wirft OAuthFehler mit verständlichem Text."""
+    import geheimspeicher
     import oauth_rueckweg
     flow = oauth_flow()
-    tenant = (settings_store.get("TENANT_ID") or settings_store.get("OAUTH_TENANT") or "organizations").strip()
+    client_id = (settings_store.get("OAUTH_CLIENT_ID") or "").strip()
     if flow == "clientcredentials":
-        import auth_cert
-        from cryptography.hazmat.primitives import hashes, serialization
-        client_id = (settings_store.get("CLIENT_ID") or "").strip()
-        if not client_id or not auth_cert.PFX_PATH.exists():
-            raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung ist nicht eingerichtet (App-ID oder Zertifikat fehlt). "
-                                             "Einstellungen → EXO-Anbindung → App-Anmeldung.")
+        import oauth_app
+        tenant = (settings_store.get("OAUTH_TENANT") or "").strip()
+        if not client_id or not tenant:
+            raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Mandant. "
+                                             "Einstellungen → EXO-Anbindung → Rückweg.")
         if not absender:
             raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
                                              "(das Postfach, in dessen Namen gesendet wird).")
-        key, cert = auth_cert._laden()
-        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-                                serialization.NoEncryption()).decode()
-        t = oauth_rueckweg.token_app(client_id, tenant, pem, cert.fingerprint(hashes.SHA1()).hex())
+        try:
+            credential = oauth_app.credential()
+        except (ValueError, geheimspeicher.GeheimFehler) as exc:
+            raise oauth_rueckweg.OAuthFehler(str(exc)) from exc
+        t = oauth_rueckweg.token_app(client_id, tenant, credential)
         return absender, t.zugang
-    client_id = (settings_store.get("OAUTH_CLIENT_ID") or "").strip()
     if not client_id:
         raise oauth_rueckweg.OAuthFehler("Die App-ID der Anmeldung ist nicht eingetragen.")
     t = oauth_rueckweg.token_delegiert(client_id, (settings_store.get("OAUTH_TENANT") or "organizations").strip())

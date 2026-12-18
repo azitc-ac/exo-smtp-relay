@@ -103,20 +103,6 @@ def log_event(*, sender: str, recipients: list[str], subject: str, message_id: s
         log.warning("mail_audit: Schreiben fehlgeschlagen: %s", exc)
 
 
-def absender_seit(tage: int = 30) -> list[str]:
-    """Verschiedene Absenderadressen der letzten `tage` Tage (ohne leere)."""
-    if not _initialised:
-        return []
-    grenze = (datetime.now(timezone.utc) - timedelta(days=tage)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    try:
-        with _conn() as conn:
-            return [z[0] for z in conn.execute(
-                "SELECT DISTINCT sender FROM mail_log WHERE ts >= ? AND sender IS NOT NULL AND sender != '' "
-                "ORDER BY sender", (grenze,)).fetchall()]
-    except sqlite3.Error:
-        return []
-
-
 def query_events(*, action: str | None = None, quelle: str | None = None,
                  limit: int = 200, offset: int = 0) -> list[dict]:
     if not _initialised:

@@ -33,15 +33,11 @@ def kanal(monkeypatch):
 
 
 def _app_flow(speicher, monkeypatch, tmp_path, erlaubt_user):
-    import auth_cert
+    import oauth_app
     import oauth_rueckweg
-    s = speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "CLIENT_ID": "app-1", "TENANT_ID": "t-1",
-                  "APP_SP_ID": "sp-objekt-1"})
-    pfx = tmp_path / "auth.pfx"
-    pfx.write_bytes(b"x")
-    monkeypatch.setattr(auth_cert, "PFX_PATH", pfx)
-    monkeypatch.setattr(auth_cert, "_laden", lambda: (type("K", (), {"private_bytes": lambda self, *a, **k: b"PEM"})(),
-                                                      type("C", (), {"fingerprint": lambda self, h: b"\x01"})()))
+    s = speicher({"EXO_SUBMIT_MODE": "oauth", "OAUTH_FLOW": "clientcredentials", "OAUTH_CLIENT_ID": "app-1",
+                  "OAUTH_TENANT": "t-1", "OAUTH_SP_ID": "sp-objekt-1", "OAUTH_APP_AUTH": "secret"})
+    oauth_app.secret_setzen("das-secret")
     monkeypatch.setattr(oauth_rueckweg, "token_app", lambda *a: oauth_rueckweg.Token("TOK", 1e12))
     _Kanal.erlaubt = tuple(f"user={u}\x01auth=Bearer TOK\x01\x01" for u in erlaubt_user)
     return s
@@ -83,50 +79,40 @@ def test_adresse_mit_anfuehrungszeichen_kommt_nie_in_einen_befehl(speicher):
         assert oauth_absender.pruefen_einen(boese)["text"] == "Das ist keine gültige Absenderadresse."
 
 
-def test_zu_pruefende_mischt_protokoll_und_eintraege_ohne_doppelte(speicher, monkeypatch):
+def test_zu_pruefende_ist_nur_die_liste_des_betreibers_ohne_doppelte(speicher):
+    import oauth_absender
+    speicher({"OAUTH_ABSENDER": ["b@example.com", "B@Example.com", "a@example.com", ""]})
+    assert oauth_absender.zu_pruefende() == ["a@example.com", "b@example.com"]
+
+
+def test_es_gibt_keine_liste_aus_dem_protokoll(speicher):
+    """Geprüft wird nur, was der Betreiber eingetragen hat: Das Protokoll liefert keine Absender mehr."""
     import mail_audit
     import oauth_absender
     speicher({})
-    monkeypatch.setattr(mail_audit, "absender_seit", lambda tage=30: ["a@example.com", "", "B@example.com"])
-    assert oauth_absender.zu_pruefende(["b@example.com", "c@example.com"]) == ["a@example.com", "B@example.com", "c@example.com"]
+    assert not hasattr(mail_audit, "absender_seit")
+    assert oauth_absender.zu_pruefende() == []
 
 
-def test_absender_seit_liest_nur_das_protokoll_der_letzten_tage(relay):
-    import mail_audit
-    mail_audit.init_db()
-    mail_audit.log_event(sender="neu@example.com", recipients=["x@example.com"], subject="s", message_id="<1@x>",
-                         action="relay", quelle="10.0.0.1")
-    mail_audit.log_event(sender="", recipients=["x@example.com"], subject="s", message_id="<2@x>",
-                         action="relay", quelle="10.0.0.1")
-    seit = mail_audit.absender_seit(30)
-    assert "neu@example.com" in seit and "" not in seit and len(seit) == len(set(seit))
-
-
-def test_route_ohne_bekannte_absender_sagt_was_zu_tun_ist(client, monkeypatch):
-    import mail_audit
-    monkeypatch.setattr(mail_audit, "absender_seit", lambda tage=30: [])
+def test_route_ohne_eingetragene_absender_sagt_was_zu_tun_ist(client):
     r = client.post("/api/oauth/absender", json={"zusaetzlich": []})
-    assert r.status_code == 400 and "Adressen unten eintragen" in r.json()["error"]
+    assert r.status_code == 400 and "Trage die Adressen ein" in r.json()["error"]
 
 
-def test_route_speichert_die_zusaetzlichen_und_liefert_die_liste(client, monkeypatch):
-    import mail_audit
+def test_route_speichert_die_liste_und_prueft_genau_sie(client, monkeypatch):
     import oauth_absender
     import settings_store
-    monkeypatch.setattr(mail_audit, "absender_seit", lambda tage=30: ["alt@example.com"])
     monkeypatch.setattr(oauth_absender, "pruefen", lambda adressen, flow=None: {"ergebnisse": [
         {"absender": a, "ok": True, "text": "", "befehl": ""} for a in adressen], "fehlend": 0, "flow": "authcode",
         "dienstprinzipal": ""})
     r = client.post("/api/oauth/absender", json={"zusaetzlich": ["neu@example.com"]}).json()
-    assert r["ok"] and [e["absender"] for e in r["ergebnisse"]] == ["alt@example.com", "neu@example.com"]
+    assert r["ok"] and [e["absender"] for e in r["ergebnisse"]] == ["neu@example.com"]
     assert settings_store.get("OAUTH_ABSENDER") == ["neu@example.com"]
 
 
 def test_browser_zeigt_fehlende_rechte_mit_befehl_am_ort(client, monkeypatch):
     sync_api = pytest.importorskip("playwright.sync_api")
-    import mail_audit
     import oauth_absender
-    monkeypatch.setattr(mail_audit, "absender_seit", lambda tage=30: ["fehlt@example.com"])
     monkeypatch.setattr(oauth_absender, "pruefen", lambda adressen, flow=None: {"ergebnisse": [
         {"absender": "fehlt@example.com", "ok": False, "text": "Dem Konto fehlt das Recht „Senden als“.",
          "befehl": "Add-RecipientPermission -Identity 'fehlt@example.com' -Trustee 'a@example.com' -AccessRights SendAs"}],
@@ -150,6 +136,7 @@ def test_browser_zeigt_fehlende_rechte_mit_befehl_am_ort(client, monkeypatch):
         seite.click("[data-reiter='exo']")
         seite.check("#modus-oauth")
         seite.select_option("#OAUTH_FLOW", "authcode")
+        seite.fill("#OAUTH_ABSENDER", "fehlt@example.com")
         seite.click("#oauth-absender-btn")
         seite.wait_for_selector("#oauth-absender-liste table")
         liste = seite.inner_text("#oauth-absender-liste")

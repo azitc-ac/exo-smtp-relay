@@ -14,7 +14,6 @@ from __future__ import annotations
 import re
 import smtplib
 
-import mail_audit
 import oauth_rueckweg
 import ps_text
 import settings_store
@@ -29,11 +28,11 @@ def adresse_ok(adresse: str) -> bool:
     return bool(_ADRESSE.match(adresse or ""))
 
 
-def zu_pruefende(zusaetzlich: list[str] | None = None, tage: int = 30) -> list[str]:
-    """Absender der letzten `tage` Tage aus dem Protokoll plus die vom Betreiber eingetragenen; ohne Doppelte,
-    ohne leere Absender (Unzustellbarkeitsberichte)."""
+def zu_pruefende(zusaetzlich: list[str] | None = None) -> list[str]:
+    """Die Absenderadressen, die der Betreiber gepflegt hat — ohne Doppelte und ohne leere Einträge.
+    Eine Liste aus dem Protokoll gibt es bewusst nicht: Geprüft wird nur, was der Betreiber eingetragen hat."""
     gesehen: dict[str, str] = {}
-    for a in list(mail_audit.absender_seit(tage)) + list(zusaetzlich or settings_store.get("OAUTH_ABSENDER") or []):
+    for a in list(zusaetzlich if zusaetzlich is not None else settings_store.get("OAUTH_ABSENDER") or []):
         a = (a or "").strip()
         if a:
             gesehen.setdefault(a.lower(), a)
@@ -45,7 +44,7 @@ def befehl(flow: str, absender: str) -> str:
     if not adresse_ok(absender):
         return ""
     if flow == "clientcredentials":
-        sp = (settings_store.get("APP_SP_ID") or "").strip() or "<Objekt-ID des Dienstprinzipals>"
+        sp = (settings_store.get("OAUTH_SP_ID") or "").strip() or "<Objekt-ID der Unternehmens-App>"
         return (f"Add-MailboxPermission -Identity {ps_text.quoted(absender)} -User {ps_text.quoted(sp)} -AccessRights FullAccess")
     benutzer = (settings_store.get("OAUTH_USER") or "").strip()
     benutzer = benutzer if adresse_ok(benutzer) else "<Anmelde-Benutzer>"
@@ -54,8 +53,8 @@ def befehl(flow: str, absender: str) -> str:
 
 def dienstprinzipal_befehl() -> str:
     """Einmalig nötig bei der App-Anmeldung: den Dienstprinzipal in Exchange Online bekannt machen."""
-    app = (settings_store.get("CLIENT_ID") or "").strip() or "<App-ID>"
-    sp = (settings_store.get("APP_SP_ID") or "").strip() or "<Objekt-ID der Unternehmens-App>"
+    app = (settings_store.get("OAUTH_CLIENT_ID") or "").strip() or "<App-ID>"
+    sp = (settings_store.get("OAUTH_SP_ID") or "").strip() or "<Objekt-ID der Unternehmens-App>"
     return f"New-ServicePrincipal -AppId {ps_text.quoted(app)} -ObjectId {ps_text.quoted(sp)} -DisplayName 'EXO SMTP Relay'"
 
 

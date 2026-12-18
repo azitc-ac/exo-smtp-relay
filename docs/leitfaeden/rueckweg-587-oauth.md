@@ -27,8 +27,9 @@ Mandanten. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Test
 
 | Was | Warum | Wo du es prüfst |
 |---|---|---|
-| App-Registrierung in Entra | Sie stellt die Token aus. Bei der App-Anmeldung nutzt das Relay die App aus der Einrichtung. | Einstellungen → App-Anmeldung |
-| Recht in der App | App-Anmeldung: Anwendungsrecht `SMTP.SendAsApp`. Browser und Gerätecode: delegiertes Recht `SMTP.Send`. Beides mit Administratorzustimmung. | Entra Admin Center → App → API-Berechtigungen |
+| Eigene App-Registrierung in Entra | Sie stellt die Token aus. Nicht die Exchange-App der Einrichtung: Der Rückweg bekommt eine eigene App mit eigenen Rechten. | Entra Admin Center → App-Registrierungen |
+| Recht in der App | App-Anmeldung: Anwendungsrecht `SMTP.SendAsApp`. Browser und Gerätecode: delegiertes Recht `SMTP.Send`. Beides unter „Office 365 Exchange Online“, mit Administratorzustimmung. | Entra Admin Center → App → API-Berechtigungen |
+| Nur App-Anmeldung: Zertifikat oder Secret | Nur die App-Anmeldung braucht einen Nachweis der App. Browser und Gerätecode laufen als öffentlicher Client ohne Zertifikat und ohne Secret. | Karte Rückweg, „Nachweis der App“ |
 | SMTP AUTH am Postfach | Ohne die Freigabe lehnt Exchange mit 535 ab, auch bei gültigem Token. Die Freigabe wirkt nach bis zu einer Stunde. | „Anmeldung prüfen“ |
 | Nur App-Anmeldung: Dienstprinzipal in Exchange Online | Exchange muss die App kennen. | „Absender prüfen“ zeigt den Befehl |
 | Nur Gerätecode: „Öffentliche Clientflows zulassen“ | Ohne den Schalter lehnt Microsoft den Gerätecode ab. | Entra Admin Center → App → Authentifizierung |
@@ -46,33 +47,46 @@ Einstellungen → Rückweg → „Port 587 mit OAuth“. Darunter erscheint der 
 
 Bei „Anmeldeart“:
 
-- **App-Anmeldung** meldet das Relay mit dem Zertifikat der App an, ganz ohne Benutzer. Für unbeaufsichtigten Dauerbetrieb
-  ist das der robusteste Weg. Der Absender der Nachricht muss ein Postfach sein, auf das die App Vollzugriff hat.
+- **App-Anmeldung** meldet das Relay mit dem Zertifikat oder dem Secret der App an, ganz ohne Benutzer. Für unbeaufsichtigten
+  Dauerbetrieb ist das der robusteste Weg. Der Absender der Nachricht muss ein Postfach sein, auf das die App Vollzugriff hat.
 - **Anmeldung im Browser** nutzt einmal die Anmeldung eines Administrators; danach hält das Relay sie selbst am Leben.
   Die Nachrichten laufen im Namen dieses Benutzers, andere Absender brauchen für ihn das Recht „Senden als“.
 - **Gerätecode** wie die Anmeldung im Browser, aber die Anmeldung geschieht auf einem anderen Gerät.
 
-### 3. Anmelden
+### 3. App eintragen
 
-App-Anmeldung: nichts weiter. Die Statuszeile zeigt, ob App-ID und Zertifikat da sind.
+Bei „App-ID der OAuth-App“ die Anwendungs-ID der eigenen App eintragen, bei „Mandant“ die Mandanten-ID oder -Domäne (bei
+Browser und Gerätecode darf der Mandant leer bleiben), dann „Speichern“.
 
-Browser und Gerätecode: „App-ID der Anmelde-App“ und „Mandant“ eintragen, „Speichern“, dann „Anmelden“.
+Nur App-Anmeldung, bei „Nachweis der App“:
+
+- „Zertifikat“: „Zertifikat erzeugen“, dann den öffentlichen Teil herunterladen und in Entra bei der App unter Zertifikate hochladen.
+  Der private Teil verlässt das Relay nie.
+- „Secret“: In Entra ein Clientgeheimnis erzeugen, den Wert bei „Secret“ eintragen und „Secret speichern“ wählen. Das Relay zeigt ihn nie wieder.
+
+Dazu „Objekt-ID der Unternehmens-App“ eintragen, damit „Absender prüfen“ fertige Befehle liefert.
+
+### 4. Anmelden
+
+App-Anmeldung: nichts weiter. Die Statuszeile zeigt, ob App-ID, Mandant und Nachweis da sind.
+
+Browser und Gerätecode: „Anmelden“.
 
 - Im Browser öffnet sich ein Fenster von Microsoft. Nach der Anmeldung schließt es sich, die Statuszeile zeigt den Benutzer.
 - Beim Gerätecode zeigt das Relay Adresse und Code. Gib den Code auf einem anderen Gerät ein; die Seite wartet und meldet das Ergebnis.
 
-### 4. Anmeldung prüfen
+### 5. Anmeldung prüfen
 
 „Anmeldung prüfen“ führt die Anmeldung bei Exchange Online wirklich durch (ohne Nachricht). Bei der App-Anmeldung trägst du
 vorher unter „Absender zum Prüfen“ ein Postfach ein.
 
-### 5. Absender prüfen
+### 6. Absender prüfen
 
-„Absender prüfen“ testet jede Absenderadresse der letzten 30 Tage und die unter „Weitere Absender“ eingetragenen.
-Fehlt ein Recht, steht daneben der fertige PowerShell-Befehl zum Kopieren. Das Relay setzt selbst keine Rechte: Führe den
-Befehl in Exchange Online PowerShell aus und prüfe danach noch einmal.
+Trage bei „Absender der Geräte“ die Adressen ein, die deine Geräte als Absender verwenden, je Adresse eine Zeile. „Absender prüfen“
+testet genau diese Adressen. Fehlt ein Recht, steht daneben der fertige PowerShell-Befehl zum Kopieren. Das Relay setzt selbst keine
+Rechte: Führe den Befehl in Exchange Online PowerShell aus und prüfe danach noch einmal.
 
-### 6. Testmail
+### 7. Testmail
 
 Karte Testmail unter Rückweg. Kommt sie an, funktioniert der ganze Weg.
 
@@ -102,6 +116,6 @@ verschwindet das Fehlerband „Kein Rückweg konfiguriert“. „Anmeldung prüf
 ## Rückbau
 
 Karte Rückweg: „Abmelden“ löscht die gespeicherte Anmeldung. Danach den Weg wieder auf den Smarthost stellen und „Speichern“.
-Die gespeicherte Anmeldung liegt verschlüsselt in `data/geheim`, der Schlüssel getrennt davon im Ordner `schluessel`
-(Docker: Volume `./schluessel:/app/schluessel`). Beides ist nicht Teil des Backups; nach einer Wiederherstellung meldest du
-dich einmal neu an.
+Die gespeicherte Anmeldung, das Zertifikat und das Secret der App liegen verschlüsselt in `data/geheim`, der Schlüssel getrennt davon im
+Ordner `schluessel` (Docker: Volume `./schluessel:/app/schluessel`). Alles davon ist nicht Teil des Backups; nach einer
+Wiederherstellung meldest du dich einmal neu an und erzeugst bzw. trägst den Nachweis der App noch einmal ein.
