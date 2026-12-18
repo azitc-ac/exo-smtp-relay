@@ -34,7 +34,7 @@ def _kontodaten(wert):
 
 # `/auth/callback` führt ohne Sitzung nichts aus (siehe einrichtung.py), ist aber
 # erreichbar, weil Microsoft dorthin zurückleitet.
-OHNE_WACHE = {"/auth/login", "/auth/local", "/auth/logout", "/auth/callback", "/health",
+OHNE_WACHE = {"/auth/login", "/auth/local", "/auth/logout", "/auth/callback", "/oauth/rueckleitung", "/health",
               "/log/stream", "/static"}
 
 

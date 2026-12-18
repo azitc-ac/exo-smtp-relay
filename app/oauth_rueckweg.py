@@ -34,6 +34,7 @@ FLOWS = ("clientcredentials", "authcode", "devicecode")
 REFRESH_NAME = "OAUTH_REFRESH_TOKEN"
 _SITZUNG_TTL = 600
 _sitzungen: dict[str, dict] = {}
+_cache: dict[str, "Token"] = {}
 _lock = threading.Lock()
 
 
@@ -145,15 +146,22 @@ def _token_aus(antwort: dict, tenant_hinweis: str = "") -> Token:
 # ── Flow clientcredentials (App-only, Zertifikat) ────────────────────────────
 
 def token_app(client_id: str, tenant: str, schluessel_pem: str, fingerabdruck: str) -> Token:
-    """App-only mit Zertifikat über msal; Scope `…/.default`."""
+    """App-only mit Zertifikat über msal; Scope `…/.default`. Zwischengespeichert bis kurz vor Ablauf."""
     import msal
+    with _lock:
+        t = _cache.get("app:" + client_id)
+        if t and t.gueltig():
+            return t
     app = msal.ConfidentialClientApplication(
         client_id, authority=f"https://login.microsoftonline.com/{tenant}",
         client_credential={"private_key": schluessel_pem, "thumbprint": fingerabdruck})
     r = app.acquire_token_for_client(scopes=[SCOPE_APP])
     if "access_token" not in r:
         raise OAuthFehler(aadsts_text(r))
-    return Token(r["access_token"], time.monotonic() + int(r.get("expires_in") or 3600))
+    t = Token(r["access_token"], time.monotonic() + int(r.get("expires_in") or 3600))
+    with _lock:
+        _cache["app:" + client_id] = t
+    return t
 
 
 # ── Flow authcode (PKCE) ─────────────────────────────────────────────────────
@@ -225,7 +233,6 @@ def device_abfragen(client_id: str, tenant: str, device_code: str) -> tuple[str,
 
 # ── Betrieb: Token aus dem Refresh-Token ─────────────────────────────────────
 
-_cache: dict[str, Token] = {}
 
 
 def token_delegiert(client_id: str, tenant: str) -> Token:

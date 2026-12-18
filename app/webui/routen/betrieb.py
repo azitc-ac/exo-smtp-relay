@@ -60,6 +60,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
     adressen = exo_mailboxes.known_addresses()
     modus = settings_store.get("EXO_SUBMIT_MODE") or "smarthost"
     rueckweg_ok = bool((settings_store.get("EXO_SMARTHOST") or "").strip()) if modus == "smarthost" \
+        else smarthost.oauth_bereit() if modus == "oauth" \
         else bool(settings_store.get("SUBMIT_USER") and settings_store.get("SUBMIT_PASSWORD"))
     bis = smtp_relay.lernmodus_bis()
     from datetime import datetime, timezone

@@ -64,6 +64,10 @@ DEFAULTS: dict = {
     "SUBMIT_HOST": "smtp.office365.com",
     "SUBMIT_PORT": 587,
     "SUBMIT_USER": "",
+    "OAUTH_FLOW": "clientcredentials",   # "clientcredentials" | "authcode" | "devicecode" (Rückweg „587 mit OAuth“)
+    "OAUTH_CLIENT_ID": "",          # App-ID der delegierten Anmeldung (authcode/devicecode)
+    "OAUTH_TENANT": "",             # Mandant der delegierten Anmeldung, leer = organizations
+    "OAUTH_USER": "",               # Anmelde-Benutzer (delegiert) bzw. Prüf-Absender
     "SUBMIT_PASSWORD": "",          # Basic Auth fallback, wenn kein OAuth2
     "SUBMIT_CLIENT_ID": "",         # Optional: OAuth2 mit SMTP.SendAsApp
     "SUBMIT_CLIENT_SECRET": "",     # für dedizierte App-Registrierung

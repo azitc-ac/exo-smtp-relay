@@ -179,11 +179,11 @@ def test_altwerte_mit_konto_laufen_weiter_ohne_fehlerband_mit_hinweis(speicher, 
     assert smarthost.verbindungstest()["ok"] is True
 
 
-def test_kein_oauth_zweig_mehr_im_code():
-    """Struktur: Weder XOAUTH2 noch der Tokenerwerb der entfallenen Anmeldung stehen noch in smarthost.py."""
+def test_tokenerwerb_steht_nur_im_oauth_modul():
+    """Struktur: Token holen und Erneuern liegen in oauth_rueckweg.py; smarthost.py ruft es nur auf."""
     quelle = (WURZEL / "app" / "smarthost.py").read_text(encoding="utf-8")
-    assert "XOAUTH2" not in quelle
-    assert "msal" not in quelle and "_acquire_oauth_token" not in quelle
+    assert "_acquire_oauth_token" not in quelle and "import msal" not in quelle
+    assert "acquire_token" not in quelle
 
 
 # ── Bestehende Einschaltungen bleiben (Reiter Erweitert) ───────────────────────

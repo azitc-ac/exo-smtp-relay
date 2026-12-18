@@ -27,13 +27,14 @@ from webui.routen import backup as _routen_backup              # noqa: E402
 from webui.routen import betrieb as _routen_betrieb            # noqa: E402
 from webui.routen import einrichtung as _routen_einrichtung    # noqa: E402
 from webui.routen import einstellungen as _routen_einstellungen  # noqa: E402
+from webui.routen import oauth_rueckweg as _routen_oauth_rueckweg  # noqa: E402
 from webui.routen import relay as _routen_relay                # noqa: E402
 
 # EINE Quelle: hieraus werden die Router eingebunden, und die Tests zählen
 # daraus die Routen ab (include_router kopiert ab FastAPI 0.139 nicht mehr
 # nach app.routes).
 ROUTENMODULE = (_routen_aktualisierung, _routen_anmeldung, _routen_azure_dns, _routen_backup, _routen_betrieb,
-                _routen_einrichtung, _routen_einstellungen, _routen_relay)
+                _routen_einrichtung, _routen_einstellungen, _routen_oauth_rueckweg, _routen_relay)
 for _modul in ROUTENMODULE:
     app.include_router(_modul.router)
 

@@ -186,6 +186,7 @@
   <div class="settings-row">
     <label>Weg</label>
     <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE != 'submit' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
+    <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="oauth" id="modus-oauth" {% if s.EXO_SUBMIT_MODE == 'oauth' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit OAuth</label>
     <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="submit" id="modus-submit" {% if s.EXO_SUBMIT_MODE == 'submit' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit Basic Authentication</label>
   </div>
   <div id="teil-smarthost">
@@ -197,6 +198,45 @@
     <div class="settings-row">
       <label for="EXO_PORT">Smarthost-Port</label>
       <input type="number" id="EXO_PORT" value="{{ s.EXO_PORT }}" style="width:90px">
+    </div>
+  </div>
+  <div id="teil-oauth" style="display:none">
+    {{ statuszeile('oauth-status', 'laedt', 'Wird geladen …', versteckt=false) }}
+    <div class="settings-row">
+      <label for="OAUTH_FLOW">Anmeldeart</label>
+      <select id="OAUTH_FLOW" onchange="oauthFlowZeigen()" style="width:300px">
+        <option value="clientcredentials" {% if s.OAUTH_FLOW == 'clientcredentials' %}selected{% endif %}>App-Anmeldung (Zertifikat, ohne Benutzer)</option>
+        <option value="authcode" {% if s.OAUTH_FLOW == 'authcode' %}selected{% endif %}>Anmeldung im Browser (Benutzer)</option>
+        <option value="devicecode" {% if s.OAUTH_FLOW == 'devicecode' %}selected{% endif %}>Gerätecode (Benutzer, Anmeldung am anderen Gerät)</option>
+      </select>
+    </div>
+    <p class="hint" id="oauth-hinweis-flow" style="margin-top:0"></p>
+    <div id="oauth-delegiert">
+      <div class="settings-row">
+        <label for="OAUTH_CLIENT_ID">App-ID der Anmelde-App</label>
+        <input type="text" id="OAUTH_CLIENT_ID" value="{{ s.OAUTH_CLIENT_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:340px" autocomplete="off">
+      </div>
+      <div class="settings-row">
+        <label for="OAUTH_TENANT">Mandant</label>
+        <input type="text" id="OAUTH_TENANT" value="{{ s.OAUTH_TENANT }}" placeholder="leer = organizations" style="width:260px" autocomplete="off">
+      </div>
+      <div class="settings-row" id="oauth-rueckleitung-zeile">
+        <label>Rückleitungsadresse</label>
+        <code class="wert" id="oauth-rueckleitung" style="user-select:all"></code>
+        <span class="hint">Diese Adresse in der App unter Authentifizierung als Umleitungs-URI eintragen.</span>
+      </div>
+    </div>
+    <div class="settings-row">
+      <label for="OAUTH_USER" id="oauth-user-label">Anmelde-Benutzer</label>
+      <input type="text" id="OAUTH_USER" value="{{ s.OAUTH_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
+      <span class="hint" id="oauth-user-hinweis"></span>
+    </div>
+    <div id="oauth-geraetecode" class="alert info" style="display:none;margin:0 0 14px;max-width:720px"></div>
+    <div class="actions">
+      <button class="btn secondary" id="oauth-anmelden-btn" onclick="oauthAnmelden(this)">Anmelden</button>
+      <button class="btn secondary" id="oauth-abmelden-btn" onclick="oauthAbmelden(this)">Abmelden</button>
+      <button class="btn secondary" id="oauth-pruefen-btn" onclick="oauthPruefen(this)">Anmeldung prüfen</button>
+      <span id="oauth-result" style="font-size:12px;margin-left:8px"></span>
     </div>
   </div>
   <div id="teil-submit" style="display:none">
@@ -220,7 +260,7 @@
   </div>
   <div class="actions">
     <button class="btn secondary" id="rueckweg-btn"
-            data-wache="modus-smarthost,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD"
+            data-wache="modus-smarthost,modus-oauth,modus-submit,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,SUBMIT_USER,SUBMIT_PASSWORD,OAUTH_FLOW,OAUTH_CLIENT_ID,OAUTH_TENANT,OAUTH_USER"
             onclick="rueckwegSpeichern()">Speichern</button>
     <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
     <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
@@ -679,8 +719,85 @@ function zustandGeaendert() {
 });
 function modusZeigen() {
   const submit = document.getElementById('modus-submit').checked;
-  document.getElementById('teil-smarthost').style.display = submit ? 'none' : '';
+  const oauth = document.getElementById('modus-oauth').checked;
+  document.getElementById('teil-smarthost').style.display = (submit || oauth) ? 'none' : '';
   document.getElementById('teil-submit').style.display = submit ? '' : 'none';
+  document.getElementById('teil-oauth').style.display = oauth ? '' : 'none';
+  if (oauth) oauthFlowZeigen();
+}
+const OAUTH_FLOWTEXT = {
+  clientcredentials: 'Das Relay meldet sich mit dem Zertifikat der App-Anmeldung an, ganz ohne Benutzer. Die App braucht das Recht SMTP.SendAsApp, einen Dienstprinzipal in Exchange und für jede Absenderadresse ein Postfachrecht.',
+  authcode: 'Ein Administrator meldet sich einmal im Browser an; danach hält das Relay die Anmeldung selbst am Leben. Die App braucht das delegierte Recht SMTP.Send.',
+  devicecode: 'Das Relay zeigt einen Code; ein Administrator meldet sich damit auf einem anderen Gerät an. Die App muss „Öffentliche Clientflows zulassen“ erlauben und braucht SMTP.Send.'
+};
+function oauthFlowZeigen() {
+  const flow = wert('OAUTH_FLOW');
+  const delegiert = flow !== 'clientcredentials';
+  document.getElementById('oauth-hinweis-flow').textContent = OAUTH_FLOWTEXT[flow] || '';
+  document.getElementById('oauth-delegiert').style.display = delegiert ? '' : 'none';
+  document.getElementById('oauth-rueckleitung-zeile').style.display = flow === 'authcode' ? '' : 'none';
+  document.getElementById('oauth-anmelden-btn').style.display = delegiert ? '' : 'none';
+  document.getElementById('oauth-abmelden-btn').style.display = delegiert ? '' : 'none';
+  document.getElementById('oauth-user-label').textContent = delegiert ? 'Anmelde-Benutzer' : 'Absender zum Prüfen';
+  document.getElementById('oauth-user-hinweis').textContent = delegiert
+    ? 'Wird bei der Anmeldung eingetragen; für ein gemeinsames Postfach der Benutzer mit „Senden als“.'
+    : 'Das Postfach, für das „Anmeldung prüfen“ die Anmeldung durchführt.';
+  oauthStatus();
+}
+async function oauthStatus() {
+  const r = await (await fetch('/api/oauth/status')).json();
+  if (!r.ok) return;
+  document.getElementById('oauth-rueckleitung').textContent = r.rueckleitung || '';
+  const delegiert = wert('OAUTH_FLOW') !== 'clientcredentials';
+  if (!delegiert) statusZeigen('oauth-status', r.app_bereit ? 'ok' : 'warnung', r.app_bereit
+    ? 'App-Anmeldung eingerichtet — „Anmeldung prüfen“ führt die Anmeldung durch' : 'App-Anmeldung fehlt (Zertifikat oder App-ID) — Karte „App-Anmeldung“ unten einrichten');
+  else statusZeigen('oauth-status', r.angemeldet ? 'ok' : 'warnung', r.angemeldet
+    ? 'Angemeldet' + (r.benutzer ? ' als ' + r.benutzer : '') : 'Noch nicht angemeldet — „Anmelden“ wählen');
+}
+async function oauthAnmelden(knopf) {
+  const flow = wert('OAUTH_FLOW');
+  const box = document.getElementById('oauth-geraetecode');
+  box.style.display = 'none';
+  const daten = {flow: flow, client_id: wert('OAUTH_CLIENT_ID'), tenant: wert('OAUTH_TENANT')};
+  if (flow === 'authcode') {
+    // knopfAktion ruft anmeldeFenster ohne await davor auf — das Fenster öffnet noch im Klick.
+    const f = await knopfAktion(knopf, 'startet …', () => anmeldeFenster(async function () {
+      const r = await postJSON('/api/oauth/anmelden', daten);
+      if (!r.ok) throw new Error(r.error || 'Anmeldung nicht gestartet');
+      return r.auth_url;
+    }, 'oauth-anmeldung', true));
+    if (!f.ok) { showMsg('oauth-result', f.fehler || 'Anmeldung nicht gestartet', false); return; }
+    showMsg('oauth-result', 'Das Anmeldefenster ist geöffnet …', true);
+    window.addEventListener('message', function ende(ev) {
+      if (ev.origin !== location.origin || !ev.data || String(ev.data.type).indexOf('oauth-') !== 0) return;
+      window.removeEventListener('message', ende);
+      showMsg('oauth-result', ev.data.msg || '', ev.data.type === 'oauth-done');
+      oauthStatus();
+    });
+    return;
+  }
+  const r = await knopfAktion(knopf, 'startet …', () => postJSON('/api/oauth/anmelden', daten));
+  if (!r.ok) { showMsg('oauth-result', r.error || 'Anmeldung nicht gestartet', false); return; }
+  box.style.display = '';
+  box.innerHTML = 'Öffne <strong>' + esc(r.adresse) + '</strong> auf einem anderen Gerät und gib den Code <strong style="font-size:18px;letter-spacing:2px">' + esc(r.code) + '</strong> ein.';
+  oauthGeraetAbfragen(r.intervall || 5);
+}
+async function oauthGeraetAbfragen(sek) {
+  await new Promise(function (ok) { setTimeout(ok, sek * 1000); });
+  const g = await (await fetch('/api/oauth/geraet')).json();
+  if (g.status === 'wartet') return oauthGeraetAbfragen(sek);
+  document.getElementById('oauth-geraetecode').style.display = 'none';
+  showMsg('oauth-result', g.text || '', !!g.ok);
+  oauthStatus();
+}
+async function oauthAbmelden(knopf) {
+  const r = await knopfAktion(knopf, '', () => postJSON('/api/oauth/abmelden', {}));
+  showMsg('oauth-result', r.ok ? 'Abgemeldet. Die gespeicherte Anmeldung ist gelöscht.' : (r.error || 'Fehler'), !!r.ok);
+  oauthStatus();
+}
+async function oauthPruefen(knopf) {
+  const r = await knopfAktion(knopf, 'prüft …', () => postJSON('/api/oauth/pruefen', {absender: wert('OAUTH_USER')}));
+  showMsg('oauth-result', r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);
 }
 async function quellNetzeSpeichern() {
   const knopf = klickKnopf();   // vor der Rückfrage merken: gilt nur bis zum ersten Warten
@@ -698,7 +815,10 @@ async function proxyQuellenSpeichern() {
 }
 async function rueckwegSpeichern() {
   const daten = {
-    EXO_SUBMIT_MODE: document.getElementById('modus-submit').checked ? 'submit' : 'smarthost',
+    EXO_SUBMIT_MODE: document.getElementById('modus-oauth').checked ? 'oauth'
+      : document.getElementById('modus-submit').checked ? 'submit' : 'smarthost',
+    OAUTH_FLOW: wert('OAUTH_FLOW'), OAUTH_CLIENT_ID: wert('OAUTH_CLIENT_ID'),
+    OAUTH_TENANT: wert('OAUTH_TENANT'), OAUTH_USER: wert('OAUTH_USER'),
     EXO_SMARTHOST: wert('EXO_SMARTHOST'), EXO_PORT: wert('EXO_PORT'),
     SUBMIT_HOST: wert('SUBMIT_HOST'), SUBMIT_PORT: wert('SUBMIT_PORT'),
     SUBMIT_USER: wert('SUBMIT_USER'), SUBMIT_PASSWORD: wert('SUBMIT_PASSWORD'),

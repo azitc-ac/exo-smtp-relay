@@ -98,6 +98,67 @@ def anmeldung_abgelehnt_text(exc: smtplib.SMTPAuthenticationError) -> str:
             "Antwort des Servers: %s" % (exc.smtp_code, antwort.strip()[:200]))
 
 
+def oauth_flow() -> str:
+    return (settings_store.get("OAUTH_FLOW") or "clientcredentials").strip()
+
+
+def oauth_bereit(flow: str = "") -> bool:
+    """Ist „587 mit OAuth“ eingerichtet (ohne Netzaufruf)? clientcredentials: Zertifikat und App-ID da;
+    sonst: gespeicherte Anmeldung (Refresh-Token) und App-ID da."""
+    import geheimspeicher
+    import oauth_rueckweg
+    try:
+        if (flow or oauth_flow()) == "clientcredentials":
+            import auth_cert
+            return bool((settings_store.get("CLIENT_ID") or "").strip() and auth_cert.PFX_PATH.exists())
+        return bool((settings_store.get("OAUTH_CLIENT_ID") or "").strip()
+                    and geheimspeicher.lesen(oauth_rueckweg.REFRESH_NAME))
+    except geheimspeicher.GeheimFehler:
+        return False
+
+
+def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
+    """→ (user für XOAUTH2, Access-Token). Wirft OAuthFehler mit verständlichem Text."""
+    import oauth_rueckweg
+    flow = oauth_flow()
+    tenant = (settings_store.get("TENANT_ID") or settings_store.get("OAUTH_TENANT") or "organizations").strip()
+    if flow == "clientcredentials":
+        import auth_cert
+        from cryptography.hazmat.primitives import hashes, serialization
+        client_id = (settings_store.get("CLIENT_ID") or "").strip()
+        if not client_id or not auth_cert.PFX_PATH.exists():
+            raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung ist nicht eingerichtet (App-ID oder Zertifikat fehlt). "
+                                             "Einstellungen → EXO-Anbindung → App-Anmeldung.")
+        if not absender:
+            raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
+                                             "(das Postfach, in dessen Namen gesendet wird).")
+        key, cert = auth_cert._laden()
+        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                serialization.NoEncryption()).decode()
+        t = oauth_rueckweg.token_app(client_id, tenant, pem, cert.fingerprint(hashes.SHA1()).hex())
+        return absender, t.zugang
+    client_id = (settings_store.get("OAUTH_CLIENT_ID") or "").strip()
+    if not client_id:
+        raise oauth_rueckweg.OAuthFehler("Die App-ID der Anmeldung ist nicht eingetragen.")
+    t = oauth_rueckweg.token_delegiert(client_id, (settings_store.get("OAUTH_TENANT") or "organizations").strip())
+    return ((settings_store.get("OAUTH_USER") or "").strip() or t.benutzer or absender), t.zugang
+
+
+def _oauth_anmelden(smtp, absender: str) -> str:
+    """XOAUTH2 am geöffneten SMTP-Kanal. → der Benutzer der Anmeldung. Wirft RuntimeError mit Klartext."""
+    import oauth_rueckweg
+    user, zugang = _oauth_anmeldedaten(absender)
+    zeichenfolge = oauth_rueckweg.xoauth2(user, zugang)
+    try:
+        # Antwortet der Server mit einer Fehler-Aufforderung (334), quittiert smtplib mit einer leeren Zeile;
+        # dann kommt die eigentliche Ablehnung (535).
+        smtp.auth("XOAUTH2", lambda challenge=None: zeichenfolge if challenge is None else "")
+    except smtplib.SMTPAuthenticationError as exc:
+        antwort = exc.smtp_error.decode(errors="replace") if isinstance(exc.smtp_error, bytes) else str(exc.smtp_error)
+        raise RuntimeError(oauth_rueckweg.smtp_text(exc.smtp_code, antwort)) from exc
+    return user
+
+
 def konto_fehlt_text() -> str:
     """Warum Port 587 ohne Konto nicht geht — mit Umstiegshinweis, wenn Altwerte der OAuth2-Anmeldung
     da sind."""
@@ -207,18 +268,25 @@ def _send_submit(mail_from: str, rcpt_tos: list[str], content: bytes) -> tuple:
     host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
     port = int(settings_store.get("SUBMIT_PORT") or 587)
 
+    oauth = (settings_store.get("EXO_SUBMIT_MODE") or "") == "oauth"
     user, pw = _konto()
-    if not (user and pw):
+    if not oauth and not (user and pw):
         raise RuntimeError(konto_fehlt_text())
 
     with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
         smtp.starttls(context=tls_vertrauen.client_kontext())
         smtp.ehlo()
-        try:
-            smtp.login(user, pw)
-        except smtplib.SMTPAuthenticationError as exc:
-            raise RuntimeError(anmeldung_abgelehnt_text(exc)) from exc
+        if oauth:
+            try:
+                user = _oauth_anmelden(smtp, mail_from)
+            except Exception as exc:                              # OAuthFehler: Text ist schon verständlich
+                raise RuntimeError(str(exc)) from exc
+        else:
+            try:
+                smtp.login(user, pw)
+            except smtplib.SMTPAuthenticationError as exc:
+                raise RuntimeError(anmeldung_abgelehnt_text(exc)) from exc
         antwort, abgelehnt = _uebergeben(smtp, mail_from, rcpt_tos, content)
     return f"{host}:{port} als {user}", antwort, abgelehnt
 
@@ -229,7 +297,7 @@ def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
        "abgelehnt": {adresse: (code, text)} der Empfänger, die Exchange nicht angenommen hat}."""
     modus = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
     try:
-        if modus == "submit":
+        if modus in ("submit", "oauth"):
             ziel, antwort, abgelehnt = _send_submit(mail_from, rcpt_tos, content)
         else:
             ziel, antwort, abgelehnt = _send_smarthost(mail_from, rcpt_tos, content)
@@ -240,10 +308,23 @@ def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
         raise
 
 
-def verbindungstest() -> dict:
-    """Nur EHLO + STARTTLS (+ Anmeldung im Modus submit), keine Nachricht."""
+def verbindungstest(absender: str = "") -> dict:
+    """Nur EHLO + STARTTLS (+ Anmeldung auf Port 587), keine Nachricht. `absender`: bei „587 mit OAuth“ und App-Anmeldung
+    das Postfach, für das die Anmeldung geprüft wird."""
     modus = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip()
     try:
+        if modus == "oauth":
+            host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
+            port = int(settings_store.get("SUBMIT_PORT") or 587)
+            with verbinden(host, port, 20) as smtp:
+                smtp.ehlo()
+                smtp.starttls(context=tls_vertrauen.client_kontext())
+                smtp.ehlo()
+                try:
+                    user = _oauth_anmelden(smtp, absender or (settings_store.get("OAUTH_USER") or "").strip())
+                except RuntimeError as exc:
+                    return {"ok": False, "text": str(exc)}
+            return {"ok": True, "text": f"{host}:{port} — STARTTLS und OAuth erfolgreich (als {user})"}
         if modus == "submit":
             host = (settings_store.get("SUBMIT_HOST") or "smtp.office365.com").strip()
             port = int(settings_store.get("SUBMIT_PORT") or 587)
