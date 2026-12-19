@@ -260,6 +260,8 @@ Rückweg und „Sonderbetrieb“ bleiben davon unberührt.
 Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll; für Drucker, Scanner
 und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Erweitert unter „Spezialfunktionen“,
 ist ab Werk aus und gilt nur in der Docker-Variante mit bekannter Mandanten-ID und laufendem Direktversand.
+Die Betriebsart ist eingefroren: Das Relay bietet keine Karte, die den Connector in Exchange anlegt. Die Schritte mit den
+PowerShell-Befehlen stehen im [Leitfaden Exchange Online als Absender](leitfaeden/exo-als-absender.md).
 
 Das Relay nimmt dann Post aus dem eigenen Exchange-Online-Mandanten an (Connector „Partner“ → dieses Relay)
 und stellt sie über den Direktversand ins Internet zu. Exchange Online wird am Zertifikat der Verbindung

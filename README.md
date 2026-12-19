@@ -524,6 +524,8 @@ Schritt für Schritt: [Leitfaden Direktversand einrichten und prüfen](docs/leit
 Rückweg auf Port 587 mit OAuth: [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](docs/leitfaeden/rueckweg-587-oauth.md).
 
 Geräte mit eigenem Login am Port 587: [Leitfaden Sende-Identitäten einrichten und prüfen](docs/leitfaeden/sende-identitaeten.md).
+
+Exchange Online sendet über das Relay (eingefroren, Einrichtung nur von Hand): [Leitfaden Exchange Online als Absender einrichten und prüfen](docs/leitfaeden/exo-als-absender.md).
 Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei
 großen Mailanbietern (ohne Mail zu senden) und liest aus deren Antwort die Adresse, die Empfänger
 sehen. Ist Port 25 ausgehend gesperrt, fragt es ersatzweise einen Webdienst und sagt das dazu. Der
