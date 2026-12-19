@@ -268,10 +268,16 @@ def _funktion() -> str:
     return m.group(0)
 
 
+def _hilfe() -> str:
+    m = re.search(r"^function Rename-RelayFirewallRegel\b.*?^\}", INSTALL.read_text(encoding="utf-8-sig"), re.S | re.M)
+    assert m, "Rename-RelayFirewallRegel fehlt in install.ps1"
+    return m.group(0)
+
+
 def _firewall(tmp_path, funktion: str, bestand: str, port: int) -> list[dict]:
     skript = tmp_path / "fw.ps1"
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n"
-                      + _MOCKS + funktion + "\n" + _BESTAND[bestand]
+                      + _MOCKS + _hilfe() + "\n" + funktion + "\n" + _BESTAND[bestand]
                       + f"Sync-RelayFirewall -WebPort {port}\n"
                       + "ConvertTo-Json -Compress -InputObject @($global:Regeln | Sort-Object DisplayName)\n",
                       encoding="utf-8-sig")
@@ -359,7 +365,7 @@ def test_firewall_statisch_kein_loeschen_und_neu_anlegen():
     # Ausserhalb der Funktion keine Firewall-Cmdlets; der Firewall-Schritt ruft nur sie.
     quelle = INSTALL.read_text(encoding="utf-8-sig")
     f587 = re.search(r"^function Sync-RelayFirewall587\b.*?^\}", quelle, re.S | re.M).group(0)   # eigener Test: test_windows_587.py
-    rest = "\n".join(z for z in quelle.replace(funktion, "").replace(f587, "").splitlines()
+    rest = "\n".join(z for z in quelle.replace(funktion, "").replace(f587, "").replace(_hilfe(), "").splitlines()
                      if not z.lstrip().startswith("#"))
     for cmdlet in ("New-NetFirewallRule", "Remove-NetFirewallRule", "Set-NetFirewallRule"):
         assert cmdlet not in rest, cmdlet

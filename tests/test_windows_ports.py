@@ -16,6 +16,7 @@ import pytest
 from conftest import WURZEL
 
 INSTALL = WURZEL / "windows" / "install.ps1"
+_PS = shutil.which("pwsh") or shutil.which("powershell")
 
 MOCKS = r'''
 function Write-Warn($t) { Write-Host "WARN: $t" }
@@ -158,3 +159,45 @@ $global:Prozesse[6852] = @{Eltern=4; Befehl="python.exe mail.py"}
 $global:Prozesse[4] = @{Eltern=0; Befehl=""}
 try { Resolve-RelayPort "SMTP" 25 25 @() 700 'C:\ProgramData\exo-smtp-relay' $true } catch { Write-Host "FEHLER: $($_.Exception.Message)"; exit 3 }""".replace("\\\\", "\\"))
     assert rc == 3 and "belegt von python (PID 6852)" in aus
+
+
+# -- Firewall-Regelname folgt dem tatsächlichen Port ------------------------------------------------
+def _fw_smtp(tmp_path, bestand: str, aufruf: str) -> list[dict]:
+    import json as _json
+    from test_windows_587 import _funktion as _fn, _ps_lauf
+    from test_windows_upgrade_meldungen import _MOCKS as _FW
+    aus = _ps_lauf(tmp_path, _FW + _fn("Rename-RelayFirewallRegel") + _fn("Sync-RelayFirewall") + "\n" + bestand
+                   + aufruf + "\nConvertTo-Json -Compress -InputObject @($global:Regeln | Sort-Object DisplayName | "
+                     "Select-Object DisplayName, LocalPort, RemoteAddress, Profile, Enabled)\n")
+    return _json.loads(aus)
+
+
+@pytest.mark.skipif(not _PS, reason="keine PowerShell")
+def test_ausweichport_benennt_smtp_regel_nach_dem_port(tmp_path):
+    erg = _fw_smtp(tmp_path, "", "Sync-RelayFirewall -WebPort 8443 -SmtpPort 2525")
+    assert [r["DisplayName"] for r in erg] == ["EXO SMTP Relay - SMTP 2525", "EXO SMTP Relay - Web 8443"]
+    assert erg[0]["LocalPort"] == "2525"
+
+
+@pytest.mark.skipif(not _PS, reason="keine PowerShell")
+def test_upgrade_benennt_alte_smtp_regel_um_und_behaelt_einschraenkung(tmp_path):
+    bestand = ('Regel "s25" "EXO SMTP Relay - SMTP 25" 25 "10.0.0.0/8" "Domain" "True"\n'
+               'Regel "w" "EXO SMTP Relay - Web 8443" 8443 "Any" "Any" "True"\n')
+    erg = _fw_smtp(tmp_path, bestand, "Sync-RelayFirewall -WebPort 8443 -SmtpPort 2525 -AltSmtpPort 25")
+    smtp = [r for r in erg if " - SMTP " in r["DisplayName"]]
+    assert smtp == [{"DisplayName": "EXO SMTP Relay - SMTP 2525", "LocalPort": "2525",
+                     "RemoteAddress": "10.0.0.0/8", "Profile": "Domain", "Enabled": "True"}]
+
+
+@pytest.mark.skipif(not _PS, reason="keine PowerShell")
+def test_rueckkehr_auf_port_25_findet_die_regel_unter_dem_alten_port_namen(tmp_path):
+    bestand = 'Regel "s" "EXO SMTP Relay - SMTP 2525" 2525 "Any" "Any" "True"\n'
+    erg = _fw_smtp(tmp_path, bestand, "Sync-RelayFirewall -WebPort 8443 -SmtpPort 25 -AltSmtpPort 2525")
+    assert [r["DisplayName"] for r in erg if " - SMTP " in r["DisplayName"]] == ["EXO SMTP Relay - SMTP 25"]
+
+
+def test_registry_zugriff_prueft_den_dienstschluessel_vorher():
+    code = INSTALL.read_text(encoding="utf-8-sig")
+    assert code.count('Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\ExoSmtpRelay"') == 2
+    for m in re.finditer(r'Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Services\\ExoSmtpRelay"', code):
+        assert "Test-Path \"HKLM:\\SYSTEM\\CurrentControlSet\\Services\\ExoSmtpRelay\"" in code[max(0, m.start() - 260):m.start()]

@@ -1,5 +1,12 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.4-beta.1 — 2026-12-19 — Firewall-Regel unter Windows nennt den tatsächlichen Port
+
+- **Behoben (Windows): Bei einem Ausweichport trägt die Firewall-Regel jetzt den tatsächlichen Port im Namen („EXO SMTP Relay - SMTP 2525“ statt „… SMTP 25“).** Das gilt für Port 25 und Port 587. Eine vorhandene Regel unter dem Namen des bisherigen Ports wird beim Upgrade umbenannt, nicht neu angelegt; ihre Einschränkungen (Adressen, Profile, abgeschaltet) bleiben.
+- **Behoben (Windows): Bei der Erstinstallation entstehen im Protokoll der Installation keine abgefangenen Fehler „Services\ExoSmtpRelay does not exist“ mehr.**
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.5.4-beta — 2026-12-18 — Rückweg auf Port 587 mit OAuth
 
 - **Neu: Der Rückweg kann auf Port 587 mit OAuth laufen („Port 587 mit OAuth“ unter Einstellungen → Rückweg).** Dafür gibt es eine eigene App-Registrierung, getrennt von der Exchange-App der Einrichtung. Die Anmeldung ist die App-Anmeldung mit Zertifikat oder Secret der App, ganz ohne Benutzer. „Anmeldung prüfen“ steht in der Karte; „Absender prüfen“ testet je Adresse aus deiner Absenderliste die Anmeldung und zeigt fehlende Rechte mit dem fertigen PowerShell-Befehl zum Kopieren (das Relay setzt selbst keine Rechte). Zertifikat und Secret der App liegen verschlüsselt im Datenordner (`data/geheim/`), stehen nie im Klartext in den Einstellungen, im Backup oder im Protokoll; nach einer Wiederherstellung erzeugst du das Zertifikat neu bzw. trägst das Secret noch einmal ein. Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Mandanten; prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail. Leitfaden: `docs/leitfaeden/rueckweg-587-oauth.md`.

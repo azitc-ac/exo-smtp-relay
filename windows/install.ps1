@@ -83,10 +83,28 @@ function Write-Warn([string]$msg) { Write-Host "    WARNUNG: $msg" -ForegroundCo
 # NIE loeschen und neu anlegen - eigene Einschraenkungen (RemoteAddress, Profile, Enabled) blieben
 # sonst auf der Strecke und das Relay waere danach weiter offen als vorher. Angepasst wird nur der
 # Port; nach einem Portwechsel bleibt genau eine Web-Regel. Getestet in tests\test_windows_upgrade_meldungen.py.
-function Sync-RelayFirewall([int]$WebPort, [int]$SmtpPort = 25) {
-    $smtpName = "EXO SMTP Relay - SMTP 25"
+# Der Regelname nennt den tatsaechlichen Port ("SMTP 2525"). Eine Regel unter dem Namen des bisherigen Ports
+# (AltSmtpPort, sonst der Standardname "SMTP 25") wird umbenannt, nie neu angelegt; Einschraenkungen bleiben.
+function Rename-RelayFirewallRegel([string]$NeuerName, [string[]]$AlteNamen) {
+    $treffer = @(Get-NetFirewallRule -DisplayName $NeuerName -ErrorAction SilentlyContinue)
+    if ($treffer.Count -gt 0) { return $treffer }
+    foreach ($alt in $AlteNamen) {
+        if ($alt -eq $NeuerName) { continue }
+        $r = @(Get-NetFirewallRule -DisplayName $alt -ErrorAction SilentlyContinue)
+        if ($r.Count -gt 0) {
+            Set-NetFirewallRule -Name $r[0].Name -NewDisplayName $NeuerName
+            Write-Ok "Regel '$alt' heisst jetzt '$NeuerName'"
+            return @(Get-NetFirewallRule -DisplayName $NeuerName -ErrorAction SilentlyContinue)
+        }
+    }
+    return @()
+}
+
+function Sync-RelayFirewall([int]$WebPort, [int]$SmtpPort = 25, [int]$AltSmtpPort = 0) {
+    $smtpName = "EXO SMTP Relay - SMTP $SmtpPort"
     $webName = "EXO SMTP Relay - Web $WebPort"
-    $smtp = @(Get-NetFirewallRule -DisplayName $smtpName -ErrorAction SilentlyContinue)
+    $alteNamen = @(); if ($AltSmtpPort -gt 0) { $alteNamen += "EXO SMTP Relay - SMTP $AltSmtpPort" }; $alteNamen += "EXO SMTP Relay - SMTP 25"
+    $smtp = @(Rename-RelayFirewallRegel $smtpName $alteNamen)
     if ($smtp.Count -eq 0) {
         New-NetFirewallRule -DisplayName $smtpName -Direction Inbound -Protocol TCP `
             -LocalPort $SmtpPort -Action Allow -Profile Any | Out-Null
@@ -157,9 +175,10 @@ function Get-RelayKontoName($Identitaet) {
 # Eine vorhandene Regel (auch eingeschraenkt oder abgeschaltet) bleibt unveraendert. Solange der Schalter
 # "Einlieferung mit Login einschalten" aus ist, weist das Relay jede Anmeldung ab. Getestet in
 # tests\test_windows_587.py.
-function Sync-RelayFirewall587([int]$Port = 587) {
-    $name = "EXO SMTP Relay - SMTP 587"
-    $vorhanden = @(Get-NetFirewallRule -DisplayName $name -ErrorAction SilentlyContinue)
+function Sync-RelayFirewall587([int]$Port = 587, [int]$AltPort = 0) {
+    $name = "EXO SMTP Relay - SMTP $Port"
+    $alteNamen = @(); if ($AltPort -gt 0) { $alteNamen += "EXO SMTP Relay - SMTP $AltPort" }; $alteNamen += "EXO SMTP Relay - SMTP 587"
+    $vorhanden = @(Rename-RelayFirewallRegel $name $alteNamen)
     if ($vorhanden.Count -eq 0) {
         New-NetFirewallRule -DisplayName $name -Direction Inbound -Protocol TCP `
             -LocalPort $Port -Action Allow -Profile Any | Out-Null
@@ -311,6 +330,7 @@ function Get-RelayPortBelegung([int]$Port, [int]$EigenePid, [string]$EigenerPfad
 
 function Get-RelayDienstUmgebungPort([string]$Schluessel, [int]$Standard) {
     try {
+        if (-not (Test-Path "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay")) { return $Standard }
         $umgebung = @((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay" -ErrorAction Stop).Environment)
         foreach ($e in $umgebung) {
             if ("$e" -match "^$Schluessel=(\d+)$") { return [int]$Matches[1] }
@@ -1136,8 +1156,11 @@ if ($dienst -and $dienst.Status -eq "Running") {
     try { $eigenePid = [int](Get-CimInstance Win32_Service -Filter "Name='ExoSmtpRelay'" -ErrorAction Stop).ProcessId } catch { $eigenePid = 0 }
 }
 $unbeaufsichtigt = [bool]($Unattended -or -not [Environment]::UserInteractive)
-if (-not $PSBoundParameters.ContainsKey("SmtpPort")) { $SmtpPort = Get-RelayDienstUmgebungPort "SMTP_PORT" 25 }
-if (-not $PSBoundParameters.ContainsKey("SubmissionPort")) { $SubmissionPort = Get-RelayDienstUmgebungPort "SUBMISSION_PORT" 587 }
+# Bisherige Ports (fuer das Umbenennen der Firewall-Regeln), bevor Parameter sie ueberschreiben.
+$altSmtpPort = Get-RelayDienstUmgebungPort "SMTP_PORT" 25
+$altSubmissionPort = Get-RelayDienstUmgebungPort "SUBMISSION_PORT" 587
+if (-not $PSBoundParameters.ContainsKey("SmtpPort")) { $SmtpPort = $altSmtpPort }
+if (-not $PSBoundParameters.ContainsKey("SubmissionPort")) { $SubmissionPort = $altSubmissionPort }
 if (-not $PSBoundParameters.ContainsKey("WebPort")) { $WebPort = Get-RelayDienstUmgebungPort "WEBUI_PORT" $WebPort }
 Write-Step "Pruefe Ports"
 $SmtpPort = Resolve-RelayPort "SMTP-Einlieferung" 25 $SmtpPort @() $eigenePid $InstallDir $unbeaufsichtigt
@@ -1175,6 +1198,7 @@ $firewallGesetzt = $false
 # Bisheriger Web-Port (nur lesen) - fuer die Ruecknahme von Dienst-Umgebung und Firewall.
 $altPort = ""
 try {
+    if (-not (Test-Path "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay")) { throw "kein Dienst" }
     $altUmgebung = @((Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ExoSmtpRelay" -ErrorAction Stop).Environment)
     foreach ($e in $altUmgebung) { if ("$e" -match '^WEBUI_PORT=(\d+)$') { $altPort = $Matches[1] } }
 } catch { }
@@ -1317,8 +1341,8 @@ try {
     if (-not $SkipFirewall) {
         Write-Step "Firewall-Regeln"
         $firewallGesetzt = $true
-        Sync-RelayFirewall -WebPort $WebPort -SmtpPort $SmtpPort
-        Sync-RelayFirewall587 -Port $SubmissionPort
+        Sync-RelayFirewall -WebPort $WebPort -SmtpPort $SmtpPort -AltSmtpPort $altSmtpPort
+        Sync-RelayFirewall587 -Port $SubmissionPort -AltPort $altSubmissionPort
     }
 
     # -- Ports frei? (geprueft wurde vor dem Anhalten; hier nur noch: hat sich etwas geaendert?) ----------

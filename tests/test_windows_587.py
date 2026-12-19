@@ -40,9 +40,9 @@ def _ps_lauf(tmp_path, text: str) -> str:
     return r.stdout.strip().splitlines()[-1]
 
 
-def _firewall587(tmp_path, bestand: str = "") -> list[dict]:
-    aus = _ps_lauf(tmp_path, _FW_MOCKS + _funktion("Sync-RelayFirewall587") + "\n" + bestand
-                   + "Sync-RelayFirewall587\nConvertTo-Json -Compress -InputObject @($global:Regeln | "
+def _firewall587(tmp_path, bestand: str = "", aufruf: str = "Sync-RelayFirewall587") -> list[dict]:
+    aus = _ps_lauf(tmp_path, _FW_MOCKS + _funktion("Rename-RelayFirewallRegel") + _funktion("Sync-RelayFirewall587")
+                   + "\n" + bestand + aufruf + "\nConvertTo-Json -Compress -InputObject @($global:Regeln | "
                      "Select-Object DisplayName, LocalPort, RemoteAddress, Profile, Enabled)\n")
     return json.loads(aus)
 
@@ -89,3 +89,11 @@ def test_installer_und_updater_haerten_schluessel_wie_data():
     inst = rest.split('Write-Step "Setze Rechte auf data\\"\n', 1)[1].split("ExchangeOnlineManagement", 1)[0]
     assert "Set-RelayDataAcl -Pfad $dataDir" in inst and "Set-RelaySchluesselAcl" in inst
     assert inst.index("Set-RelayDataAcl -Pfad $dataDir") < inst.index("Set-RelaySchluesselAcl")
+
+
+@pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")
+def test_ausweichport_587_benennt_die_regel_nach_dem_port_und_ersetzt_die_alte(tmp_path):
+    bestand = 'Regel "s587" "EXO SMTP Relay - SMTP 587" 587 "10.0.0.0/8" "Domain" "False"\n'
+    assert _firewall587(tmp_path, bestand, "Sync-RelayFirewall587 -Port 2587 -AltPort 587") == [
+        {"DisplayName": "EXO SMTP Relay - SMTP 2587", "LocalPort": "2587", "RemoteAddress": "10.0.0.0/8",
+         "Profile": "Domain", "Enabled": "False"}]
