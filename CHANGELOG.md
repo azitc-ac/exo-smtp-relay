@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.4-beta.2 — 2026-12-19 — Windows-Dienst schreibt Startfehler ins Ereignisprotokoll
+
+- **Neu (Windows): Bricht der Dienst beim Start mit einer Ausnahme ab, steht der Fehler mit Traceback im Ereignisprotokoll (Anwendung, Quelle „EXO SMTP Relay“).** Bisher meldete Windows nur „dienstspezifischer Fehler 1“ (Ereignis 7024) und die Ursache ging verloren. Das Verhalten des Dienstes ändert sich nicht, er endet wie vorher; der Installer wiederholt den Start weiter bis zu dreimal.
+
+**Zu tun:** Es ist nichts zu tun. Der Dienst-Wrapper wird beim Update wie jede neue Fassung getauscht und der Dienst dabei neu gestartet.
+
 ## 0.5.4-beta.1 — 2026-12-19 — Firewall-Regel unter Windows nennt den tatsächlichen Port
 
 - **Behoben (Windows): Bei einem Ausweichport trägt die Firewall-Regel jetzt den tatsächlichen Port im Namen („EXO SMTP Relay - SMTP 2525“ statt „… SMTP 25“).** Das gilt für Port 25 und Port 587. Eine vorhandene Regel unter dem Namen des bisherigen Ports wird beim Upgrade umbenannt, nicht neu angelegt; ihre Einschränkungen (Adressen, Profile, abgeschaltet) bleiben.

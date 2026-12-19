@@ -32,6 +32,7 @@ import os
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
@@ -85,7 +86,18 @@ class RelayService(win32serviceutil.ServiceFramework):
     def SvcDoRun(self):
         servicemanager.LogInfoMsg("EXO SMTP Relay: Dienst startet")
         self.ReportServiceStatus(win32service.SERVICE_RUNNING)
-        self._lauf()
+        try:
+            self._lauf()
+        except Exception:                                      # noqa: BLE001
+            # Ohne diesen Eintrag meldet der Dienststeuerungs-Manager nur "dienstspezifischer Fehler 1"
+            # und die Ursache ist weg. Der Traceback kommt ins Ereignisprotokoll (Anwendung); die
+            # Ausnahme läuft weiter, der Dienst endet wie bisher.
+            try:
+                servicemanager.LogErrorMsg("EXO SMTP Relay: Dienst bricht mit einem Fehler ab:\n"
+                                           + traceback.format_exc())
+            except Exception:                                  # noqa: BLE001
+                pass
+            raise
         servicemanager.LogInfoMsg("EXO SMTP Relay: Dienst beendet")
 
     def _starten(self) -> subprocess.Popen:
