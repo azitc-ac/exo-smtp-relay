@@ -148,7 +148,7 @@
       <thead>
         <tr>
           <th>Name</th><th>Login</th><th>Absenderadresse</th><th>Zuletzt</th><th>Heute / Kontingent</th>
-          <th style="text-align:center">Extern</th><th style="text-align:center" title="Anmeldung nur mit TLS. Abgewählt darf sich genau diese Identität ohne TLS anmelden.">TLS nötig</th><th style="text-align:center">Aktiv</th><th></th>
+          <th style="text-align:center">Extern</th><th style="text-align:center" title="Anmeldung nur mit TLS. Abgewählt darf sich genau diese Identität ohne TLS anmelden.">TLS erforderlich</th><th style="text-align:center">Aktiv</th><th></th>
         </tr>
       </thead>
       <tbody id="identitaeten-body"><tr><td colspan="9" style="color:#888">Wird geladen …</td></tr></tbody>
@@ -376,7 +376,7 @@ function zeigeSubmissionHinweis(an, port) {
   const h = document.getElementById('submission-hinweis');
   if (!an) { h.style.display = 'none'; return; }
   h.innerHTML = 'Am Gerät als Postausgangsserver <code>' + esc(location.hostname) + ':' + esc(port)
-    + '</code> mit STARTTLS eintragen, dazu das Login der Identität. Wer kein TLS kann, braucht bei seiner Identität den Haken „TLS nötig“ abgewählt.';
+    + '</code> mit STARTTLS eintragen, dazu das Login der Identität. Wer kein TLS kann, braucht bei seiner Identität den Haken „TLS erforderlich“ abgewählt.';
   h.style.display = '';
 }
 

@@ -524,7 +524,7 @@ Schritt für Schritt: [Leitfaden Direktversand einrichten und prüfen](docs/leit
 Rückweg auf Port 587 mit OAuth: [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](docs/leitfaeden/rueckweg-587-oauth.md).
 
 Geräte mit eigenem Login am Port 587: [Leitfaden Sende-Identitäten einrichten und prüfen](docs/leitfaeden/sende-identitaeten.md).
-Port 587 gibt es nur mit TLS-Zertifikat (jede Instanz hat eines; die Einrichtung ist erst damit fertig). Je Identität lässt sich „TLS nötig“ abwählen, damit sich ein altes Gerät ohne TLS anmelden kann. Das Kennwort geht dann unverschlüsselt über das Netz.
+Port 587 gibt es nur mit TLS-Zertifikat (jede Instanz hat eines; die Einrichtung ist erst damit fertig). Je Identität lässt sich „TLS erforderlich“ abwählen, damit sich ein altes Gerät ohne TLS anmelden kann. Das Kennwort geht dann unverschlüsselt über das Netz.
 
 Exchange Online sendet über das Relay (eingefroren, Einrichtung nur von Hand): [Leitfaden Exchange Online als Absender einrichten und prüfen](docs/leitfaeden/exo-als-absender.md).
 Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei

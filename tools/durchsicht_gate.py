@@ -632,7 +632,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         aufnehmen(s, szene, thema, breite)
                     finally:
                         _ss.update({"EXO_SUBMIT_MODE": "smarthost"})
-                # Karte „Sende-Identitäten“: mit Haken „TLS nötig“ (eine Identität ohne TLS) und, ohne Zertifikat und mit
+                # Karte „Sende-Identitäten“: mit Haken „TLS erforderlich“ (eine Identität ohne TLS) und, ohne Zertifikat und mit
                 # herabgestuften Rechten, mit den beiden Hinweisen; dazu das Dashboard ohne Zertifikat.
                 import sende_identitaeten as _si
                 _pfad_alt, _cache_alt = _si.PFAD, _si._cache

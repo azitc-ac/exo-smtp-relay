@@ -273,7 +273,7 @@ def _submission_authenticator(server, session, envelope, mechanism, auth_data):
         # TLS je Identität: Vorgabe „erforderlich“. Der Listener verlangt selbst kein TLS (sonst käme ein Gerät ohne TLS nie
         # bis hierher); die Entscheidung fällt erst, wenn die Identität bekannt ist. Das Kennwort ist dann schon im
         # Klartext übertragen — abgewiesen wird die Anmeldung, nicht die Übertragung.
-        if ident.get("tls_erforderlich", True) and getattr(session, "ssl", None) is None:
+        if ident.get("tls_erforderlich", True) is not False and getattr(session, "ssl", None) is None:
             log.warning("Einlieferung mit Login: Anmeldung von %s ohne TLS abgewiesen — Identität %s verlangt TLS",
                         quelle or "?", ident.get("login", "?"))
             return AuthResult(success=False, handled=False)

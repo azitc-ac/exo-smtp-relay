@@ -139,7 +139,7 @@ def _oeffentlich(rec: dict) -> dict:
         "aktiv": bool(rec.get("aktiv", True)),
         # Anmeldung nur mit TLS (Vorgabe, auch für Bestand ohne das Feld). Abgewählt darf sich genau diese
         # Identität ohne TLS anmelden (alte Geräte); das Kennwort geht dann unverschlüsselt über das Netz.
-        "tls_erforderlich": bool(rec.get("tls_erforderlich", True)),
+        "tls_erforderlich": rec.get("tls_erforderlich", True) is not False,     # nur ein ausdrückliches False erlaubt „ohne TLS“
         # Weiches Tageskontingent (Mails/UTC-Tag); 0 = unbegrenzt. Nur Transparenz/
         # Warnung, keine Abweisung.
         "kontingent": int(rec.get("kontingent", 0) or 0),

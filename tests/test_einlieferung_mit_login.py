@@ -229,3 +229,23 @@ def test_haken_wird_angelegt_geaendert_und_gelesen(dienst):
     assert rec["tls_erforderlich"] is False
     assert sende_identitaeten.aktualisieren(rec["id"], tls_erforderlich=True)
     assert next(i for i in sende_identitaeten.liste() if i["id"] == rec["id"])["tls_erforderlich"] is True
+
+
+@pytest.mark.parametrize("wert", [None, "", 0, "nein"])
+def test_nur_ein_ausdrueckliches_false_erlaubt_die_anmeldung_ohne_tls(dienst, wert):
+    import sende_identitaeten
+    with sende_identitaeten._lock:
+        for r in sende_identitaeten._laden():
+            r["tls_erforderlich"] = wert                  # Bestandseintrag mit null, leer oder ungewohntem Wert
+    assert all(i["tls_erforderlich"] is True for i in sende_identitaeten.liste())
+    with _klartext(dienst["port"]) as s:
+        with pytest.raises(smtplib.SMTPAuthenticationError):
+            s.login("drucker.eg", "geheim-1234")
+
+
+def test_ausdrueckliches_false_bleibt_false(dienst):
+    import sende_identitaeten
+    with sende_identitaeten._lock:
+        for r in sende_identitaeten._laden():
+            r["tls_erforderlich"] = False
+    assert all(i["tls_erforderlich"] is False for i in sende_identitaeten.liste())
