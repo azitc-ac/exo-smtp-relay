@@ -33,9 +33,13 @@ Nur wenn Exchange Online selbst über dieses Relay senden soll, etwa weil ausgeh
    ```powershell
    New-OutboundConnector -Name "Relay ausgehend" -ConnectorType Partner `
        -SmartHosts "<relay.example.com>" -UseMXRecord $false `
-       -TlsSettings CertificateValidation -TlsDomain "<relay.example.com>" `
+       -TlsSettings DomainValidation -TlsDomain "<relay.example.com>" `
        -IsTransportRuleScoped $true
    ```
+
+   `DomainValidation` prüft laut Microsoft zusätzlich zu Verschlüsselung und Zertifikatskette, ob der Name im Zertifikat des Relays zu `-TlsDomain` passt. `-TlsDomain` hat nur mit diesem Wert eine Wirkung. `CertificateValidation` prüft nur die Kette und den Sperrstatus, nicht den Namen. Deshalb ist `DomainValidation` hier die bessere Wahl. Es braucht auf Port 25 ein Zertifikat einer öffentlichen CA, dessen Name zum Hostnamen passt.
+
+   **Zwei Wege, die Post zu steuern.** Entweder über eine Transportregel (dieser Schritt und der nächste, `-IsTransportRuleScoped $true`) oder über Zieldomänen: Dann lässt du `-IsTransportRuleScoped` weg und gibst `-RecipientDomains "<ziel.example.com>"` an, und der Connector gilt für Post an diese Domänen. Der Regelweg lässt dich nach Absender, Gruppe oder weiteren Bedingungen auswählen. Der Domänenweg ist einfacher, wenn nur bestimmte Zieldomänen über das Relay laufen sollen. Microsoft warnt davor, den Connector auf alle Domänen auszudehnen, wenn du nur testen willst.
 
 4. **Transportregel anlegen**, die ausgehende Post an externe Empfänger über diesen Connector leitet:
 
@@ -65,7 +69,7 @@ Status Delivered heißt: Das Relay hat die Post angenommen und weitergegeben. Da
 
 ## Typische Fehlerbilder und Lösung
 
-- **Status Pending oder Failed mit TLS-Fehler:** Exchange prüft das Zertifikat des Relays. Der Name im Zertifikat muss zu `-TlsDomain` passen und von einer öffentlichen CA stammen; Port 25 muss aus dem Internet erreichbar sein.
+- **Status Pending oder Failed mit TLS-Fehler:** Exchange prüft das Zertifikat des Relays. Der Name im Zertifikat muss zu `-TlsDomain` passen (bei `DomainValidation`) und von einer öffentlichen CA stammen; Port 25 muss aus dem Internet erreichbar sein.
 - **Das Relay antwortet mit 550:** Der Mandant im Kopf der Post passt nicht zur bekannten Mandanten-ID, oder der Empfänger gehört dem eigenen Mandanten. Post an den eigenen Mandanten nimmt das Relay nicht an.
 - **Die ganze Post läuft über das Relay:** Der Connector ist nicht auf die Regel beschränkt. Prüfe `IsTransportRuleScoped`; es muss `True` sein.
 - **Mailschleife erkannt (554):** Eine Regel in Exchange leitet Post zurück an das Relay. Diese Regel prüfen.
