@@ -14,16 +14,22 @@ Aufruf:
     durchsicht_gate.py abnahme <ordner> <version> [--angesehen MUSTER[,MUSTER…]] [bekannt …]
                                                        schreibt docs/durchsicht/<version>.txt aus summen.txt
                                                        (erst NACH dem Ansehen der Bilder); `--angesehen` trägt in der
-                                                       Spalte „angesehen“ die Summe des PNG für jede
+                                                       Vermerkdatei (Ordner VERMERKE) die Summe des PNG für jede
                                                        Szene ein, die auf ein Muster (fnmatch) passt (höchstens 10 je
                                                        Aufruf; das Bild muss im Ordner liegen)
     durchsicht_gate.py offen <ordner> <version>          Szenen, deren Summe sich gegenüber der Vorreferenz geändert hat
-                                                       (oder neu ist) und die in der Referenz noch nicht angesehen sind
+                                                       (oder neu ist) und die in der Vermerkdatei noch nicht angesehen sind
+    durchsicht_gate.py vermerke <version>               Sperre vor dem Tag: jede geänderte oder neue Szene der Referenz
+                                                       <version> hat in der Vermerkdatei einen Vermerk (Exit 1 sonst,
+                                                       auch wenn der Ordner nicht gesetzt ist)
     durchsicht_gate.py pruefen <version> [<ordner>]     rendert neu und vergleicht mit der Abnahme
     durchsicht_gate.py vergleichen <ordner> <datei>     nur Vergleich, Liste der Abweichungen
 
-Die Referenz hat je Zeile eine Spalte „angesehen=<Bildsumme>“ (12 Zeichen, sha256 des angesehenen PNG). Ab ANGESEHEN_AB ist sie Pflicht für jede Szene,
-deren Summe sich gegenüber der Vorreferenz geändert hat oder die neu ist (tests/test_durchsicht_referenz_ok.py).
+Die Referenz enthält nur die Bildsummen. Welche Szenen angesehen wurden, steht je Fassung in einer Datei
+<VERMERKE>/<version>.txt (Ordner aus der Umgebungsvariable DURCHSICHT_VERMERKE): je Zeile
+`<szene>	angesehen=<Bildsumme>` (12 Zeichen, sha256 des angesehenen PNG). Ab ANGESEHEN_AB ist ein Vermerk Pflicht für jede Szene,
+deren Summe sich gegenüber der Vorreferenz geändert hat oder die neu ist (tests/test_durchsicht_referenz_ok.py; ist der
+Ordner nicht gesetzt, etwa in der CI, wird dort nicht geprüft — die Sperre `vermerke` schlägt dann fehl).
 
 Feste Schrift: DejaVu Sans (fonts-dejavu). Fehlt sie, bricht der Lauf ab (Umgebungsvariable
 DURCHSICHT_VORSCHAU=1 erlaubt eine Vorschau mit anderer Schrift; sie ist nie Grundlage einer Abnahme).
@@ -45,6 +51,7 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 ABNAHME = WURZEL / "docs" / "durchsicht"
+VERMERKE = Path(os.environ["DURCHSICHT_VERMERKE"]) if os.environ.get("DURCHSICHT_VERMERKE") else None   # Ordner der Vermerke
 BREITEN = {"breit": (1440, 900), "schmal": (390, 844)}
 RASTER = (32, 48)            # Zellen (Breite, Höhe)
 STUFEN = 16
@@ -116,7 +123,30 @@ def zeilen_lesen(inhalt: str) -> dict[str, dict]:
         teile = z.rstrip().split("\t")
         werte = {t.split("=", 1)[0]: t.split("=", 1)[1] for t in teile[1:] if "=" in t}
         aus[teile[0]] = {"H": int(werte["H"]), "T": werte["T"], "S": werte["S"], "ok": "ok" in teile[1:],
-                         "angesehen": werte.get("angesehen", "").strip(), "P": werte.get("P", "").strip()}
+                         "P": werte.get("P", "").strip()}
+    return aus
+
+
+def vermerke_pfad(version: str) -> Path:
+    return (VERMERKE or Path("nicht-gesetzt")) / f"{version}.txt"
+
+
+def vermerke_vorhanden() -> bool:
+    """Der Ordner der Vermerke ist gesetzt und erreichbar (er selbst oder sein Elternordner existiert)."""
+    return VERMERKE is not None and (VERMERKE.is_dir() or VERMERKE.parent.is_dir())
+
+
+def vermerke_lesen(version: str) -> dict[str, str]:
+    """Szene → Bildsumme des angesehenen Bildes, aus der Vermerkdatei (leer, wenn es sie nicht gibt)."""
+    pfad = vermerke_pfad(version)
+    aus = {}
+    if pfad.is_file():
+        for z in pfad.read_text(encoding="utf-8").splitlines():
+            if not z.strip() or z.startswith("#"):
+                continue
+            teile = z.rstrip().split("\t")
+            wert = next((t.split("=", 1)[1].strip() for t in teile[1:] if t.startswith("angesehen=")), "")
+            aus[teile[0]] = wert
     return aus
 
 
@@ -149,17 +179,39 @@ def vorreferenz(version: str, ordner: Path | None = None) -> Path | None:
     return max(davor)[1] if davor else None
 
 
-def geaendert_ohne_ansicht(neu: dict[str, dict], vor: dict[str, dict]) -> list[str]:
-    """Szenen, deren Summe gegenüber der Vorreferenz abweicht (oder die neu sind) und die in `neu` keinen gültigen
-    Eintrag „angesehen“ tragen: die Summe des angesehenen Bildes — sie muss die der Zeile (P) sein."""
+def geaendert_ohne_ansicht(neu: dict[str, dict], vor: dict[str, dict], vermerke: dict[str, str] | None = None) -> list[str]:
+    """Szenen, deren Summe gegenüber der Vorreferenz abweicht (oder die neu sind) und die in `vermerke` (Szene → Summe) keinen gültigen Eintrag tragen: die Summe des angesehenen Bildes — sie muss die der Zeile (P) sein."""
+    vermerke = vermerke or {}
     offen = []
     for name in sorted(neu):
-        m = _ANGESEHEN.match(neu[name].get("angesehen", ""))
+        m = _ANGESEHEN.match(vermerke.get(name, ""))
         if m and neu[name].get("P") and m.group(1) == neu[name]["P"]:
             continue
         if name not in vor or vergleichen({name: neu[name]}, {name: vor[name]}, ok_pflicht=False):
             offen.append(name)
     return offen
+
+
+def vermerke_sperre(version: str) -> int:
+    """Sperre vor dem Tag: Exit 0 nur, wenn jede geänderte oder neue Szene der Referenz einen Vermerk in der
+    Vermerkdatei hat. Fehlt der Ordner oder die Referenz, ist das ein Fehler (Exit 1), kein Überspringen."""
+    datei = abnahme_pfad(version)
+    if not datei.is_file():
+        print(f"KEINE SPERRE FREI: {_kurz(datei)} fehlt")
+        return 1
+    if not vermerke_vorhanden():
+        print(f"KEINE SPERRE FREI: der Ordner der Vermerke ist nicht erreichbar ({VERMERKE}); Umgebungsvariable DURCHSICHT_VERMERKE setzen")
+        return 1
+    vor = vorreferenz(version)
+    if fassung(version) < ANGESEHEN_AB or vor is None:
+        print("keine Vorreferenz oder vor ANGESEHEN_AB: nichts zu prüfen")
+        return 0
+    offen = geaendert_ohne_ansicht(zeilen_lesen(datei.read_text(encoding="utf-8")),
+                                   zeilen_lesen(vor.read_text(encoding="utf-8")), vermerke_lesen(version))
+    for n in offen:
+        print("OHNE VERMERK", n)
+    print("Vermerke:", "vollständig" if not offen else f"{len(offen)} Szene(n) ohne Vermerk")
+    return 1 if offen else 0
 
 
 def vergleichen(neu: dict[str, dict], alt: dict[str, dict], ok_pflicht: bool = True) -> list[str]:
@@ -766,27 +818,30 @@ def main(argv: list[str]) -> int:
         if fehlen:
             print(f"ABGELEHNT: kein lesbares Bild im Ordner {ordner} für: {', '.join(fehlen)}")
             return 2
+        if treffer and not vermerke_vorhanden():
+            print(f"ABGELEHNT: der Ordner der Vermerke ist nicht erreichbar ({VERMERKE}); "
+                  "Umgebungsvariable DURCHSICHT_VERMERKE setzen")
+            return 2
         ABNAHME.mkdir(parents=True, exist_ok=True)
         # Frühere Aufrufe für diese Fassung bleiben erhalten, solange das Bild dasselbe ist (gleiche Bildsumme)
         bisher = zeilen_lesen(abnahme_pfad(version).read_text(encoding="utf-8")) if abnahme_pfad(version).exists() else {}
-
-        def eintrag(n: str) -> str:
-            if n in treffer:
-                return f"\tangesehen={bildsummen[n]}"
-            alt = bisher.get(n, {})
-            if alt.get("angesehen") and n in bildsummen and alt.get("P") == bildsummen[n]:
-                return f"\tangesehen={alt['angesehen']}"
-            return ""
+        alte_vermerke = vermerke_lesen(version)
+        vermerke = {n: w for n, w in alte_vermerke.items() if bisher.get(n, {}).get("P") == w and bildsummen.get(n) == w}
+        vermerke.update({n: bildsummen[n] for n in treffer})
         abnahme_pfad(version).write_text(
             KOPF + "".join(f"# bekannt: {hinweis}\n" for hinweis in bekannt)
-            + "".join(zeile(n, v["H"], v["T"], v["S"]) + (f"\tP={bildsummen[n]}" if n in bildsummen else "") + "\tok"
-                      + eintrag(n) + "\n"
+            + "".join(zeile(n, v["H"], v["T"], v["S"]) + (f"\tP={bildsummen[n]}" if n in bildsummen else "") + "\tok\n"
                       for n, v in sorted(neu.items())),
             encoding="utf-8")
+        if vermerke_vorhanden() and (vermerke or alte_vermerke):
+            VERMERKE.mkdir(parents=True, exist_ok=True)
+            vermerke_pfad(version).write_text(
+                f"# Durchsicht {version}: Szenen, deren Bild angesehen wurde (Summe des PNG).\n"
+                + "".join(f"{n}\tangesehen={w}\n" for n, w in sorted(vermerke.items())), encoding="utf-8")
         vor = vorreferenz(version)
         if vor and fassung(version) >= ANGESEHEN_AB:
             offen = geaendert_ohne_ansicht(zeilen_lesen(abnahme_pfad(version).read_text(encoding="utf-8")),
-                                           zeilen_lesen(vor.read_text(encoding="utf-8")))
+                                           zeilen_lesen(vor.read_text(encoding="utf-8")), vermerke_lesen(version))
             if offen:
                 print(f"NOCH ANZUSEHEN ({len(offen)}, Summe gegenüber {vor.name} geändert oder neu): " + ", ".join(offen))
         print(f"{len(neu)} Bilder festgehalten in {_kurz(abnahme_pfad(version))}")
@@ -796,10 +851,13 @@ def main(argv: list[str]) -> int:
         if not vor:
             print("keine Vorreferenz")
             return 0
-        offen = geaendert_ohne_ansicht(_lesen(Path(argv[2])), zeilen_lesen(vor.read_text(encoding="utf-8")))
+        offen = geaendert_ohne_ansicht(_lesen(Path(argv[2])), zeilen_lesen(vor.read_text(encoding="utf-8")),
+                                       vermerke_lesen(argv[3]))
         print("\n".join(offen))
         print(f"{len(offen)} Szene(n) gegenüber {vor.name} geändert oder neu")
         return 0
+    if befehl == "vermerke" and len(argv) == 3:
+        return vermerke_sperre(argv[2])
     if befehl == "pruefen" and len(argv) in (3, 4):
         version = argv[2]
         ordner = Path(argv[3]) if len(argv) == 4 else Path(tempfile.mkdtemp(prefix="durchsicht-bilder-"))
