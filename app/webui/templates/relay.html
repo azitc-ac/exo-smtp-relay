@@ -135,15 +135,23 @@
     <span id="submission-result" style="font-size:12px;margin-left:8px"></span>
   </label>
   <p class="hint" id="submission-hinweis" style="margin:0 0 14px;display:none"></p>
+  <div class="alert warn" id="identitaeten-tls-hinweis" style="margin:0 0 14px;display:none">
+    Port <span id="tls-hinweis-port">587</span> bleibt zu, solange kein TLS-Zertifikat eingerichtet ist.
+    <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).
+  </div>
+  <div class="alert warn" id="identitaeten-rechte-hinweis" style="margin:0 0 14px;display:none">
+    Die Exchange-Rechte dieses Relays sind herabgestuft. Eine neue Identität samt Postfach braucht zuerst das
+    <a href="/einrichtung#rechte-block">Heraufstufen</a>; danach wieder herabstufen.
+  </div>
   <div class="tabellen-rollbereich">
     <table class="config-table" style="min-width:760px">
       <thead>
         <tr>
           <th>Name</th><th>Login</th><th>Absenderadresse</th><th>Zuletzt</th><th>Heute / Kontingent</th>
-          <th style="text-align:center">Extern</th><th style="text-align:center">Aktiv</th><th></th>
+          <th style="text-align:center">Extern</th><th style="text-align:center" title="Anmeldung nur mit TLS. Abgewählt darf sich genau diese Identität ohne TLS anmelden.">TLS nötig</th><th style="text-align:center">Aktiv</th><th></th>
         </tr>
       </thead>
-      <tbody id="identitaeten-body"><tr><td colspan="8" style="color:#888">Wird geladen …</td></tr></tbody>
+      <tbody id="identitaeten-body"><tr><td colspan="9" style="color:#888">Wird geladen …</td></tr></tbody>
     </table>
   </div>
   <div class="msg" id="identitaeten-meldung" style="display:none;margin-top:8px"></div>
@@ -175,8 +183,10 @@
       </div>
     </div>
     <div id="neu-id-vorschau" class="hint" style="margin:10px 0 0;display:none"></div>
+    <p id="neu-id-tls-warnung" class="field-msg" data-state="err" style="margin:8px 0 0;font-size:12px;display:none">Ohne TLS wird das Kennwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.</p>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px">
       <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-extern"> auch an externe Empfänger senden</label>
+      <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-tls" checked onchange="idTlsWarnung()"> TLS erforderlich</label>
       <button class="btn secondary" onclick="identitaetHinzufuegen(this)">Identität anlegen</button>
     </div>
     <p class="hint" style="margin:8px 0 0">Das Anlegen dauert bis zu einer Minute: Exchange erzeugt das Postfach und gibt es für die OAuth-App frei.</p>
@@ -366,20 +376,23 @@ function zeigeSubmissionHinweis(an, port) {
   const h = document.getElementById('submission-hinweis');
   if (!an) { h.style.display = 'none'; return; }
   h.innerHTML = 'Am Gerät als Postausgangsserver <code>' + esc(location.hostname) + ':' + esc(port)
-    + '</code> mit STARTTLS eintragen, dazu das Login der Identität.';
+    + '</code> mit STARTTLS eintragen, dazu das Login der Identität. Wer kein TLS kann, braucht bei seiner Identität den Haken „TLS nötig“ abgewählt.';
   h.style.display = '';
 }
 
 async function identitaetenLaden() {
   const r = await getJSON('/api/relay/identitaeten');
   const tb = document.getElementById('identitaeten-body');
-  if (!r.ok) { tb.innerHTML = '<tr><td colspan="8" style="color:#991b1b">Nicht abrufbar: ' + esc(errText(r)) + '</td></tr>'; return; }
+  if (!r.ok) { tb.innerHTML = '<tr><td colspan="9" style="color:#991b1b">Nicht abrufbar: ' + esc(errText(r)) + '</td></tr>'; return; }
   document.getElementById('SUBMISSION_ENABLED').checked = !!r.submission_an;
   document.getElementById('ident-port').textContent = r.port;
   zeigeSubmissionHinweis(!!r.submission_an, r.port);
+  document.getElementById('tls-hinweis-port').textContent = r.port;
+  document.getElementById('identitaeten-tls-hinweis').style.display = r.zertifikat ? 'none' : '';
+  document.getElementById('identitaeten-rechte-hinweis').style.display = r.rechte_herabgestuft ? '' : 'none';
   const liste = r.identitaeten || [];
   document.getElementById('identitaeten-anzahl').textContent = liste.length ? liste.length + (liste.length === 1 ? ' Identität' : ' Identitäten') : '';
-  if (!liste.length) { tb.innerHTML = '<tr><td colspan="8" style="color:#888">Noch keine Identität angelegt.</td></tr>'; return; }
+  if (!liste.length) { tb.innerHTML = '<tr><td colspan="9" style="color:#888">Noch keine Identität angelegt.</td></tr>'; return; }
   tb.innerHTML = '';
   liste.forEach(function (i) {
     const tr = document.createElement('tr');
@@ -394,6 +407,10 @@ async function identitaetenLaden() {
         + ((i.kontingent && i.heute > i.kontingent) ? ' <span title="Tageskontingent überschritten">⚠</span>' : '') + '</td>'
       + '<td style="text-align:center"><input type="checkbox"' + (i.extern ? ' checked' : '')
         + ' title="auch an externe Empfänger senden" onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'extern\', this)"></td>'
+      + '<td style="text-align:center"><input type="checkbox"' + (i.tls_erforderlich ? ' checked' : '')
+        + ' title="Anmeldung nur mit TLS. Abgewählt wird das Kennwort dieser Identität unverschlüsselt übertragen."'
+        + ' onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'tls_erforderlich\', this)">'
+        + (i.tls_erforderlich ? '' : '<div style="font-size:11px;color:#991b1b" data-state="err">ohne TLS</div>') + '</td>'
       + '<td style="text-align:center"><input type="checkbox"' + (i.aktiv ? ' checked' : '')
         + ' onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'aktiv\', this)"></td>'
       + '<td style="white-space:nowrap">'
@@ -402,6 +419,10 @@ async function identitaetenLaden() {
         + '<button class="btn danger btn-sm" onclick="identitaetLoeschen(\'' + escAttr(i.id) + '\', this)">Löschen</button></td>';
     tb.appendChild(tr);
   });
+}
+
+function idTlsWarnung() {
+  document.getElementById('neu-id-tls-warnung').style.display = document.getElementById('neu-id-tls').checked ? 'none' : '';
 }
 
 function idPwGenerieren() {
@@ -446,7 +467,8 @@ async function identitaetHinzufuegen(btn) {
   if (!domaene) { showAlert(box, 'error', 'Bitte eine Domäne wählen.'); return; }
   const r = await knopfAktion(btn, 'lege an … (bis zu 1 Min)', () => postJSON('/api/relay/identitaet',
     { name: feldWert('neu-id-name'), login: login, passwort: pw, domaene: domaene,
-      extern: document.getElementById('neu-id-extern').checked }));
+      extern: document.getElementById('neu-id-extern').checked,
+      tls_erforderlich: document.getElementById('neu-id-tls').checked }));
   if (!r.ok) { showAlert(box, 'error', esc(errText(r))); return; }
   const adr = (r.identitaet && r.identitaet.adresse) || (login + '@' + domaene);
   const pf = r.postfach;
@@ -457,6 +479,8 @@ async function identitaetHinzufuegen(btn) {
   document.getElementById('neu-id-pw').type = 'password';
   document.getElementById('neu-id-pw-hint').style.display = 'none';
   document.getElementById('neu-id-extern').checked = false;
+  document.getElementById('neu-id-tls').checked = true;
+  idTlsWarnung();
   idAdressVorschau();
   identitaetenLaden();
 }

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Vor dem Push eines Stable-Tags (vX.Y.0): den Echtlauf-Beleg prüfen — jede neue Hauptfunktion braucht einen Echtlauf-Beleg in
+# tools/echtlaeufe.tsv. Der Release-Lauf prüft dasselbe verbindlich; dieser Hook warnt früh.
+# Einrichten: tools/hooks/installieren.sh (kopiert die Datei in .git/hooks, sofern dieses Repo dort Hooks liest).
+while read -r lokal_ref lokal_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/tags/v[0-9]*.[0-9]*.0)
+      tag="${remote_ref#refs/tags/}"
+      python3 "$(git rev-parse --show-toplevel)/tools/echtlauf_beleg.py" "${tag#v}" || {
+        echo "Push von $tag abgebrochen: Echtlauf-Beleg fehlt." >&2; exit 1; }
+      ;;
+  esac
+done
+exit 0

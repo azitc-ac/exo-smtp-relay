@@ -13,8 +13,12 @@ import release  # noqa: E402
 
 
 def _kanal(monkeypatch, tmp_path, tag, version):
+    import echtlauf_beleg
     (tmp_path / "VERSION").write_text(version + "\n", encoding="utf-8")
     monkeypatch.setattr(release, "WURZEL", tmp_path)
+    (tmp_path / "CHANGELOG.md").write_text(f"# Changelog\n\n## {version} — 2026-01-01 — Test\n\n- **Behoben: x.**\n", encoding="utf-8")
+    monkeypatch.setattr(echtlauf_beleg, "CHANGELOG", tmp_path / "CHANGELOG.md")      # kein „Neu“: ohne Belege erfüllt
+    monkeypatch.setattr(echtlauf_beleg, "BELEGE", tmp_path / "echtlaeufe.tsv")
     return release.kanal(tag)
 
 

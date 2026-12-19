@@ -22,6 +22,8 @@ def ident(monkeypatch, tmp_path):
     monkeypatch.setattr(sende_identitaeten, "PFAD", tmp_path / "sende_identitaeten.json")
     monkeypatch.setattr(sende_identitaeten, "_cache", None)
     monkeypatch.setattr(smtp_relay, "_eigene_domaenen", lambda: {"firma.at", "firma.onmicrosoft.com"})
+    import settings_store
+    settings_store.update({"RECHTE_HERABGESTUFT": ""})      # die Vorlage „relay“ stellt es auf herabgestuft; hier volle Rechte
     return sende_identitaeten
 
 
@@ -128,3 +130,47 @@ def test_browser_identitaet_anlegen_zeigt_zeile_und_meldung_am_ort(client, ident
     assert ":587" in hinweis
     import settings_store
     assert settings_store.get("SUBMISSION_ENABLED") is True
+
+
+def test_herabgestufte_rechte_legen_keine_halbe_identitaet_an(client, ident, monkeypatch):
+    import identitaet_postfach
+    import settings_store
+    settings_store.update({"RECHTE_HERABGESTUFT": "2026-12-19"})
+    aufrufe = []
+    monkeypatch.setattr(identitaet_postfach.exo_setup, "_run_inline", lambda *a, **k: aufrufe.append(1) or {"ok": True})
+    r = client.post("/api/relay/identitaet", json={"name": "Drucker", "login": "drucker.eg", "passwort": "geheim-1234",
+                                                   "domaene": "firma.at"})
+    assert r.status_code == 409 and r.json()["herabgestuft"] is True
+    assert "heraufstufen" in r.json()["error"]
+    assert ident.liste() == []                       # keine Identität ohne Postfach
+    assert aufrufe == []                              # und Exchange wurde nicht angefasst
+
+
+def test_postfach_pruefen_bei_herabgestuften_rechten_nennt_das_heraufstufen(client, ident):
+    import settings_store
+    kennung = ident.anlegen("Drucker", "drucker.eg", "geheim-1234", domaene="firma.at")["id"]
+    settings_store.update({"RECHTE_HERABGESTUFT": "2026-12-19", "CLIENT_ID": "app-1", "TENANT_DOMAIN": "firma.onmicrosoft.com"})
+    r = client.post("/api/relay/identitaet/postfach", json={"id": kennung}).json()
+    assert r["ok"] is False and "heraufstufen" in r["text"]
+
+
+def test_liste_meldet_zertifikat_und_herabstufung(client, ident):
+    import settings_store
+    r = client.get("/api/relay/identitaeten").json()
+    assert r["zertifikat"] is True and r["rechte_herabgestuft"] is False
+    settings_store.update({"RECHTE_HERABGESTUFT": "2026-12-19"})
+    assert client.get("/api/relay/identitaeten").json()["rechte_herabgestuft"] is True
+
+
+def test_anlegen_und_aendern_fuehren_den_tls_haken(client, ident, monkeypatch):
+    import identitaet_postfach
+    monkeypatch.setattr(identitaet_postfach, "einrichten", lambda *a: {"ok": True, "angelegt": True, "text": "ok"})
+    r = client.post("/api/relay/identitaet", json={"name": "Alt", "login": "alt.drucker", "passwort": "geheim-1234",
+                                                   "domaene": "firma.at", "tls_erforderlich": False}).json()
+    assert r["identitaet"]["tls_erforderlich"] is False
+    kennung = r["identitaet"]["id"]
+    assert client.post("/api/relay/identitaet", json={"id": kennung, "tls_erforderlich": True}).json()["ok"]
+    assert next(i for i in client.get("/api/relay/identitaeten").json()["identitaeten"] if i["id"] == kennung)["tls_erforderlich"] is True
+    r2 = client.post("/api/relay/identitaet", json={"name": "Neu", "login": "neu.drucker", "passwort": "geheim-1234",
+                                                    "domaene": "firma.at"}).json()
+    assert r2["identitaet"]["tls_erforderlich"] is True          # ab Werk an

@@ -154,11 +154,17 @@ def _identitaeten_liste() -> list:
 
 @router.get("/api/relay/identitaeten")
 async def api_relay_identitaeten(user: str = Depends(_require_admin)):
+    import identitaet_postfach
+    import tls_cert
+    tls = tls_cert.info()
     return JSONResponse({
         "ok": True,
         "identitaeten": _identitaeten_liste(),
         "submission_an": bool(settings_store.get("SUBMISSION_ENABLED")),
         "port": config.SUBMISSION_PORT,
+        # Ohne Zertifikat bleibt Port 587 zu; ohne Schreibrechte entsteht kein Postfach (Rechte herabgestuft).
+        "zertifikat": bool(tls.get("vorhanden")) and not tls.get("fehler"),
+        "rechte_herabgestuft": identitaet_postfach.rechte_herabgestuft(),
     })
 
 
@@ -189,15 +195,21 @@ async def api_relay_identitaet(request: Request, user: str = Depends(_require_ad
         if id_:
             ok = sende_identitaeten.aktualisieren(
                 id_, name=daten.get("name"), aktiv=daten.get("aktiv"), passwort=(daten.get("passwort") or None),
-                extern=daten.get("extern"), kontingent=daten.get("kontingent"))
+                extern=daten.get("extern"), kontingent=daten.get("kontingent"),
+                tls_erforderlich=daten.get("tls_erforderlich"))
             if not ok:
                 return JSONResponse({"ok": False, "error": "Identität nicht gefunden."}, status_code=404)
             log.info("Sende-Identität %s durch %s geändert", id_, user)
             return JSONResponse({"ok": True})
         domaene = (daten.get("domaene") or "").strip().lower().lstrip("@")
+        if identitaet_postfach.rechte_herabgestuft():
+            # Vorher prüfen: Eine Identität ohne Postfach wäre halb angelegt (Login da, Absender gibt es nicht).
+            return JSONResponse({"ok": False, "error": identitaet_postfach.HERABGESTUFT_TEXT, "herabgestuft": True},
+                                status_code=409)
         rec = sende_identitaeten.anlegen(name=daten.get("name") or "", login=daten.get("login") or "",
                                          passwort=daten.get("passwort") or "", domaene=domaene,
-                                         extern=bool(daten.get("extern")))
+                                         extern=bool(daten.get("extern")),
+                                         tls_erforderlich=bool(daten.get("tls_erforderlich", True)))
         log.info("Sende-Identität %s (%s) durch %s angelegt", rec["id"], rec["login"], user)
         if domaene:
             settings_store.update({"RELAY_IDENT_DEFAULT_DOMAIN": domaene})

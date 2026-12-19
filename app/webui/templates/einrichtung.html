@@ -87,7 +87,7 @@
     <p class="hint" style="margin-top:8px"><span data-tls-status>TLS-Zertifikat: <code>{{ e.tls.hostnames|join(', ') }}</code> · gültig bis {{ e.tls.not_after|datum }} · Aussteller: {{ e.tls.aussteller_anzeige or e.tls.aussteller_name or e.tls.aussteller }}</span>
       {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ e.tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a>{% endif %}</p>
     {% else %}
-    <p class="hint" style="margin-top:8px" id="tls-ohne"><span data-tls-status>Noch kein TLS-Zertifikat: Geräte liefern ohne STARTTLS (im Klartext) ein, die Weboberfläche läuft über HTTP.</span></p>
+    <p class="hint" style="margin-top:8px" id="tls-ohne"><span data-tls-status>Noch kein TLS-Zertifikat. Das Zertifikat gehört zur Einrichtung: Ohne bleibt Port 587 zu, Geräte liefern ohne Verschlüsselung ein und die Weboberfläche läuft über HTTP.</span></p>
     {% endif %}
 
     {% if e.hostname and e.dns.ok %}

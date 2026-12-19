@@ -153,7 +153,7 @@ function zeichneWarnungen(r) {
   if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden.'
     + (r.rueckweg.umstellung ? ' „Port 587 mit Basic Authentication“ gibt es nicht mehr: Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an, die Geräte wiederholen sie.' : '')
     + ' <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
-  if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an.');
+  if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an und Port 587 (Einlieferung mit Login) bleibt zu. <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
   if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' Geräte abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');
   // Sonderbetrieb sichtbar halten: Exchange Online darf über dieses Relay senden.

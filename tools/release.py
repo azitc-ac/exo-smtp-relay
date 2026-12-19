@@ -36,6 +36,7 @@ from pathlib import Path
 
 WURZEL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WURZEL / "app"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import update_paket as up                                     # noqa: E402
 
@@ -58,6 +59,11 @@ def kanal(tag: str) -> int:
     datei = (WURZEL / "VERSION").read_text(encoding="utf-8").strip()
     if datei != version:
         return _fehler(f"Tag {tag} passt nicht zu VERSION ({datei})")
+    if k == "stable":
+        # Jede neue Hauptfunktion braucht einen Echtlauf-Beleg, bevor eine Stable entsteht.
+        import echtlauf_beleg
+        if echtlauf_beleg.main(["echtlauf_beleg.py", version]) != 0:
+            return 1
     print(f"version={version}")
     print(f"kanal={k}")
     return 0

@@ -119,7 +119,7 @@ class _LenientSMTP(_BaseSMTP):
         if not self.require_starttls:
             return                       # ohne Zertifikat gibt es keine Pflicht
         if getattr(self, "_auth_required", False):
-            return                       # Einlieferung mit Login (587): TLS bleibt Pflicht, nie gelockert
+            return                       # Einlieferung mit Login (587): TLS entscheidet der Authenticator je Identität
         try:
             ip = (self.session.peer or ("",))[0]
         except Exception:                # noqa: BLE001
@@ -236,6 +236,15 @@ class _LenientSMTP(_BaseSMTP):
         await self.push(status)
 
 
+def neuer_submission_controller(handler, tls_ctx, hostname: str, port: int, **zusatz):
+    """Listener für Einlieferung mit Login (587). Anmeldung ist Pflicht; STARTTLS wird angeboten, aber vom Listener nicht
+    verlangt: ob TLS nötig ist, entscheidet `_submission_authenticator` je Identität (`tls_erforderlich`). Einziger Ort
+    dieser Einstellungen — auch die Tests bauen den Listener hier."""
+    return _LenientController(handler, hostname=hostname, port=port, tls_context=tls_ctx, require_starttls=False,
+                              auth_required=True, auth_require_tls=False, authenticator=_submission_authenticator,
+                              **zusatz)
+
+
 def _submission_authenticator(server, session, envelope, mechanism, auth_data):
     """Prüft die Anmeldung am Listener für Einlieferung mit Login (587) gegen die Sende-Identitäten. Bei Erfolg wird die
     Identität als `auth_data` an die Sitzung gehängt — der Handler liest sie später aus `session.auth_data`.
@@ -261,6 +270,13 @@ def _submission_authenticator(server, session, envelope, mechanism, auth_data):
         log.warning("Einlieferung mit Login: Prüfung fehlgeschlagen: %s", exc)
         return AuthResult(success=False, handled=False)
     if ident:
+        # TLS je Identität: Vorgabe „erforderlich“. Der Listener verlangt selbst kein TLS (sonst käme ein Gerät ohne TLS nie
+        # bis hierher); die Entscheidung fällt erst, wenn die Identität bekannt ist. Das Kennwort ist dann schon im
+        # Klartext übertragen — abgewiesen wird die Anmeldung, nicht die Übertragung.
+        if ident.get("tls_erforderlich", True) and getattr(session, "ssl", None) is None:
+            log.warning("Einlieferung mit Login: Anmeldung von %s ohne TLS abgewiesen — Identität %s verlangt TLS",
+                        quelle or "?", ident.get("login", "?"))
+            return AuthResult(success=False, handled=False)
         return AuthResult(success=True, auth_data=ident)
     log.warning("Einlieferung mit Login: Anmeldung von %s abgewiesen", quelle or "?")
     return AuthResult(success=False, handled=False)
@@ -528,12 +544,9 @@ async def _run_smtp() -> None:
     # steuert SUBMISSION_ENABLED (im Authenticator geprüft, live umschaltbar).
     sub_controller = None
     if tls_ctx is not None:
-        sub_controller = _LenientController(
-            handler, hostname=config.SMTP_BIND, port=config.SUBMISSION_PORT, tls_context=tls_ctx,
-            require_starttls=True, auth_required=True, auth_require_tls=True,
-            authenticator=_submission_authenticator)
+        sub_controller = neuer_submission_controller(handler, tls_ctx, config.SMTP_BIND, config.SUBMISSION_PORT)
         sub_controller.start()
-        log.info("Listener für Einlieferung mit Login auf %s:%d gestartet (Anmeldung und TLS Pflicht)",
+        log.info("Listener für Einlieferung mit Login auf %s:%d gestartet (Anmeldung Pflicht, TLS je Identität)",
                  config.SMTP_BIND, config.SUBMISSION_PORT)
     else:
         log.info("Listener für Einlieferung mit Login nicht gestartet — kein TLS-Zertifikat (Port %d bleibt zu)",

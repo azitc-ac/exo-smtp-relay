@@ -12,7 +12,7 @@ Wenn ein Gerät nicht über seine IP-Adresse erkannt werden soll oder kann, aber
 
 ## Voraussetzungen
 
-- Das Relay hat ein TLS-Zertifikat, denn die Anmeldung gibt es nur mit STARTTLS.
+- Das Relay hat ein TLS-Zertifikat (jede Instanz braucht eines, die Einrichtung ist erst damit fertig). Ohne Zertifikat bleibt der Port 587 zu.
 - Der Rückweg steht auf „Port 587 mit OAuth“ mit einer eigenen App (siehe [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](rueckweg-587-oauth.md)).
 - Docker: In der `docker-compose.yml` ist unter `ports:` die Zeile `- "587:587"` eingetragen (die Datei der Fassung enthält sie; eigene Anpassungen stehen in der `docker-compose.override.yml`). Windows: Der Installer legt eine Firewall-Regel für Port 587 an.
 
@@ -21,6 +21,7 @@ Wenn ein Gerät nicht über seine IP-Adresse erkannt werden soll oder kann, aber
 1. Seite **Relay**, Karte **Sende-Identitäten**: **Einlieferung mit Login einschalten** ankreuzen.
 2. Anzeigename, Login, Passwort und Domäne eintragen und **Identität anlegen** wählen. Das dauert bis zu einer Minute: Exchange erzeugt das Postfach ohne Lizenz und gibt es für die OAuth-App frei.
 3. Am Gerät als Postausgangsserver `Relay-Name:587` mit STARTTLS und das Login eintragen. Absender ist `login@domäne`.
+4. Kann ein altes Gerät kein TLS, wähle bei genau dieser Identität den Haken „TLS nötig“ ab (beim Anlegen: „TLS erforderlich“). Ab Werk ist er angekreuzt. Das Kennwort dieser Identität geht dann unverschlüsselt über das Netz; empfohlen bleibt TLS.
 
 ## Was du danach siehst
 
@@ -32,8 +33,9 @@ Sende von dem Gerät eine Mail an ein internes Postfach. Sie erscheint im Protok
 
 ## Typische Fehlerbilder und Lösung
 
-- **Anmeldung abgelehnt:** Passwort falsch, Identität nicht aktiv oder Einlieferung nicht eingeschaltet. Nach mehreren Fehlversuchen bremst das Relay die Anmeldung kurz.
+- **Anmeldung abgelehnt:** Passwort falsch, Identität nicht aktiv, Einlieferung nicht eingeschaltet oder das Gerät meldet sich ohne TLS an, obwohl bei der Identität „TLS nötig“ angekreuzt ist (im Protokoll steht `Anmeldung ohne TLS abgewiesen`). Nach mehreren Fehlversuchen bremst das Relay die Anmeldung kurz.
 - **Neu angelegte Identität, Mail wird mit 451 zurückgestellt:** Exchange braucht nach dem Anlegen bis zu einer Stunde, bis die Freigabe wirkt, und antwortet bis dahin mit 430 4.2.0. Das Relay meldet dem Gerät 451, das Gerät wiederholt, die Mail geht nicht verloren. Meist genügt Abwarten.
+- **Das Anlegen sagt, die Rechte seien herabgestuft:** Das Relay hat seine Exchange-Rechte nach der Einrichtung auf „nur lesen“ gesetzt und kann kein Postfach anlegen. Unter Einrichtung im Block „Rechte“ **Admin-Recht für Änderungen holen** (Heraufstufen), die Identität anlegen und danach wieder herabstufen. Bis dahin entsteht keine halbe Identität.
 - **Postfach nicht bereit:** **Postfach prüfen** wiederholt das Anlegen und die Freigabe in Exchange.
 - **Externer Empfänger abgelehnt:** Bei der Identität den Haken „Extern“ setzen.
 

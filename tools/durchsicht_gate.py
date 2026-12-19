@@ -73,6 +73,7 @@ ERWARTETE_BAENDER: dict[str, tuple] = {
     "dashboard-meldungen": ("dashboard:1 Nachricht(en) wurden 20-mal oder öfter wied", "dashboard:2 Mailschleife(n) erkannt (letzte 30 Tage): P",
                             "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
                             "dashboard:2 Verbindung(en) mit PROXY-Vorspann von einer"),
+    "dashboard-ohne-zertifikat": ("dashboard:Kein TLS-Zertifikat. Der Listener bietet kein",),
     "dashboard-rueckweg-umstellung": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
@@ -631,6 +632,57 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         aufnehmen(s, szene, thema, breite)
                     finally:
                         _ss.update({"EXO_SUBMIT_MODE": "smarthost"})
+                # Karte „Sende-Identitäten“: mit Haken „TLS nötig“ (eine Identität ohne TLS) und, ohne Zertifikat und mit
+                # herabgestuften Rechten, mit den beiden Hinweisen; dazu das Dashboard ohne Zertifikat.
+                import sende_identitaeten as _si
+                _pfad_alt, _cache_alt = _si.PFAD, _si._cache
+                _si.PFAD = ziel / "_si.json"
+                _si.PFAD.unlink(missing_ok=True)                  # jeder Durchlauf (Thema, Breite) beginnt leer
+                _si._cache = None
+                try:
+                    _si.anlegen("Drucker EG", "drucker.eg", "geheim-1234", domaene="firma.at")
+                    _alt = _si.anlegen("Kopierer alt", "kopierer.alt", "geheim-1234", domaene="firma.at")
+                    _si.aktualisieren(_alt["id"], tls_erforderlich=False)
+                    _ss.update({"SUBMISSION_ENABLED": True})
+                    for szene, fehlt, herab, erwartet in (
+                            ("relay-identitaeten-tls", False, False, ("ohne TLS", None)),
+                            ("relay-identitaeten-ohne-zertifikat-herabgestuft", True, True,
+                             ("bleibt zu, solange kein TLS-Zertifikat", "herabgestuft"))):
+                        ZUSTAND.clear()
+                        if fehlt:
+                            ZUSTAND["tls_fehlt"] = True
+                        _ss.update({"RECHTE_HERABGESTUFT": "2026-12-19" if herab else ""})
+                        s.goto("about:blank")
+                        s.goto("https://testserver/relay")
+                        s.add_style_tag(content=STIL)
+                        try:
+                            s.wait_for_function("document.querySelectorAll('#identitaeten-body tr').length > 1", timeout=15000)
+                        except Exception:                          # noqa: BLE001
+                            sys.exit(f"{szene}: die Identitäten erscheinen nicht in der Karte")
+                        s.wait_for_timeout(800)
+                        karte = s.inner_text("#identitaeten-body") + s.inner_text("#identitaeten-tls-hinweis") \
+                            + s.inner_text("#identitaeten-rechte-hinweis")
+                        if erwartet[0] not in karte or (erwartet[1] and erwartet[1] not in karte):
+                            sys.exit(f"{szene}: die Karte zeigt den gesetzten Zustand nicht: {karte!r}")
+                        if not fehlt and (s.is_visible("#identitaeten-tls-hinweis") or s.is_visible("#identitaeten-rechte-hinweis")):
+                            sys.exit(f"{szene}: ein Hinweis steht da, obwohl Zertifikat und Rechte in Ordnung sind")
+                        aufnehmen(s, szene, thema, breite)
+                    # Dashboard ohne Zertifikat
+                    ZUSTAND.clear()
+                    ZUSTAND["tls_fehlt"] = True
+                    _ss.update({"RECHTE_HERABGESTUFT": ""})
+                    s.goto("about:blank")
+                    s.goto("https://testserver/")
+                    s.add_style_tag(content=STIL)
+                    s.wait_for_timeout(1500)
+                    if "Port 587" not in s.inner_text("#db-warnungen"):
+                        sys.exit("dashboard-ohne-zertifikat: der Hinweis auf das fehlende Zertifikat fehlt")
+                    aufnehmen(s, "dashboard-ohne-zertifikat", thema, breite)
+                finally:
+                    _si.PFAD.unlink(missing_ok=True)
+                    _si.PFAD, _si._cache = _pfad_alt, _cache_alt
+                    _ss.update({"SUBMISSION_ENABLED": False, "RECHTE_HERABGESTUFT": ""})
+                    ZUSTAND.clear()
                 # Dashboard mit dem Hinweis auf den Sonderbetrieb
                 ZUSTAND.clear()
                 ZUSTAND["exo_annahme"] = an

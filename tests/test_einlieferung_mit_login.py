@@ -61,9 +61,8 @@ def dienst(einstellungen, monkeypatch, tmp_path):
 
     port = _freier_port()
     from handler import RelayHandler
-    ctl = main._LenientController(RelayHandler(), hostname="127.0.0.1", server_hostname="localhost", port=port,
-                                  tls_context=main._build_tls_context(), require_starttls=True, auth_required=True,
-                                  auth_require_tls=True, authenticator=main._submission_authenticator)
+    ctl = main.neuer_submission_controller(RelayHandler(), main._build_tls_context(), "127.0.0.1", port,
+                                           server_hostname="localhost")
     ctl.start()
     try:
         yield {"port": port, "senke": senke, "werte": einstellungen, "relay_hosts": relay_hosts, "audit": mail_audit, "send_alt": send_alt}
@@ -163,3 +162,70 @@ def test_430_von_exchange_ist_vorlaeufig_das_geraet_wiederholt(dienst, monkeypat
             s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
     assert e.value.smtp_code == 451
     assert dienst["audit"].anzahl_heute("587:drucker.eg") == 0
+
+
+# -- TLS je Identität („TLS erforderlich“, ab Werk an) ------------------------------------------------------------------
+def _tls_im_protokoll(audit, quelle):
+    import sqlite3
+    with sqlite3.connect(audit.DB_PATH) as c:
+        return [r[0] for r in c.execute("SELECT tls FROM mail_log WHERE quelle = ? ORDER BY id", (quelle,))]
+
+
+def _klartext(port):
+    s = smtplib.SMTP("127.0.0.1", port, timeout=10)
+    s.ehlo()
+    return s
+
+
+def test_identitaet_ohne_haken_darf_ohne_tls_anmelden_und_einliefern(dienst):
+    import sende_identitaeten
+    kennung = next(i["id"] for i in sende_identitaeten.liste() if i["login"] == "drucker.eg")
+    sende_identitaeten.aktualisieren(kennung, tls_erforderlich=False)
+    with _klartext(dienst["port"]) as s:
+        s.login("drucker.eg", "geheim-1234")
+        s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
+    assert [p[:2] for p in dienst["senke"].post] == [("drucker.eg@firma.at", ["chefin@firma.at"])]
+    assert _tls_im_protokoll(dienst["audit"], "587:drucker.eg") == [0]       # das Protokoll sagt „Klartext“
+
+
+def test_identitaet_mit_haken_wird_ohne_tls_abgewiesen_mit_tls_nicht(dienst):
+    with _klartext(dienst["port"]) as s:
+        with pytest.raises(smtplib.SMTPAuthenticationError):
+            s.login("drucker.eg", "geheim-1234")
+    assert dienst["senke"].post == []
+    with _verbinden(dienst["port"]) as s:
+        s.login("drucker.eg", "geheim-1234")
+        s.sendmail("drucker.eg@firma.at", ["chefin@firma.at"], _nachricht("drucker.eg@firma.at", "chefin@firma.at"))
+    assert _tls_im_protokoll(dienst["audit"], "587:drucker.eg") == [1]
+
+
+def test_haken_gilt_nur_fuer_die_eigene_identitaet(dienst):
+    import sende_identitaeten
+    sende_identitaeten.anlegen("Scanner", "scanner.og", "geheim-5678", domaene="firma.at")
+    kennung = next(i["id"] for i in sende_identitaeten.liste() if i["login"] == "scanner.og")
+    sende_identitaeten.aktualisieren(kennung, tls_erforderlich=False)
+    with _klartext(dienst["port"]) as s:
+        s.login("scanner.og", "geheim-5678")                        # erlaubt
+    with _klartext(dienst["port"]) as s:
+        with pytest.raises(smtplib.SMTPAuthenticationError):
+            s.login("drucker.eg", "geheim-1234")                    # weiter verlangt TLS
+
+
+def test_bestand_ohne_feld_verlangt_tls(dienst):
+    import sende_identitaeten
+    with sende_identitaeten._lock:
+        for r in sende_identitaeten._laden():
+            r.pop("tls_erforderlich", None)
+    assert all(i["tls_erforderlich"] is True for i in sende_identitaeten.liste())
+    with _klartext(dienst["port"]) as s:
+        with pytest.raises(smtplib.SMTPAuthenticationError):
+            s.login("drucker.eg", "geheim-1234")
+
+
+def test_haken_wird_angelegt_geaendert_und_gelesen(dienst):
+    import sende_identitaeten
+    assert sende_identitaeten.anlegen("A", "a.eins", "geheim-1234", domaene="firma.at")["tls_erforderlich"] is True
+    rec = sende_identitaeten.anlegen("B", "b.zwei", "geheim-1234", domaene="firma.at", tls_erforderlich=False)
+    assert rec["tls_erforderlich"] is False
+    assert sende_identitaeten.aktualisieren(rec["id"], tls_erforderlich=True)
+    assert next(i for i in sende_identitaeten.liste() if i["id"] == rec["id"])["tls_erforderlich"] is True

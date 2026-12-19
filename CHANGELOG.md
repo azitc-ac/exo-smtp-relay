@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.4-beta.3 — 2026-12-19 — TLS je Sende-Identität, Zertifikat Pflicht, Hinweis zum Herabstufen
+
+- **Neu: Je Sende-Identität gibt es den Haken „TLS nötig“, ab Werk angekreuzt (auch für bestehende Identitäten).** Wählst du ihn bei einer Identität ab, darf sich genau diese Identität ohne TLS am Port 587 anmelden (für alte Geräte, die kein TLS können). Das Kennwort geht dann unverschlüsselt über das Netz; empfohlen bleibt TLS. Ein Gerät, das ohne TLS anmeldet, obwohl der Haken angekreuzt ist, sendet sein Kennwort bis zur Abweisung im Klartext und bekommt dann 535.
+- **Geändert: Jede Instanz braucht ein TLS-Zertifikat.** „Einrichtung abschließen“ geht erst mit Zertifikat (Schritt 2). Ohne Zertifikat bleibt Port 587 zu, Geräte liefern an Port 25 ohne Verschlüsselung ein, und das Dashboard sowie die Karte „Sende-Identitäten“ weisen darauf hin.
+- **Neu: Sind die Exchange-Rechte des Relays herabgestuft, sagt die Karte „Sende-Identitäten“ das und verweist aufs Heraufstufen.** Das Anlegen einer Identität lehnt das Relay dann mit der Meldung „erst heraufstufen“ ab, bevor es etwas anlegt; es bleibt keine Identität ohne Postfach zurück.
+
+**Zu tun:** Es ist nichts zu tun. Geräte, die sich am Port 587 ohne TLS anmelden, brauchen bei ihrer Identität den abgewählten Haken „TLS nötig“, sonst werden sie abgewiesen.
+
 ## 0.5.4-beta.2 — 2026-12-19 — Windows-Dienst schreibt Startfehler ins Ereignisprotokoll
 
 - **Neu (Windows): Bricht der Dienst beim Start mit einer Ausnahme ab, steht der Fehler mit Traceback im Ereignisprotokoll (Anwendung, Quelle „EXO SMTP Relay“).** Bisher meldete Windows nur „dienstspezifischer Fehler 1“ (Ereignis 7024) und die Ursache ging verloren. Das Verhalten des Dienstes ändert sich nicht, er endet wie vorher; der Installer wiederholt den Start weiter bis zu dreimal.

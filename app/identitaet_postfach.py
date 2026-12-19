@@ -25,11 +25,23 @@ import settings_store
 log = logging.getLogger(__name__)
 
 
+HERABGESTUFT_TEXT = ("Die Exchange-Rechte dieser App sind herabgestuft; zum Anlegen des Postfachs braucht sie Schreibrechte. "
+                     "Erst heraufstufen (Einrichtung → Rechte „Admin-Recht für Änderungen holen“), dann erneut versuchen "
+                     "und danach wieder herabstufen.")
+
+
+def rechte_herabgestuft() -> bool:
+    """Hat das Relay seine Exchange-Rechte herabgestuft (nur lesen)? Dann geht weder Postfach noch FullAccess."""
+    return bool((settings_store.get("RECHTE_HERABGESTUFT") or "").strip())
+
+
 def voraussetzungen(adresse: str, alias: str) -> tuple[bool, str]:
     """Reicht, was eingetragen ist? (ja/nein, Grund in einem Satz)"""
     ok, grund = exo_setup._voraussetzungen()
     if not ok:
         return False, grund
+    if rechte_herabgestuft():
+        return False, HERABGESTUFT_TEXT
     if not oauth_absender.adresse_ok(adresse):
         return False, "Die Adresse der Identität ist nicht gültig (Domäne fehlt?)."
     if not alias or not oauth_absender.adresse_ok(f"{alias}@example.com"):

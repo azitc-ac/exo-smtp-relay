@@ -370,6 +370,11 @@ async def api_auth_cert_erneuern(user: str = Depends(_require_admin)):
 
 @router.post("/api/setup/mark-complete")
 async def api_setup_complete(user: str = Depends(_require_admin)):
+    # Jede Instanz hat ein TLS-Zertifikat: Ohne bleibt Port 587 zu und Geräte liefern unverschlüsselt ein.
+    tls = tls_cert.info() or {}
+    if not tls.get("vorhanden") or tls.get("fehler"):
+        return JSONResponse({"ok": False, "error": "Erst ein TLS-Zertifikat einrichten (Schritt 2). Ohne Zertifikat "
+                             "bleibt Port 587 zu und Geräte liefern ohne Verschlüsselung ein."}, status_code=409)
     settings_store.update({"SETUP_COMPLETE": True})
     log.info("Einrichtung durch %s abgeschlossen", user)
     return JSONResponse({"ok": True})

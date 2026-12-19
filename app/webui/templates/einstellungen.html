@@ -70,8 +70,8 @@
       <span data-tls-status>Zertifikat <code>{{ tls.hostnames|join(', ') }}</code> · gültig bis {{ tls.not_after|datum }} · Aussteller: {{ tls.aussteller_anzeige or tls.aussteller_name or tls.aussteller }}</span>
       {% if tls.oeffentlich == false %}<p class="hint" style="margin:6px 0 0">Keine öffentliche CA: Browser und prüfende Geräte vertrauen dem Zertifikat nur, wenn die CA „{{ tls.aussteller_name or tls.aussteller }}“ bei ihnen verteilt ist. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a></p>{% endif %}
     {% elif tls.fehler %}<span data-state="err">{{ tls.fehler }}</span>
-    {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — SMTP ohne STARTTLS (Geräte senden im Klartext), Weboberfläche über HTTP.
-      Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
+    {% else %}<span data-state="err" id="tls-ohne" data-tls-status>Kein Zertifikat — Pflicht für jede Instanz. SMTP ohne STARTTLS (Geräte senden im Klartext), Port 587 bleibt zu,
+      Weboberfläche über HTTP. Abhilfe: Let's Encrypt unten oder PFX-Import.</span>{% endif %}
     {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. Auch ohne
         Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
     {{ statuszeile('erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
