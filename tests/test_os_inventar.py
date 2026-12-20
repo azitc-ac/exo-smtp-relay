@@ -4,7 +4,7 @@ import json
 import os
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -183,7 +183,10 @@ def test_referenz_gegen_sich_selbst_ist_ok(tmp_path):
 
 
 # ── Zusatzzeilen: Neustart, Sicherheitsupdates, Debian-Fassung, Platte ────────────────────────────────
-HEUTE = date(2026, 12, 20)
+R12, L12 = oi.DEBIAN["12"]["regulaer"], oi.DEBIAN["12"]["lts"]
+R13, L13 = oi.DEBIAN["13"]["regulaer"], oi.DEBIAN["13"]["lts"]
+HEUTE = R12 + timedelta(days=30)          # Debian 12 in Langzeitunterstützung, Debian 13 weit vor dem Ende
+T = timedelta
 
 
 def _mit_zusatz(**z):
@@ -217,13 +220,16 @@ def test_automatische_sicherheitsupdates(a, erwartet):
 
 @pytest.mark.parametrize("vid,arch,heute,ebene,teil", [
     ("12", "arm64", HEUTE, "warn", "Umstieg auf Debian 13 empfohlen"),
-    ("12", "amd64", HEUTE, "warn", "30.06.2028"),
-    ("12", "arm64", date(2028, 7, 1), "error", "keine Sicherheitsupdates"),
-    ("12", "riscv64", HEUTE, "error", "nicht vorgesehen"),           # LTS nur für die genannten Architekturen
-    ("12", "arm64", date(2026, 7, 11), "warn", "bis 11.07.2026"),     # letzter Tag der regulären Unterstützung, in der Warnfrist
+    ("12", "amd64", R12 + T(days=400), "warn", "30.06.2028"),
+    ("12", "arm64", L12, "warn", "Umstieg auf Debian 13 empfohlen"),                 # letzter LTS-Tag
+    ("12", "arm64", L12 + T(days=1), "error", "keine Sicherheitsupdates"),
+    ("12", "riscv64", HEUTE, "error", "nicht vorgesehen"),                           # LTS nur für die genannten Architekturen
+    ("12", "arm64", R12, "warn", "bis 11.07.2026"),                                  # letzter Tag der regulären Unterstützung
     ("13", "amd64", HEUTE, "info", "09.08.2028"),
-    ("13", "amd64", date(2028, 3, 1), "warn", "09.08.2028"),         # 160 Tage vor Ende
-    ("13", "arm64", date(2028, 8, 10), "warn", "30.06.2030"),
+    ("13", "amd64", R13 - T(days=181), "info", "09.08.2028"),
+    ("13", "amd64", R13 - T(days=180), "warn", "09.08.2028"),                        # Warnfrist beginnt
+    ("13", "arm64", R13 + T(days=1), "warn", "30.06.2030"),
+    ("13", "arm64", L13 + T(days=1), "error", "keine Sicherheitsupdates"),
 ])
 def test_debian_unterstuetzung(vid, arch, heute, ebene, teil):
     u = oi.unterstuetzung({"id": "debian", "version_id": vid}, arch, heute)
