@@ -21,6 +21,7 @@ ERLAUBT = {
     "backup_manager.py": "SQLite-Wiederherstellung über die Backup-Schnittstelle",
     "dns_provider/__init__.py": "Entwicklerwerkzeug: Manifest des Katalogs neu schreiben",
     "docker_bild.py": "legt die geprüfte Compose-Datei des Releases als data/.update-compose ab (Zwischendatei + replace), vom Host-Dienst abgeholt; keine Geheimnisse",
+    "os_inventar_host.py": "läuft als root im Update-Dienst auf dem Host, nur Standardbibliothek: schreibt data/.os-inventar.json (Zwischendatei + os.replace, 644, keine Geheimnisse)",
     "secure_io.py": "der eine Schreibweg selbst",
 }
 MUSTER = re.compile(r"\.write_text\(|\.write_bytes\(|open\([^)]*[\"'][wa]b?[\"']")
