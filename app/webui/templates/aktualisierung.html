@@ -48,6 +48,13 @@
   <p class="hint">Der Update-Dienst auf dem Host holt die neue Fassung — nur nach dem Digest, den das
     signierte Release nennt —, startet neu und nimmt zurück, wenn sie nicht gesund hochkommt.
     Das Relay ist dabei kurz nicht erreichbar.</p>
+  {% if d.helfer_veraltet %}
+  <div class="alert warn" id="helfer-veraltet">
+    <strong>Update-Dienst veraltet.</strong> Er ersetzt neue Compose-Dateien (zum Beispiel mit Port 587) nicht und meldet
+    trotzdem „abgeschlossen“. Einmal <code>git pull</code> und <code>sudo linux/docker-update/install.sh</code> im Ordner
+    mit der <code>docker-compose.yml</code> ausführen.
+  </div>
+  {% endif %}
   <div class="actions">
     <button class="btn primary" id="einspielen-btn" onclick="einspielen(this)"
             {% if lauf_aktiv or not (z.schluessel and z.stand.verfuegbar) %}disabled{% endif %}>

@@ -27,6 +27,7 @@ FUNKTIONEN = {
     "rueckweg_587_oauth": {"windows": "portiert", "beleg": ["app/smarthost.py", "app/oauth_app.py", "tests/test_oauth_versand.py"]},
     "exchange_anbindung_powershell": {"windows": "portiert", "beleg": ["app/exo_setup.py", "app/config.py", "windows/install.ps1"]},
     "aktualisierung": {"windows": "portiert", "beleg": ["app/update_tausch.py", "app/aktualisierung.py"]},
+    "docker_update_dienst_veraltet": {"windows": "portiert", "beleg": ["app/aktualisierung.py", "app/update_auftrag.py", "tests/test_helfer_veraltet.py"]},
     "docker_update_per_knopf": {"windows": "bewusst_nicht", "grund": "Das Update unter Windows tauscht das Paket im Installationsordner (update_tausch); Abbilder und Compose-Datei gibt es dort nicht"},
     "compose_datei_mitliefern": {"windows": "bewusst_nicht", "grund": "Es gibt unter Windows keine Compose-Datei; der Installer legt Dienst, Firewall und Rechte selbst an"},
     "direktversand_postfix": {"windows": "bewusst_nicht", "grund": "Der Direktversand braucht den Postfix-Container und ist nur in der Docker-Fassung enthalten (README)"},

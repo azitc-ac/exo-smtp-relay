@@ -26,6 +26,8 @@ TRIGGER = ".update-trigger"
 STATUS = ".update-status"
 HEARTBEAT = ".update-heartbeat"
 HEARTBEAT_MAX_AGE_S = 300
+HELFER_MARKE = ".update-helfer"    # schreibt der Host-Dienst mit jedem Lebenszeichen: seine Stufe (Ganzzahl)
+HELFER_STUFE_MIN = 2               # Stufe, die diese Fassung vom Host-Dienst verlangt (1 = Fassungen vor dem Marker)
 TRIGGER_MODUS = 0o644
 
 
@@ -57,6 +59,24 @@ def herzschlag_alter(daten: Path) -> float | None:
 def herzschlag_frisch(daten: Path) -> bool:
     alter = herzschlag_alter(daten)
     return alter is not None and alter < HEARTBEAT_MAX_AGE_S
+
+
+def helfer_stufe(daten: Path) -> int | None:
+    """Stufe des Host-Dienstes aus seiner Markerdatei; None ohne Datei oder bei unlesbarem Inhalt."""
+    try:
+        return int((Path(daten) / HELFER_MARKE).read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+
+
+def helfer_veraltet(daten: Path) -> bool:
+    """Lebt ein Host-Dienst (frisches Lebenszeichen), der älter ist, als diese Fassung ihn braucht? Ein Dienst ohne
+    Markerdatei (alle Fassungen davor) zählt als veraltet. Ohne lebenden Dienst — Neuinstallation, noch nicht
+    eingerichtet — gibt es nichts zu bewerten (dafür gilt der Hinweis „Update-Dienst läuft nicht“)."""
+    if not herzschlag_frisch(daten):
+        return False
+    stufe = helfer_stufe(daten)
+    return stufe is None or stufe < HELFER_STUFE_MIN
 
 
 def laeuft(daten: Path) -> bool:

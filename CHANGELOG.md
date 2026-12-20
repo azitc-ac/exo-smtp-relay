@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.4-beta.6 — 2026-12-20 — Hinweis „Update-Dienst veraltet“ unter Docker
+
+- **Neu (Docker): Die Seite „Aktualisierung“ meldet gelb, wenn der Update-Dienst auf dem Host älter ist, als die laufende Fassung ihn braucht.** Ein veralteter Dienst (jede Fassung vor dieser) ersetzt die `docker-compose.yml` der neuen Fassung nicht und meldet das Update trotzdem als abgeschlossen; neue Einträge darin, zum Beispiel der Port 587, kämen nicht an. Der Hinweis nennt den Weg: einmal `git pull` und `sudo linux/docker-update/install.sh` im Ordner mit der Compose-Datei. Der Dienst legt dazu die Datei `data/.update-helfer` mit seiner Stufe an. Ohne laufenden Update-Dienst (Neuinstallation) bleibt es beim Hinweis „Update-Dienst läuft nicht“.
+
+**Zu tun:** Docker mit Update per Knopf: Erscheint der Hinweis, im Ordner mit der Compose-Datei einmal `git pull` und `sudo linux/docker-update/install.sh` ausführen und die Datei danach mit der des Releases vergleichen (Port 587). Sonst ist nichts zu tun.
+
 ## 0.5.4-beta.5 — 2026-12-20 — Update per Knopf bringt die docker-compose.yml auch von einer älteren Fassung aus mit
 
 - **Behoben (Docker): Das Update per Knopf ersetzte die `docker-compose.yml` nicht, wenn die laufende Fassung die Prüfung der Datei noch nicht kannte (zum Beispiel beim Wechsel von 0.5.3 auf 0.5.4), und meldete trotzdem „erfolgreich“.** Der Update-Dienst holt die Datei jetzt notfalls aus dem frisch geladenen Abbild der neuen Fassung, prüft sie gegen die signierte Prüfsumme (`COMPOSE-DIGEST`) und ersetzt sie wie bisher (mit Sicherung bei Handänderung). Das setzt voraus, dass der Update-Dienst auf dem Host aus einem Ordner der neuen Fassung eingerichtet wurde (`sudo linux/docker-update/install.sh`); ein älterer Dienst kennt den Schritt nicht.

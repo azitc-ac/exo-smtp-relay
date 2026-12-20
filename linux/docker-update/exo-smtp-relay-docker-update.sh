@@ -51,6 +51,8 @@ ENVDATEI="$ORDNER/.env"
 TRIGGER="$DATA/.update-trigger"
 STATUS="$DATA/.update-status"
 HEARTBEAT="$DATA/.update-heartbeat"
+HELFER_MARKE="$DATA/.update-helfer"          # Stufe dieses Helfers; die Seite „Aktualisierung“ erkennt daran einen veralteten Dienst
+HELFER_STUFE=2
 VORHER="$DATA/.update-vorher"
 COMPOSE_DATEI="$ORDNER/docker-compose.yml"
 COMPOSE_ABLAGE="$DATA/.update-compose"            # vom Container geholt und geprüft
@@ -97,7 +99,11 @@ PY
   chown 1000:1000 "$STATUS" 2>/dev/null || true
 }
 
-herzschlag() { touch "$HEARTBEAT"; chown 1000:1000 "$HEARTBEAT" 2>/dev/null || true; }
+herzschlag() {
+  touch "$HEARTBEAT"
+  printf '%s\n' "$HELFER_STUFE" > "$HELFER_MARKE" 2>/dev/null || true
+  chown 1000:1000 "$HEARTBEAT" "$HELFER_MARKE" 2>/dev/null || true
+}
 jetzt() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 auftrag_feld() {   # feld → Wert aus dem Auftrag (leer, wenn unlesbar)

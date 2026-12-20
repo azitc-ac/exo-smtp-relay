@@ -471,6 +471,7 @@ def _docker_zustand(kanal: str) -> dict:
     return {"installationsart": inst, "image": f"{IMAGE}:{kanal}", "mta_image": f"{update_paket.ABBILD_MTA}:{kanal}",
             "befehl": docker_befehl(inst, stand().get("neueste") or ""),
             "dienst": update_auftrag.herzschlag_frisch(_daten()), "umstieg": UMSTIEG_ANKER,
+            "helfer_veraltet": update_auftrag.helfer_veraltet(_daten()),
             "laufendes_bild": (os.environ.get("RELAY_IMAGE") or "").strip()}
 
 
