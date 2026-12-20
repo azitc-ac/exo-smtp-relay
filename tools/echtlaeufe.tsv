@@ -1,5 +1,5 @@
 # Echtlauf-Belege: Jede neue Hauptfunktion (Eintrag „Neu“ im CHANGELOG seit der letzten Stable) braucht vor
-# dem Stable-Tag eine Zeile mit einem bestandenen Echtlauf in einer echten Umgebung. Geprüft von tools/echtlauf_beleg.py.
+# dem Stable-Tag eine Zeile mit einem bestandenen Echtlauf in einer echten Umgebung. Geprüft von tools/echtlauf_beleg.py. Belegzeilen können auch in *.tsv-Dateien im Ordner der Umgebungsvariable ECHTLAUF_BELEGE stehen.
 # Spalten, Tabulator-getrennt:
 #   funktion    zusammenhängender Teil der Überschrift des Eintrags „Neu“ (mindestens 8 Zeichen)
 #   datum       JJJJ-MM-TT

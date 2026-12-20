@@ -62,7 +62,9 @@ def kanal(tag: str) -> int:
     if k == "stable":
         # Jede neue Hauptfunktion braucht einen Echtlauf-Beleg, bevor eine Stable entsteht.
         import echtlauf_beleg
-        if echtlauf_beleg.main(["echtlauf_beleg.py", version]) != 0:
+        # Mit gesetztem Belegordner die volle Sperre (Belege und Siegel), sonst die öffentliche Prüfung des Siegels.
+        modus = [] if echtlauf_beleg.belegordner() is not None else ["oeffentlich"]
+        if echtlauf_beleg.main(["echtlauf_beleg.py", *modus, version]) != 0:
             return 1
     print(f"version={version}")
     print(f"kanal={k}")

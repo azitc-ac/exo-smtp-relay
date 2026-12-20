@@ -1,6 +1,7 @@
 #!/bin/sh
-# Vor dem Push eines Stable-Tags (vX.Y.0): den Echtlauf-Beleg prüfen — jede neue Hauptfunktion braucht einen Echtlauf-Beleg in
-# tools/echtlaeufe.tsv. Der Release-Lauf prüft dasselbe verbindlich; dieser Hook warnt früh.
+# Vor dem Push eines Stable-Tags (vX.Y.0): die volle Beleg-Sperre — jede neue Hauptfunktion braucht einen Echtlauf-Beleg im
+# Ordner der Umgebungsvariable ECHTLAUF_BELEGE, dazu das Siegel docs/echtlauf/<Version>.txt. Ohne die Variable bricht der Push ab.
+# Der Release-Lauf prüft das Siegel (ohne Belegdaten) verbindlich.
 # Einrichten: tools/hooks/installieren.sh (kopiert die Datei in .git/hooks, sofern dieses Repo dort Hooks liest).
 while read -r lokal_ref lokal_sha remote_ref remote_sha; do
   case "$remote_ref" in
