@@ -81,7 +81,10 @@ def test_seite_zeigt_den_hinweis_nur_beim_veralteten_dienst(client, docker_anlag
 def test_der_helfer_schreibt_den_marker_in_der_geforderten_stufe(host):
     skript = SKRIPT.read_text(encoding="utf-8")
     stufe = int(re.search(r"^HELFER_STUFE=(\d+)", skript, re.M).group(1))
-    assert stufe == update_auftrag.HELFER_STUFE_MIN, "Helfer und Seite müssen dieselbe Stufe meinen"
+    # Stufe 3 liefert zusätzlich das Betriebssystem-Inventar; verlangt wird weiter nur 2 (Compose-Ersetzung). Ein Dienst
+    # der Stufe 2 aktualisiert richtig und gilt nicht als veraltet — die Karte „Betriebssystem“ sagt selbst, dass ihm
+    # das Inventar fehlt (tests/test_os_inventar.py).
+    assert stufe >= update_auftrag.HELFER_STUFE_MIN, "der Helfer darf nicht unter der geforderten Stufe liegen"
     host["lauf"](AUFTRAG)
     marker = host["ordner"] / "data" / update_auftrag.HELFER_MARKE
     assert marker.read_text(encoding="utf-8").strip() == str(stufe)

@@ -52,7 +52,9 @@ TRIGGER="$DATA/.update-trigger"
 STATUS="$DATA/.update-status"
 HEARTBEAT="$DATA/.update-heartbeat"
 HELFER_MARKE="$DATA/.update-helfer"          # Stufe dieses Helfers; die Seite „Aktualisierung“ erkennt daran einen veralteten Dienst
-HELFER_STUFE=2
+HELFER_STUFE=3                               # 3 = liefert das Betriebssystem-Inventar (app/os_inventar_host.py)
+INVENTAR_TAKT_S="${INVENTAR_TAKT_S:-21600}"  # 6 Stunden
+SKRIPT_ORDNER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VORHER="$DATA/.update-vorher"
 COMPOSE_DATEI="$ORDNER/docker-compose.yml"
 COMPOSE_ABLAGE="$DATA/.update-compose"            # vom Container geholt und geprüft
@@ -105,6 +107,14 @@ herzschlag() {
   chown 1000:1000 "$HEARTBEAT" "$HELFER_MARKE" 2>/dev/null || true
 }
 jetzt() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# Inventar des Hosts (Pakete, Kernel, Docker) für die Anzeige „Betriebssystem“. Nur lesende, feste Befehle;
+# ein Fehler hier darf den Update-Dienst nie stören.
+os_inventar_schreiben() {
+  local py="$SKRIPT_ORDNER/../../app/os_inventar_host.py"
+  [ -f "$py" ] || return 0
+  python3 -I "$py" "$DATA" >/dev/null 2>&1 || true
+}
 
 auftrag_feld() {   # feld → Wert aus dem Auftrag (leer, wenn unlesbar)
   python3 -I - "$TRIGGER" "$1" <<'PY' 2>/dev/null || true
@@ -330,8 +340,11 @@ if python3 -I -c 'import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).ge
 fi
 
 herzschlag
+os_inventar_schreiben
 letzter_schlag=$(date +%s)
+letztes_inventar=$letzter_schlag
 while true; do
+  if [ $(( $(date +%s) - letztes_inventar )) -ge "$INVENTAR_TAKT_S" ]; then os_inventar_schreiben; letztes_inventar=$(date +%s); fi
   if [ $(( $(date +%s) - letzter_schlag )) -ge "$HERZSCHLAG_S" ]; then herzschlag; letzter_schlag=$(date +%s); fi
   if [ -f "$TRIGGER" ]; then
     bearbeiten

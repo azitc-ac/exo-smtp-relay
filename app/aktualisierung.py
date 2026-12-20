@@ -475,6 +475,12 @@ def _docker_zustand(kanal: str) -> dict:
             "laufendes_bild": (os.environ.get("RELAY_IMAGE") or "").strip()}
 
 
+def _os_zustand() -> dict:
+    """Betriebssystem des Docker-Hosts gegen den erprobten Stand (nur Anzeige)."""
+    import os_inventar
+    return os_inventar.anzeige(_daten(), helfer_lebt=update_auftrag.herzschlag_frisch(_daten()))
+
+
 def zustand() -> dict:
     """Alles für die Seite /aktualisierung."""
     import settings_store
@@ -492,4 +498,5 @@ def zustand() -> dict:
             "kanal": kanal, "intervall": int(settings_store.get("UPDATE_PRUEF_STUNDEN") or 0),
             "stand": stand(), "status": status(), "quittiert": quittiert(),
             "docker": _docker_zustand(kanal) if art == "docker" else {},
+            "os": _os_zustand() if art == "docker" else {},
             "zeit": time.time()}
