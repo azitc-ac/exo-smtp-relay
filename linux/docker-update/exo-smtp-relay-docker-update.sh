@@ -77,12 +77,12 @@ fi
 dc() { (cd "$ORDNER" && "${DC[@]}" "$@"); }
 
 LOG=""
-COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""
+COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""; COMPOSE_HINWEIS=""
 protokoll() { LOG="${LOG}$(date -u +%H:%M:%S) $*"$'\n'; echo "$*"; }
 
 # Status als JSON — die Werte gehen als Argumente an Python, nie in den Programmtext.
 status_schreiben() {   # state [schlüssel wert]...
-  python3 -I - "$STATUS" "$@" "compose_sicherung" "$COMPOSE_SICHERUNG" "compose_diff" "$COMPOSE_DIFF" "log" "$LOG" <<'PY'
+  python3 -I - "$STATUS" "$@" "compose_sicherung" "$COMPOSE_SICHERUNG" "compose_diff" "$COMPOSE_DIFF" "compose_hinweis" "$COMPOSE_HINWEIS" "log" "$LOG" <<'PY'
 import json, os, sys
 ziel, state, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
 d = {"state": state}
@@ -155,27 +155,38 @@ gesund_und_version() {   # zielversion → 0, wenn binnen HEALTH_FRIST_S gesund 
 # ── docker-compose.yml der Fassung ───────────────────────────────────────────
 hash_datei() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 
-compose_holen() {   # holt und prüft die Compose-Datei der Zielfassung; setzt COMPOSE_NEU und COMPOSE_BEKANNT
-  COMPOSE_NEU=""; COMPOSE_BEKANNT=""
+compose_nicht_uebernommen() {   # Grund: Datei bleibt, Protokoll und Seite „Aktualisierung“ sagen es
+  protokoll "docker-compose.yml: nicht aus dem Release übernommen, die Datei bleibt ($1)"
+  COMPOSE_HINWEIS="Die docker-compose.yml der neuen Fassung konnte nicht übernommen werden, die Datei im Ordner blieb unverändert. Neue Fassungen können Einträge darin voraussetzen (README → Docker): Vergleiche sie mit der Datei des Releases oder richte den Update-Dienst neu ein (sudo linux/docker-update/install.sh im Ordner mit der aktuellen Compose-Datei)."
+  rm -f "$COMPOSE_ABLAGE"
+}
+
+compose_holen() {   # $1 = geladenes Abbild der Zielfassung (Ausweichweg); setzt COMPOSE_NEU und COMPOSE_BEKANNT
+  COMPOSE_NEU=""; COMPOSE_BEKANNT=""; COMPOSE_HINWEIS=""
   rm -f "$COMPOSE_ABLAGE"
   local aus err zeile neu="" bekannt="" ist
   err="$(mktemp)"
+  # Erst im laufenden Container. Eine ältere Fassung kennt die Prüfung nicht (sie lehnt den Aufruf ab);
+  # dann läuft sie im frisch geladenen Abbild der Zielfassung, das die Datei über data/ ablegt.
   if ! aus="$(dc exec -T "$DIENST" python -m docker_bild "$ZIEL" compose 2>"$err")"; then
-    protokoll "docker-compose.yml: nicht aus dem Release übernommen, die Datei bleibt ($(tail -n 1 "$err"))"
-    rm -f "$err" "$COMPOSE_ABLAGE"; return 0
+    protokoll "docker-compose.yml: Prüfung im laufenden Container nicht möglich, sie läuft im neuen Abbild"
+    rm -f "$COMPOSE_ABLAGE"
+    if ! aus="$(docker run --rm -v "$DATA:/app/data" -e DATA_DIR=/app/data --entrypoint python "$1" \
+                  -m docker_bild "$ZIEL" compose --von "${VOR:-0.0.0}" 2>"$err")"; then
+      compose_nicht_uebernommen "$(tail -n 1 "$err")"; rm -f "$err"; return 0
+    fi
   fi
   rm -f "$err"
   while IFS= read -r zeile; do
     case "$zeile" in
       "compose "*) neu="${zeile#compose }" ;;
       "bekannt "*) bekannt="$bekannt ${zeile#bekannt }" ;;
-      *) protokoll "docker-compose.yml: unerwartete Ausgabe der Prüfung, die Datei bleibt"; rm -f "$COMPOSE_ABLAGE"; return 0 ;;
+      *) compose_nicht_uebernommen "unerwartete Ausgabe der Prüfung"; return 0 ;;
     esac
   done <<< "$aus"
   ist="$(hash_datei "$COMPOSE_ABLAGE")"
   if ! [[ "$neu" =~ $DIGEST_RE ]] || [ -z "$ist" ] || [ "sha256:$ist" != "$neu" ]; then
-    protokoll "docker-compose.yml: Prüfsumme der geholten Datei stimmt nicht, die Datei bleibt"
-    rm -f "$COMPOSE_ABLAGE"; return 0
+    compose_nicht_uebernommen "Prüfsumme der geholten Datei stimmt nicht"; return 0
   fi
   COMPOSE_NEU="$neu"; COMPOSE_BEKANNT="$bekannt"
 }
@@ -259,14 +270,14 @@ bearbeiten() {
     fehler "Abgelehnt: Prüfung lieferte keine zwei gültigen Digests"; return
   fi
   protokoll "Signatur gültig: relay $relay, mta $mta"
-  COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""
-  compose_holen
+  COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""; COMPOSE_HINWEIS=""
 
   herzschlag
   if ! docker pull "$ABBILD_RELAY@$relay" >/dev/null 2>&1 || ! docker pull "$ABBILD_MTA@$mta" >/dev/null 2>&1; then
     fehler "Herunterladen von ghcr.io fehlgeschlagen — nichts umgestellt"; return
   fi
   protokoll "Abbilder geladen"
+  compose_holen "$ABBILD_RELAY@$relay"
 
   # Läuft das Abbild noch über einen Tag (erstes Update), die Rücknahme auf dessen Digest festlegen.
   local fest

@@ -284,7 +284,8 @@ def _docker_status() -> dict:
     letzte = log_text.splitlines()[-1] if log_text else ""
     aus = {"zeit": st.get("finished") or st.get("started") or "", "von": st.get("version_before", ""),
            "nach": st.get("version_after") or st.get("target_version") or "", "log": log_text,
-           "compose_sicherung": str(st.get("compose_sicherung") or ""), "compose_diff": str(st.get("compose_diff") or "")}
+           "compose_sicherung": str(st.get("compose_sicherung") or ""), "compose_diff": str(st.get("compose_diff") or ""),
+           "compose_hinweis": str(st.get("compose_hinweis") or "")}
     if state == "running":
         if update_auftrag.haengt(d):
             return {**aus, "zustand": "fehler",

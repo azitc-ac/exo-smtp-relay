@@ -89,9 +89,11 @@ def compose(version: str, ziel: Path | None = None, aktuell: str | None = None) 
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2 and argv[1] == "compose":
+    if len(argv) in (2, 4) and argv[1] == "compose" and (len(argv) == 2 or argv[2] == "--von"):
+        # `--von <Fassung>`: die Fassung, von der aus aktualisiert wird. Nötig, wenn die Prüfung nicht im laufenden,
+        # sondern in einem frisch gestarteten Abbild der Zielfassung läuft (dessen eigene Version ist die Zielversion).
         try:
-            neu, bekannt = compose(argv[0])
+            neu, bekannt = compose(argv[0], aktuell=argv[3] if len(argv) == 4 else None)
         except (update_paket.PaketFehler, OSError) as exc:
             print(f"Abgelehnt: {exc}", file=sys.stderr)
             return 1
@@ -100,7 +102,7 @@ def main(argv: list[str]) -> int:
             print(f"bekannt {h}")
         return 0
     if len(argv) != 1:
-        print("Aufruf: python -m docker_bild <version> [compose]", file=sys.stderr)
+        print("Aufruf: python -m docker_bild <version> [compose [--von <Fassung>]]", file=sys.stderr)
         return 2
     try:
         d = digests(argv[0])

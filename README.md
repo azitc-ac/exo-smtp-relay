@@ -433,7 +433,8 @@ Beim Wechsel auf HTTPS bleibt die Oberfläche auf dem Port, über den du sie auf
 per Knopf bringt die `docker-compose.yml` der neuen Fassung mit und ersetzt die Datei im Ordner. Weicht deine Datei
 von der ausgelieferten ab, bleibt die alte als `docker-compose.yml.vor-<Version>` liegen, und die Seite „Aktualisierung“
 zeigt den Unterschied. Die Override-Datei fasst das Update nie an. Der Update-Dienst muss dafür einmal neu eingerichtet
-sein (`sudo linux/docker-update/install.sh`, siehe unten).
+sein (`sudo linux/docker-update/install.sh` aus dem Ordner der neuen Fassung, siehe unten). Gelingt das Übernehmen nicht,
+bleibt die Datei, und die Seite „Aktualisierung“ weist darauf hin.
 
 Die Basisdatei veröffentlicht auch Port 587 (Sende-Identitäten, ab Werk ausgeschaltet). Belegt auf dem Host schon ein anderer
 Dienst diesen Port, setze die Ports in der Override-Datei mit `!override` ohne `587:587`, sonst startet das Relay nicht.

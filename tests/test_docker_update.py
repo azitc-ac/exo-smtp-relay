@@ -203,6 +203,8 @@ if [ "$1" = compose ]; then
       if [ "$1" = cat ]; then cat "$F/version"; exit 0; fi
       if [ "$1" = python ]; then
         case "$*" in *" compose")      # Compose-Datei der Fassung: der Container legt sie nach data/.update-compose
+          # ältere laufende Fassung: kennt „compose“ nicht und lehnt den Aufruf ab
+          if [ -f "$F/exec_lehnt_ab" ]; then echo "Aufruf: python -m docker_bild <version>" >&2; exit 2; fi
           if [ -f "$F/compose_fehler" ]; then cat "$F/compose_fehler" >&2; exit 1; fi
           [ -f "$F/compose_datei" ] && cp "$F/compose_datei" "$ORDNER/data/.update-compose"
           cat "$F/compose_aus" 2>/dev/null; exit 0 ;;
@@ -224,6 +226,13 @@ if [ "$1" = compose ]; then
     ps) echo cid; exit 0 ;;
   esac
   exit 0
+fi
+if [ "$1" = run ]; then
+  # frisch gestartetes Abbild der Zielfassung: legt die Compose-Datei über das eingehängte data/ ab
+  case "$*" in *" --von "*) ;; *) echo "ohne --von" >&2; exit 2 ;; esac
+  if [ -f "$F/run_fehler" ]; then cat "$F/run_fehler" >&2; exit 1; fi
+  [ -f "$F/compose_datei" ] && cp "$F/compose_datei" "$ORDNER/data/.update-compose"
+  cat "$F/compose_aus" 2>/dev/null; exit 0
 fi
 if [ "$1" = pull ]; then [ -f "$F/pull_fehler" ] && exit 1; exit 0; fi
 if [ "$1" = image ] && [ "$2" = inspect ]; then

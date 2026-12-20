@@ -87,6 +87,7 @@ def test_falscher_hash_ersetzt_nichts(host):
 def test_ohne_compose_im_release_bleibt_die_datei(host):
     _einrichten(host)
     (host["fake"] / "compose_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
+    (host["fake"] / "run_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
     st, _ = host["lauf"](AUFTRAG)
     assert st["state"] == "success" and _compose(host) == ALT_COMPOSE
     assert "nicht aus dem Release übernommen" in st["log"]
@@ -97,6 +98,52 @@ def test_fremde_ausgabe_der_pruefung_wird_verworfen(host):
     (host["fake"] / "compose_aus").write_text(f"compose {_h(NEU_COMPOSE)}\nrm -rf /\n")
     st, _ = host["lauf"](AUFTRAG)
     assert _compose(host) == ALT_COMPOSE and "unerwartete Ausgabe" in st["log"]
+
+
+# ── Ältere laufende Fassung: die Prüfung läuft im neuen Abbild ────────────────
+
+def test_aeltere_laufende_fassung_holt_die_compose_datei_aus_dem_neuen_abbild(host):
+    _einrichten(host)
+    (host["fake"] / "exec_lehnt_ab").touch()
+    st, aufrufe = host["lauf"](AUFTRAG)
+    assert st["state"] == "success", st
+    assert _compose(host) == NEU_COMPOSE, "die Datei der neuen Fassung kommt trotz alter laufender Fassung mit"
+    assert not st.get("compose_hinweis")
+    lauf = [z for z in aufrufe.splitlines() if z.startswith("run ")]
+    assert len(lauf) == 1 and "--von 0.3.10-beta" in lauf[0] and f"@sha256:{'a' * 64}" in lauf[0], lauf
+    assert "/data:/app/data" in lauf[0] and "--entrypoint python" in lauf[0]
+    assert aufrufe.index("pull ghcr.io") < aufrufe.index("run --rm"), "das Abbild ist vorher geladen"
+
+
+def test_scheitert_auch_das_neue_abbild_sagt_die_seite_dass_die_datei_blieb(host, client, docker_anlage):  # noqa: F811
+    import json
+    from test_oberflaeche import _anmelden
+    _einrichten(host)
+    (host["fake"] / "exec_lehnt_ab").touch()
+    (host["fake"] / "run_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
+    st, _ = host["lauf"](AUFTRAG)
+    assert st["state"] == "success" and _compose(host) == ALT_COMPOSE
+    assert "docker-compose.yml der neuen Fassung konnte nicht übernommen werden" in st["compose_hinweis"]
+    _anmelden(client)
+    (docker_anlage / ".update-status").write_text(json.dumps(st))
+    html = client.get("/aktualisierung").text
+    assert 'id="compose-nicht-uebernommen"' in html and "blieb unverändert" in html
+    st["compose_hinweis"] = ""
+    (docker_anlage / ".update-status").write_text(json.dumps(st))
+    assert 'id="compose-nicht-uebernommen"' not in client.get("/aktualisierung").text
+
+
+def test_docker_bild_compose_mit_von_prueft_gegen_die_angegebene_fassung(schluessel, tmp_path, monkeypatch, capsys):
+    import docker_bild
+    text, sig = _signiert(schluessel, up.compose_schreiben(NEU_COMPOSE, [_h(ALT_COMPOSE)]))
+    inhalt = {"COMPOSE-DIGEST": text, "COMPOSE-DIGEST.sig": sig, "docker-compose.yml": NEU_COMPOSE}
+    monkeypatch.setattr(docker_bild, "_laden", lambda url, max_bytes: inhalt[url.rsplit("/", 1)[1]])
+    monkeypatch.setattr(docker_bild.config, "DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(docker_bild.config, "VERSION", "0.5.4-beta")          # das neue Abbild kennt nur sich selbst
+    assert docker_bild.main(["0.5.4-beta", "compose"]) == 1, "ohne --von gilt es als nicht neuer"
+    assert docker_bild.main(["0.5.4-beta", "compose", "--von", "0.5.3-beta"]) == 0
+    assert f"compose {_h(NEU_COMPOSE)}" in capsys.readouterr().out
+    assert docker_bild.main(["0.5.4-beta", "compose", "--von", "0.5.4-beta"]) == 1, "nie rückwärts oder gleich"
 
 
 # ── d) Gesund-Test schlägt fehl: alte Datei zurück ───────────────────────────
