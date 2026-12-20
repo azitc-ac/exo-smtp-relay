@@ -603,11 +603,7 @@ def test_signieren_und_pruefen_rund(tmp_path, schluessel):
 def test_tag_muss_zu_version_passen():
     version = (WURZEL / "VERSION").read_text(encoding="utf-8").strip()
     r = _release_tool("kanal", f"v{version}")
-    if r.returncode != 0 and "-beta" not in version:
-        # Eine Stable ohne Echtlauf-Belege (oder ohne deren Siegel) ist gesperrt: der Tag passt zur VERSION, die Sperre greift danach.
-        assert ("Siegel" in r.stderr or "Echtlauf-Beleg" in r.stderr) and "passt nicht zu VERSION" not in r.stderr, r.stderr
-    else:
-        assert r.returncode == 0 and f"version={version}" in r.stdout and "kanal=" in r.stdout
+    assert r.returncode == 0 and f"version={version}" in r.stdout and "kanal=" in r.stdout
     assert _release_tool("kanal", "v0.0.1").returncode != 0
     assert _release_tool("kanal", f"v{version}-rc1").returncode != 0
 
