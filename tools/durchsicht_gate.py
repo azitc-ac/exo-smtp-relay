@@ -348,11 +348,12 @@ def _umgebung() -> None:
     dns_pruefung.ausgangsadressen = lambda: {"10.99.0.7"}
 
 
-def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1") -> dict:
+def _akt(aktuell: str, zustand: str, text: str, nach: str = "0.0.1", compose_hinweis: str = "") -> dict:
     return {"ok": True, "aktuell": aktuell, "betriebsart": "docker", "bereit": True, "hinweis": "", "offline": False,
             "ruecknahme_offen": False, "paket": "x", "schluessel": True, "kanal": "beta", "intervall": 24,
             "stand": {"neueste": "9.9.9-beta", "verfuegbar": True, "geprueft": "2026-12-01T10:00:00Z"},
-            "status": {"zustand": zustand, "text": text, "zeit": "2026-12-01T10:00:00Z", "von": aktuell, "nach": nach},
+            "status": {"zustand": zustand, "text": text, "zeit": "2026-12-01T10:00:00Z", "von": aktuell, "nach": nach,
+                       "compose_hinweis": compose_hinweis},
             "docker": {"image": "x", "befehl": "x", "installationsart": "ghcr"}, "zeit": 0}
 
 
@@ -571,6 +572,15 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.wait_for_selector("#akt-lauf-titel[data-zustand=fehler]", timeout=15000)
                 s.wait_for_timeout(300)
                 aufnehmen(s, "aktualisierung-fehler", thema, breite)
+                ZUSTAND.clear()
+                ZUSTAND["seite"] = _akt(config.VERSION, "ok", "abgeschlossen", nach="9.9.9-beta", compose_hinweis=(
+                    "Die docker-compose.yml der neuen Fassung konnte nicht übernommen werden, die Datei im Ordner blieb "
+                    "unverändert. Neue Fassungen können Einträge darin voraussetzen (README → Docker)."))
+                s.goto("https://testserver/aktualisierung")
+                s.add_style_tag(content=STIL)
+                s.wait_for_selector("#compose-nicht-uebernommen")
+                s.wait_for_timeout(300)
+                aufnehmen(s, "aktualisierung-compose-nicht-uebernommen", thema, breite)
                 ZUSTAND.clear()
                 ZUSTAND["suche_halten"] = True
                 s.goto("https://testserver/log")
