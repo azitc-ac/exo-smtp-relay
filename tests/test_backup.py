@@ -282,3 +282,15 @@ def test_zaehler_ziehen_um_das_gedaechtnis_der_uebergabe_nicht(relay):
         assert "data/direktversand_uebergeben.json" in namen
     finally:
         bm._EXCLUDE_DATA_FILES.add("direktversand_uebergeben.json")
+
+
+def test_settings_bak_geht_nicht_ins_backup(relay):
+    """Die Sicherung der Einstellungen ist eine Arbeitskopie; ein Backup enthält settings.json, nie settings.bak."""
+    import io
+    import zipfile
+    bak = relay / "settings.bak"
+    assert bak.exists() or (bak.write_text("{}", encoding="utf-8") or True)
+    zip_bytes, _ = bm.create_backup("")
+    namen = zipfile.ZipFile(io.BytesIO(zip_bytes)).namelist()
+    assert "data/settings.json" in namen
+    assert not any(n.endswith("settings.bak") for n in namen), namen

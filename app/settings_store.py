@@ -311,13 +311,48 @@ def update(patch: dict) -> None:
         _save()
 
 
+def _sicherung_inhalt(alt: bytes, aktuell: dict) -> bytes:
+    """Inhalt der Sicherung (.bak): der bisherige Stand, aber ohne Geheimnisse, die der aktuelle Stand geleert hat.
+    Ein bewusst gelöschtes Kennwort darf nicht in der Sicherung weiterleben. Ist der bisherige Stand unlesbar, bleibt er
+    unverändert (er taugt ohnehin nicht zum Wiederherstellen)."""
+    try:
+        daten = json.loads(alt.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return alt
+    if not isinstance(daten, dict):
+        return alt
+    geleert = [k for k in SECRET_KEYS if daten.get(k) and not aktuell.get(k)]
+    for k in geleert:
+        daten[k] = ""
+    return json.dumps(daten, indent=2, ensure_ascii=False).encode("utf-8") if geleert else alt
+
+
+def sicherung_bereinigen() -> bool:
+    """Leert in einer bereits vorhandenen Sicherung (.bak) die Geheimnisse, die der aktuelle Stand nicht mehr hat
+    (z. B. nach der Umstellung der entfallenen Rückweg-Anmeldung). → True, wenn die Sicherung geändert wurde."""
+    with _lock:
+        bak = SETTINGS_FILE.with_suffix(".bak")
+        if not bak.exists():
+            return False
+        try:
+            alt = bak.read_bytes()
+            neu = _sicherung_inhalt(alt, {k: _data.get(k, DEFAULTS[k]) for k in DEFAULTS})
+            if neu == alt:
+                return False
+            secure_io.write_secret_bytes(bak, neu)
+            return True
+        except OSError as exc:
+            log.warning("Sicherung %s nicht bereinigt: %s", bak, exc)
+            return False
+
+
 def _save() -> None:
     with _lock:
         to_write = {k: _data.get(k, DEFAULTS[k]) for k in DEFAULTS}
         if SETTINGS_FILE.exists():
             bak = SETTINGS_FILE.with_suffix(".bak")
             try:
-                secure_io.write_secret_bytes(bak, SETTINGS_FILE.read_bytes())
+                secure_io.write_secret_bytes(bak, _sicherung_inhalt(SETTINGS_FILE.read_bytes(), to_write))
             except OSError as exc:
                 log.warning("Sicherung %s nicht geschrieben: %s", bak, exc)
         # settings.json enthält Passwörter → 600, Verzeichnis 700, atomar.

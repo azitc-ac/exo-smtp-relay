@@ -490,9 +490,19 @@ async function identitaetPostfach(id, btn) {
   showMsg('identitaeten-meldung', r.ok ? r.text : 'Postfach nicht bereit: ' + (r.text || errText(r)), !!r.ok);
 }
 
+const TLS_OHNE_TEXT = 'Ohne TLS wird das Kennwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.';
+
 async function identitaetSchalter(id, feld, cb) {
+  if (feld === 'tls_erforderlich' && !cb.checked && !confirm(TLS_OHNE_TEXT + '\n\nTLS wirklich nicht mehr verlangen?')) {
+    cb.checked = true;
+    return;
+  }
   const r = await postJSON('/api/relay/identitaet', { id: id, [feld]: cb.checked });
-  if (!r.ok) { cb.checked = !cb.checked; showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false); }
+  if (!r.ok) { cb.checked = !cb.checked; showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false); return; }
+  if (feld === 'tls_erforderlich') {
+    await identitaetenLaden();
+    showMsg('identitaeten-meldung', cb.checked ? 'TLS wird für diese Identität wieder verlangt.' : TLS_OHNE_TEXT, cb.checked);
+  }
 }
 
 async function identitaetKontingent(id, input) {

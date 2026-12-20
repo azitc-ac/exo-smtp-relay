@@ -84,6 +84,7 @@ def altstand_sichern() -> str:
     alt = {k: str(settings_store.get(k) or "") for k in _ALTE_SCHLUESSEL if str(settings_store.get(k) or "").strip()}
     war_basic = (settings_store.get("EXO_SUBMIT_MODE") or "smarthost").strip() == "submit"
     if not alt and not war_basic:
+        settings_store.sicherung_bereinigen()                      # eine ältere Sicherung kann noch Altwerte tragen
         return ""
     try:
         if alt:
@@ -99,6 +100,7 @@ def altstand_sichern() -> str:
     if war_basic:
         patch["EXO_SUBMIT_MODE"] = "umstellung"
     settings_store.update(patch)
+    settings_store.sicherung_bereinigen()
     log.warning("Rückweg: Port 587 mit Basic Authentication gibt es nicht mehr — Werte gesichert, Rückweg steht auf "
                 "„umstellung“ (451 an die Geräte, bis unter Einstellungen → Rückweg umgestellt ist)")
     return "gesichert"

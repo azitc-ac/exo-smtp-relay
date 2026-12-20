@@ -21,7 +21,7 @@ Wenn ein Gerät nicht über seine IP-Adresse erkannt werden soll oder kann, aber
 1. Seite **Relay**, Karte **Sende-Identitäten**: **Einlieferung mit Login einschalten** ankreuzen.
 2. Anzeigename, Login, Passwort und Domäne eintragen und **Identität anlegen** wählen. Das dauert bis zu einer Minute: Exchange erzeugt das Postfach ohne Lizenz und gibt es für die OAuth-App frei.
 3. Am Gerät als Postausgangsserver `Relay-Name:587` mit STARTTLS und das Login eintragen. Absender ist `login@domäne`.
-4. Kann ein altes Gerät kein TLS, wähle bei genau dieser Identität den Haken „TLS erforderlich“ ab. Ab Werk ist er angekreuzt. Das Kennwort dieser Identität geht dann unverschlüsselt über das Netz; empfohlen bleibt TLS.
+4. Kann ein altes Gerät kein TLS, wähle bei genau dieser Identität den Haken „TLS erforderlich“ ab. Ab Werk ist er angekreuzt. Beim Abwählen fragt die Oberfläche nach, denn das Kennwort dieser Identität geht dann unverschlüsselt über das Netz; empfohlen bleibt TLS. In der Zeile steht danach „ohne TLS“.
 
 ## Was du danach siehst
 

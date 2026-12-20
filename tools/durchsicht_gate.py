@@ -692,7 +692,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 _si.PFAD.unlink(missing_ok=True)                  # jeder Durchlauf (Thema, Breite) beginnt leer
                 _si._cache = None
                 try:
-                    _si.anlegen("Drucker EG", "drucker.eg", "geheim-1234", domaene="firma.at")
+                    _eg = _si.anlegen("Drucker EG", "drucker.eg", "geheim-1234", domaene="firma.at")
                     _alt = _si.anlegen("Kopierer alt", "kopierer.alt", "geheim-1234", domaene="firma.at")
                     _si.aktualisieren(_alt["id"], tls_erforderlich=False)
                     _ss.update({"SUBMISSION_ENABLED": True})
@@ -719,6 +719,20 @@ def rendern(ziel: Path) -> dict[str, dict]:
                         if not fehlt and (s.is_visible("#identitaeten-tls-hinweis") or s.is_visible("#identitaeten-rechte-hinweis")):
                             sys.exit(f"{szene}: ein Hinweis steht da, obwohl Zertifikat und Rechte in Ordnung sind")
                         aufnehmen(s, szene, thema, breite)
+                        if szene == "relay-identitaeten-tls":
+                            # Abwählen von „TLS erforderlich“: Rückfrage (hier bestätigt), danach Meldung am Ort und Vermerk in der Zeile
+                            s.once("dialog", lambda d: d.accept())
+                            s.locator("#identitaeten-body tr", has_text="Drucker EG").locator("td:nth-child(7) input").click()
+                            try:
+                                s.wait_for_function("document.getElementById('identitaeten-meldung').textContent.includes('unverschlüsselt')",
+                                                    timeout=10000)
+                            except Exception:                      # noqa: BLE001
+                                sys.exit("relay-identitaeten-tls-abgewaehlt: nach dem Abwählen steht keine Warnung da")
+                            # Der Klick hat Seite und Tabelle verschoben: zurück an den Anfang, sonst steht die Kopfleiste mitten im Bild
+                            s.evaluate("window.scrollTo(0, 0); document.querySelectorAll('*').forEach(e => { if (e.scrollLeft) e.scrollLeft = 0; })")
+                            s.wait_for_timeout(500)
+                            aufnehmen(s, "relay-identitaeten-tls-abgewaehlt", thema, breite)
+                            _si.aktualisieren(_eg["id"], tls_erforderlich=True)      # Zustand für die nächste Szene zurück
                     # Dashboard ohne Zertifikat
                     ZUSTAND.clear()
                     ZUSTAND["tls_fehlt"] = True

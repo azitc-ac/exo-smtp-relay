@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.5.4-beta.4 — 2026-12-20 — Alte Zugangsdaten auch aus der Sicherung der Einstellungen, Warnung beim Abwählen von TLS, ruhigeres Protokoll
+
+- **Behoben: Das alte Kennwort der entfallenen Anmeldung am Port 587 (Basic Authentication) blieb nach der Umstellung im Klartext in der Sicherungsdatei data\settings.bak stehen.** Das Relay leert jetzt jedes Geheimnis, das der aktuelle Stand bewusst nicht mehr hat, auch in der Sicherung (gilt für alle Kennwörter und Schlüssel der Einstellungen, nicht nur für diesen Weg), und bereinigt eine vorhandene Sicherung beim Start; die Sicherung bleibt zum Wiederherstellen brauchbar, ein Backup enthielt sie schon bisher nie
+- **Neu: Wählst du bei einer Sende-Identität „TLS erforderlich“ ab, fragt die Oberfläche nach („Kennwort dann unverschlüsselt“); nach dem Speichern steht die Warnung an der Karte, und der Vermerk „ohne TLS“ steht in der Zeile.** Anwählen meldet zurück, dass TLS wieder verlangt wird
+- **Geändert: Das Protokoll enthält nicht mehr bei jeder Verbindung auf Port 587 die Warnung „auth_required == True but auth_require_tls == False“.** Sie war gewollt (ob TLS nötig ist, bestimmt die Identität); alle anderen Meldungen bleiben
+
+**Zu tun:** Es ist nichts zu tun. Ein Backup, das du vor der Umstellung des Rückwegs erstellt hast, enthält das alte Kennwort noch; lösche solche Backups, wenn du das Kennwort nicht mehr brauchst.
+
 ## 0.5.4-beta.3 — 2026-12-19 — TLS je Sende-Identität, Zertifikat Pflicht, Hinweis zum Herabstufen
 
 - **Neu: Je Sende-Identität gibt es den Haken „TLS erforderlich“, ab Werk angekreuzt (auch für bestehende Identitäten).** Wählst du ihn bei einer Identität ab, darf sich genau diese Identität ohne TLS am Port 587 anmelden (für alte Geräte, die kein TLS können). Das Kennwort geht dann unverschlüsselt über das Netz; empfohlen bleibt TLS. Ein Gerät, das ohne TLS anmeldet, obwohl der Haken angekreuzt ist, sendet sein Kennwort bis zur Abweisung im Klartext und bekommt dann 535.

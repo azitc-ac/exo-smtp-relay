@@ -236,10 +236,28 @@ class _LenientSMTP(_BaseSMTP):
         await self.push(status)
 
 
+class _OhneAuthTlsHinweis(logging.Filter):
+    """aiosmtpd meldet bei jeder Verbindung „auth_required == True but auth_require_tls == False“. Das ist hier gewollt:
+    ob TLS nötig ist, entscheidet die Sende-Identität. Nur diese eine Meldung wird verworfen, alles andere bleibt."""
+    TEXT = "auth_required == True but auth_require_tls == False"
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return record.getMessage() != self.TEXT
+
+
+def _auth_tls_hinweis_unterdruecken() -> None:
+    import warnings
+    logger = logging.getLogger("mail.log")
+    if not any(isinstance(f, _OhneAuthTlsHinweis) for f in logger.filters):
+        logger.addFilter(_OhneAuthTlsHinweis())
+    warnings.filterwarnings("ignore", message="Requiring AUTH while not requiring TLS", category=UserWarning)
+
+
 def neuer_submission_controller(handler, tls_ctx, hostname: str, port: int, **zusatz):
     """Listener für Einlieferung mit Login (587). Anmeldung ist Pflicht; STARTTLS wird angeboten, aber vom Listener nicht
     verlangt: ob TLS nötig ist, entscheidet `_submission_authenticator` je Identität (`tls_erforderlich`). Einziger Ort
     dieser Einstellungen — auch die Tests bauen den Listener hier."""
+    _auth_tls_hinweis_unterdruecken()
     return _LenientController(handler, hostname=hostname, port=port, tls_context=tls_ctx, require_starttls=False,
                               auth_required=True, auth_require_tls=False, authenticator=_submission_authenticator,
                               **zusatz)

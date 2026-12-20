@@ -101,3 +101,53 @@ def test_im_code_gibt_es_keine_anmeldung_mit_konto_und_kennwort():
     quelle = (WURZEL / "app" / "smarthost.py").read_text(encoding="utf-8")
     assert ".login(" not in quelle
     assert 'get("SUBMIT_PASSWORD")' not in quelle.replace("settings_store.get(k)", "")
+
+
+# ── Die Sicherung der Einstellungen (settings.bak) trägt keine Altwerte mehr ──
+
+def _bak(speicher):
+    return speicher.datei.with_suffix(".bak")
+
+
+def test_nach_der_umstellung_steht_das_alte_kennwort_nirgends_im_klartext(speicher):
+    import smarthost
+    speicher({**ALT, "SUBMIT_CLIENT_ID": "app-alt"})
+    assert smarthost.altstand_sichern() == "gesichert"
+    bak = _bak(speicher)
+    assert bak.exists(), "die Sicherung entsteht beim Speichern"
+    assert KENNWORT not in bak.read_text(encoding="utf-8"), "das alte Kennwort steht noch in settings.bak"
+    assert KENNWORT not in speicher.datei.read_text(encoding="utf-8")
+
+
+def test_eine_aeltere_sicherung_mit_altwerten_wird_beim_start_bereinigt(speicher):
+    import smarthost
+    speicher({"EXO_SUBMIT_MODE": "smarthost"})
+    bak = _bak(speicher)
+    bak.write_text(json.dumps({"EXO_SUBMIT_MODE": "submit", "SUBMIT_PASSWORD": KENNWORT, "PUBLIC_HOSTNAME": "relay.example.com"}),
+                   encoding="utf-8")
+    assert smarthost.altstand_sichern() == ""
+    daten = json.loads(bak.read_text(encoding="utf-8"))
+    assert daten["SUBMIT_PASSWORD"] == "" and KENNWORT not in bak.read_text(encoding="utf-8")
+    assert daten["PUBLIC_HOSTNAME"] == "relay.example.com", "der Rest der Sicherung bleibt brauchbar"
+
+
+def test_jedes_bewusst_geleerte_geheimnis_bleibt_nicht_in_der_sicherung(speicher):
+    """Allgemein, nicht nur für den entfallenen Weg: Wer ein Kennwort löscht, will es auch aus der Sicherung loswerden."""
+    s = speicher({"DIREKT_SMARTHOST_PW": "direkt-geheim-nur-im-test", "ADMIN_PASSWORD_HASH": "hash-bleibt"})
+    s.update({"DIREKT_SMARTHOST_PW": ""})
+    text = _bak(speicher).read_text(encoding="utf-8")
+    assert "direkt-geheim-nur-im-test" not in text
+
+
+def test_nicht_geleerte_geheimnisse_bleiben_fuer_die_wiederherstellung_in_der_sicherung(speicher):
+    s = speicher({"ADMIN_PASSWORD_HASH": "hash-bleibt", "DIREKT_SMARTHOST_PW": "direkt-geheim-nur-im-test"})
+    s.update({"PUBLIC_HOSTNAME": "relay.example.com"})
+    daten = json.loads(_bak(speicher).read_text(encoding="utf-8"))
+    assert daten["ADMIN_PASSWORD_HASH"] == "hash-bleibt" and daten["DIREKT_SMARTHOST_PW"] == "direkt-geheim-nur-im-test"
+
+
+def test_unlesbare_alte_datei_ueberlebt_die_bereinigung_unveraendert(speicher):
+    import settings_store
+    speicher({})
+    assert settings_store._sicherung_inhalt(b"{kaputt", {}) == b"{kaputt"
+    assert settings_store._sicherung_inhalt(b"[1]", {}) == b"[1]"

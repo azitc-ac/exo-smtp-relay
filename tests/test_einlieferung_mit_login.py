@@ -249,3 +249,23 @@ def test_ausdrueckliches_false_bleibt_false(dienst):
         for r in sende_identitaeten._laden():
             r["tls_erforderlich"] = False
     assert all(i["tls_erforderlich"] is False for i in sende_identitaeten.liste())
+
+
+def test_die_auth_tls_warnung_von_aiosmtpd_steht_nicht_im_protokoll_andere_meldungen_schon(dienst, caplog):
+    import logging
+    import warnings
+    with caplog.at_level(logging.DEBUG, logger="mail.log"):
+        with _verbinden(dienst["port"]) as s:
+            s.noop()
+        logging.getLogger("mail.log").warning("eine andere Meldung")
+    texte = [r.getMessage() for r in caplog.records if r.name == "mail.log"]
+    assert not any("auth_require_tls == False" in t for t in texte), texte
+    assert "eine andere Meldung" in texte, "nur diese eine Meldung wird unterdrückt"
+    # die gleichlautende Python-Warnung von aiosmtpd wird ebenfalls gezielt ignoriert, andere UserWarnings nicht
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        warnings.warn("etwas anderes", UserWarning)
+    assert [str(x.message) for x in w] == ["etwas anderes"]
+    ignoriert = [f for f in warnings.filters if f[0] == "ignore" and f[1] is not None
+                 and "Requiring AUTH while not requiring TLS" in f[1].pattern]
+    assert ignoriert

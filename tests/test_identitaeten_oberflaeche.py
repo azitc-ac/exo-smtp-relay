@@ -174,3 +174,45 @@ def test_anlegen_und_aendern_fuehren_den_tls_haken(client, ident, monkeypatch):
     r2 = client.post("/api/relay/identitaet", json={"name": "Neu", "login": "neu.drucker", "passwort": "geheim-1234",
                                                     "domaene": "firma.at"}).json()
     assert r2["identitaet"]["tls_erforderlich"] is True          # ab Werk an
+
+
+def _mit_einer_identitaet(client, monkeypatch):
+    import identitaet_postfach
+    monkeypatch.setattr(identitaet_postfach, "einrichten", lambda *a: {"ok": True, "angelegt": True, "text": "ok"})
+    r = client.post("/api/relay/identitaet", json={"name": "Drucker", "login": "drucker.eg", "passwort": "geheim-1234",
+                                                   "domaene": "firma.at"}).json()
+    assert r["ok"]
+    import settings_store
+    settings_store.update({"SUBMISSION_ENABLED": True})
+
+
+def test_browser_tls_abwaehlen_warnt_vor_dem_speichern_und_danach_am_ort(client, ident, monkeypatch):
+    """Abwählen fragt nach (Abbruch ändert nichts), danach stehen Warnung und Zeilenvermerk da; Anwählen meldet es zurück."""
+    _mit_einer_identitaet(client, monkeypatch)
+    fragen = []
+    antwort = {"annehmen": False}
+
+    def dialog(d):
+        fragen.append(d.message)
+        d.accept() if antwort["annehmen"] else d.dismiss()
+
+    def ablauf(seite):
+        seite.wait_for_selector("#identitaeten-body tr")
+        haken = seite.locator("#identitaeten-body td:nth-child(7) input[type=checkbox]")
+        seite.on("dialog", dialog)
+        haken.click()                                                        # Abbruch im Dialog
+        seite.wait_for_timeout(400)
+        nach_abbruch = (haken.is_checked(), seite.inner_text("#identitaeten-meldung"))
+        antwort["annehmen"] = True
+        haken.click()                                                        # bestätigt
+        seite.wait_for_timeout(800)
+        abgewaehlt = (seite.inner_text("#identitaeten-meldung"), seite.inner_text("#identitaeten-body"))
+        seite.locator("#identitaeten-body td:nth-child(7) input[type=checkbox]").click()
+        seite.wait_for_timeout(800)
+        wieder_an = seite.inner_text("#identitaeten-meldung")
+        return nach_abbruch, abgewaehlt, wieder_an
+    nach_abbruch, abgewaehlt, wieder_an = _relay_seite(client, ablauf)
+    assert fragen and "unverschlüsselt" in fragen[0]
+    assert nach_abbruch[0] is True and "unverschlüsselt" not in nach_abbruch[1], "Abbruch ändert nichts"
+    assert "unverschlüsselt" in abgewaehlt[0] and "ohne TLS" in abgewaehlt[1]
+    assert "wieder verlangt" in wieder_an
