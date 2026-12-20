@@ -244,16 +244,16 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
                 "daher gibt es kein Inventar.", "punkte": []}
     alter = inventar_alter(daten)
     os_ = inv.get("os") or {}
-    kopf = f"{os_.get('pretty') or os_.get('id', '?')} {inv.get('arch', '')}".strip()
+    kopf = ", ".join(x for x in (os_.get("pretty") or os_.get("id", "?"), inv.get("arch", "")) if x)
     punkte = [f"Kernel {inv['kernel']}", f"Docker {inv['docker']}", f"{len(inv['pakete'])} Pakete installiert"]
     hinweise = zusatz_hinweise(inv, heute)
     if alter is not None and alter > ALTER_MAX_S:
-        return {"zustand": "veraltet", "hinweise": [], "text": f"Betriebssystem ({kopf}): Inventar ist älter als 3 Tage — "
+        return {"zustand": "veraltet", "hinweise": [], "text": f"Betriebssystem {kopf}: Inventar ist älter als 3 Tage — "
                 "der Update-Dienst liefert nicht mehr.", "punkte": punkte}
     name = referenz_name(inv)
     ref = referenz_laden(name, referenz_ordner) if name else None
     if ref is None:
-        return {"zustand": "ohne_referenz", "hinweise": hinweise, "text": f"Betriebssystem ({kopf}): keine Referenz für "
+        return {"zustand": "ohne_referenz", "hinweise": hinweise, "text": f"Betriebssystem {kopf}: keine Referenz für "
                 f"{name or 'dieses System'}. Nur das Inventar wird angezeigt.", "punkte": punkte}
     v = vergleichen(inv, ref)
     teile = []
@@ -264,10 +264,10 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
     if not v["docker_gleich"]:
         teile.append(f"Docker {v['docker']} statt {v['docker_soll']}")
     if teile:
-        text = f"Betriebssystem ({kopf}): " + ", ".join(teile) + "."
+        text = f"Betriebssystem {kopf}: " + ", ".join(teile) + "."
         zustand = "abweichung"
     else:
-        text = f"Betriebssystem ({kopf}): entspricht dem erprobten Stand ({v['verglichen']} Pakete verglichen)."
+        text = f"Betriebssystem {kopf}: entspricht dem erprobten Stand ({v['verglichen']} Pakete verglichen)."
         zustand = "ok"
     if v["neuer"]:
         punkte.append(f"{v['neuer']} Pakete neuer als die Referenz (zum Beispiel Sicherheitsupdates)")
