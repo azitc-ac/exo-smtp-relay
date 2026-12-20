@@ -57,8 +57,11 @@
   {% endif %}
   {% if z.os and z.os.text %}
   <div id="os-anzeige" class="hint" style="margin-top:12px">{{ z.os.text }}
-    {% if z.os.punkte %}<details style="margin-top:4px"><summary style="cursor:pointer">Einzelheiten</summary>
-      <ul style="margin:4px 0 0 18px;padding:0">{% for p in z.os.punkte %}<li>{{ p }}</li>{% endfor %}</ul></details>{% endif %}
+    {% for h in z.os.hinweise or [] if h.ebene in ('warn', 'error') %}
+    <div class="alert {{ h.ebene }}" style="margin:6px 0 0;font-size:12px">{{ h.text }}</div>{% endfor %}
+    {% set einzel = (z.os.punkte or []) + ((z.os.hinweise or []) | selectattr('ebene', 'equalto', 'info') | map(attribute='text') | list) %}
+    {% if einzel %}<details style="margin-top:4px"><summary style="cursor:pointer">Einzelheiten</summary>
+      <ul style="margin:4px 0 0 18px;padding:0">{% for p in einzel %}<li>{{ p }}</li>{% endfor %}</ul></details>{% endif %}
   </div>
   {% endif %}
   <div class="actions">

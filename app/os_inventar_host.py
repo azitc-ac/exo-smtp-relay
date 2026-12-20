@@ -11,6 +11,7 @@ Es gibt keinen Weg, Befehle von außen zu übergeben: Die vier Befehle stehen un
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -21,7 +22,12 @@ BEFEHLE = {
     "kernel": ["uname", "-r"],
     "arch": ["dpkg", "--print-architecture"],
     "docker": ["docker", "version", "--format", "{{.Server.Version}}"],
+    "docker_ordner": ["docker", "info", "--format", "{{.DockerRootDir}}"],
+    "update_timer": ["systemctl", "is-enabled", "apt-daily-upgrade.timer"],
+    "update_periodic": ["apt-config", "dump", "APT::Periodic::Unattended-Upgrade"],
 }
+NEUSTART_DATEI = "/run/reboot-required"          # /var/run ist ein Verweis darauf
+NEUSTART_PAKETE = "/run/reboot-required.pkgs"
 
 
 def _lauf(schluessel: str) -> str:
@@ -46,7 +52,44 @@ def os_release() -> dict:
             "codename": werte.get("VERSION_CODENAME", ""), "pretty": werte.get("PRETTY_NAME", "")}
 
 
-def inventar() -> dict:
+def _prozent(pfad: str):
+    try:
+        du = shutil.disk_usage(pfad)
+    except OSError:
+        return None
+    return round(du.used / du.total * 100, 1) if du.total else None
+
+
+def _neustart() -> dict:
+    noetig = os.path.exists(NEUSTART_DATEI)
+    pakete = []
+    if noetig:
+        try:
+            with open(NEUSTART_PAKETE, encoding="utf-8") as f:
+                pakete = sorted({z.strip() for z in f if z.strip()})[:20]
+        except OSError:
+            pass
+    return {"noetig": noetig, "pakete": pakete}
+
+
+def zusatz(pakete: dict, daten: str) -> dict:
+    """Neustart nötig, automatische Sicherheitsupdates, Plattenbelegung — nur lesend."""
+    periodic = _lauf("update_periodic")
+    wert = periodic.split('"')[1] if periodic.count('"') >= 2 else ""
+    platten = []
+    for name, pfad in (("data", daten), ("docker", _lauf("docker_ordner"))):
+        if pfad and os.path.isdir(pfad):
+            p = _prozent(pfad)
+            if p is not None:
+                platten.append({"name": name, "prozent": p})
+    return {"neustart": _neustart(),
+            "auto_updates": {"installiert": "unattended-upgrades" in pakete,
+                             "timer": _lauf("update_timer") == "enabled",
+                             "periodic": wert.isdigit() and int(wert) > 0},
+            "platte": platten}
+
+
+def inventar(daten: str = "") -> dict:
     pakete = {}
     for zeile in _lauf("pakete").splitlines():
         t = zeile.split("\t")
@@ -54,11 +97,11 @@ def inventar() -> dict:
             pakete[t[1]] = t[2]
     return {"format": FORMAT, "erzeugt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "os": os_release(), "arch": _lauf("arch"), "kernel": _lauf("kernel"),
-            "docker": _lauf("docker"), "pakete": pakete}
+            "docker": _lauf("docker"), "pakete": pakete, "zusatz": zusatz(pakete, daten)}
 
 
 def main(argv: list) -> int:
-    inv = inventar()
+    inv = inventar(argv[1] if len(argv) == 2 and argv[1] != "--stdout" else "")
     if not inv["pakete"] or not inv["kernel"]:
         print("Inventar unvollständig (dpkg-query/uname ohne Ausgabe) — nichts geschrieben", file=sys.stderr)
         return 1

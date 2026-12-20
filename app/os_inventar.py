@@ -17,14 +17,83 @@ from __future__ import annotations
 import json
 import re
 import time
+from datetime import date
 from pathlib import Path
 
 INVENTAR_DATEI = ".os-inventar.json"
 FORMAT = 1
-ALTER_MAX_S = 3 * 24 * 3600          # älter → „Inventar veraltet“
+ALTER_MAX_S = 3 * 24 * 3600          # älter als das: das Inventar gilt als zu alt
 REFERENZ_ORDNER = Path(__file__).resolve().parent / "os_referenz"
 RPI_VERSION = re.compile(r"\+(rpt|rpi)|~(rpt|rpi)")
 RPI_KERNEL = re.compile(r"rpi|rpt", re.I)
+
+
+# ── Unterstützungsdauer der Debian-Fassungen (feste Tabelle, Stand 20.12.2026) ──────────────────────
+# Quelle: https://www.debian.org/releases/ (Spalten „End of Life (EOL)“ und „End of LTS“),
+#         https://www.debian.org/releases/trixie/, https://www.debian.org/News/2026/20260712 (bookworm).
+# Debian 12: Der Release-Index nennt als Ende der regulären Unterstützung den 11.07.2026, die Ankündigung den
+# 12.07.2026; hier gilt der Release-Index. Die LTS von Debian 12 gibt es nur für amd64, arm64, armhf, i386, ppc64el
+# (https://wiki.debian.org/LTS/Bookworm). Für Debian 13 ist die Architekturliste der LTS noch nicht veröffentlicht.
+DEBIAN = {
+    "12": {"name": "bookworm", "regulaer": date(2026, 7, 11), "lts": date(2028, 6, 30),
+           "lts_archs": ("amd64", "arm64", "armhf", "i386", "ppc64el")},
+    "13": {"name": "trixie", "regulaer": date(2028, 8, 9), "lts": date(2030, 6, 30), "lts_archs": None},
+}
+WARN_PROZENT, FEHLER_PROZENT = 85.0, 95.0
+VOR_ENDE_WARNEN_TAGE = 180
+
+
+def _datum(d: date) -> str:
+    return d.strftime("%d.%m.%Y")
+
+
+def unterstuetzung(os_: dict, arch: str, heute: date) -> dict | None:
+    """Zeile zur Unterstützungsdauer der Debian-Fassung: {"ebene", "text"} oder None (unbekannte Fassung)."""
+    d = DEBIAN.get(str(os_.get("version_id", "")))
+    if not d or os_.get("id") != "debian":
+        return None
+    nr = f"Debian {os_['version_id']} ({d['name']})"
+    if heute <= d["regulaer"]:
+        ebene = "warn" if (d["regulaer"] - heute).days <= VOR_ENDE_WARNEN_TAGE else "info"
+        return {"ebene": ebene, "text": f"{nr}: reguläre Unterstützung bis {_datum(d['regulaer'])}, "
+                                          f"danach Langzeitunterstützung (LTS) bis {_datum(d['lts'])}."}
+    if heute <= d["lts"] and (d["lts_archs"] is None or arch in d["lts_archs"]):
+        return {"ebene": "warn", "text": f"{nr}: in Langzeitunterstützung (LTS) bis {_datum(d['lts'])} – "
+                                          "Umstieg auf Debian 13 empfohlen."}
+    return {"ebene": "error", "text": f"{nr}: Unterstützung abgelaufen bzw. für diese Architektur ({arch or '?'}) nicht "
+                                       "vorgesehen – es gibt keine Sicherheitsupdates mehr; Umstieg auf Debian 13 nötig."}
+
+
+def zusatz_hinweise(inv: dict, heute: date | None = None) -> list[dict]:
+    """Zeilen {"ebene": info|warn|error, "text"} zu Neustart, Sicherheitsupdates, Debian-Fassung und Platte.
+    Fehlende Angaben (alter Dienst) ergeben keine Zeile — nie eine erfundene."""
+    heute = heute or date.today()
+    z = inv.get("zusatz") if isinstance(inv.get("zusatz"), dict) else {}
+    zeilen: list[dict] = []
+    n = z.get("neustart")
+    if isinstance(n, dict) and n.get("noetig"):
+        pk = [p for p in n.get("pakete", []) if isinstance(p, str)][:8]
+        zeilen.append({"ebene": "warn", "text": "Neustart des Hosts nötig" + (f" (wegen {', '.join(pk)})" if pk else "") + "."})
+    a = z.get("auto_updates")
+    if isinstance(a, dict):
+        if not a.get("installiert"):
+            zeilen.append({"ebene": "warn", "text": "Automatische Sicherheitsupdates: aus (unattended-upgrades ist nicht installiert)."})
+        elif not (a.get("timer") and a.get("periodic")):
+            zeilen.append({"ebene": "warn", "text": "Automatische Sicherheitsupdates: aus (unattended-upgrades ist installiert, "
+                                                     "aber nicht aktiv)."})
+        else:
+            zeilen.append({"ebene": "info", "text": "Automatische Sicherheitsupdates: an."})
+    u = unterstuetzung(inv.get("os") or {}, str(inv.get("arch", "")), heute)
+    if u:
+        zeilen.append(u)
+    platten = [p for p in z.get("platte", []) if isinstance(p, dict) and isinstance(p.get("prozent"), (int, float))] \
+        if isinstance(z.get("platte"), list) else []
+    for p in platten:
+        pct = float(p["prozent"])
+        ebene = "error" if pct >= FEHLER_PROZENT else "warn" if pct >= WARN_PROZENT else "info"
+        wo = {"data": "Datenordner", "docker": "Docker-Ordner"}.get(p.get("name"), str(p.get("name")))
+        zeilen.append({"ebene": ebene, "text": f"Platte ({wo}): {pct:.0f} % voll."})
+    return zeilen
 
 
 # ── Versionen nach dpkg-Regeln (Debian Policy 5.6.12) ─────────────────────────
@@ -163,9 +232,9 @@ def vergleichen(inv: dict, ref: dict) -> dict:
     }
 
 
-def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = None) -> dict:
+def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = None, heute: date | None = None) -> dict:
     """Zustand für die Oberfläche. `zustand`: ok | abweichung | ohne_referenz | veraltet | dienst_alt | keine_daten.
-    `text`: eine Zeile für die Karte; `punkte`: Einzelheiten."""
+    `text`: eine Zeile für die Karte; `punkte`: Einzelheiten; `hinweise`: Zeilen mit Ebene info|warn|error."""
     inv = inventar_lesen(daten)
     if inv is None:
         if helfer_lebt:
@@ -177,13 +246,14 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
     os_ = inv.get("os") or {}
     kopf = f"{os_.get('pretty') or os_.get('id', '?')} {inv.get('arch', '')}".strip()
     punkte = [f"Kernel {inv['kernel']}", f"Docker {inv['docker']}", f"{len(inv['pakete'])} Pakete installiert"]
+    hinweise = zusatz_hinweise(inv, heute)
     if alter is not None and alter > ALTER_MAX_S:
-        return {"zustand": "veraltet", "text": f"Betriebssystem ({kopf}): Inventar ist älter als 3 Tage — "
+        return {"zustand": "veraltet", "hinweise": [], "text": f"Betriebssystem ({kopf}): Inventar ist älter als 3 Tage — "
                 "der Update-Dienst liefert nicht mehr.", "punkte": punkte}
     name = referenz_name(inv)
     ref = referenz_laden(name, referenz_ordner) if name else None
     if ref is None:
-        return {"zustand": "ohne_referenz", "text": f"Betriebssystem ({kopf}): keine Referenz für "
+        return {"zustand": "ohne_referenz", "hinweise": hinweise, "text": f"Betriebssystem ({kopf}): keine Referenz für "
                 f"{name or 'dieses System'}. Nur das Inventar wird angezeigt.", "punkte": punkte}
     v = vergleichen(inv, ref)
     teile = []
@@ -207,4 +277,4 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
         punkte.append("Raspberry-Pi-Pakete und -Kernel werden nicht verglichen")
     if v["aelter"]:
         punkte.append("Ältere Pakete: " + ", ".join(v["aelter"][:15]) + (" …" if len(v["aelter"]) > 15 else ""))
-    return {"zustand": zustand, "text": text, "punkte": punkte, "vergleich": v, "referenz": name}
+    return {"zustand": zustand, "text": text, "punkte": punkte, "hinweise": hinweise, "vergleich": v, "referenz": name}
