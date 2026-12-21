@@ -34,6 +34,7 @@ schritt "Knöpfe über knopfAktion (spinnercheck)" node tools/spinnercheck.js ap
 schritt "Keine doppelten Skriptnamen" node tools/doppelte_skriptnamen.js app/webui
 schritt "Spiegelprüfung (driftcheck)" "$PY" tools/driftcheck.py
 schritt "Keine Reste von Mutationsläufen" "$PY" tools/gegenprobe.py --reste
+[ -n "$VORAB_ZUSATZ" ] && schritt "Zusatzprüfung (VORAB_ZUSATZ)" sh -c "$VORAB_ZUSATZ"
 # Windows: mitgeprüft, damit Lücken unter Windows vor der Windows-CI auffallen.
 if command -v pwsh >/dev/null 2>&1; then
     schritt "Windows: PowerShell-Skripte parsen (pwsh)" pwsh -NoProfile -File tools/ps_parse.ps1
