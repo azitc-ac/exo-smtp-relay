@@ -139,6 +139,7 @@ def _skript():
     return m
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Das Host-Skript läuft nur unter Linux (os.chown)")
 def test_skript_schreibt_lesbare_datei(tmp_path, monkeypatch):
     m = _skript()
     ausgaben = {"pakete": "ii \tbash\t5.2-1\nrc \talt\t1\n", "kernel": "6.1.0-54", "arch": "arm64", "docker": "20.10.24"}
@@ -275,6 +276,7 @@ def test_veraltetes_inventar_zeigt_keine_hinweise(tmp_path):
     assert oi.anzeige(tmp_path, helfer_lebt=True, heute=HEUTE)["hinweise"] == []
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Das Host-Skript läuft nur unter Linux (os.chown)")
 def test_skript_liefert_zusatz(tmp_path, monkeypatch):
     m = _skript()
     ausgaben = {"pakete": "ii \tbash\t5\nii \tunattended-upgrades\t2\n", "kernel": "6.1", "arch": "arm64", "docker": "20",
@@ -292,6 +294,7 @@ def test_skript_liefert_zusatz(tmp_path, monkeypatch):
     assert {p["name"] for p in z["platte"]} == {"data", "docker"} and all(0 <= p["prozent"] <= 100 for p in z["platte"])
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Das Host-Skript läuft nur unter Linux (os.chown)")
 def test_skript_periodic_aus(tmp_path, monkeypatch):
     m = _skript()
     ausgaben = {"pakete": "ii \tbash\t5\n", "kernel": "6.1", "arch": "arm64", "docker": "20", "docker_ordner": "",
