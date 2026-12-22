@@ -59,6 +59,7 @@ REGISTER = {
     "app/notbetrieb_schluessel.py":  {"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
     "app/webui/routen/notbetrieb.py": {"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
     "app/notification.py":           {"status": "bewusst_nicht", "grund": "Admin-Mails des Gateways über Graph/587"},
+    "app/adress_abgleich.py":        {"status": "bewusst_nicht", "grund": "führt Adressen aus der Exchange-Postfachliste nach; das Relay liest keine"},
     "app/smtp_submit.py":            {"status": "bewusst_nicht", "grund": "587 als Absender/IMAP APPEND für Graph++-Rückwege; Relay hat eigenes 587 in smarthost.py"},
     "app/direktversand_probe.py":    {"status": "bewusst_nicht", "grund": "hängt an Graph/reinject des Gateways"},
 }
