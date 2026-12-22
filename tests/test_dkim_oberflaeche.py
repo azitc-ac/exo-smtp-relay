@@ -396,7 +396,14 @@ def test_karte_im_browser(client, lage):
             seite.fill("#dkim-selektor", "s1")
             seite.click("#dkim-hinzu-btn")
             zeile = '#dkim-body tr[data-domain="example.com"]'
-            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="fehlt"]')
+            seite.wait_for_selector(zeile + ' [data-dns][data-ergebnis="fehlt"]')
+
+            def farbe(art):
+                return seite.evaluate("s => { const e = document.querySelector(s); "
+                                      "return [e.dataset.zustand, getComputedStyle(e).color]; }", f"{zeile} [data-{art}]")
+            assert farbe("schluessel") == ["ok", "rgb(22, 101, 52)"]              # grün
+            assert farbe("dns") == ["warnung", "rgb(146, 64, 14)"]                # gelb: Eintrag fehlt noch
+            assert "jetzt den TXT-Eintrag" in seite.inner_text("#dkim-result")
             assert lage["DKIM_DOMAINS"] == {"example.com": "s1"}
             assert "Schlüssel vorhanden" in seite.inner_text(zeile)
             wert = seite.inner_text(zeile + " [data-wert]")
@@ -406,14 +413,29 @@ def test_karte_im_browser(client, lage):
             seite.wait_for_function("navigator.clipboard.readText().then(t => t.length > 0)")
             assert seite.evaluate("navigator.clipboard.readText()") == wert
 
+            lage["__dns"]["s1._domainkey.example.com"] = [wert[:-8] + "AAAAAAAA"]
+            seite.click(zeile + ' button:has-text("DNS prüfen")')
+            seite.wait_for_selector(zeile + ' [data-dns][data-ergebnis="abweichend"]')
+            assert farbe("dns") == ["fehler", "rgb(153, 27, 27)"]                 # rot: falscher Wert
+            assert "jetzt den TXT-Eintrag" in seite.inner_text("#dkim-result"), "noch nicht erledigt"
+
             lage["__dns"]["s1._domainkey.example.com"] = [wert]
             seite.click(zeile + ' button:has-text("DNS prüfen")')
-            seite.wait_for_selector(zeile + ' [data-dns][data-zustand="passt"]')
+            seite.wait_for_selector(zeile + ' [data-dns][data-ergebnis="passt"]')
             assert "veröffentlicht und passend" in seite.inner_text(zeile + " [data-dns]")
+            assert farbe("dns") == ["ok", "rgb(22, 101, 52)"]
+            fertig = seite.inner_text("#dkim-result")                             # Aufforderung ist erledigt
+            assert "jetzt den TXT-Eintrag" not in fertig and "steht im DNS und passt" in fertig
+            seite.evaluate("document.documentElement.setAttribute('data-theme', 'dark')")
+            hell_dunkel = farbe("dns")[1]
+            seite.evaluate("document.documentElement.removeAttribute('data-theme')")
+            assert hell_dunkel != "rgb(22, 101, 52)", "im dunklen Design eigene Farbe"
 
             seite.click(zeile + ' button:has-text("Neu erzeugen")')
             seite.wait_for_selector(zeile + ' [data-wechsel]')
             assert rueckfragen and "bereit" in rueckfragen[-1]
+            seite.wait_for_selector(zeile + ' [data-dns][data-ergebnis="passt"]')
+            assert "liegt bereit" in seite.inner_text("#dkim-result"), "„passt“ gilt dem bisherigen Eintrag, nicht dem neuen"
             assert lage["DKIM_DOMAINS"]["example.com"] == "s1", "signiert weiter mit dem bisherigen"
             assert seite.locator(zeile + ' button:has-text("Neu erzeugen")').count() == 0
             neu_name = seite.inner_text(zeile + " [data-wechsel-name]")

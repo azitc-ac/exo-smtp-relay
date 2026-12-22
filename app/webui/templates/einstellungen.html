@@ -563,7 +563,7 @@
     <div class="tabellen-rollbereich">
       <table class="config-table einst-tabelle" style="min-width:640px">
         <thead>
-          <tr><th>Domäne und Selektor</th><th>Zustand</th><th>TXT-Eintrag</th><th></th></tr>
+          <tr><th>Domäne und Selektor</th><th style="width:210px">Zustand</th><th style="width:300px">TXT-Eintrag</th><th></th></tr>
         </thead>
         <tbody id="dkim-body" data-einstellung="DKIM_DOMAINS">
           <tr><td colspan="4" class="hint">{% if direkt.docker %}Wird geladen …{% else %}—{% endif %}</td></tr>
@@ -1013,12 +1013,14 @@ async function routingEntfernen(btn, domain) {
   if (r.ok) routingZeichnen(r);
 }
 // ── DKIM ──
+// Prüfergebnis → [Farbe der Statuszeile, Text]
 const DKIM_ZUSTAND = {
-  passt: '✓ veröffentlicht und passend',
-  fehlt: '✗ im DNS nicht gefunden',
-  abweichend: '✗ im DNS, aber abweichend — den Wert unten neu veröffentlichen',
-  kein_schluessel: '✗ kein Schlüssel',
+  passt: ['ok', 'veröffentlicht und passend'],
+  fehlt: ['warnung', 'im DNS nicht gefunden'],
+  abweichend: ['fehler', 'im DNS, aber abweichend — den angezeigten Wert neu veröffentlichen'],
+  kein_schluessel: ['fehler', 'kein Schlüssel'],
 };
+let _dkimEintragOffen = '';     // Domäne, für die „dkim-result“ gerade zum Veröffentlichen auffordert
 function _dkimZelle(domain, art) {
   return document.querySelector('#dkim-body tr[data-domain="' + CSS.escape(domain) + '"] [data-' + art + ']');
 }
@@ -1035,8 +1037,9 @@ function dkimZeichnen(liste) {
     const js = escAttr(JSON.stringify(d.domain));
     tr.innerHTML =
       '<td><code>' + esc(d.domain) + '</code><div class="hint">Selektor <code>' + esc(d.selektor || '—') + '</code></div></td>'
-      + '<td><div>' + (d.fehlt ? '✗ Schlüssel fehlt' : '✓ Schlüssel vorhanden') + '</div>'
-        + '<div data-dns class="hint">' + (d.fehlt ? '' : 'DNS noch nicht geprüft') + '</div></td>'
+      + '<td><div class="statuszeile" data-schluessel data-zustand="' + (d.fehlt ? 'fehler' : 'ok') + '"><span class="statuszeile-text">'
+        + (d.fehlt ? 'Schlüssel fehlt' : 'Schlüssel vorhanden') + '</span></div>'
+        + (d.fehlt ? '' : '<div class="statuszeile" data-dns data-zustand="aus"><span class="statuszeile-text">DNS noch nicht geprüft</span></div>') + '</td>'
       + '<td style="font-size:11px;word-break:break-all;max-width:320px">'
         + (d.fehlt ? '—'
            : '<div>Name: <code data-name>' + esc(d.name) + '</code> '
@@ -1088,6 +1091,7 @@ async function dkimUmstellen(btn, domain) {
     if (ort) showMsg(ort, r.error || 'nicht umgestellt', false);
     return;
   }
+  _dkimEintragOffen = '';
   showMsg('dkim-result', 'Umgestellt: „' + domain + '“ signiert jetzt mit dem neuen Schlüssel.', true);
   await dkimLaden();
 }
@@ -1095,6 +1099,7 @@ async function dkimVerwerfen(btn, domain) {
   if (!confirm('Bereitliegenden DKIM-Schlüssel für „' + domain + '“ verwerfen? Signiert wird weiter mit dem bisherigen. '
                + 'Einen schon gesetzten neuen DNS-Eintrag kannst du danach löschen.')) return;
   const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/verwerfen', { domain: domain }));
+  _dkimEintragOffen = '';
   showMsg('dkim-result', r.ok ? 'verworfen' : (r.error || 'nicht verworfen'), !!r.ok);
   if (r.ok) await dkimLaden();
 }
@@ -1128,13 +1133,19 @@ async function dkimLaden() {
 }
 async function _dkimDnsZeigen(domain) {
   const zelle = _dkimZelle(domain, 'dns');
-  if (zelle) laeuftZeigen(zelle, 'DNS wird geprüft …');
+  if (zelle) { delete zelle.dataset.ergebnis; statusZeigen(zelle, 'laedt', 'DNS wird geprüft …'); }
   const r = await getJSON('/api/dkim/pruefen?domain=' + encodeURIComponent(domain));
   const ziel = _dkimZelle(domain, 'dns');
   if (!ziel) return r;
-  laeuftZeigen(ziel, null); ziel.hidden = false; ziel.classList.remove('fortschritt');   // Zelle bleibt, nur der Lauf endet
-  ziel.textContent = r.ok ? (DKIM_ZUSTAND[r.zustand] || r.zustand) : ('Prüfung fehlgeschlagen: ' + (r.error || 'Fehler'));
-  ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';
+  const z = r.ok ? (DKIM_ZUSTAND[r.zustand] || ['aus', r.zustand])
+                 : ['warnung', 'Prüfung fehlgeschlagen: ' + (r.error || 'Fehler')];
+  statusZeigen(ziel, z[0], z[1]);
+  ziel.dataset.ergebnis = r.ok ? r.zustand : 'nicht_geprueft';
+  // Die Aufforderung unter der Tabelle ist erledigt, sobald der Eintrag im DNS steht.
+  if (r.ok && r.zustand === 'passt' && _dkimEintragOffen === domain) {
+    _dkimEintragOffen = '';
+    showMsg('dkim-result', 'Der Eintrag für „' + domain + '“ steht im DNS und passt. Mehr ist nicht zu tun.', true);
+  }
   return r;
 }
 async function dkimPruefen(btn, domain) {
@@ -1146,6 +1157,7 @@ async function dkimHinzufuegen(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/erzeugen', { domain: domain, selektor: wert('dkim-selektor') }));
   showMsg('dkim-result', r.ok ? 'Schlüssel erzeugt — jetzt den TXT-Eintrag beim DNS-Anbieter veröffentlichen, dann „DNS prüfen“.'
                               : (r.error || 'nicht erzeugt'), !!r.ok);
+  _dkimEintragOffen = r.ok ? domain.toLowerCase() : '';
   if (r.ok) {
     document.getElementById('dkim-domain').value = '';
     document.getElementById('dkim-selektor').value = '';
@@ -1160,11 +1172,14 @@ async function dkimErzeugen(btn, domain, neu) {
     : (r.eintrag && r.eintrag.wartet) ? 'Neuer Schlüssel liegt bereit — seinen Eintrag zusätzlich ins DNS setzen, den bisherigen stehen lassen.'
     : 'Schlüssel erzeugt — den Wert des bestehenden TXT-Eintrags ersetzen, dann „DNS prüfen“.';
   showMsg('dkim-result', text, !!r.ok);
+  // Ein bereitliegender Schlüssel ist nicht gemeint: „passt“ gilt dem bisherigen Eintrag.
+  _dkimEintragOffen = r.ok && !(r.eintrag && r.eintrag.wartet) ? domain : '';
   if (r.ok) await dkimLaden();
 }
 async function dkimEntfernen(btn, domain) {
   if (!confirm('DKIM für „' + domain + '“ entfernen? Der Schlüssel wird gelöscht; Post dieser Domäne geht danach unsigniert hinaus.')) return;
   const r = await knopfAktion(btn, '', () => postJSON('/api/dkim/entfernen', { domain: domain }));
+  _dkimEintragOffen = '';
   showMsg('dkim-result', r.ok ? 'entfernt' : (r.error || 'nicht entfernt'), !!r.ok);
   if (r.ok) await dkimLaden();
 }
