@@ -13,8 +13,7 @@ Auf **Azure DNS einrichten** klicken. Im EXO SMTP Relay steht der Knopf unter Le
 DNS-Provider „Azure DNS“, im EXO Signature Gateway unter Einrichtung → TLS-Zertifikat → DNS-01 →
 Azure DNS.
 
-1. Im Anmeldefenster mit einem Konto des Tenants anmelden, in dem die **DNS-Zone** liegt, und der
-   Zustimmung zustimmen (Azure Service Management und Microsoft Graph, „Read and write applications“).
+1. Im Anmeldefenster anmelden und der Zustimmung zustimmen (Azure Service Management und Microsoft Graph, „Read and write applications“).
    Danach zeigt das Fenster eine Fehlerseite von `localhost`. Deren Adresse kopieren und in das Feld
    darunter einfügen. Es geht dann von selbst weiter.
 2. **Zone wählen.** Vorgewählt ist die Zone, in der der Name im Zertifikat liegt.
@@ -33,6 +32,17 @@ Das Zertifikat der App gilt ein Jahr. Die Anwendung erneuert es **30 Tage vor Ab
 (Microsoft Graph `addKey`, mit dem bisherigen Schlüssel als Nachweis) und entfernt das alte am
 Folgetag. Dafür braucht die App kein weiteres Recht, und du musst nichts im Kalender notieren. Ist das
 Zertifikat einmal abgelaufen, geht es nur noch über eine neue Einrichtung.
+
+**Die Zone liegt in einem anderen Tenant als dein Konto?** Vor dem Klick „Die Zone liegt in einem anderen
+Tenant als dein Konto“ aufklappen und dessen Tenant-ID oder Domäne eintragen. Ohne die Angabe meldet Microsoft
+dich immer in deinem eigenen Tenant an, und die Zone ist dort nicht zu sehen. Findet die Anwendung keine
+passende Zone, klappt sie das Feld selbst auf und schlägt die Tenants vor, die Azure zu deinem Konto nennt.
+
+- Dein Konto muss in dem Tenant Mitglied oder Gast sein und dort die Rechte unten haben.
+- Bei der ersten Anmeldung fragt Microsoft nach der Zustimmung für „Microsoft Graph Command Line Tools“. Darf
+  in dem Tenant nur ein Administrator zustimmen, meldet sich einmal ein Administrator dieses Tenants über
+  denselben Knopf an.
+- Die DNS-App entsteht im Tenant der Zone. Am Microsoft-365-Tenant, an den die Post geht, ändert sich nichts.
 
 **Rechte, die du dafür brauchst:**
 

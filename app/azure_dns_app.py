@@ -64,6 +64,7 @@ import base64
 import datetime as _dt
 import json
 import logging
+import re
 import secrets
 import threading
 import time
@@ -85,7 +86,7 @@ SCOPES_EINLOESEN = f"{ARM_SCOPE} offline_access"
 SCOPES_GRAPH = f"{GRAPH_SCOPE} offline_access"
 LOGIN = "https://login.microsoftonline.com"
 REDIRECT_URI = "http://localhost"
-AUTHORITY = "organizations"
+AUTHORITY = "organizations"  # Heimat-Tenant des Kontos; für andere Tenants siehe tenant_angabe
 
 SITZUNG_TTL = 600            # Anmeldefenster offen bis zum Einfügen
 VORGANG_TTL = 20 * 60        # Tokens im Speicher; Microsoft stellt sie für 60–90 min aus
@@ -104,6 +105,10 @@ LAUF = "AZURE_DNS_APP_LAUF"
 
 def _feld(f: str) -> str:
     return f"DNS01_AZURE_{f.upper()}"
+
+
+class TenantUngueltig(ValueError):
+    """Die Angabe ist weder eine Tenant-ID noch eine Domäne."""
 
 
 class AnmeldungAbgelaufen(RuntimeError):
@@ -129,17 +134,59 @@ def client_id() -> str:
     return pkce._FALLBACK_CLIENT_ID
 
 
-def anmeldung_starten(redirect_uri: str = REDIRECT_URI) -> str:
-    """Neue Anmeldesitzung → Anmeldeadresse für das Fenster."""
+_TENANT = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+                     r"|(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]")
+
+
+def tenant_angabe(wert: str) -> str:
+    """Eingabe des Admins → Tenant-ID oder Domäne für die Anmeldeadresse; leer = Heimat-Tenant des Kontos.
+
+    „organizations“ meldet immer im Heimat-Tenant an. Wer im Tenant der Zone nur Gast ist, muss dessen Kennung in
+    der Adresse nennen (Microsoft Learn, „OAuth 2.0 authorization code flow“: „you must provide the tenant
+    identifier to sign them into the resource tenant“). Der Wert landet im Pfad der Anmeldeadresse, deshalb die
+    enge Prüfung."""
+    t = (wert or "").strip().lower()
+    if t and not _TENANT.fullmatch(t):
+        raise TenantUngueltig("Das ist weder eine Tenant-ID noch eine Domäne. Die Tenant-ID steht im Azure-Portal "
+                              "unter Microsoft Entra ID → Übersicht.")
+    return t
+
+
+# Was Microsoft bei der Anmeldung im Tenant der Zone meldet, und was der Admin tun kann. Codes und Bedeutung:
+# Microsoft Learn, „Microsoft Entra authentication and authorization error codes“.
+_ANMELDEFEHLER = (
+    (("AADSTS65001", "AADSTS90094"),
+     "In diesem Tenant fehlt die Zustimmung zu „Microsoft Graph Command Line Tools“. Dort muss sich einmal ein "
+     "Administrator (z. B. „Cloudanwendungsadministrator“) anmelden und zustimmen."),
+    (("AADSTS65004",), "Die Zustimmung wurde abgelehnt. Ohne sie kann die Anwendung im Tenant nichts anlegen."),
+    (("AADSTS50020", "AADSTS90072"),
+     "Dieses Konto gibt es im gewählten Tenant nicht. Ein Konto dieses Tenants verwenden oder sich dort als Gast "
+     "einladen lassen."),
+    (("AADSTS90002",), "Diesen Tenant gibt es nicht. Bitte Tenant-ID oder Domäne prüfen."),
+    (("AADSTS53003",), "Eine Richtlinie für bedingten Zugriff in diesem Tenant verhindert die Anmeldung."),
+)
+
+
+def anmeldefehler_text(beschreibung: str) -> str:
+    """Verständlicher Satz zu einer Fehlerbeschreibung von Microsoft; "" = unbekannt, dann gilt deren Wortlaut."""
+    gefunden = set(re.findall(r"AADSTS\d+", beschreibung or ""))
+    return next((text for codes, text in _ANMELDEFEHLER if gefunden & set(codes)), "")
+
+
+def anmeldung_starten(redirect_uri: str = REDIRECT_URI, tenant: str = "") -> str:
+    """Neue Anmeldesitzung → Anmeldeadresse für das Fenster. `tenant`: Tenant der DNS-Zone, wenn er nicht der
+    Heimat-Tenant des Kontos ist. Fehlt dort die Zustimmung, fragt Microsoft sie in demselben Fenster ab."""
     import pkce
+    authority = tenant_angabe(tenant) or AUTHORITY
     _aufraeumen()
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce.generate_pkce_pair()
-    _sitzungen[state] = {"verifier": verifier, "redirect_uri": redirect_uri, "angelegt": time.monotonic()}
+    _sitzungen[state] = {"verifier": verifier, "redirect_uri": redirect_uri, "authority": authority,
+                         "angelegt": time.monotonic()}
     params = {"client_id": client_id(), "response_type": "code", "redirect_uri": redirect_uri,
               "scope": SCOPES_AUTHORIZE, "state": state, "code_challenge": challenge,
               "code_challenge_method": "S256", "prompt": "select_account"}
-    return f"{LOGIN}/{AUTHORITY}/oauth2/v2.0/authorize?" + urllib.parse.urlencode(params)
+    return f"{LOGIN}/{authority}/oauth2/v2.0/authorize?" + urllib.parse.urlencode(params)
 
 
 def _tls_pruefung():
@@ -166,7 +213,8 @@ def _token_fehler(r: httpx.Response, was: str):
         d = {}
     beschreibung = str(d.get("error_description") or d.get("error") or f"HTTP {r.status_code}")
     # Erste Zeile genügt (AADSTS-Code und Satz); Trace- und Korrelations-IDs nur in der Rohausgabe.
-    return EinrichtungFehler(f"{was}: Microsoft meldet {beschreibung.splitlines()[0][:240]}",
+    return EinrichtungFehler(anmeldefehler_text(beschreibung)
+                             or f"{was}: Microsoft meldet {beschreibung.splitlines()[0][:240]}",
                              f"HTTP {r.status_code}: {beschreibung[:600]}")
 
 
@@ -189,7 +237,7 @@ def anmeldung_einloesen(code: str, state: str, *, client: httpx.Client | None = 
         raise AnmeldungAbgelaufen("Anmeldesitzung abgelaufen — bitte erneut auf „Azure DNS einrichten“ klicken.")
     c = _verbindung(client)
     try:
-        r = c.post(f"{LOGIN}/{AUTHORITY}/oauth2/v2.0/token", data={
+        r = c.post(f"{LOGIN}/{sitzung['authority']}/oauth2/v2.0/token", data={
             "client_id": client_id(), "grant_type": "authorization_code", "code": code,
             "redirect_uri": sitzung["redirect_uri"], "code_verifier": sitzung["verifier"],
             "scope": SCOPES_EINLOESEN})
@@ -258,20 +306,60 @@ def hostname() -> str:
     return name[2:] if name.startswith("*.") else name
 
 
+def _andere_tenants(v: dict, c: httpx.Client) -> list[dict]:
+    """Weitere Tenants des Kontos zur Auswahl. Scheitert die Abfrage, bleibt das Eingabefeld."""
+    from dns_provider import azure_einrichtung as ae
+    try:
+        return [t for t in ae.tenants(v["arm"], client=c) if t["id"].lower() != v["tenant"].lower()]
+    except (ae.EinrichtungFehler, httpx.HTTPError, ValueError) as exc:
+        log.info("Azure-DNS-Einrichtung: weitere Tenants nicht lesbar: %s", exc)
+        return []
+
+
 def zonen(vorgang: str, *, client: httpx.Client | None = None) -> dict:
-    """Alle DNS-Zonen, die der Admin sieht, und die Zone, die den Namen abdeckt. → {zonen, vorschlag}"""
+    """Alle DNS-Zonen, die der Admin sieht, und die Zone, die den Namen abdeckt. → {zonen, vorschlag, andere_tenants}"""
     from dns_provider import azure_einrichtung as ae
     v = _vorgang(vorgang)
     c = _verbindung(client)
     try:
         liste = ae.dns_zonen(v["arm"], client=c)
+        treffer = ae.zone_vorschlagen(liste, hostname())
+        # Keine passende Zone: Sie liegt wohl in einem anderen Tenant.
+        andere = [] if treffer else _andere_tenants(v, c)
     finally:
         if client is None:
             c.close()
     v["zonen"] = liste
-    treffer = ae.zone_vorschlagen(liste, hostname())
-    return {"zonen": sorted(liste, key=lambda z: z["name"]), "vorschlag": (treffer or {}).get("id", ""),
+    return {"andere_tenants": andere, "zonen": sorted(liste, key=lambda z: z["name"]), "vorschlag": (treffer or {}).get("id", ""),
             "hostname": hostname(), "tenant": v["tenant"]}
+
+
+def fehlerantwort(d: dict) -> dict:
+    """Antwort mit HTTP-Fehlerstatus für die Oberfläche. Deren gemeinsame Abruffunktionen (common.js) lesen den Text aus
+    ``error``; ohne ihn stünde dort nur „HTTP 404“ statt des Satzes in ``meldung``."""
+    return {**d, "ok": False, "error": d.get("meldung") or "Die Einrichtung ist gescheitert."}
+
+
+def rueckadresse_einloesen(url: str) -> tuple[dict, int]:
+    """Eingefügte Rückadresse → (Antwort für die Oberfläche, HTTP-Status). Wirft wie ``anmeldung_einloesen`` und
+    ``zonen``. Passt keine Zone, nennt ``andere_tenants`` die übrigen Tenants des Kontos."""
+    params = urllib.parse.parse_qs(urllib.parse.urlparse((url or "").strip()).query)
+    if params.get("error"):
+        roh = params.get("error_description", [""])[0]
+        return {"ok": False, "meldung": anmeldefehler_text(roh) or f"Microsoft meldet: {params['error'][0]}",
+                "output": roh}, 400
+    code, state = params.get("code", [""])[0], params.get("state", [""])[0]
+    if not code or not state:
+        return {"ok": False, "meldung": "Die Adresse enthält keinen Code. Bitte die komplette Adresse aus der "
+                "Adressleiste des Anmeldefensters kopieren (http://localhost/?code=…&state=…)."}, 400
+    vorgang = anmeldung_einloesen(code, state)["vorgang"]
+    z = zonen(vorgang)
+    if not z["zonen"]:
+        vorgang_verwerfen(vorgang)
+        return {"ok": False, "andere_tenants": z["andere_tenants"], "tenant": z["tenant"],
+                "meldung": f"Im Tenant {z['tenant']} ist keine DNS-Zone sichtbar, auf die du Zugriff hast. Liegt die "
+                "Zone in einem anderen Tenant, gib ihn unten an und melde dich erneut an."}, 404
+    return {"ok": True, "vorgang": vorgang, **z}, 200
 
 
 # ── Einrichten ───────────────────────────────────────────────────────────────

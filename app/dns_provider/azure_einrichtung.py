@@ -147,6 +147,23 @@ def abonnements(arm_token: str, *, client: httpx.Client | None = None) -> list[d
     return erg
 
 
+def tenants(arm_token: str, *, client: httpx.Client | None = None) -> list[dict]:
+    """Tenants, die das Konto kennt: [{id, name, domaene}] (Azure Resource Manager „Tenants - List“). Ob Tenants
+    dabei sind, in denen das Konto nur Gast ist, sagt die Doku nicht — die Liste ist eine Hilfe, kein Beleg."""
+    erg: list[dict] = []
+    url = f"{ARM}/tenants?api-version=2022-12-01"
+    with _verbindung(client) as c:
+        while url:
+            r = c.get(url, headers=_kopf(arm_token))
+            _pruefen(r, "Tenants abfragen")
+            daten = r.json()
+            erg += [{"id": str(t.get("tenantId") or ""), "name": str(t.get("displayName") or ""),
+                     "domaene": str(t.get("defaultDomain") or "")}
+                    for t in daten.get("value") or [] if t.get("tenantId")]
+            url = daten.get("nextLink") or ""
+    return erg
+
+
 ZONEN_ABFRAGE = ("resources | where type =~ 'microsoft.network/dnszones' "
                  "| project id, name, resourceGroup, subscriptionId")
 

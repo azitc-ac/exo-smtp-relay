@@ -208,7 +208,7 @@ function azurePasteZeigen() {
 async function azureAnmelden(btn) {
   // Fenster im Klick öffnen (common.js): knopfAktion ruft anmeldeFenster ohne await davor auf.
   const r = await knopfAktion(btn, '', () => anmeldeFenster(async function () {
-    const d = await getJSON('/api/tls/azure/anmelden');
+    const d = await getJSON('/api/tls/azure/anmelden?tenant=' + encodeURIComponent(document.getElementById('azure-tenant').value.trim()));
     if (!d.ok) throw new Error(errText(d));
     return d.auth_url;
   }, 'exo-relay-azure', 'links'));
@@ -220,12 +220,27 @@ async function azureAnmelden(btn) {
 function azureIstRueckadresse(text) {
   return /[?&]code=[^&\s]+/.test(text) && /[?&]state=[^&\s]+/.test(text);
 }
+// Keine passende Zone: Der Tenant der Zone lässt sich wählen (bekannte Tenants des Kontos) oder eintippen.
+function azureTenantAnbieten(liste) {
+  document.getElementById('azure-tenant-box').open = true;
+  document.getElementById('azure-tenant-liste').replaceChildren(...(liste || []).map(t => {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.label = [t.name, t.domaene].filter(Boolean).join(' · ') || t.id;
+    return o;
+  }));
+}
+
 async function azureEinloesen(btn) {
   const url = (document.getElementById('azure-paste-url').value || '').trim();
   if (!url) { showMsg('azure-meldung', 'Bitte die Adresse aus dem Anmeldefenster einfügen.', false); return; }
   const r = await knopfAktion(btn || 'azure-paste-btn', 'meldet an und sucht die Zonen …',
                               () => postJSON('/api/tls/azure/einloesen', { url: url }));
-  if (!r.ok) { azureMeldung(r, ''); return; }
+  if (!r.ok) {
+    if (r.andere_tenants) azureTenantAnbieten(r.andere_tenants);
+    azureMeldung(r, '');
+    return;
+  }
   if (AZURE_FENSTER) { try { AZURE_FENSTER.close(); } catch (e) { /* schon zu */ } AZURE_FENSTER = null; }
   AZURE_VORGANG = r.vorgang;
   const sel = document.getElementById('azure-zone');
@@ -239,7 +254,8 @@ async function azureEinloesen(btn) {
   });
   document.getElementById('azure-zone-hinweis').textContent = r.vorschlag
     ? 'Vorschlag: die Zone, in der ' + r.hostname + ' liegt.'
-    : (r.hostname ? 'Keine Zone enthält ' + r.hostname + ' — bitte die richtige wählen.' : '');
+    : (r.hostname ? 'Keine Zone enthält ' + r.hostname + '. Liegt sie in einem anderen Tenant, gib ihn oben an und melde dich erneut an.' : '');
+  if (!r.vorschlag && r.hostname) azureTenantAnbieten(r.andere_tenants);
   document.getElementById('azure-paste').style.display = 'none';
   document.getElementById('azure-zonen').style.display = '';
   showMsg('azure-meldung', 'Angemeldet (Tenant ' + r.tenant + '). Zone wählen, dann einrichten.', true);
