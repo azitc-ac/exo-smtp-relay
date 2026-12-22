@@ -48,6 +48,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("mta/Dockerfile", "Postfix-Container des Direktversands (nur Docker-Variante)"),
     ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),
+    ("app/webui/static/relay_kacheln.js", "Kacheln der Gerätepost (Dashboard hier, Relay-Seite dort)"),
     ("app/webui/static/style.css", "Stylesheet"),
     ("app/webui/static/dark-mode.css", "Dunkelmodus"),
     # DNS-01-Katalog: Quelle ist das Relay, das Gateway übernimmt den Ordner (LIESMICH.md)

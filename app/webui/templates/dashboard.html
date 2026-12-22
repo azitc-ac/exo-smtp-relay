@@ -24,14 +24,7 @@
 <div id="db-gesehen-fehler" style="display:none;margin-bottom:8px"></div>
 <div id="db-warnungen" style="margin-bottom:16px"></div>
 
-<div class="db-kacheln" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px">
-  <div class="stat-card"><div class="stat-value" id="k-zugestellt">–</div><div class="stat-label">Zugestellt</div></div>
-  <div class="stat-card" id="c-tls"><div class="stat-value" id="k-tls">–</div><div class="stat-label">davon mit TLS<span id="k-tls-anteil"></span></div></div>
-  <div class="stat-card" id="c-extern"><div class="stat-value" id="k-extern">–</div><div class="stat-label">davon nach außen</div></div>
-  <div class="stat-card" id="c-abgelehnt"><div class="stat-value" id="k-abgelehnt">–</div><div class="stat-label">Abgelehnt / Fehler</div></div>
-  <div class="stat-card"><div class="stat-value" id="k-geraete">–</div><div class="stat-label">Geräte</div></div>
-  <div class="stat-card" id="c-abgewiesen"><div class="stat-value" id="k-abgewiesen">–</div><div class="stat-label">Abgewiesene Geräte</div></div>
-</div>
+<div class="db-kacheln" id="db-kacheln" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:20px"></div>
 {#- Testmails zählen bewusst nicht (mail_audit._OHNE_TESTMAIL — die Zahlen zeigen, was Geräte liefern).
     Das steht hier und an jeder Testmail-Zeile der Tabelle, sonst wirkt „Zugestellt 0“ neben einer
     zugestellten Testmail wie ein Fehler. -#}
@@ -84,6 +77,7 @@
   </div>
 </div>
 
+<script src="/static/relay_kacheln.js?v={{ version }}"></script>
 <script>
 const FENSTER = {{ fenster|tojson }};
 let _stand = null;
@@ -120,19 +114,8 @@ function zeichneSpeicher(s) {
 function zeichneKarten(r) {
   const g = r.gesamt || {};
   document.getElementById('db-port').textContent = r.smtp_port;
-  document.getElementById('k-zugestellt').textContent = zahl(g.zugestellt);
-  // Der Anteil steht in der Beschriftung, nicht im Wert: "25 (78 %)" in 36px
-  // brach in einer Sechstel-Kachel dreizeilig um.
-  document.getElementById('k-tls').textContent = zahl(g.tls);
-  document.getElementById('k-tls-anteil').textContent = g.zugestellt ? ' (' + Math.round(100 * g.tls / g.zugestellt) + ' %)' : '';
-  document.getElementById('c-tls').classList.toggle('warn', (g.klartext || 0) > 0);
-  document.getElementById('k-extern').textContent = zahl(g.extern);
-  const fehl = (g.abgelehnt || 0) + (g.fehler || 0);
-  document.getElementById('k-abgelehnt').textContent = zahl(fehl);
-  document.getElementById('c-abgelehnt').classList.toggle('warn', fehl > 0);
-  document.getElementById('k-geraete').textContent = r.geraete.length;
-  document.getElementById('k-abgewiesen').textContent = r.abgewiesen.length;
-  document.getElementById('c-abgewiesen').classList.toggle('warn', r.abgewiesen.length > 0);
+  relayKacheln('db-kacheln', {zugestellt: g.zugestellt, tls: g.tls, klartext: g.klartext, extern: g.extern,
+    abgelehnt: (g.abgelehnt || 0) + (g.fehler || 0), geraete: r.geraete.length, abgewiesen: r.abgewiesen.length});
 }
 
 // „Gesehen“ am Hinweis (bilanz.stand_offen): Er kommt erst bei neuen Ereignissen wieder, nicht erst nach 30 Tagen.
@@ -229,6 +212,7 @@ function zeichneEreignisse(liste) {
   }).join('');
 }
 
+relayKacheln('db-kacheln', null);
 laden(false);
 setInterval(function () { laden(false); }, 30000);
 </script>

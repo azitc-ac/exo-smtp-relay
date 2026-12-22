@@ -37,9 +37,9 @@ def test_jede_breite_tabelle_liegt_auf_einer_weiten_seite():
 
 
 def test_tls_anteil_steht_nicht_im_kachelwert():
-    text = (VORLAGEN / "dashboard.html").read_text(encoding="utf-8")
-    zeile = next(z for z in text.splitlines() if "getElementById('k-tls').textContent" in z)
-    assert "%" not in zeile, zeile
+    text = (VORLAGEN.parent / "static" / "relay_kacheln.js").read_text(encoding="utf-8")
+    zeilen = [z for z in text.splitlines() if ".textContent =" in z]
+    assert len(zeilen) == 2 and "%" not in zeilen[0] and "k-tls-anteil" in zeilen[1], zeilen
 
 
 # ── Messung im Browser ───────────────────────────────────────────────────────
