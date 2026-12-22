@@ -90,6 +90,24 @@ def compute_key_authorization(
 
 # ── ACME v2 Client ────────────────────────────────────────────────────────────
 
+class AcmeFehler(RuntimeError):
+    """Ablehnung oder Fehler der Zertifizierungsstelle, mit HTTP-Status."""
+
+    def __init__(self, text: str, status: int = 0):
+        super().__init__(text)
+        self.status = status
+
+
+def voruebergehend(exc: Exception) -> bool:
+    """Lohnt ein neuer Versuch? Nur bei Serverfehlern (5xx) und Netzfehlern — eine Ablehnung (4xx)
+    fällt beim nächsten Mal genauso aus."""
+    if isinstance(exc, AcmeFehler):
+        return exc.status >= 500
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code >= 500
+    return isinstance(exc, httpx.TransportError)
+
+
 class AcmeClient:
     """
     Async ACME v2 client supporting email-reply-00 (RFC 8823).
@@ -185,7 +203,7 @@ class AcmeClient:
             "identifiers": [{"type": "email", "value": email}],
         })
         if r.status_code != 201:
-            raise RuntimeError(f"ACME new-order failed: {r.status_code} {r.text[:300]}")
+            raise AcmeFehler(f"ACME new-order failed: {r.status_code} {r.text[:300]}", r.status_code)
         order = r.json()
         order["order_url"] = r.headers.get("Location", "")
         return order
