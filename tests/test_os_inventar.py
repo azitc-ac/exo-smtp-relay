@@ -164,11 +164,10 @@ def test_skript_nimmt_keine_befehle_von_aussen():
 
 def test_dienst_ruft_inventar_und_setzt_stufe():
     w = (WURZEL / "linux" / "docker-update" / "exo-smtp-relay-docker-update.sh").read_text(encoding="utf-8")
-    assert "app/os_inventar_host.py" in w and "HELFER_STUFE=3" in w and "INVENTAR_TAKT_S" in w
-    # Die Stufe, die diese Fassung vom Dienst verlangt, bleibt 2: ein Dienst der Stufe 2 aktualisiert weiterhin
-    # richtig, ihm fehlt nur das Inventar (die Karte sagt das selbst).
+    assert "app/os_inventar_host.py" in w and "HELFER_STUFE=4" in w and "INVENTAR_TAKT_S" in w
+    # Verlangt wird Stufe 4: Ältere Dienste folgen in data/ Verweisen, die der Container setzen kann.
     import update_auftrag
-    assert update_auftrag.HELFER_STUFE_MIN == 2
+    assert update_auftrag.HELFER_STUFE_MIN == 4
 
 
 def test_referenz_gegen_sich_selbst_ist_ok(tmp_path):

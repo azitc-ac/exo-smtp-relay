@@ -11,6 +11,7 @@ Es gibt keinen Weg, Befehle von außen zu übergeben: Die vier Befehle stehen un
 """
 import json
 import os
+import secrets
 import shutil
 import subprocess
 import sys
@@ -112,14 +113,16 @@ def main(argv: list) -> int:
         print("Aufruf: os_inventar_host.py <data-Ordner> | --stdout", file=sys.stderr)
         return 2
     ziel = os.path.join(argv[1], ".os-inventar.json")
-    tmp = ziel + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
+    # Der Ordner gehört dem Container, dieses Skript läuft als root: keinem Verweis folgen, Rechte am Deskriptor setzen.
+    tmp = f"{ziel}.{secrets.token_hex(8)}"
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "w", encoding="utf-8") as f:
         json.dump(inv, f)
-    os.chmod(tmp, 0o644)
-    try:
-        os.chown(tmp, 1000, 1000)
-    except OSError:
-        pass
+        f.flush()
+        os.fchmod(f.fileno(), 0o644)
+        try:
+            os.fchown(f.fileno(), 1000, 1000)
+        except OSError:
+            pass
     os.replace(tmp, ziel)
     return 0
 

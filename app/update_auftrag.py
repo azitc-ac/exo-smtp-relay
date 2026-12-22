@@ -27,7 +27,7 @@ STATUS = ".update-status"
 HEARTBEAT = ".update-heartbeat"
 HEARTBEAT_MAX_AGE_S = 300
 HELFER_MARKE = ".update-helfer"    # schreibt der Host-Dienst mit jedem Lebenszeichen: seine Stufe (Ganzzahl)
-HELFER_STUFE_MIN = 2               # Stufe, die diese Fassung vom Host-Dienst verlangt (1 = Fassungen vor dem Marker)
+HELFER_STUFE_MIN = 4               # Stufe, die diese Fassung vom Host-Dienst verlangt (1 = Fassungen vor dem Marker)
 TRIGGER_MODUS = 0o644
 
 

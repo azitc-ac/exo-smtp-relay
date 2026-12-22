@@ -24,7 +24,7 @@ ERLAUBT = {
     "os_inventar_host.py": "läuft als root im Update-Dienst auf dem Host, nur Standardbibliothek: schreibt data/.os-inventar.json (Zwischendatei + os.replace, 644, keine Geheimnisse)",
     "secure_io.py": "der eine Schreibweg selbst",
 }
-MUSTER = re.compile(r"\.write_text\(|\.write_bytes\(|open\([^)]*[\"'][wa]b?[\"']")
+MUSTER = re.compile(r"os\.fdopen\(|\.write_text\(|\.write_bytes\(|open\([^)]*[\"'][wa]b?[\"']")
 
 
 def _schreiber(wurzel: Path) -> set[str]:

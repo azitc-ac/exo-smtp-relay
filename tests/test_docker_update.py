@@ -296,7 +296,7 @@ def test_dienst_holt_nach_digest_und_meldet_erfolg(host):
     env = host["env"]()
     assert f"RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay@{D_RELAY}" in env
     assert "WEBUI_PASSWORD=geheim" in env and "LOG_LEVEL=INFO" in env, "übrige .env-Zeilen bleiben"
-    assert f"RELAY_IMAGE={RELAY_TAG}" in (host["ordner"] / "data" / ".update-vorher").read_text()
+    assert f"RELAY_IMAGE={RELAY_TAG}" in (host["ordner"] / ".update-vorher").read_text()
     assert not (host["ordner"] / "data" / ".update-trigger").exists()
     assert (host["ordner"] / "data" / ".update-heartbeat").exists()
 
@@ -521,7 +521,7 @@ def test_erstes_update_pinnt_die_ruecknahme_auf_den_digest_des_laufenden_abbilds
     assert f"MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta@{d_alt_mta}" in env, env
     assert RELAY_TAG not in env and MTA_TAG not in env
     assert f"RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay@{d_alt_relay}" in \
-        (host["ordner"] / "data" / ".update-vorher").read_text()
+        (host["ordner"] / ".update-vorher").read_text()
 
 
 def test_ohne_bekannten_digest_bleibt_die_ruecknahme_beim_tag(host):

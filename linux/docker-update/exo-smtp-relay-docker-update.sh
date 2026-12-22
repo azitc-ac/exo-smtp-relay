@@ -52,13 +52,15 @@ TRIGGER="$DATA/.update-trigger"
 STATUS="$DATA/.update-status"
 HEARTBEAT="$DATA/.update-heartbeat"
 HELFER_MARKE="$DATA/.update-helfer"          # Stufe dieses Helfers; die Seite „Aktualisierung“ erkennt daran einen veralteten Dienst
-HELFER_STUFE=3                               # 3 = liefert das Betriebssystem-Inventar (app/os_inventar_host.py)
+HELFER_STUFE=4                               # 4 = folgt in data/ keinem Verweis (3 = Betriebssystem-Inventar)
 INVENTAR_TAKT_S="${INVENTAR_TAKT_S:-21600}"  # 6 Stunden
 SKRIPT_ORDNER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-VORHER="$DATA/.update-vorher"
+VORHER="$ORDNER/.update-vorher"
 COMPOSE_DATEI="$ORDNER/docker-compose.yml"
 COMPOSE_ABLAGE="$DATA/.update-compose"            # vom Container geholt und geprüft
-COMPOSE_VORHER="$DATA/.update-vorher-compose"     # die ersetzte Datei, für die Rücknahme
+# Was der Dienst später als root verwendet, liegt außerhalb von data/: Dort könnte der Container es austauschen.
+COMPOSE_GEPRUEFT="$ORDNER/.update-compose-geprueft"      # eigene Kopie der geholten Datei; geprüft wird diese Kopie
+COMPOSE_VORHER="$ORDNER/.update-vorher-compose"          # die ersetzte Datei, für die Rücknahme
 DIENST=exo-smtp-relay
 ABBILD_RELAY=ghcr.io/azitc-ac/exo-smtp-relay
 ABBILD_MTA=ghcr.io/azitc-ac/exo-smtp-relay-mta
@@ -84,27 +86,45 @@ LOG=""
 COMPOSE_SICHERUNG=""; COMPOSE_DIFF=""; COMPOSE_ERSETZT=""; COMPOSE_HINWEIS=""
 protokoll() { LOG="${LOG}$(date -u +%H:%M:%S) $*"$'\n'; echo "$*"; }
 
+# data/ gehört dem Container, dieser Dienst läuft als root. Er folgt dort keinem Verweis: neue Datei anlegen (O_EXCL),
+# Rechte und Besitzer am geöffneten Deskriptor setzen, an den Zielnamen umbenennen. Ein Verweis am Ziel wird ersetzt.
+ablegen() {   # $1 = Zieldatei in data/, Inhalt über stdin
+  python3 -I -c '
+import os, secrets, sys
+ordner = os.open(os.path.dirname(sys.argv[1]), os.O_RDONLY | os.O_DIRECTORY)
+name, tmp = os.path.basename(sys.argv[1]), ".ablage-" + secrets.token_hex(8)
+f = os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=ordner), "wb")
+try:
+    with f:
+        f.write(sys.stdin.buffer.read())
+        f.flush()
+        os.fchmod(f.fileno(), 0o644)
+        try:
+            os.fchown(f.fileno(), 1000, 1000)
+        except OSError:
+            pass
+    os.replace(tmp, name, src_dir_fd=ordner, dst_dir_fd=ordner)
+except BaseException:
+    os.unlink(tmp, dir_fd=ordner)
+    raise
+' "$1" 2>/dev/null || echo "WARNUNG: $1 nicht geschrieben" >&2
+}
+
 # Status als JSON — die Werte gehen als Argumente an Python, nie in den Programmtext.
 status_schreiben() {   # state [schlüssel wert]...
-  python3 -I - "$STATUS" "$@" "compose_sicherung" "$COMPOSE_SICHERUNG" "compose_diff" "$COMPOSE_DIFF" "compose_hinweis" "$COMPOSE_HINWEIS" "log" "$LOG" <<'PY'
-import json, os, sys
-ziel, state, rest = sys.argv[1], sys.argv[2], sys.argv[3:]
+  python3 -I - "$@" "compose_sicherung" "$COMPOSE_SICHERUNG" "compose_diff" "$COMPOSE_DIFF" "compose_hinweis" "$COMPOSE_HINWEIS" "log" "$LOG" <<'PY' | ablegen "$STATUS"
+import json, sys
+state, rest = sys.argv[1], sys.argv[2:]
 d = {"state": state}
 for k, v in zip(rest[0::2], rest[1::2]):
     d[k] = (v == "true") if k == "rolled_back" else v
-tmp = ziel + ".tmp"
-with open(tmp, "w", encoding="utf-8") as f:
-    json.dump(d, f)
-os.chmod(tmp, 0o644)
-os.replace(tmp, ziel)
+print(json.dumps(d))
 PY
-  chown 1000:1000 "$STATUS" 2>/dev/null || true
 }
 
 herzschlag() {
-  touch "$HEARTBEAT"
-  printf '%s\n' "$HELFER_STUFE" > "$HELFER_MARKE" 2>/dev/null || true
-  chown 1000:1000 "$HEARTBEAT" "$HELFER_MARKE" 2>/dev/null || true
+  ablegen "$HEARTBEAT" </dev/null
+  printf '%s\n' "$HELFER_STUFE" | ablegen "$HELFER_MARKE"
 }
 jetzt() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
@@ -174,7 +194,7 @@ hash_datei() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 compose_nicht_uebernommen() {   # Grund: Datei bleibt, Protokoll und Seite „Aktualisierung“ sagen es
   protokoll "docker-compose.yml: nicht aus dem Release übernommen, die Datei bleibt ($1)"
   COMPOSE_HINWEIS="Die docker-compose.yml der neuen Fassung konnte nicht übernommen werden, die Datei im Ordner blieb unverändert. Neue Fassungen können Einträge darin voraussetzen (README → Docker): Vergleiche sie mit der Datei des Releases oder richte den Update-Dienst neu ein (sudo linux/docker-update/install.sh im Ordner mit der aktuellen Compose-Datei)."
-  rm -f "$COMPOSE_ABLAGE"
+  rm -f "$COMPOSE_ABLAGE" "$COMPOSE_GEPRUEFT"
 }
 
 compose_holen() {   # $1 = geladenes Abbild der Zielfassung (Ausweichweg); setzt COMPOSE_NEU und COMPOSE_BEKANNT
@@ -200,7 +220,11 @@ compose_holen() {   # $1 = geladenes Abbild der Zielfassung (Ausweichweg); setzt
       *) compose_nicht_uebernommen "unerwartete Ausgabe der Prüfung"; return 0 ;;
     esac
   done <<< "$aus"
-  ist="$(hash_datei "$COMPOSE_ABLAGE")"
+  # Erst kopieren, dann die Kopie prüfen; einem Verweis in data/ nicht folgen.
+  rm -f "$COMPOSE_GEPRUEFT"
+  [ -L "$COMPOSE_ABLAGE" ] || cp "$COMPOSE_ABLAGE" "$COMPOSE_GEPRUEFT" 2>/dev/null || true
+  rm -f "$COMPOSE_ABLAGE"
+  ist="$(hash_datei "$COMPOSE_GEPRUEFT")"
   if ! [[ "$neu" =~ $DIGEST_RE ]] || [ -z "$ist" ] || [ "sha256:$ist" != "$neu" ]; then
     compose_nicht_uebernommen "Prüfsumme der geholten Datei stimmt nicht"; return 0
   fi
@@ -212,7 +236,7 @@ compose_ersetzen() {   # vor dem Neustart: docker-compose.yml durch die geprüft
   local jetzt_hash sicherung tmp bekannt=0 h
   jetzt_hash="sha256:$(hash_datei "$COMPOSE_DATEI")"
   if [ "$jetzt_hash" = "$COMPOSE_NEU" ]; then
-    protokoll "docker-compose.yml entspricht schon dieser Fassung"; rm -f "$COMPOSE_ABLAGE"; return 0
+    protokoll "docker-compose.yml entspricht schon dieser Fassung"; rm -f "$COMPOSE_GEPRUEFT"; return 0
   fi
   cp -p "$COMPOSE_DATEI" "$COMPOSE_VORHER"
   for h in $COMPOSE_BEKANNT; do [ "$h" = "$jetzt_hash" ] && bekannt=1; done
@@ -221,16 +245,16 @@ compose_ersetzen() {   # vor dem Neustart: docker-compose.yml durch die geprüft
     [ -e "$ORDNER/$sicherung" ] && sicherung="$sicherung.$(date -u +%Y%m%d%H%M%S)"
     cp -p "$COMPOSE_DATEI" "$ORDNER/$sicherung"
     COMPOSE_SICHERUNG="$sicherung"
-    COMPOSE_DIFF="$(diff -u "$COMPOSE_DATEI" "$COMPOSE_ABLAGE" | head -n 60 | cut -c1-200 | head -c 4000)"
+    COMPOSE_DIFF="$(diff -u "$COMPOSE_DATEI" "$COMPOSE_GEPRUEFT" | head -n 60 | cut -c1-200 | head -c 4000)"
     protokoll "ACHTUNG: docker-compose.yml wich von der ausgelieferten Fassung ab und wurde ersetzt. Die alte Datei liegt als $sicherung. Örtliches gehört in docker-compose.override.yml."
   fi
   tmp="$COMPOSE_DATEI.tmp.$$"
-  cp "$COMPOSE_ABLAGE" "$tmp"
+  cp "$COMPOSE_GEPRUEFT" "$tmp"
   chmod --reference="$COMPOSE_DATEI" "$tmp" 2>/dev/null
   chown --reference="$COMPOSE_DATEI" "$tmp" 2>/dev/null
   mv -f "$tmp" "$COMPOSE_DATEI"
   COMPOSE_ERSETZT=1
-  rm -f "$COMPOSE_ABLAGE"
+  rm -f "$COMPOSE_GEPRUEFT"
   protokoll "docker-compose.yml durch die Datei dieser Fassung ersetzt"
 }
 
