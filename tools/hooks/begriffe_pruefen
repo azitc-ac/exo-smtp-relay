@@ -1,0 +1,37 @@
+#!/bin/bash
+# Commit gegen eine Liste von Begriffen prüfen: Nachricht, Dateinamen und hinzugefügte Zeilen.
+#
+#     begriffe_pruefen <Nachrichtendatei> <Musterdatei> <-E | -F | -wF> <Bezeichnung>
+#
+# Die Musterdatei enthält nur Begriffe, keine Kommentare und keine Leerzeilen. Exit 1 = Treffer. Genannt wird nur die
+# Stelle, nie der Begriff und nie die Zeile selbst: Die Ausgabe landet in Protokollen.
+set -u
+muster=$2 art=$3 name=$4
+fund=0
+if grep -v '^#' "$1" | grep -qi "$art" -f "$muster"; then
+    echo "❌ $name in der Commit-Nachricht."
+    fund=1
+fi
+while IFS= read -r -d '' datei; do
+    ort=$datei
+    if printf '%s\n' "$datei" | grep -qi "$art" -f "$muster"; then
+        echo "❌ $name in einem Dateinamen."
+        fund=1
+        ort="der Datei mit diesem Namen"
+    fi
+    # Erst die ganze Datei, die Zeilen nur bei einem Treffer: ein grep je Zeile dauert bei großen Commits zu lang.
+    git diff --cached -U0 --no-color --no-ext-diff -- "$datei" | grep '^+' | grep -v '^+++ ' | cut -c2- \
+        | grep -qi "$art" -f "$muster" || continue
+    zeilen=$(git diff --cached -U0 --no-color --no-ext-diff -- "$datei" | awk '
+        /^@@/ { split($3, a, ","); n = substr(a[1], 2) - 1; next }
+        /^\+\+\+ / { next }
+        /^\+/ { n++; print n ":" substr($0, 2) }' | while IFS= read -r z; do
+            printf '%s\n' "${z#*:}" | grep -qi "$art" -f "$muster" && printf '%s ' "${z%%:*}"
+        done)
+    if [ -n "$zeilen" ]; then
+        echo "❌ $name in $ort, Zeile(n): $(printf '%s' "$zeilen" | cut -d' ' -f1-10)"
+        fund=1
+    fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+[ "$fund" -eq 0 ] || echo "   Durch neutrale Werte ersetzen (Max Mustermann, firma.at, 10.99.0.x)."
+exit "$fund"

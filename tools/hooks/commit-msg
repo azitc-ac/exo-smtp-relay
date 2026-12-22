@@ -1,0 +1,3 @@
+#!/bin/bash
+# Commit-msg-Hook, installiert mit `sh tools/hooks/installieren.sh`: keine geschützten Begriffe in Nachricht und Inhalt.
+exec "$(git rev-parse --show-toplevel)/tools/hooks/begriffe_zentral" "$1"

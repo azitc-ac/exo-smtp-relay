@@ -47,6 +47,8 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/routing_kern.py", "Ziel je Empfänger aus DOMAIN_ROUTES und EXTERN_ROUTE (Anschluss direktweg.aufteilen)"),
     ("mta/Dockerfile", "Postfix-Container des Direktversands (nur Docker-Variante)"),
     ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
+    ("tools/hooks/begriffe_zentral", "Prüfung geschützter Begriffe vor dem Commit"),
+    ("tools/hooks/begriffe_pruefen", "Kern dieser Prüfung"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),
     ("app/webui/static/relay_kacheln.js", "Kacheln der Gerätepost (Dashboard hier, Relay-Seite dort)"),
     ("app/webui/static/style.css", "Stylesheet"),

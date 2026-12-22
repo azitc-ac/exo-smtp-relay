@@ -1,0 +1,29 @@
+#!/bin/bash
+# Zentrale Begriffsliste gegen einen Commit prüfen: Nachricht ($1) und hinzugefügte Zeilen.
+#
+# Ergänzt die Liste je Rechner (commit-msg): Die zentrale ist auf jedem Rechner dieselbe, ein neuer Begriff gilt damit
+# überall. Sie liegt außerhalb dieses Repositorys. Eine Zeile je Begriff, erweiterter regulärer Ausdruck, Groß- und
+# Kleinschreibung egal, # = Kommentar. Ort: ${GESCHUETZT_DIR}, sonst ein Ordner
+# `_geschuetzt` in einer Arbeitskopie im Heimatverzeichnis.
+#
+# Exit 1 = Treffer (begriffe_pruefen).
+# Fehlt die Liste oder ist sie unbrauchbar, warnt die Prüfung und lässt den Commit durch. Vor dem Push wird erneut geprüft.
+set -u
+liste=""
+for ordner in "${GESCHUETZT_DIR:-}" "$HOME"/*/_geschuetzt "$HOME"/.*/repos/*/_geschuetzt; do
+    [ -n "$ordner" ] && [ -r "$ordner/begriffe.txt" ] && { liste="$ordner/begriffe.txt"; break; }
+done
+muster=$(mktemp) || exit 0
+trap 'rm -f "$muster"' EXIT
+[ -n "$liste" ] && grep -vE '^[[:space:]]*(#|$)' "$liste" > "$muster"
+if [ ! -s "$muster" ]; then
+    echo "⚠  ZENTRALE BEGRIFFSLISTE FEHLT ODER IST LEER: Dieser Commit wurde nicht dagegen geprüft." >&2
+    exit 0
+fi
+printf '' | grep -qiEf "$muster" 2>/dev/null
+if [ $? -gt 1 ]; then                    # 0/1 = gelesen, 2 = ungültiger Ausdruck in der Liste
+    echo "⚠  ZENTRALE BEGRIFFSLISTE NICHT LESBAR (ungültiger Ausdruck): Dieser Commit wurde nicht dagegen geprüft." >&2
+    exit 0
+fi
+
+"$(dirname "$0")/begriffe_pruefen" "$1" "$muster" -E "Geschützter Begriff"
