@@ -8,14 +8,12 @@
 #   1. Zielversion und Kanal streng prüfen (Format, Kanal stable|beta).
 #   2. Läuft das fertige Abbild (RELAY_IMAGE in .env = ghcr.io/azitc-ac/exo-smtp-relay…)?
 #      Sonst Ablehnung: Ein Selbstbau wird nicht still umgestellt (README: Umstieg).
-#   3. Digests holen — IM BISHER LAUFENDEN CONTAINER:
-#        docker compose exec -T exo-smtp-relay python -m docker_bild <version>
-#      Der lädt IMAGE-DIGESTS und IMAGE-DIGESTS.sig des Releases und gibt die Digests NUR aus,
-#      wenn die Ed25519-Signatur gegen den eingebauten Schlüssel gilt.
+#   3. Digests holen, AUF DEM HOST (update_pruefen.py daneben): IMAGE-DIGESTS und IMAGE-DIGESTS.sig des Releases
+#      laden, Ed25519-Signatur mit openssl gegen den Schlüssel auf dem Host prüfen. Der Container wird nicht gefragt.
 #   4. docker pull <abbild>@<digest> (inhaltsadressiert: geholt wird genau das signierte Abbild),
 #      alte Werte von RELAY_IMAGE/MTA_IMAGE nach data/.update-vorher, neue in .env, compose up -d.
-#      Davor, im selben Container: docker_bild <version> compose holt die Compose-Datei der Fassung (gleiche
-#      Signatur, COMPOSE-DIGEST). Der Dienst prüft ihren sha256 selbst und ersetzt damit docker-compose.yml
+#      Davor holt update_pruefen.py die Compose-Datei der Fassung (gleiche Signatur, COMPOSE-DIGEST), ebenfalls auf
+#      dem Host, und der Dienst ersetzt damit docker-compose.yml
 #      im Ordner. Ist die vorhandene Datei keine früher ausgelieferte Fassung (Handänderung), wird sie als
 #      docker-compose.yml.vor-<Version> gesichert und der Unterschied in Status und Protokoll gemeldet;
 #      ersetzt wird trotzdem. Örtliches gehört in docker-compose.override.yml, die der Dienst nie anfasst.
@@ -27,7 +25,9 @@
 # FESTE REGELN
 #   * Ein Digest kommt NUR aus einer gültig signierten IMAGE-DIGESTS (Schritt 3) — nie aus dem
 #     Auftrag, nie aus einem Tag. Was nicht exakt „sha256:<64 hex>“ ist, wird verworfen.
-#   * Kein Downgrade auf diesem Weg: docker_bild lehnt jede Fassung ab, die nicht neuer ist als die
+#   * Der Ausgabe des laufenden Containers wird nicht geglaubt: Wäre er übernommen, bekäme er über ein fremdes Abbild
+#     oder eine fremde docker-compose.yml den ganzen Host. Auch die laufende Fassung liest der Dienst aus dem Abbild.
+#   * Kein Downgrade auf diesem Weg: update_pruefen.py lehnt jede Fassung ab, die nicht neuer ist als die
 #     laufende. Zurück auf eine ältere Fassung geht nur von Hand (README → Docker).
 #   * Nur feste Befehle; Werte aus dem Auftrag gehen nach der Prüfung als einzelne Argumente weiter,
 #     nie durch eine Shell-Auswertung.
@@ -52,14 +52,14 @@ TRIGGER="$DATA/.update-trigger"
 STATUS="$DATA/.update-status"
 HEARTBEAT="$DATA/.update-heartbeat"
 HELFER_MARKE="$DATA/.update-helfer"          # Stufe dieses Helfers; die Seite „Aktualisierung“ erkennt daran einen veralteten Dienst
-HELFER_STUFE=4                               # 4 = folgt in data/ keinem Verweis (3 = Betriebssystem-Inventar)
+HELFER_STUFE=4                               # 4 = prüft Signaturen selbst, folgt in data/ keinem Verweis (3 = Betriebssystem-Inventar)
 INVENTAR_TAKT_S="${INVENTAR_TAKT_S:-21600}"  # 6 Stunden
 SKRIPT_ORDNER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VORHER="$ORDNER/.update-vorher"
 COMPOSE_DATEI="$ORDNER/docker-compose.yml"
-COMPOSE_ABLAGE="$DATA/.update-compose"            # vom Container geholt und geprüft
+PRUEFER="${PRUEFER:-$SKRIPT_ORDNER/update_pruefen.py}"
 # Was der Dienst später als root verwendet, liegt außerhalb von data/: Dort könnte der Container es austauschen.
-COMPOSE_GEPRUEFT="$ORDNER/.update-compose-geprueft"      # eigene Kopie der geholten Datei; geprüft wird diese Kopie
+COMPOSE_GEPRUEFT="$ORDNER/.update-compose-geprueft"      # von update_pruefen.py geholt und geprüft
 COMPOSE_VORHER="$ORDNER/.update-vorher-compose"          # die ersetzte Datei, für die Rücknahme
 DIENST=exo-smtp-relay
 ABBILD_RELAY=ghcr.io/azitc-ac/exo-smtp-relay
@@ -170,6 +170,15 @@ laufender_digest() {   # dienst abbild
     | grep -E "^$2@sha256:[0-9a-f]{64}$" | head -n 1
 }
 
+# Die laufende Fassung aus dem ABBILD des Containers, nicht aus dem Container selbst: Der könnte eine kleinere nennen
+# und so ein Zurück auf eine alte, gültig signierte Fassung auslösen.
+fassung_des_abbilds() {   # RELAY_IMAGE als Ausweg, wenn kein Container da ist
+  local cid img=""
+  cid=$(dc ps -aq "$DIENST" 2>/dev/null | head -n 1)
+  [ -n "$cid" ] && img=$(docker inspect -f '{{.Image}}' "$cid" 2>/dev/null)
+  docker run --rm --network none --entrypoint cat "${img:-$1}" /app/VERSION 2>/dev/null | tr -d '[:space:]'
+}
+
 laufende_version() { dc exec -T "$DIENST" cat /app/VERSION 2>/dev/null | tr -d '[:space:]'; }
 
 gesund_und_version() {   # zielversion → 0, wenn binnen HEALTH_FRIST_S gesund und richtige Fassung
@@ -194,23 +203,16 @@ hash_datei() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 compose_nicht_uebernommen() {   # Grund: Datei bleibt, Protokoll und Seite „Aktualisierung“ sagen es
   protokoll "docker-compose.yml: nicht aus dem Release übernommen, die Datei bleibt ($1)"
   COMPOSE_HINWEIS="Die docker-compose.yml der neuen Fassung konnte nicht übernommen werden, die Datei im Ordner blieb unverändert. Neue Fassungen können Einträge darin voraussetzen (README → Docker): Vergleiche sie mit der Datei des Releases oder richte den Update-Dienst neu ein (sudo linux/docker-update/install.sh im Ordner mit der aktuellen Compose-Datei)."
-  rm -f "$COMPOSE_ABLAGE" "$COMPOSE_GEPRUEFT"
+  rm -f "$COMPOSE_GEPRUEFT"
 }
 
-compose_holen() {   # $1 = geladenes Abbild der Zielfassung (Ausweichweg); setzt COMPOSE_NEU und COMPOSE_BEKANNT
+compose_holen() {   # setzt COMPOSE_NEU und COMPOSE_BEKANNT
   COMPOSE_NEU=""; COMPOSE_BEKANNT=""; COMPOSE_HINWEIS=""
-  rm -f "$COMPOSE_ABLAGE"
+  rm -f "$COMPOSE_GEPRUEFT"
   local aus err zeile neu="" bekannt="" ist
   err="$(mktemp)"
-  # Erst im laufenden Container. Eine ältere Fassung kennt die Prüfung nicht (sie lehnt den Aufruf ab);
-  # dann läuft sie im frisch geladenen Abbild der Zielfassung, das die Datei über data/ ablegt.
-  if ! aus="$(dc exec -T "$DIENST" python -m docker_bild "$ZIEL" compose 2>"$err")"; then
-    protokoll "docker-compose.yml: Prüfung im laufenden Container nicht möglich, sie läuft im neuen Abbild"
-    rm -f "$COMPOSE_ABLAGE"
-    if ! aus="$(docker run --rm -v "$DATA:/app/data" -e DATA_DIR=/app/data --entrypoint python "$1" \
-                  -m docker_bild "$ZIEL" compose --von "${VOR:-0.0.0}" 2>"$err")"; then
-      compose_nicht_uebernommen "$(tail -n 1 "$err")"; rm -f "$err"; return 0
-    fi
+  if ! aus="$(python3 -I "$PRUEFER" compose "$ZIEL" "$VOR" "$COMPOSE_GEPRUEFT" 2>"$err")"; then
+    compose_nicht_uebernommen "$(tail -n 1 "$err")"; rm -f "$err"; return 0
   fi
   rm -f "$err"
   while IFS= read -r zeile; do
@@ -220,10 +222,6 @@ compose_holen() {   # $1 = geladenes Abbild der Zielfassung (Ausweichweg); setzt
       *) compose_nicht_uebernommen "unerwartete Ausgabe der Prüfung"; return 0 ;;
     esac
   done <<< "$aus"
-  # Erst kopieren, dann die Kopie prüfen; einem Verweis in data/ nicht folgen.
-  rm -f "$COMPOSE_GEPRUEFT"
-  [ -L "$COMPOSE_ABLAGE" ] || cp "$COMPOSE_ABLAGE" "$COMPOSE_GEPRUEFT" 2>/dev/null || true
-  rm -f "$COMPOSE_ABLAGE"
   ist="$(hash_datei "$COMPOSE_GEPRUEFT")"
   if ! [[ "$neu" =~ $DIGEST_RE ]] || [ -z "$ist" ] || [ "sha256:$ist" != "$neu" ]; then
     compose_nicht_uebernommen "Prüfsumme der geholten Datei stimmt nicht"; return 0
@@ -287,14 +285,14 @@ bearbeiten() {
     "$ABBILD_RELAY:"*|"$ABBILD_RELAY@"*) ;;
     *) fehler "Abgelehnt: In .env steht kein fertiges Abbild (RELAY_IMAGE=$ABBILD_RELAY…). Selbstbau? Einmal umsteigen, README → Docker."; return ;;
   esac
-  VOR="$(laufende_version)"
+  VOR="$(fassung_des_abbilds "$relay_alt")"
+  [[ "$VOR" =~ $VERSION_RE ]] || VOR=""
   protokoll "Kanal $KANAL: v${VOR:-?} → v$ZIEL"
 
-  # Digests NUR aus der signierten Datei, geprüft im laufenden Container.
-  # Nur stdout wird gelesen; Warnungen von Docker auf stderr gehören nicht zur Antwort.
+  # Digests NUR aus der signierten Datei, geprüft hier auf dem Host.
   local aus relay mta zeile err
   err="$(mktemp)"
-  if ! aus="$(dc exec -T "$DIENST" python -m docker_bild "$ZIEL" 2>"$err")"; then
+  if ! aus="$(python3 -I "$PRUEFER" bilder "$ZIEL" "$VOR" 2>"$err")"; then
     fehler "Abgelehnt: $(tail -n 3 "$err")"; rm -f "$err"; return
   fi
   rm -f "$err"
@@ -317,7 +315,7 @@ bearbeiten() {
     fehler "Herunterladen von ghcr.io fehlgeschlagen — nichts umgestellt"; return
   fi
   protokoll "Abbilder geladen"
-  compose_holen "$ABBILD_RELAY@$relay"
+  compose_holen
 
   # Läuft das Abbild noch über einen Tag (erstes Update), die Rücknahme auf dessen Digest festlegen.
   local fest

@@ -1,4 +1,8 @@
-"""Docker-Update: geprüfte Abbild-Digests einer Fassung — aufgerufen vom Host-Dienst.
+"""Docker-Update: geprüfte Abbild-Digests einer Fassung — nur noch für Host-Dienste vor Stufe 4.
+
+Seit Stufe 4 prüft der Host selbst (linux/docker-update/update_pruefen.py) und ruft dieses Modul nicht mehr auf. Es
+bleibt, weil der Host-Dienst nicht mit dem Abbild kommt: Eine Installation mit älterem Dienst braucht es für ihr
+nächstes Update. Entfallen kann es, wenn keine Fassung mehr einen älteren Dienst bedienen muss.
 
     docker compose exec -T exo-smtp-relay python -m docker_bild <version>
 

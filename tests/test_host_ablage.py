@@ -7,8 +7,7 @@ from test_compose_update import ALT_COMPOSE, NEU_COMPOSE, _compose, _einrichten
 from test_docker_update import AUFTRAG, SKRIPT, host  # noqa: F401
 
 SKRIPT_PFAD = Path(SKRIPT)
-# Liest die geholte Datei nur; ein Verweis ist davor ausgeschlossen, geprüft wird die Kopie.
-ERLAUBT = {'[ -L "$COMPOSE_ABLAGE" ] || cp "$COMPOSE_ABLAGE" "$COMPOSE_GEPRUEFT" 2>/dev/null || true'}
+ERLAUBT: set[str] = set()
 
 
 def test_folgt_in_data_keinem_verweis(tmp_path):
@@ -67,9 +66,10 @@ def test_nach_der_pruefung_zaehlt_data_nicht_mehr(host, monkeypatch, ruecknahme)
     _einrichten(host)
     text = SKRIPT_PFAD.read_text(encoding="utf-8")
     boese = "services: {boese: {privileged: true}}"
-    gestoert = text.replace("compose_ersetzen() {", f"compose_ersetzen() {{ printf '%s' '{boese}' > \"$COMPOSE_ABLAGE\"; "
+    gestoert = text.replace("compose_ersetzen() {", f"compose_ersetzen() {{ printf '%s' '{boese}' > \"$DATA/.update-compose\"; "
                             f"printf '%s' '{boese}' > \"$DATA/.update-vorher-compose\";", 1)
     assert gestoert != text
+    monkeypatch.setenv("PRUEFER", str(Path(SKRIPT).with_name("update_pruefen.py")))
     lauf = host["ordner"] / "gestoert.sh"
     lauf.write_text(gestoert, encoding="utf-8")
     import test_docker_update

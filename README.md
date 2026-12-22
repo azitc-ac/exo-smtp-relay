@@ -470,7 +470,8 @@ Zurück zum Selbstbau: die beiden Zeilen aus `.env` entfernen, dann `docker comp
 
 Unter Aktualisierung → „Einspielen“ aktualisiert sich das Relay dann selbst. Den Tausch macht ein
 kleiner Dienst auf dem Host, denn ein Container kann sich nicht selbst ersetzen. Einrichten, einmal,
-im Ordner mit `docker-compose.yml` (braucht `python3` auf dem Host):
+im Ordner mit `docker-compose.yml` (braucht `python3` und `openssl` ab Fassung 3 auf dem Host,
+also etwa Debian 12 oder Ubuntu 22.04):
 
 ```bash
 sudo linux/docker-update/install.sh
@@ -481,8 +482,10 @@ Was der Dienst (`exo-smtp-relay-docker-update.service`) tut:
 - Er wartet auf den Auftrag der Oberfläche in `data/` und gibt dort alle 60 Sekunden ein
   Lebenszeichen. Ohne Lebenszeichen zeigt die Seite statt des Knopfs den Befehl von Hand.
 - Er holt die neue Fassung **nur nach dem Digest**, den das Release in `IMAGE-DIGESTS` nennt. Diese
-  Datei ist mit demselben Schlüssel signiert wie die Pakete; geprüft wird sie im laufenden Container,
-  gegen den dort eingebauten Schlüssel. Ohne gültige Signatur holt er nichts.
+  Datei ist mit demselben Schlüssel signiert wie die Pakete. Der Dienst prüft sie selbst auf dem Host und
+  verlässt sich nicht auf den Container. Ohne gültige Signatur holt er nichts.
+- Der Dienst kommt nicht mit dem Abbild. Zeigt die Seite „Update-Dienst veraltet“, erneuere ihn einmal:
+  `git pull` und `sudo linux/docker-update/install.sh` im Ordner mit `docker-compose.yml`.
 - Er schreibt den Digest nach `RELAY_IMAGE` und `MTA_IMAGE` in `.env` (die übrigen Zeilen bleiben),
   startet neu und wartet, bis der Container gesund ist und die neue Fassung meldet. Sonst stellt er
   die vorigen Werte wieder her und startet die vorige Fassung.

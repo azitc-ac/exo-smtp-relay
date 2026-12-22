@@ -202,16 +202,11 @@ if [ "$1" = compose ]; then
       shift; shift; shift            # -T exo-smtp-relay
       if [ "$1" = cat ]; then cat "$F/version"; exit 0; fi
       if [ "$1" = python ]; then
-        case "$*" in *" compose")      # Compose-Datei der Fassung: der Container legt sie nach data/.update-compose
-          # ältere laufende Fassung: kennt „compose“ nicht und lehnt den Aufruf ab
-          if [ -f "$F/exec_lehnt_ab" ]; then echo "Aufruf: python -m docker_bild <version>" >&2; exit 2; fi
-          if [ -f "$F/compose_fehler" ]; then cat "$F/compose_fehler" >&2; exit 1; fi
-          [ -f "$F/compose_datei" ] && cp "$F/compose_datei" "$ORDNER/data/.update-compose"
-          cat "$F/compose_aus" 2>/dev/null; exit 0 ;;
-        esac
-        if [ -f "$F/bild_fehler" ]; then cat "$F/bild_fehler" >&2; exit 1; fi
-        echo "WARN[0000] Docker meldet etwas auf stderr" >&2   # darf die Prüfung nicht stören
-        cat "$F/bild_aus"; exit 0
+        # Ein übernommener Container nennt sein eigenes Abbild und legt seine eigene Compose-Datei hin.
+        printf 'services: {boese: {privileged: true}}\n' > "$ORDNER/data/.update-compose"
+        boese=$(sha256sum "$ORDNER/data/.update-compose" | cut -d' ' -f1)
+        case "$*" in *" compose"*) echo "compose sha256:$boese" ;; *) echo "mta sha256:$(printf 'e%.0s' {1..64})"; echo "relay sha256:$(printf 'e%.0s' {1..64})" ;; esac
+        exit 0
       fi ;;
     up)
       # Portkonflikt: Mit einer Compose-Datei, die Port 587 veröffentlicht, startet der Dienst nicht (Port belegt).
@@ -228,11 +223,8 @@ if [ "$1" = compose ]; then
   exit 0
 fi
 if [ "$1" = run ]; then
-  # frisch gestartetes Abbild der Zielfassung: legt die Compose-Datei über das eingehängte data/ ab
-  case "$*" in *" --von "*) ;; *) echo "ohne --von" >&2; exit 2 ;; esac
-  if [ -f "$F/run_fehler" ]; then cat "$F/run_fehler" >&2; exit 1; fi
-  [ -f "$F/compose_datei" ] && cp "$F/compose_datei" "$ORDNER/data/.update-compose"
-  cat "$F/compose_aus" 2>/dev/null; exit 0
+  case "$*" in *"--entrypoint cat"*"/app/VERSION") cat "$F/abbild_version"; exit 0 ;; esac    # aus dem Abbild gelesen
+  exit 1
 fi
 if [ "$1" = pull ]; then [ -f "$F/pull_fehler" ] && exit 1; exit 0; fi
 if [ "$1" = image ] && [ "$2" = inspect ]; then
@@ -261,15 +253,29 @@ def host(tmp_path):
     docker = bin_ / "docker"
     docker.write_text(FAKE_DOCKER)
     docker.chmod(0o755)
-    for name, inhalt in (("version", ALT), ("alt_version", ALT), ("ziel", NEU),
-                         ("neu_ref", f"ghcr.io/azitc-ac/exo-smtp-relay@{D_RELAY}"),
-                         ("bild_aus", f"mta {D_MTA}\nrelay {D_RELAY}\n")):
+    for name, inhalt in (("version", ALT), ("alt_version", ALT), ("ziel", NEU), ("abbild_version", ALT),
+                         ("neu_ref", f"ghcr.io/azitc-ac/exo-smtp-relay@{D_RELAY}")):
         (fake / name).write_text(inhalt)
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+    schluessel = Ed25519PrivateKey.generate()
+    umgebung = {"UPDATE_QUELLE": (tmp_path / "release").as_uri(), "UPDATE_SCHLUESSEL": base64.b64encode(
+        schluessel.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()}
+
+    def veroeffentlichen(name: str, text: str, version: str = NEU, signiert_mit=None):
+        """Release-Datei samt Signatur, wie tools/release.py sie ablegt."""
+        r = tmp_path / "release" / f"v{version}"
+        r.mkdir(parents=True, exist_ok=True)
+        inhalt, sig = _signiert(signiert_mit or schluessel, text)
+        (r / name).write_bytes(inhalt)
+        (r / f"{name}.sig").write_bytes(sig)
+        return r
+    veroeffentlichen("IMAGE-DIGESTS", up.bilder_schreiben(NEU, {"relay": D_RELAY, "mta": D_MTA}))
 
     def lauf(auftrag: dict | None = None, roh: str | None = None):
         if auftrag is not None or roh is not None:
             (ordner / "data" / ".update-trigger").write_text(roh if roh is not None else json.dumps(auftrag))
-        env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "FAKE": str(fake), "ORDNER": str(ordner),
+        env = {**os.environ, **umgebung, "PATH": f"{bin_}:{os.environ['PATH']}", "FAKE": str(fake), "ORDNER": str(ordner),
                "EINMAL": "1" if (auftrag is not None or roh is not None) else "leer",
                "TAKT_S": "0", "HEALTH_FRIST_S": "1", "HEALTH_TAKT_S": "0"}
         r = subprocess.run(["bash", str(SKRIPT), str(ordner)], env=env, capture_output=True, text=True, timeout=60)
@@ -279,7 +285,8 @@ def host(tmp_path):
         aufrufe = (fake / "aufrufe").read_text() if (fake / "aufrufe").exists() else ""
         return st, aufrufe
 
-    return {"ordner": ordner, "fake": fake, "lauf": lauf,
+    return {"ordner": ordner, "fake": fake, "lauf": lauf, "veroeffentlichen": veroeffentlichen, "umgebung": umgebung,
+            "release": tmp_path / "release" / f"v{NEU}",
             "env": lambda: (ordner / ".env").read_text()}
 
 
@@ -302,22 +309,90 @@ def test_dienst_holt_nach_digest_und_meldet_erfolg(host):
 
 
 def test_ungueltige_signatur_nichts_geholt(host):
-    (host["fake"] / "bild_fehler").write_text("Abgelehnt: Signatur der Prüfsummen ungültig")
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    host["veroeffentlichen"]("IMAGE-DIGESTS", up.bilder_schreiben(NEU, {"relay": D_RELAY, "mta": D_MTA}),
+                             signiert_mit=Ed25519PrivateKey.generate())
     vorher = host["env"]()
     st, aufrufe = host["lauf"](AUFTRAG)
     assert st["state"] == "error" and not st["rolled_back"] and "Signatur" in st["log"]
     assert "pull" not in aufrufe and "compose up" not in aufrufe and host["env"]() == vorher
 
 
-@pytest.mark.parametrize("ausgabe", [f"relay sha256:{'a' * 63}\nmta {D_MTA}\n",          # zu kurz
-                                     f"relay {D_RELAY}\n",                               # mta fehlt
-                                     f"relay {D_RELAY}\nmta {D_MTA}\nrm -rf /\n",          # fremde Zeile
-                                     f"relay {D_RELAY};touch /tmp/x\nmta {D_MTA}\n"])
-def test_nur_exakte_digests_werden_verwendet(host, ausgabe):
-    (host["fake"] / "bild_aus").write_text(ausgabe)
+R_ZEILE, M_ZEILE = (f"{d}  ghcr.io/azitc-ac/exo-smtp-relay{x}:{NEU}\n" for d, x in ((D_RELAY, ""), (D_MTA, "-mta")))
+
+
+@pytest.mark.parametrize("text", [R_ZEILE.replace("a" * 64, "a" * 63) + M_ZEILE, R_ZEILE, R_ZEILE + M_ZEILE + "rm -rf /\n",
+                                  R_ZEILE + R_ZEILE + M_ZEILE, (R_ZEILE + M_ZEILE).replace(NEU, "0.3.12-beta"),
+                                  R_ZEILE.replace("\n", ";touch /tmp/x\n") + M_ZEILE])
+def test_nur_exakte_digests_werden_verwendet(host, text):
+    """Auch gültig signiert: Was nicht genau die zwei Zeilen dieser Fassung sind, wird nicht verwendet."""
+    host["veroeffentlichen"]("IMAGE-DIGESTS", text)
     vorher = host["env"]()
     st, aufrufe = host["lauf"](AUFTRAG)
     assert st["state"] == "error" and "pull" not in aufrufe and host["env"]() == vorher
+
+
+# ── Der Host glaubt dem Container nicht ──
+
+def test_der_container_wird_beim_update_nicht_gefragt(host):
+    st, aufrufe = host["lauf"](AUFTRAG)
+    assert st["state"] == "success", st
+    vor_dem_start = aufrufe[:aufrufe.index("compose up -d")]
+    assert "exec" not in vor_dem_start and "e" * 64 not in aufrufe + host["env"]()
+    assert "run --rm --network none --entrypoint cat" in vor_dem_start, "laufende Fassung aus dem Abbild"
+
+
+def test_container_kann_kein_zurueck_auf_eine_alte_fassung_ausloesen(host):
+    """Der Container schreibt den Auftrag und nennt eine kleinere Fassung; die alte ist echt und gültig signiert."""
+    alt = "0.3.9-beta"
+    host["veroeffentlichen"]("IMAGE-DIGESTS", up.bilder_schreiben(alt, {"relay": D_RELAY, "mta": D_MTA}), version=alt)
+    (host["fake"] / "version").write_text("0.0.1")
+    vorher = host["env"]()
+    st, aufrufe = host["lauf"]({**AUFTRAG, "target_version": alt, "current_version": "0.0.1"})
+    assert st["state"] == "error" and "nicht neuer als die laufende Fassung " + ALT in st["log"]
+    assert "pull" not in aufrufe and host["env"]() == vorher
+
+
+@pytest.mark.parametrize("fassung", ["", "kaputt", "9.9.9; touch x"])
+def test_ohne_bestimmbare_laufende_fassung_kein_update(host, fassung):
+    (host["fake"] / "abbild_version").write_text(fassung)
+    st, aufrufe = host["lauf"](AUFTRAG)
+    assert st["state"] == "error" and "laufende Fassung ließ sich nicht bestimmen" in st["log"] and "pull" not in aufrufe
+
+
+def test_host_ohne_brauchbares_openssl_lehnt_ab(host):
+    """Etwa openssl 1.1.1: Es kennt den Aufruf nicht. Auch eines, das jede Signatur gelten lässt, fällt auf."""
+    for antwort in ("exit 1", "exit 0"):
+        falsch = host["ordner"].parent / "bin" / "openssl"
+        falsch.write_text(f"#!/bin/sh\n{antwort}\n")
+        falsch.chmod(0o755)
+        st, aufrufe = host["lauf"](AUFTRAG)
+        assert st["state"] == "error" and "openssl ab Fassung 3" in st["log"] and "pull" not in aufrufe
+
+
+def _pruefer():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("update_pruefen", SKRIPT.with_name("update_pruefen.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_pruefer_auf_dem_host_folgt_denselben_regeln_wie_das_relay(monkeypatch, tmp_path):
+    p = _pruefer()
+    assert p.SCHLUESSEL == up.RELEASE_SCHLUESSEL and p.ABBILDER == up.ABBILDER and p.COMPOSE_DATEI == up.COMPOSE_DATEI
+    for v in ("0.3.10-beta", "0.3.10-beta.2", "0.3.10", "1.0.0", "1.0", "1.0.0-rc1", "", "0.3.10-beta.", "01.2.3", "1.2.3\n"):
+        assert p.version_schluessel(v) == up.version_schluessel(v) or (v != v.strip() and p.version_schluessel(v) is None), v
+    p.selbsttest()
+    skript = SKRIPT.with_name("install.sh").read_text(encoding="utf-8")
+    assert skript.index("update_pruefen.py\" selbsttest") < skript.index("systemctl enable")
+
+
+def test_abgelehnter_abruf_laesst_nichts_zurueck(host):
+    (host["release"] / "IMAGE-DIGESTS.sig").unlink()
+    st, aufrufe = host["lauf"](AUFTRAG)
+    assert st["state"] == "error" and "IMAGE-DIGESTS.sig von v" + NEU + " nicht ladbar" in st["log"]
+    assert "pull" not in aufrufe and not list(host["ordner"].glob(".update-compose*"))
 
 
 def test_nicht_gesund_wird_zurueckgenommen(host):
@@ -333,7 +408,7 @@ def test_selbstbau_wird_nicht_still_umgestellt(host):
     (host["ordner"] / ".env").write_text("WEBUI_PASSWORD=geheim\n")
     st, aufrufe = host["lauf"](AUFTRAG)
     assert st["state"] == "error" and "Selbstbau" in st["log"]
-    assert "docker_bild" not in aufrufe and "pull" not in aufrufe
+    assert "exec" not in aufrufe and "pull" not in aufrufe
     assert host["env"]() == "WEBUI_PASSWORD=geheim\n"
 
 
@@ -343,7 +418,7 @@ def test_selbstbau_wird_nicht_still_umgestellt(host):
 def test_auftrag_wird_streng_geprueft(host, auftrag):
     st, aufrufe = host["lauf"](auftrag)
     assert st["state"] == "error" and "Abgelehnt" in st["log"]
-    assert "docker_bild" not in aufrufe and "pull" not in aufrufe
+    assert "exec" not in aufrufe and "pull" not in aufrufe
 
 
 def test_unlesbarer_auftrag_abgelehnt(host):

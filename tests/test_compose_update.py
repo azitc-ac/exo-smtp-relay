@@ -30,9 +30,9 @@ def _h(b: bytes) -> str:
 
 def _einrichten(host, *, aktuell=ALT_COMPOSE, bekannt=(ALT_COMPOSE,), datei=NEU_COMPOSE, gemeldet=None):
     (host["ordner"] / "docker-compose.yml").write_bytes(aktuell)
-    aus = f"compose {gemeldet or _h(datei)}\n" + "".join(f"bekannt {_h(b)}\n" for b in bekannt)
-    (host["fake"] / "compose_aus").write_text(aus)
-    (host["fake"] / "compose_datei").write_bytes(datei)
+    text = up.compose_schreiben(datei, [_h(b) for b in bekannt]).replace(_h(datei), gemeldet or _h(datei))
+    host["veroeffentlichen"]("COMPOSE-DIGEST", text)
+    (host["release"] / "docker-compose.yml").write_bytes(datei)
 
 
 def _compose(host) -> bytes:
@@ -81,13 +81,12 @@ def test_falscher_hash_ersetzt_nichts(host):
     st, _ = host["lauf"](AUFTRAG)
     assert st["state"] == "success", "das Image-Update läuft weiter"
     assert _compose(host) == ALT_COMPOSE
-    assert "Prüfsumme der geholten Datei stimmt nicht" in st["log"]
+    assert "Prüfsumme von docker-compose.yml stimmt nicht" in st["log"]
 
 
 def test_ohne_compose_im_release_bleibt_die_datei(host):
     _einrichten(host)
-    (host["fake"] / "compose_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
-    (host["fake"] / "run_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
+    (host["release"] / "COMPOSE-DIGEST").unlink()
     st, _ = host["lauf"](AUFTRAG)
     assert st["state"] == "success" and _compose(host) == ALT_COMPOSE
     assert "nicht aus dem Release übernommen" in st["log"]
@@ -95,32 +94,26 @@ def test_ohne_compose_im_release_bleibt_die_datei(host):
 
 def test_fremde_ausgabe_der_pruefung_wird_verworfen(host):
     _einrichten(host)
-    (host["fake"] / "compose_aus").write_text(f"compose {_h(NEU_COMPOSE)}\nrm -rf /\n")
+    host["veroeffentlichen"]("COMPOSE-DIGEST", up.compose_schreiben(NEU_COMPOSE, []) + "rm -rf /\n")
     st, _ = host["lauf"](AUFTRAG)
-    assert _compose(host) == ALT_COMPOSE and "unerwartete Ausgabe" in st["log"]
+    assert _compose(host) == ALT_COMPOSE and "Zeile unerwartet" in st["log"]
 
 
-# ── Ältere laufende Fassung: die Prüfung läuft im neuen Abbild ────────────────
-
-def test_aeltere_laufende_fassung_holt_die_compose_datei_aus_dem_neuen_abbild(host):
+def test_fremde_signatur_der_compose_datei_ersetzt_nichts(host):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     _einrichten(host)
-    (host["fake"] / "exec_lehnt_ab").touch()
-    st, aufrufe = host["lauf"](AUFTRAG)
-    assert st["state"] == "success", st
-    assert _compose(host) == NEU_COMPOSE, "die Datei der neuen Fassung kommt trotz alter laufender Fassung mit"
-    assert not st.get("compose_hinweis")
-    lauf = [z for z in aufrufe.splitlines() if z.startswith("run ")]
-    assert len(lauf) == 1 and "--von 0.3.10-beta" in lauf[0] and f"@sha256:{'a' * 64}" in lauf[0], lauf
-    assert "/data:/app/data" in lauf[0] and "--entrypoint python" in lauf[0]
-    assert aufrufe.index("pull ghcr.io") < aufrufe.index("run --rm"), "das Abbild ist vorher geladen"
+    host["veroeffentlichen"]("COMPOSE-DIGEST", up.compose_schreiben(NEU_COMPOSE, []), signiert_mit=Ed25519PrivateKey.generate())
+    st, _ = host["lauf"](AUFTRAG)
+    assert _compose(host) == ALT_COMPOSE and "Signatur ungültig" in st["log"]
 
 
-def test_scheitert_auch_das_neue_abbild_sagt_die_seite_dass_die_datei_blieb(host, client, docker_anlage):  # noqa: F811
+# ── Datei nicht ladbar: Hinweis auf der Seite ────────────────────────────────
+
+def test_ohne_ladbare_datei_sagt_die_seite_dass_sie_blieb(host, client, docker_anlage):  # noqa: F811
     import json
     from test_oberflaeche import _anmelden
     _einrichten(host)
-    (host["fake"] / "exec_lehnt_ab").touch()
-    (host["fake"] / "run_fehler").write_text("Abgelehnt: COMPOSE-DIGEST von v0.3.11-beta nicht ladbar: 404")
+    (host["release"] / "docker-compose.yml").unlink()
     st, _ = host["lauf"](AUFTRAG)
     assert st["state"] == "success" and _compose(host) == ALT_COMPOSE
     assert "docker-compose.yml der neuen Fassung konnte nicht übernommen werden" in st["compose_hinweis"]
@@ -254,13 +247,18 @@ def test_install_skript_startet_den_dienst_neu():
 
 # ── Portkonflikt beim Start: Rücknahme ───────────────────────────────────────
 
+def skript_original() -> Path:
+    return WURZEL / "linux" / "docker-update" / "exo-smtp-relay-docker-update.sh"
+
+
 def _lauf_mit_skript(host, skript: Path):
     """Den Host-Dienst aus einer anderen Skriptdatei einmal laufen lassen (für Gegenproben)."""
     import json
     import os
     import subprocess as sp
     (host["ordner"] / "data" / ".update-trigger").write_text(json.dumps(AUFTRAG))
-    env = {**os.environ, "PATH": f"{host['ordner'].parent / 'bin'}:{os.environ['PATH']}", "FAKE": str(host["fake"]),
+    env = {**os.environ, **host["umgebung"], "PRUEFER": str(skript_original().with_name("update_pruefen.py")),
+           "PATH": f"{host['ordner'].parent / 'bin'}:{os.environ['PATH']}", "FAKE": str(host["fake"]),
            "ORDNER": str(host["ordner"]), "EINMAL": "1", "TAKT_S": "0", "HEALTH_FRIST_S": "1", "HEALTH_TAKT_S": "0"}
     r = sp.run(["bash", str(skript), str(host["ordner"])], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
