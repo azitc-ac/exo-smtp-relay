@@ -123,7 +123,7 @@ sudo linux/docker-update/install.sh</pre>
   <div id="status" class="hint" style="margin-top:12px">
     {#- Läuft es gerade, zeigt der Lauf-Kasten oben den Vorgang; die Zeile wäre derselbe Lauf ein zweites Mal. -#}
     {% if z.status.zustand and z.status.zustand != 'ruhe' and not lauf_aktiv %}
-    Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): {% set _zw = {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) %}<strong>{{ _zw }}</strong>{% if z.status.text and (z.status.text|lower) != (_zw|lower) %} — {{ z.status.text }}{% endif %}
+    Letzter Vorgang ({{ (z.status.zeit or '') | ortszeit }}): {% set _zw = {'ok': 'abgeschlossen', 'fehler': 'Fehler', 'zurueckgerollt': 'zurückgenommen, die vorige Fassung läuft', 'laeuft': 'läuft', 'wartet': 'wartet'}.get(z.status.zustand, z.status.zustand) %}<strong>{{ _zw }}</strong>{% if z.status.text and (z.status.text|lower) != (_zw|lower) %} — {{ z.status.text }}{% if z.status.text[-1:] not in '.!?…' %}.{% endif %}{% endif %}
     {% endif %}
   </div>
   {% if z.status.compose_hinweis and not lauf_aktiv %}
@@ -132,7 +132,7 @@ sudo linux/docker-update/install.sh</pre>
   </div>
   {% endif %}
   {% if z.status.compose_sicherung and not lauf_aktiv %}
-  <div class="alert warn" id="compose-ersetzt" style="margin-top:12px">
+  <div class="alert info" id="compose-ersetzt" style="margin-top:12px">
     <strong>docker-compose.yml wurde ersetzt.</strong> Sie wich von der ausgelieferten Fassung ab. Die alte Datei liegt als
     <code>{{ z.status.compose_sicherung }}</code> neben der neuen. Eigene Änderungen gehören in die
     <code>docker-compose.override.yml</code>, die das Update nie anfasst. Unterschied (alt → neu):
@@ -313,7 +313,8 @@ async function _aktPoll() {
     if (jetzt - _aktLetzterKontakt > AKT_FRIST_MS) {
       _aktStopp();
       _aktFehler('Der Dienst ist seit ' + Math.round((jetzt - _aktLetzterKontakt) / 60000)
-                 + ' Minuten nicht erreichbar (' + (z.error || 'kein Netz') + ').');
+                 + ' Minuten nicht erreichbar (' + (z.error || 'kein Netz') + ')',
+                 'Seite neu laden. Bleibt das Relay weg, auf dem Host prüfen, ob der Dienst bzw. Container läuft.');
     } else {
       _aktProtokoll('Dienst nicht erreichbar — Neustart läuft (' + (z.error || 'kein Netz') + ')');
     }
@@ -328,7 +329,7 @@ async function _aktPoll() {
   }
   if (!z.ok) {
     const text = 'Dienst antwortet mit HTTP ' + (z.http || '?') + ': ' + (z.error || 'ohne Text');
-    if (jetzt - _aktStart > AKT_FRIST_MS) { _aktStopp(); _aktFehler(text); }
+    if (jetzt - _aktStart > AKT_FRIST_MS) { _aktStopp(); _aktFehler(text, 'Seite neu laden und nachsehen, welche Fassung läuft.'); }
     else _aktProtokoll(text + ' — neuer Versuch');
     return;
   }
@@ -336,7 +337,10 @@ async function _aktPoll() {
   _aktStatusZeit = st.zeit || _aktStatusZeit;
   _aktFassung = st.nach || z.aktuell || _aktFassung;
   if (st.zustand === 'fehler' || st.zustand === 'zurueckgerollt') {
-    _aktStopp(); _aktFehler(_aktZustand(st.zustand) + ' — ' + (st.text || '')); return;
+    _aktStopp();
+    _aktFehler(st.text || (st.zustand === 'fehler' ? 'Der Update-Dienst meldet keinen Grund' : 'Die vorige Fassung läuft wieder'),
+               'Ursache im Protokoll nachsehen und beheben, danach „Einspielen“ erneut starten.');
+    return;
   }
   if (z.aktuell && z.aktuell !== AKT_VERSION_SEITE) {    // andere Fassung läuft: fertig
     _aktStopp();
@@ -352,27 +356,29 @@ async function _aktPoll() {
     if (jetzt - _aktStart > AKT_LAUF_FRIST_MS) {
       _aktStopp();
       _aktFehler('Nach ' + Math.round(AKT_LAUF_FRIST_MS / 60000) + ' Minuten noch „' + _aktZustand(st.zustand)
-                 + '“: ' + (st.text || ''));
+                 + '“' + (st.text ? ': ' + st.text : ''),
+                 'Seite neu laden und nachsehen, welche Fassung läuft. Hängt der Vorgang, hilft das Protokoll weiter.');
     } else {
       _aktProtokoll(_aktSchritt(st));
     }
     return;
   }
   _aktStopp();
-  _aktFehler('Kein laufender Vorgang mehr vermerkt (Zustand „' + _aktZustand(st.zustand) + '“).');
+  _aktFehler('Kein laufender Vorgang mehr vermerkt (Zustand „' + _aktZustand(st.zustand) + '“)',
+             'Seite neu laden und nachsehen, welche Fassung läuft.');
 }
 
-// Der Grund steht EINMAL: unten in der Meldung, mit Folge und Handlung. Die Zeile oben im Kasten bleibt
-// knapp, das Protokoll vermerkt nur das Ende.
-function _aktFehler(text) {
-  _aktProtokoll('Beendet ohne Bestätigung — Grund und weiteres Vorgehen stehen unten.');
+// Der Grund steht EINMAL: unten in der Meldung, mit dem nächsten Schritt. Die Zeile oben im Kasten nennt
+// nur das Ergebnis, das Protokoll behält die Schritte davor.
+function _satzende(t) { t = String(t || '').trim(); return /[.!?…]$/.test(t) ? t : t + '.'; }
+function _aktFehler(grund, schritt) {
   _aktLaufZeigen('Update nicht bestätigt', 'fehler');
   const el = document.getElementById('status');
   el.className = 'alert error';
   el.hidden = false; el.style.display = 'block';
-  el.innerHTML = '<strong>Aktualisierung nicht bestätigt:</strong> ' + esc(text)
-    + '<br>Seite neu laden, um den aktuellen Stand zu sehen. Protokoll des Dienstes: <code>'
-    + esc(AKT_PROTOKOLL) + '</code>'
+  el.innerHTML = '<strong>Grund:</strong> ' + esc(_satzende(grund))
+    + '<br><strong>Nächster Schritt:</strong> ' + esc(_satzende(schritt))
+    + (AKT_PROTOKOLL ? '<br>Protokoll des Dienstes: <code>' + esc(AKT_PROTOKOLL) + '</code>' : '')
     + '<div class="actions"><button class="btn secondary" onclick="location.reload()">Seite neu laden</button></div>';
 }
 

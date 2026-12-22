@@ -512,6 +512,8 @@ h3 { font-size: 13px; font-weight: 600; margin: 16px 0 8px; color: #555; }
 .alert.success { background: #d1fae5; color: #065f46; border: 1px solid #6ee7b7; }
 .alert.error   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 .alert.warn    { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+/* Reine Information ohne Handlungsbedarf. Gelb bleibt Warnungen, Rot Fehlern vorbehalten. */
+.alert.info    { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
 
 /* Kurzmeldungen aus showMsg() — EINE Regel für alle, nicht je Element.
  *

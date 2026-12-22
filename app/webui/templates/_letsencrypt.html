@@ -302,7 +302,7 @@ async function dns01Testen(btn) {
   const werte = {};
   (eintrag ? eintrag.felder : []).forEach(function (f) { werte[f.id] = wert(f.id); });
   const r = await knopfAktion(btn, 'prüft …', () => postJSON('/api/tls/dns01/test', { provider: p, werte: werte }));
-  showMsg('dns01-test-result', r.ok ? ('Verbunden — ' + r.zonen.length + ' Zone(n): ' + r.zonen.join(', '))
+  showMsg('dns01-test-result', r.ok ? ('Verbunden — ' + r.zonen.length + (r.zonen.length === 1 ? ' Zone: ' : ' Zonen: ') + r.zonen.join(', '))
                                     : (r.error || 'Fehler'), !!r.ok);
 }
 // Jeder Ausstellweg speichert vorher die Felder dieses Blocks — EIN Ablauf an allen Stellen:

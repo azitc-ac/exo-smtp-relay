@@ -14,7 +14,8 @@
 [data-theme="dark"] label { color: #cbd5e1; }
 [data-theme="dark"] .checkbox-label { color: #cbd5e1; }
 [data-theme="dark"] details summary  { color: #94a3b8; }
-[data-theme="dark"] code  { background: #495166; color: #94a3b8; }
+/* Eine Darstellung für alle Code-Stellen, dieselbe wie in .hint und .config-table. */
+[data-theme="dark"] code  { background: #394159; color: #93c5fd; }
 
 /* ── Navigation ─────────────────────────────────────────────────────────── */
 [data-theme="dark"] nav {
@@ -84,6 +85,10 @@
   border-color: #5a6480;
   color: #e2e8f0;
 }
+/* Datumsfelder haben in style.css keinen eigenen Rahmen; der des Browsers bleibt sonst hell. */
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="datetime-local"],
+[data-theme="dark"] input[type="time"] { border: 1px solid #5a6480; border-radius: 6px; }
 [data-theme="dark"] select option       { background: #1c2030; color: #e2e8f0; }
 [data-theme="dark"] select:disabled,
 [data-theme="dark"] input:disabled,
@@ -99,7 +104,12 @@
 [data-theme="dark"] .btn.secondary        { background: #394159; color: #e2e8f0; box-shadow: inset 0 0 0 1px #64748b; }
 [data-theme="dark"] .btn.secondary:hover  { background: #495166; }
 [data-theme="dark"] .btn.secondary:disabled,
-[data-theme="dark"] .btn.secondary:disabled:hover { background: transparent; color: #64748b; box-shadow: none; outline-color: #495166; }
+[data-theme="dark"] .btn.secondary:disabled:hover { background: transparent; color: #94a3b8; box-shadow: none; outline-color: #495166; }
+/* Gesperrt: gedeckte Fläche statt Deckkraft, sonst ist die Schrift auf dunklem Grund nicht lesbar. */
+[data-theme="dark"] .btn.primary:disabled,
+[data-theme="dark"] .btn.primary:disabled:hover   { background: #1e3a5f; color: #bfdbfe; opacity: 1; outline: 1px dashed #64748b; outline-offset: -1px; }
+[data-theme="dark"] .btn.danger:disabled,
+[data-theme="dark"] .btn.danger:disabled:hover    { background: #3f1d1d; color: #fca5a5; opacity: 1; outline: 1px dashed #991b1b; outline-offset: -1px; }
 [data-theme="dark"] .btn.danger           { background: #7f1d1d; color: #fca5a5; }
 [data-theme="dark"] .btn.danger:hover     { background: #991b1b; }
 [data-theme="dark"] .nav-sub-pfeil         { background: #1c2030; border-color: #394159; color: #94a3b8; }
@@ -124,6 +134,7 @@
 [data-theme="dark"] .alert.success { background: #0a1f10; border-color: #166534; color: #4ade80; }
 [data-theme="dark"] .alert.error   { background: #1f0a0a; border-color: #991b1b; color: #fca5a5; }
 [data-theme="dark"] .alert.warn    { background: #1f1500; border-color: #92400e; color: #fbbf24; }
+[data-theme="dark"] .alert.info    { background: #0a1827; border-color: #1e3a5f; color: #bfdbfe; }
 
 /* ── Tabellen ────────────────────────────────────────────────────────────── */
 [data-theme="dark"] table             { color: #e2e8f0; }
@@ -159,7 +170,7 @@
 [data-theme="dark"] .config-table th { background: #394159; color: #94a3b8; }
 [data-theme="dark"] .config-table td { border-top-color: #495166; }
 [data-theme="dark"] .config-table tr:hover td { background: #394159; }
-[data-theme="dark"] .config-table code { background: #495166; color: #94a3b8; }
+[data-theme="dark"] .config-table code { background: #394159; color: #93c5fd; }
 
 /* ── Hints / Sekundärtexte ───────────────────────────────────────────────── */
 [data-theme="dark"] .hint            { color: #94a3b8 !important; }

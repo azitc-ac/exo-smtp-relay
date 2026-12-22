@@ -173,8 +173,14 @@ async def api_direkt_einstellungen(request: Request, user: str = Depends(_requir
 
 @router.get("/api/exo-annahme/zustand")
 async def api_exo_annahme_zustand(user: str = Depends(_require_admin)):
+    import direktversand
     import exo_quelle
-    return JSONResponse({"ok": True, **exo_quelle.zustand()})
+    z = exo_quelle.zustand()
+    # Dieselbe Messung wie in der Karte Direktversand. Nur hier, nicht in exo_quelle.zustand(): Die Verbindung
+    # wartet bis zu 2 s, und zustand() läuft auch beim Aufbau der Seite.
+    if z["docker"] and z["aktiv"]:
+        z["mta_erreichbar"] = (await asyncio.to_thread(direktversand.status))["erreichbar"]
+    return JSONResponse({"ok": True, **z})
 
 
 @router.post("/api/exo-annahme")

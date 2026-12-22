@@ -77,12 +77,13 @@ BAENDER_JS = """() => {
 }"""
 ERWARTETE_BAENDER: dict[str, tuple] = {
     "aktualisierung-fehler": ("status:akt-lauf-titel:fehler",),
-    "dashboard-meldungen": ("dashboard:1 Nachricht(en) wurden 20-mal oder öfter wied", "dashboard:2 Mailschleife(n) erkannt (letzte 30 Tage): P",
+    "dashboard-meldungen": ("dashboard:1 Nachricht wurde 20-mal oder öfter wiederhol", "dashboard:2 Mailschleifen erkannt (letzte 30 Tage): Pos",
                             "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
-                            "dashboard:2 Verbindung(en) mit PROXY-Vorspann von einer"),
+                            "dashboard:2 Verbindungen mit PROXY-Vorspann von einer n"),
     "dashboard-ohne-zertifikat": ("dashboard:Kein TLS-Zertifikat. Der Listener bietet kein",),
     "dashboard-rueckweg-umstellung": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
+    "einstellungen-exo": ("status:adressen-status:fehler",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
 }
 
@@ -627,7 +628,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 # Spezialfunktion „Exchange Online als Absender“: aufgeklappt (Zustand wie ab Werk: Mandanten-ID unbekannt),
                 # eingeschaltet zugeklappt (Kurzzustand in der Überschrift), eingeschaltet aufgeklappt mit Zählern, und
                 # eingeschaltet ohne laufenden Direktversand. Die Szene mit zugeklapptem Bereich ab Werk ist „einstellungen-erweitert“.
-                an = {"aktiv": True, "docker": True, "mandant": True, "sperre": "", "direkt_bereit": True,
+                an = {"aktiv": True, "docker": True, "mandant": True, "sperre": "", "direkt_bereit": True, "mta_erreichbar": True,
                       "angenommen": 128, "abgewiesen": 3}
                 for szene, zustand, auf, erwartet in (
                         ("einstellungen-spezial-auf", None, True, "Annahme ist aus"),

@@ -21,9 +21,11 @@
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
     <input readonly type="text" id="searchInput" aria-label="Suchbegriff" placeholder="Suchbegriff (z. B. IP-Adresse, ERROR, [mail:…])"
       style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') doSearch()" onfocus="this.removeAttribute('readonly')">
-    <button class="btn secondary" onclick="doSearch()">Suchen</button>
+    <button class="btn secondary" id="searchBtn" onclick="doSearch()">Suchen</button>
     <button class="btn secondary" onclick="clearSearch()">Suche leeren</button>
   </div>
+  {#- Platz der Statuszeile ist reserviert: Beim Start der Suche springt nichts. -#}
+  <div id="searchStatsPlatz" style="display:flow-root;min-height:52px"><div id="searchStats" style="display:none"></div></div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
     <label for="searchFrom" style="font-size:12px;color:#888">Von</label>
     <input type="datetime-local" id="searchFrom" style="font-size:13px">
@@ -44,7 +46,6 @@
     </div>
   </details>
   <script>if (window.innerWidth > 600) document.getElementById('qs-details').open = true;</script>
-  <div id="searchStats" style="font-size:12px;color:#666;margin-top:6px;display:none"></div>
   <div id="searchResults" style="margin-top:10px;display:none">
     {#- Eigene Namen statt zweimal „Kopieren“: kein Knopftext doppelt je Seite. -#}
     <button id="btnKopierenSuche" class="btn secondary btn-sm" style="margin-bottom:6px" data-titel="Treffer kopieren"
@@ -83,7 +84,8 @@ function quickSearch(term) {
 }
 
 async function doSearch() {
-  const knopf = klickKnopf();   // Suchen oder Schnellsuche; mit Enter im Feld keiner
+  const knopf = document.getElementById('searchBtn');   // auch bei Schnellsuche und Enter im Feld
+  if (knopf.disabled) return;                           // es läuft schon eine Suche
   const q    = feldWert('searchInput');
   const from = document.getElementById('searchFrom').value;
   const to   = document.getElementById('searchTo').value;
@@ -91,12 +93,15 @@ async function doSearch() {
   const stats   = document.getElementById('searchStats');
   const results = document.getElementById('searchResults');
   const pre     = document.getElementById('searchPre');
-  stats.style.display = 'block';
+  stats.style.display = '';
   statusZeigen(stats, 'laedt', 'Suche läuft …');
   results.style.display = 'none';
+  const schnell = document.querySelectorAll('#qs-details button');
+  schnell.forEach(function (b) { b.disabled = true; });
 
   const data = await knopfAktion(knopf, '', () => getJSON('/api/logs/search?q=' + encodeURIComponent(q)
     + '&time_from=' + encodeURIComponent(from) + '&time_to=' + encodeURIComponent(to)));
+  schnell.forEach(function (b) { b.disabled = false; });
   if (!data.ok) { statusZeigen(stats, 'fehler', 'Fehler bei der Suche: ' + errText(data)); return; }
   const lines = data.results || [];
   statusZeigen(stats, lines.length ? 'ok' : 'aus', lines.length + ' Treffer' + (lines.length === 500 ? ' (Limit erreicht)' : ''));

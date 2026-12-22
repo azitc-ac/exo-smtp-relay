@@ -90,6 +90,8 @@ let _stand = null;
 
 function zeitKurz(iso) { return ortszeitJs(iso, false, true) || '—'; }
 function zahl(n) { return String(n || 0); }
+// Zahl mit Einzahl oder Mehrzahl: mz(1, 'Mail', 'Mails') → „1 Mail“
+function mz(n, eine, mehrere) { return zahl(n) + ' ' + (Number(n) === 1 ? eine : mehrere); }
 
 async function laden(mitNamen) {
   const tage = document.getElementById('db-tage').value;
@@ -149,28 +151,28 @@ async function hinweisGesehen(knopf, hinweis) {
 function zeichneWarnungen(r) {
   // Relay abgeschaltet, keine Adressen, Zustellfehler: Band auf jeder Seite
   // (base.html, deps.py) — hier stünden sie doppelt.
-  const w = [];
+  const w = [];      // Warnungen; ein Eintrag {info: …} ist reine Information
   if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden.'
     + (r.rueckweg.umstellung ? ' „Port 587 mit Basic Authentication“ gibt es nicht mehr: Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an, die Geräte wiederholen sie.' : '')
     + ' <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an und Port 587 (Einlieferung mit Login) bleibt zu. <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
-  if ((r.abgewiesen || []).length) w.push('<strong>' + r.abgewiesen.length + ' Geräte abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');
+  if ((r.abgewiesen || []).length) w.push('<strong>' + mz(r.abgewiesen.length, 'Gerät', 'Geräte') + ' abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');
   // Sonderbetrieb sichtbar halten: Exchange Online darf über dieses Relay senden.
   const ea = r.exo_annahme || {};
-  if (ea.aktiv) w.push('<strong>Sonderbetrieb: Exchange Online als Absender</strong> (Smarthost-Modus) ist eingeschaltet — ' + (ea.angenommen || 0) + ' Mails angenommen, ' + (ea.abgewiesen || 0) + ' abgewiesen (letzte 30 Tage). <a href="/einstellungen#exo-annahme">Einstellungen → Erweitert → Spezialfunktionen</a>');
+  if (ea.aktiv) w.push({info: '<strong>Sonderbetrieb: Exchange Online als Absender</strong> (Smarthost-Modus) ist eingeschaltet — ' + mz(ea.angenommen, 'Mail', 'Mails') + ' angenommen, ' + (ea.abgewiesen || 0) + ' abgewiesen (letzte 30 Tage). <a href="/einstellungen#exo-annahme">Einstellungen → Erweitert → Spezialfunktionen</a>'});
   // Empfänger-Bilanz (bilanz.py): nur sichtbar, wenn in den letzten 30 Tagen etwas war.
   const b = r.bilanz || {};
-  if ((b.luecke || 0) + (b.doppelt || 0) > 0) w.push(gesehenKnopf('bilanz', '<strong>Empfänger-Bilanz verletzt:</strong> In den letzten 30 Tagen hatten ' + ((b.luecke || 0) + (b.doppelt || 0)) + ' Empfänger kein oder mehr als ein Ergebnis. Die Post wurde nicht verworfen (das Gerät wiederholt), die Ursache steht im Protokoll unter „EMPFÄNGER-BILANZ“. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#empfänger-bilanz" target="_blank" rel="noopener">Mehr dazu</a>'));
-  if ((b.schleife || 0) > 0) w.push(gesehenKnopf('schleife', '<strong>' + b.schleife + ' Mailschleife(n) erkannt</strong> (letzte 30 Tage): Post, die schon durch dieses Relay lief, wurde abgewiesen. Meist leitet eine Regel in Exchange sie zurück.'));
-  if ((b.proxy_unbekannt || 0) > 0) w.push(gesehenKnopf('proxy', '<strong>' + b.proxy_unbekannt + ' Verbindung(en) mit PROXY-Vorspann von einer nicht eingetragenen Adresse</strong> (letzte 30 Tage' + (r.proxy_zuletzt ? ', zuletzt von ' + esc(r.proxy_zuletzt) : '') + '): Der Vorspann wurde nicht beachtet. Ist das die vorgeschaltete Firewall oder Weiche, trage die Adresse unter <a href="/einstellungen#proxy-details">Einstellungen → Erweitert → Vorgeschaltete Firewall (PROXY-Protokoll)</a> bei „Adresse der Firewall“ ein.'));
-  if ((b.ueberlast || 0) > 0) w.push(gesehenKnopf('ueberlast', '<strong>' + b.ueberlast + ' Nachricht(en) wegen Auslastung vorübergehend abgelehnt</strong> (letzte 30 Tage): Es liefen schon so viele Übergaben gleichzeitig, wie in den Einstellungen unter „Gleichzeitige Übergaben“ erlaubt sind; die Geräte wiederholen. Kommt das öfter vor, erhöhe die Zahl.'));
-  if ((b.zeit_nach_data || 0) > 0) w.push(gesehenKnopf('zeit_nach_data', '<strong>' + b.zeit_nach_data + ' Wiederholung(en) nach Zeitüberschreitung beim Übergeben an Exchange</strong> (letzte 30 Tage): Exchange antwortete nach dem Ende der Daten nicht rechtzeitig und die Nachricht wurde erneut übergeben; sie kann doppelt zugestellt worden sein. Einzelheiten im <a href="/log">Protokoll</a>.'));
-  if ((b.wiederholungen || 0) > 0) w.push(gesehenKnopf('wiederholungen', '<strong>' + b.wiederholungen + ' Nachricht(en) wurden 20-mal oder öfter wiederholt</strong> (letzte 30 Tage): Ein Gerät sendet sie weiter, weil das Relay sie mit 451 zurückweist. Ursache im <a href="/log">Protokoll</a>.'));
-  if ((b.abgewiesen || 0) > 0) w.push(gesehenKnopf('abgewiesen', '<strong>' + b.abgewiesen + ' Empfänger endgültig abgelehnt</strong> (letzte 30 Tage), ' + (b.ndr || 0) + ' Unzustellbarkeitsbericht(e) an Absender gesendet' + (b.ndr_unterdrueckt ? ', ' + b.ndr_unterdrueckt + ' ohne Bericht (leerer Absender, automatische Post oder fremde Domäne)' : '') + '. <a href="/log">Protokolle</a>'));
-  if (r.exo && r.exo.letzter_fehler) w.push('<strong>Postfachliste:</strong> ' + esc(r.exo.letzter_fehler) + (r.exo.postfaecher ? ' — es gilt der letzte Stand (' + r.exo.postfaecher + ' Postfächer).' : ''));
+  if ((b.luecke || 0) + (b.doppelt || 0) > 0) w.push(gesehenKnopf('bilanz', '<strong>Empfänger-Bilanz verletzt:</strong> In den letzten 30 Tagen ' + ((b.luecke || 0) + (b.doppelt || 0) === 1 ? 'hatte' : 'hatten') + ' ' + ((b.luecke || 0) + (b.doppelt || 0)) + ' Empfänger kein oder mehr als ein Ergebnis. Die Post wurde nicht verworfen (das Gerät wiederholt), die Ursache steht im Protokoll unter „EMPFÄNGER-BILANZ“. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#empfänger-bilanz" target="_blank" rel="noopener">Mehr dazu</a>'));
+  if ((b.schleife || 0) > 0) w.push(gesehenKnopf('schleife', '<strong>' + mz(b.schleife, 'Mailschleife', 'Mailschleifen') + ' erkannt</strong> (letzte 30 Tage): Post, die schon durch dieses Relay lief, wurde abgewiesen. Meist leitet eine Regel in Exchange sie zurück.'));
+  if ((b.proxy_unbekannt || 0) > 0) w.push(gesehenKnopf('proxy', '<strong>' + mz(b.proxy_unbekannt, 'Verbindung', 'Verbindungen') + ' mit PROXY-Vorspann von einer nicht eingetragenen Adresse</strong> (letzte 30 Tage' + (r.proxy_zuletzt ? ', zuletzt von ' + esc(r.proxy_zuletzt) : '') + '): Der Vorspann wurde nicht beachtet. Ist das die vorgeschaltete Firewall oder Weiche, trage die Adresse unter <a href="/einstellungen#proxy-details">Einstellungen → Erweitert → Vorgeschaltete Firewall (PROXY-Protokoll)</a> bei „Adresse der Firewall“ ein.'));
+  if ((b.ueberlast || 0) > 0) w.push(gesehenKnopf('ueberlast', '<strong>' + mz(b.ueberlast, 'Nachricht', 'Nachrichten') + ' wegen Auslastung vorübergehend abgelehnt</strong> (letzte 30 Tage): Es liefen schon so viele Übergaben gleichzeitig, wie in den Einstellungen unter „Gleichzeitige Übergaben“ erlaubt sind; die Geräte wiederholen. Kommt das öfter vor, erhöhe die Zahl.'));
+  if ((b.zeit_nach_data || 0) > 0) w.push(gesehenKnopf('zeit_nach_data', '<strong>' + mz(b.zeit_nach_data, 'Wiederholung', 'Wiederholungen') + ' nach Zeitüberschreitung beim Übergeben an Exchange</strong> (letzte 30 Tage): Exchange antwortete nach dem Ende der Daten nicht rechtzeitig und die Nachricht wurde erneut übergeben; sie kann doppelt zugestellt worden sein. Einzelheiten im <a href="/log">Protokoll</a>.'));
+  if ((b.wiederholungen || 0) > 0) w.push(gesehenKnopf('wiederholungen', '<strong>' + mz(b.wiederholungen, 'Nachricht wurde', 'Nachrichten wurden') + ' 20-mal oder öfter wiederholt</strong> (letzte 30 Tage): Ein Gerät sendet weiter, weil das Relay mit 451 zurückweist. Ursache im <a href="/log">Protokoll</a>.'));
+  if ((b.abgewiesen || 0) > 0) w.push(gesehenKnopf('abgewiesen', '<strong>' + b.abgewiesen + ' Empfänger endgültig abgelehnt</strong> (letzte 30 Tage), ' + mz(b.ndr, 'Unzustellbarkeitsbericht', 'Unzustellbarkeitsberichte') + ' an Absender gesendet' + (b.ndr_unterdrueckt ? ', ' + b.ndr_unterdrueckt + ' ohne Bericht (leerer Absender, automatische Post oder fremde Domäne)' : '') + '. <a href="/log">Protokolle</a>'));
+  if (r.exo && r.exo.letzter_fehler) w.push('<strong>Postfachliste:</strong> ' + esc(r.exo.letzter_fehler) + (r.exo.postfaecher ? ' — es gilt der letzte Stand (' + mz(r.exo.postfaecher, 'Postfach', 'Postfächer') + ').' : ''));
   document.getElementById('db-warnungen').innerHTML = w.map(function (t) {
-    return '<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:13px;color:#92400e;margin-bottom:8px">' + t + '</div>';
+    return '<div class="alert ' + (t.info ? 'info' : 'warn') + '" style="margin-bottom:8px">' + (t.info || t) + '</div>';
   }).join('');
 }
 

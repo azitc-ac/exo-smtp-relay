@@ -221,7 +221,7 @@ function backupAuswahlGezaehlt() {
   const eintraege = [...document.querySelectorAll('#backup-baum .bk-eintrag')];
   const gewaehlt = eintraege.filter(e => e.checked).length;
   document.getElementById('backup-auswahl-zahl').textContent =
-    gewaehlt + ' von ' + eintraege.length + ' Elementen (' + backupGewaehlteDateien().length + ' Datei(en))';
+    gewaehlt + ' von ' + eintraege.length + ' Elementen (' + backupGewaehlteDateien().length + (backupGewaehlteDateien().length === 1 ? ' Datei)' : ' Dateien)');
   document.getElementById('backup-restore-btn').disabled = gewaehlt === 0;
 }
 

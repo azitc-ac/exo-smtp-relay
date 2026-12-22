@@ -4,9 +4,9 @@
 {#- EINE Fassung der Anleitung für die localhost-Fehlerseite, an jeder Stelle, an der
     der Browser beim Login auf localhost landet: erster Login (#paste) und Rechte (#paste-rechte).
     Als Warnkasten, weil ein Satz im Fließtext leicht übersehen wird. Keine Farbe inline, weil sie den
-    Dunkelmodus bräche: .alert.warn hat in dark-mode.css eine eigene Fassung. -#}
+    Dunkelmodus bräche: .alert.info hat in dark-mode.css eine eigene Fassung. -#}
 {% macro adressleiste_hinweis() -%}
-<div class="alert warn adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> (<code>localhost</code> antwortet nicht.) Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#fehlerseite-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></div>
+<div class="alert info adressleiste-hinweis" role="note" style="margin:6px 0;line-height:1.5"><strong>Die Fehlerseite ist normal.</strong> (<code>localhost</code> antwortet nicht.) Kopiere die <strong>komplette Adresse aus der Adressleiste</strong> des Anmeldefensters und füge sie unten ins Feld ein. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#fehlerseite-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></div>
 {%- endmacro %}
 {#- Vor JEDEM Anmeldeknopf (einrichtung, herabstufen, hochstufen): Microsoft fragt nach einer
     Zustimmung. Die eigene reicht — der Haken für die Organisation gäbe die Rechte der Login-App
@@ -208,7 +208,7 @@
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Den legt das Relay selbst an, per Klick unten — du tippst nichts. Er erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen, siehe <a href="#le-block">Schritt 2</a>) oder <strong>an der öffentlichen IP</strong>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if not e.azure_app_created %}
-    <div class="alert warn" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
+    <div class="alert info" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
     {% else %}
     {#- Aufbau: oben was vorliegt, in der Mitte Pflege und Details (eingeklappt),
         am Ende genau EIN Primärknopf — die nächste NÖTIGE Aktion. Ist der Connector angelegt
@@ -531,7 +531,7 @@ function pasteZeigen(pasteId, nachAnmeldung) {
   if (nachAnmeldung && !document.getElementById(pasteId + '-anleitung')) {
     const a = document.createElement('div');
     a.id = pasteId + '-anleitung';
-    a.className = 'alert warn';
+    a.className = 'alert info';
     a.style.margin = '0 0 8px';
     a.innerHTML = '<strong>Jetzt:</strong> Im Anmeldefenster nach der Anmeldung die Adresse kopieren '
       + '(<kbd>Strg</kbd>+<kbd>L</kbd>, dann <kbd>Strg</kbd>+<kbd>C</kbd>) und hier einfügen '
@@ -626,7 +626,7 @@ async function lernStarten(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche, minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15 }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
-    ? (r.eingetragen - r.verstanden) + ' Angabe(n) nicht verstanden — erwartet <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.'
+    ? (r.eingetragen - r.verstanden) + (r.eingetragen - r.verstanden === 1 ? ' Angabe' : ' Angaben') + ' nicht verstanden — erwartet <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.'
     : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.'
       + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }

@@ -131,9 +131,9 @@ def abfrage_moeglich() -> tuple[bool, str]:
     app_id = (settings_store.get("CLIENT_ID") or "").strip()
     org = (settings_store.get("TENANT_DOMAIN") or "").strip()
     if not app_id:
-        return False, "App-ID (CLIENT_ID) fehlt"
+        return False, "App-ID (Client-ID) fehlt"
     if not org:
-        return False, "Tenant-Domäne (TENANT_DOMAIN) fehlt"
+        return False, "Tenant-Domäne fehlt"
     if not AUTH_CERT_PATH.exists():
         return False, f"Auth-Zertifikat fehlt ({AUTH_CERT_PATH})"
     return True, ""

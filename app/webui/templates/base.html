@@ -371,5 +371,51 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reiterleistenEinrichten);
       else reiterleistenEinrichten();
     </script>
+    <style>
+      /* Hinweis über einer Tabelle, die am Telefon breiter ist als der Bildschirm. */
+      .wisch-hinweis { display: none; margin: 0 0 4px; font-size: 12px; font-weight: 600; }
+      @media (max-width: 700px) { .wisch-hinweis[data-noetig] { display: block; } }
+      /* Dateiauswahl mit deutschem Text: Das Feld des Browsers bleibt bedienbar (Tastatur, Vorlesen),
+         zu sehen sind Knopf und Dateiname. */
+      .datei-wahl { position: relative; display: inline-flex; align-items: center; gap: 10px; max-width: 100%; flex-wrap: wrap; }
+      .datei-wahl input[type="file"] { position: absolute; inset: 0; width: 100% !important; height: 100%; opacity: 0; cursor: pointer; }
+      .datei-wahl input[type="file"]:focus-visible + .btn { outline: 2px solid #0078d4; outline-offset: 2px; }
+      .datei-wahl .datei-name { font-size: 13px; overflow-wrap: anywhere; min-width: 0; }
+      .settings-row > code.wert { width: fit-content; max-width: 100%; align-self: flex-start; flex: 0 1 auto; }
+    </style>
+    <script>
+      function wischHinweise() {
+        document.querySelectorAll('.tabellen-rollbereich').forEach(function (r) {
+          const h = document.createElement('div');
+          h.className = 'hint wisch-hinweis';
+          h.textContent = '⇄ Tabelle seitlich wischen, rechts stehen weitere Spalten';
+          r.parentNode.insertBefore(h, r);
+          const messen = function () { h.toggleAttribute('data-noetig', r.scrollWidth > r.clientWidth + 1); };
+          const beobachter = new ResizeObserver(messen);
+          beobachter.observe(r);
+          if (r.firstElementChild) beobachter.observe(r.firstElementChild);
+          messen();
+        });
+      }
+      function dateifelderEinrichten() {
+        document.querySelectorAll('input[type="file"]').forEach(function (feld) {
+          const huelle = document.createElement('span');
+          huelle.className = 'datei-wahl';
+          feld.parentNode.insertBefore(huelle, feld);
+          const knopf = document.createElement('span');
+          knopf.className = 'btn secondary btn-sm';
+          knopf.setAttribute('aria-hidden', 'true');
+          knopf.textContent = 'Datei wählen';
+          const name = document.createElement('span');
+          name.className = 'datei-name';
+          huelle.append(feld, knopf, name);
+          const zeigen = function () { name.textContent = feld.files.length ? feld.files[0].name : 'Keine Datei gewählt'; };
+          feld.addEventListener('change', zeigen);
+          zeigen();
+        });
+      }
+      wischHinweise();
+      dateifelderEinrichten();
+    </script>
 </body>
 </html>

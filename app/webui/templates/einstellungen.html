@@ -337,14 +337,17 @@
     Unzustellbarkeitsbericht nach außen. Ohne bekannte Adressen weist der Dienst
     jede Einlieferung vorübergehend ab.
   </p>
+  {% if not exo.postfaecher and not exo.handeintraege %}
+  {{ statuszeile('adressen-status', 'fehler', 'Keine Adressen bekannt — das Relay weist jede Einlieferung vorübergehend ab, die Geräte wiederholen.' ~ ((' Grund: ' ~ exo.abfrage_hinweis ~ '.') if not exo.abfrage_moeglich else '')) }}
+  {% elif not exo.abfrage_moeglich %}
+  {{ statuszeile('adressen-status', 'warnung', 'Die Postfachliste wird nicht aktualisiert — neue Adressen kennt das Relay nicht. Grund: ' ~ exo.abfrage_hinweis ~ '.') }}
+  {% endif %}
   <div id="adressen-zustand" style="font-size:13px;margin-bottom:10px">
-    {{ exo.postfaecher }} Postfächer aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
+    {{ exo.postfaecher }} {{ 'Postfach' if exo.postfaecher == 1 else 'Postfächer' }} aus Exchange Online{% if exo.handeintraege %} + {{ exo.handeintraege }} von Hand{% endif %}
     {% if exo.letzter_erfolg %}· Stand {{ exo.letzter_erfolg | ortszeit }}{% endif %}
-    {% if exo.letzter_fehler %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
-    {#- Ist die Abfrage nicht möglich, steht derselbe Grund auch als letzter Fehler da (sonst
-        „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“) — dann nur einmal. -#}
+    {#- Ist die Abfrage nicht möglich, steht der Grund schon in der Statuszeile darüber. -#}
+    {% if exo.letzter_fehler and exo.letzter_fehler != exo.abfrage_hinweis %}· <span data-state="err">{{ exo.letzter_fehler }}</span>{% endif %}
     · <span id="adressen-abruf" data-statuszeile="EXO_ABFRAGE_AN">{{ 'Stündlicher Abruf an' if s.EXO_ABFRAGE_AN else 'Stündlicher Abruf aus — die Liste ändert sich nur mit „Jetzt abrufen“' }}</span>
-    {% if not exo.abfrage_moeglich and exo.abfrage_hinweis != exo.letzter_fehler %}· <span class="hint" style="display:inline">{{ exo.abfrage_hinweis }}</span>{% endif %}
   </div>
   <div class="settings-row">
     <label for="EXO_ABFRAGE_AN">Stündlich abrufen</label>
@@ -408,7 +411,7 @@
       <label for="direkt-aktiv">Selbst zustellen</label>
       <input type="checkbox" id="direkt-aktiv" data-schalter {% if direkt.aktiv %}checked{% endif %}
              {% if direkt.sperre and not direkt.aktiv %}disabled{% endif %}>
-      <span class="hint">Zum Einschalten muss im Reiter „Allgemein“, Karte „Relay“, ein Hostname eingetragen sein{% if direkt.modus != 'smarthost' %} und offenen Port 25 ausgehend{% endif %}.</span>
+      <span class="hint" id="direkt-voraussetzung" {% if direkt.aktiv %}hidden{% endif %}>Zum Einschalten muss im Reiter „Allgemein“, Karte „Relay“, ein Hostname eingetragen sein.{% if direkt.modus != 'smarthost' %} Port 25 muss ausgehend offen sein.{% endif %}</span>
     </div>
     <div class="settings-row">
       <label for="direkt-modus">Betriebsart</label>
@@ -898,6 +901,7 @@ async function direktStatusLaden() {
   } else if (st.erreichbar) {
     text += ' · noch kein Zustandsbericht';
   }
+  document.getElementById('direkt-voraussetzung').hidden = !!st.aktiv;   // gilt nur vor dem Einschalten
   statusZeigen(box, !st.erreichbar || (st.aktiv && !st.bereit) ? 'fehler' : (st.bereit ? 'ok' : 'aus'), text);
   ausgangZeigen(st.ausgang, st.ausgang_warnung || '');
 }
@@ -939,9 +943,12 @@ async function exoAnnahmeLaden() {
   feld.disabled = !!(z.sperre && !z.aktiv);
   document.getElementById('exo-annahme-kurz').textContent = z.aktiv ? 'eingeschaltet' : 'aus';
   let text = z.aktiv ? 'Post von Exchange Online wird angenommen' : 'Annahme ist aus';
-  if (z.aktiv && !z.direkt_bereit) text += ' — der Direktversand läuft nicht, jede Mail wird mit 451 zurückgestellt';
+  // Gleiche Aussage wie die Karte Direktversand: eingeschaltet, nicht gesperrt UND Postfix-Container erreichbar.
+  const laeuft = z.direkt_bereit && z.mta_erreichbar;
+  if (z.aktiv && !laeuft) text += ' — ' + (z.direkt_bereit ? 'der Postfix-Container des Direktversands ist nicht erreichbar' : 'der Direktversand läuft nicht')
+    + ', jede Mail wird mit 451 zurückgestellt';
   if (z.aktiv) text += ' · letzte 30 Tage: ' + (z.angenommen || 0) + ' angenommen, ' + (z.abgewiesen || 0) + ' abgewiesen';
-  statusZeigen('exo-annahme-status', z.aktiv ? (z.direkt_bereit ? 'ok' : 'warnung') : 'aus', text);
+  statusZeigen('exo-annahme-status', z.aktiv ? (laeuft ? 'ok' : (z.direkt_bereit ? 'fehler' : 'warnung')) : 'aus', text);
 }
 zustandsKarte(exoAnnahmeLaden);
 async function exoAnnahmeSpeichern() {
@@ -1179,7 +1186,7 @@ async function testen(btn, url, ergebnisId) {
 }
 async function abfragen(btn) {
   const r = await knopfAktion(btn, 'fragt ab …', () => postJSON('/api/exo/abfragen', {}));
-  showMsg('adressen-result', r.ok ? r.anzahl + ' Postfächer geladen' : (r.letzter_fehler || r.error || 'Abfrage fehlgeschlagen'), !!r.ok);
+  showMsg('adressen-result', r.ok ? r.anzahl + (r.anzahl === 1 ? ' Postfach geladen' : ' Postfächer geladen') : (r.letzter_fehler || r.error || 'Abfrage fehlgeschlagen'), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 1200);
 }
 async function authErzeugen(btn) {

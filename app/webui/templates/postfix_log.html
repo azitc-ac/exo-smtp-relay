@@ -41,7 +41,7 @@ async function pfLaden() {
   }
   pre.textContent = z.length ? z.join('\n') : '(keine Treffer)';
   statusZeigen(stand, z.length ? 'ok' : 'aus',
-    z.length + (q ? ' Treffer' : ' neueste Zeilen') + (d.gekuerzt ? ' (ältere nicht gezeigt)' : '') + ' aus ' + d.dateien + ' Datei(en)');
+    z.length + (q ? ' Treffer' : ' neueste Zeilen') + (d.gekuerzt ? ' (ältere nicht gezeigt)' : '') + ' aus ' + d.dateien + (d.dateien === 1 ? ' Datei' : ' Dateien'));
   document.getElementById('pfUnvollstaendig').hidden = !d.unvollstaendig;
   const w = pre.parentElement; w.scrollTop = w.scrollHeight;
 }

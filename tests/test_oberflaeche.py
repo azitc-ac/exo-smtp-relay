@@ -324,7 +324,7 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
     assert "rund 5 Stunden nach dem Herabstufen" in seite and "290 Minuten" not in seite
 
 
-_HINWEIS = re.compile(r'<div class="alert warn adressleiste-hinweis"[^>]*>(.*?)</div>', re.S)
+_HINWEIS = re.compile(r'<div class="alert info adressleiste-hinweis"[^>]*>(.*?)</div>', re.S)
 
 
 def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(client):
@@ -450,14 +450,14 @@ def test_assistent_zeigt_ausgestellt_von_lets_encrypt(client, monkeypatch):
 
 
 def test_adressquelle_nennt_den_fehlenden_grund_nur_einmal(client):  # noqa: F811
-    """Der fehlende Grund steht nur einmal da, nicht „App-ID (CLIENT_ID) fehlt · App-ID (CLIENT_ID) fehlt“."""
+    """Der fehlende Grund steht nur einmal da, in der Statuszeile über der Karte."""
     import exo_mailboxes
     import settings_store
     _anmelden(client)
     settings_store.update({"CLIENT_ID": ""})
     exo_mailboxes.list_mailboxes(True)                       # setzt den Grund als letzten Fehler
-    block = client.get("/einstellungen").text.split('id="adressen-zustand"', 1)[1].split("</div>", 1)[0]
-    assert block.count("App-ID (CLIENT_ID) fehlt") == 1, block
+    karte = client.get("/einstellungen").text.split('id="adressen"', 1)[1].split('for="EXO_ABFRAGE_AN"', 1)[0]
+    assert karte.count("App-ID (Client-ID) fehlt") == 1 and "CLIENT_ID" not in karte, karte
 
 
 def test_kopfname_steht_auf_jeder_seite_nicht_nur_dort_wo_die_route_ihn_mitgibt(client):
