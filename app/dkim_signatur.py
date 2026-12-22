@@ -160,8 +160,8 @@ def liste() -> list[dict]:
         if a.get("selektor") and umgestellt:
             eintrag["alt"] = {"selektor": a["selektor"],
                               "name": f"{a['selektor']}._domainkey.{domain}",
-                              "loeschen_ab": (umgestellt + timedelta(days=ALT_EINTRAG_TAGE))
-                              .strftime("%d.%m.%Y")}
+                              "loeschen_ab": settings_store.ortsdatum(
+                                  umgestellt + timedelta(days=ALT_EINTRAG_TAGE))}
         out.append(eintrag)
     return out
 
