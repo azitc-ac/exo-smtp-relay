@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from conftest import APP, WURZEL
+from ps_lauf import ps_run
 
 STAND = APP / "kennwort_stand.py"
 
@@ -281,7 +282,7 @@ def _firewall(tmp_path, funktion: str, bestand: str, port: int) -> list[dict]:
                       + f"Sync-RelayFirewall -WebPort {port}\n"
                       + "ConvertTo-Json -Compress -InputObject @($global:Regeln | Sort-Object DisplayName)\n",
                       encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                         "-File", str(skript)], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr + r.stdout
     return [{k: e[k] for k in ("DisplayName", "LocalPort", "RemoteAddress", "Profile", "Enabled")}

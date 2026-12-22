@@ -17,7 +17,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -31,6 +30,8 @@ from test_aktualisierung import ALT_V, NEU_V, _Dienst, _api, _baum, anlage, schl
 
 sys.path.insert(0, str(WURZEL / "tools"))
 import offline_paket  # noqa: E402
+
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 
@@ -126,7 +127,7 @@ def _signatur_lauf(tmp_path, funktionen: str) -> dict:
         f"$e.microsoft = Probe {{ Test-RelaySignatur '{datei}' 'Microsoft Corporation' }}\n"
         f"$e.fehlt = Probe {{ Test-RelayDatei '{tmp_path / 'nicht.exe'}' {q} }}\n"
         "ConvertTo-Json -Compress -InputObject $e\n", encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120,
                        env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"})
     assert r.returncode == 0, r.stderr + r.stdout
@@ -160,7 +161,7 @@ def test_offline_verweigert_download(tmp_path):
                       "\nfunction Invoke-WebRequest { 'GELADEN' }\n$script:RelayOffline = $true\n"
                       "try { Get-RelayDownload 'https://example.invalid/x' 'x'; 'GELADEN' } catch { \"$($_.Exception.Message)\" }\n",
                       encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-File", str(skript)], capture_output=True, text=True,
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-File", str(skript)], capture_output=True, text=True,
                        timeout=60, env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"})
     assert r.stdout.strip().splitlines()[-1].startswith("Offline-Installation: kein Download"), r.stdout + r.stderr
 
@@ -184,7 +185,7 @@ def test_pip_argumente_wie_im_updater(tmp_path, offline, lock_inhalt):
     skript.write_text("Set-StrictMode -Version Latest\n" + _funktion("Get-RelayPipArgumente")
                       + f"\nConvertTo-Json -Compress -InputObject @(Get-RelayPipArgumente -InstallDir '{tmp_path}' -Lock '{lock}')\n",
                       encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-File", str(skript)], capture_output=True, text=True,
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-File", str(skript)], capture_output=True, text=True,
                        timeout=60, env={k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"})
     ps = [a.replace("\\", "/") for a in json.loads(r.stdout.strip().splitlines()[-1])]
     py = [a.replace("\\", "/") for a in ut.pip_argumente(tmp_path, lock)]

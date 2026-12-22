@@ -1,11 +1,13 @@
 """Der Host-Dienst schreibt in data/ nur über ablegen()."""
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from test_compose_update import ALT_COMPOSE, NEU_COMPOSE, _compose, _einrichten
 from test_docker_update import AUFTRAG, SKRIPT, host  # noqa: F401
 
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Der Update-Dienst läuft nur auf Linux-Hosts")
 SKRIPT_PFAD = Path(SKRIPT)
 ERLAUBT: set[str] = set()
 

@@ -25,6 +25,7 @@ import sys
 import pytest
 
 from conftest import WURZEL
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 _HILFEN = ("New-RelayVollzugriff", "Get-RelayKontoName", "Reset-RelayAclErbe", "Set-RelayDataAcl",
@@ -157,7 +158,7 @@ def _lauf(tmp_path, funktionen: str, bestand: str) -> dict:
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n"
                       + funktionen + _MOCKS + _MOCK_HILFEN + _BESTAND[bestand]
                       + 'Set-RelayDataAcl -Pfad "C:\\d"\n' + _AUSGABE, encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                         "-File", str(skript)], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -291,7 +292,7 @@ def test_data_acl_echt_auf_ntfs(tmp_path):
     # PSModulePath aus einer pwsh-Sitzung (CI-Schritt) laedt sonst die PS7-Module in 5.1:
     # "Get-Acl ... module could not be loaded".
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     e = json.loads(r.stdout.strip().splitlines()[-1])
@@ -340,7 +341,7 @@ def _ps51_lauf(skript) -> dict:
     ps = shutil.which("powershell") or _ps()
     aus = skript.with_suffix(".json")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript), str(aus)],
+    r = ps_run([ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript), str(aus)],
                        capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0 and aus.is_file(), r.stderr + r.stdout
     return json.loads(aus.read_text(encoding="utf-8-sig"))

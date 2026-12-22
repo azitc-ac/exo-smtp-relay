@@ -11,6 +11,7 @@ import subprocess
 import pytest
 
 from conftest import WURZEL
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 
@@ -36,7 +37,7 @@ def _lauf(skript: str, code: str | None = None) -> list[str]:
     """Führt die Funktionen aus install.ps1 mit den Bausteinen aus `skript` aus; liefert die Ausgabezeilen."""
     teile = "\n".join(_funktion(n, code) for n in (
         "Wait-RelayInstallerFrei", "Test-RelayInstallerMutexFehler", "Install-RelayPython", "Test-RelayPythonHeil"))
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-Command", teile + "\n" + skript],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-Command", teile + "\n" + skript],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stdout + r.stderr
     return [z for z in r.stdout.splitlines() if z.strip()]

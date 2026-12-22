@@ -82,3 +82,23 @@ def test_pruefskripte_suchen_keine_texte_in_ersatzschreibung():
         for nr, zeile in enumerate((WURZEL / pfad).read_text(encoding="utf-8-sig").splitlines(), 1):
             for _q, muster in re.findall(r"""-(?:not|c|i)?(?:match|like|replace) (["'])(.*?)\1""", zeile):
                 assert not ERSATZ.search(muster), f"{pfad}:{nr}: {muster}"
+
+
+def test_powershell_in_tests_nur_ueber_ps_run():
+    """Sonst liest der Test die Ausgabe unter Windows in der falschen Codepage; auf dem Mac und unter Linux fällt das
+    nicht auf."""
+    for t in (WURZEL / "tests").glob("test_*.py"):
+        for nr, zeile in enumerate(t.read_text(encoding="utf-8").splitlines(), 1):
+            assert not re.search(r"subprocess\.run\(\[(?:_ps\(\)|ps,|shutil\.which\(.powershell|.pwsh.)", zeile) \
+                or "re.search" in zeile, f"{t.name}:{nr}"
+
+
+def test_ps_run_liest_beide_codepages(tmp_path):
+    import sys
+
+    from ps_lauf import ps_run
+    for kodierung in ("utf-8", "cp850"):
+        r = ps_run([sys.executable, "-c", f"import sys; sys.stdout.buffer.write('für Geräte\\r\\n'.encode('{kodierung}'))"],
+                   text=True, timeout=30)
+        if kodierung == "utf-8" or sys.platform != "win32":     # unter Windows gilt die Codepage des Rechners
+            assert r.stdout == "für Geräte\n"

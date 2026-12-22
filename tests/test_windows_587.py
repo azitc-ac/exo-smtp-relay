@@ -10,13 +10,13 @@ Diese Tests MÜSSEN fehlschlagen, wenn:
 import json
 import re
 import shutil
-import subprocess
 
 import pytest
 
 from conftest import WURZEL
 from test_windows_data_acl import _alle_funktionen, _MOCKS as _ACL_MOCKS, _MOCK_HILFEN, _BESTAND as _ACL_BESTAND, _AUSGABE
 from test_windows_upgrade_meldungen import _MOCKS as _FW_MOCKS
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 
@@ -34,7 +34,7 @@ def _funktion(name: str) -> str:
 def _ps_lauf(tmp_path, text: str) -> str:
     skript = tmp_path / "t.ps1"
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n" + text, encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stderr + r.stdout
     return r.stdout.strip().splitlines()[-1]

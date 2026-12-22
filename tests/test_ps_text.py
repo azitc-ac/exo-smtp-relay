@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import ast
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -19,6 +18,8 @@ APP = Path(__file__).resolve().parent.parent / "app"
 sys.path.insert(0, str(APP))
 
 import ps_text  # noqa: E402
+
+from ps_lauf import ps_run
 
 # Woran eine Anweisung als PowerShell-Skripttext zu erkennen ist (Gateway-Liste
 # plus die Cmdlets, die nur das Relay benutzt).
@@ -94,7 +95,7 @@ def test_array():
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="pwsh nicht installiert")
 def test_powershell_liest_den_wert_woertlich():
     boese = "Firma $(Write-Output INJIZIERT) O'Brien`n; \"x\""
-    r = subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
+    r = ps_run(["pwsh", "-NoProfile", "-NonInteractive", "-Command",
                         f"$x = {ps_text.quoted(boese)}; Write-Output $x"],
                        capture_output=True, text=True, timeout=60)
     assert r.stdout.strip() == boese

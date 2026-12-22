@@ -17,6 +17,7 @@ import sys
 import pytest
 
 from conftest import WURZEL
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 
@@ -59,7 +60,7 @@ def _lauf(tmp_path, rumpf: str, env: dict | None = None) -> dict:
                                              "Backup-RelayFassung", "Restore-RelayFassung", "Restore-RelayNachAbbruch"))
         + "\n" + rumpf, encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -202,7 +203,7 @@ def _python_lauf(tmp_path, funktionen: str) -> dict:
                       "$e['fehlt'] = Get-RelayPythonFassung 'C:\\gibt\\es\\nicht.exe' @()\n"
                       "ConvertTo-Json -Compress -InputObject $e\n", encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -244,7 +245,7 @@ def _dll_lauf(tmp_path, venv, basis, pfad: str) -> dict:
                       f"ConvertTo-Json -Compress -InputObject ([ordered]@{{ Dateien = @(Get-ChildItem '{venv}' -Name | Sort-Object | ForEach-Object {{ \"$_\" }}); Meldungen = @($global:M) }})\n",
                       encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])
@@ -591,7 +592,7 @@ $b = Lauf {{ Move-Item -LiteralPath "{q}2" -Destination "{q}2.neu" -ErrorAction 
 ConvertTo-Json -Compress -InputObject ([ordered]@{{ Relay = $a; MoveItem = $b }})
 """, encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([shutil.which("powershell"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+    r = ps_run([shutil.which("powershell"), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                         "-File", str(skript)], capture_output=True, text=True, timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     e = json.loads(r.stdout.strip().splitlines()[-1])
@@ -686,7 +687,7 @@ def _start_lauf(tmp_path, scheitert_bis: int, funktionen: str | None = None) -> 
                       "ConvertTo-Json -Compress -InputObject ([ordered]@{ Fehler = $f; Starts = $global:Starts; Meldungen = @($global:M) })\n",
                       encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, encoding="utf-8", timeout=120, env=umgebung)
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])

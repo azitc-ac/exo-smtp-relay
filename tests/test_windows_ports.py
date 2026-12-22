@@ -9,11 +9,11 @@ Diese Tests MÜSSEN fehlschlagen, wenn:
 """
 import re
 import shutil
-import subprocess
 
 import pytest
 
 from conftest import WURZEL
+from ps_lauf import ps_run
 
 INSTALL = WURZEL / "windows" / "install.ps1"
 _PS = shutil.which("pwsh") or shutil.which("powershell")
@@ -56,7 +56,7 @@ def _lauf(tmp_path, text):
     funcs = _funktion("Test-RelayEigenerProzess") + "\n" + _funktion("Get-RelayPortBelegung") + "\n" + _funktion("Resolve-RelayPort") + "\n"
     skript.write_text("Set-StrictMode -Version Latest\n$ErrorActionPreference = 'Stop'\n" + MOCKS + funcs + text,
                       encoding="utf-8-sig")
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120)
     return r.returncode, r.stdout + r.stderr
 

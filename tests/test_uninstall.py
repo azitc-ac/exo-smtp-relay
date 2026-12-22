@@ -10,11 +10,11 @@ import json
 import os
 import re
 import shutil
-import subprocess
 
 import pytest
 
 from conftest import WURZEL
+from ps_lauf import ps_run
 
 UNINSTALL = WURZEL / "windows" / "uninstall.ps1"
 
@@ -40,7 +40,7 @@ def _lauf(tmp_path, rumpf: str) -> dict:
         + _funktion("Test-RelayUnter") + "\n" + _funktion("Exit-RelayOrdner") + "\n" + rumpf,
         encoding="utf-8-sig")
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
-    r = subprocess.run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
+    r = ps_run([_ps(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(skript)],
                        capture_output=True, text=True, timeout=120, env=umgebung, cwd=str(tmp_path))
     assert r.returncode == 0, r.stderr + r.stdout
     return json.loads(r.stdout.strip().splitlines()[-1])
