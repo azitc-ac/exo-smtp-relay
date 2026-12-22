@@ -1289,3 +1289,11 @@ def test_bootstrap_ab_0254_loest_nachbereitung_aus(anlage, monkeypatch):
     monkeypatch.setattr(config, "VERSION", "0.2.56-beta")
     monkeypatch.setattr(aktualisierung, "tauscher_bereit", lambda art=None: (True, ""))
     assert aktualisierung.nachbereitung_anfordern() is True
+
+
+def test_ausgabe_der_powershell_in_utf8_und_in_oem_codepage():
+    """Windows PowerShell 5.1 schreibt umgeleitete Ausgabe in der OEM-Codepage; der Status bleibt lesbar."""
+    import update_tausch as ut
+    text = "WARNUNG: Rechte nicht vollständig gesetzt, bitte prüfen"
+    assert ut._ausgabe_text(text.encode("utf-8")) == ut._ausgabe_text(text.encode("cp850")) == text
+    assert ut._ausgabe_text(None) == ""

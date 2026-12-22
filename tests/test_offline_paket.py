@@ -137,8 +137,8 @@ def _signatur_lauf(tmp_path, funktionen: str) -> dict:
 def test_pruefsumme_und_signatur_entscheiden(tmp_path):
     e = _signatur_lauf(tmp_path, _funktion("Test-RelaySignatur") + "\n" + _funktion("Test-RelayDatei"))
     assert e["gut"] == "ok" and e["ohne"] == "ok" and e["microsoft"] == "ok", e
-    assert "Pruefsumme stimmt nicht" in e["hash"], e
-    assert "nicht gueltig (NotSigned" in e["unsigniert"], e
+    assert "Prüfsumme stimmt nicht" in e["hash"], e
+    assert "nicht gültig (NotSigned" in e["unsigniert"], e
     assert "erwartet 'Python Software Foundation'" in e["fremd"], e
     assert "fehlt" in e["fehlt"], e
 

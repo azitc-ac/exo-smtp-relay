@@ -53,9 +53,23 @@ def test_kein_ps7_only():
                 assert not muster.search(zeile), f"{s.name}:{nr}: {name}"
 
 
-def test_keine_umlaute_in_skripten():
-    """Belt and braces: Auch mit BOM sind Umlaute in Konsolenausgaben unter 5.1
-    je nach Codepage falsch dargestellt — die Skripte kommen ohne aus."""
+def test_keine_umlaute_in_app_skripten():
+    """Die Ausgabe dieser Skripte liest das Relay ein; unter 5.1 kommt sie in der Codepage der Konsole."""
     for s in SKRIPTE:
+        if s.parent.name == "windows":
+            continue
         text = s.read_text(encoding="utf-8-sig")
         assert not re.search(r"[äöüÄÖÜß]", text), f"{s.name}: Umlaut gefunden"
+
+
+ERSATZ = re.compile(r"(?i)\b(?:zurueck|ueber|fuer|laeuft|pruef|geraet|loesch|ausfuehr|vollstaend|abhaengig|unveraendert"
+                    r"|aender|ergaenz|naechst|laesst|haelt|ruecknahme|weboberflaeche|startmenue|eintraege|waehl|gueltig)")
+
+
+def test_installer_schreibt_umlaute():
+    """Installer und Deinstallation sprechen mit dem Administrator: echte Umlaute in jeder Ausgabe."""
+    for name in ("install.ps1", "uninstall.ps1"):
+        for nr, zeile in _code_zeilen((WURZEL / "windows" / name).read_text(encoding="utf-8-sig")):
+            for text in re.findall(r'"((?:`.|[^"`])*)"', zeile):
+                frei = re.sub(r"\$\(?[\w:.]+|\w+\.json|\w+\\", "", text)
+                assert not ERSATZ.search(frei), f"{name}:{nr}: {text}"

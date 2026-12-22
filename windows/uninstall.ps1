@@ -3,19 +3,19 @@
     Entfernt den Windows-Dienst des EXO SMTP Relay.
 
 .DESCRIPTION
-    Haelt den Dienst an, hebt die Registrierung auf und entfernt die
+    Hält den Dienst an, hebt die Registrierung auf und entfernt die
     Firewall-Regeln. Das Installationsverzeichnis samt data\ (Einstellungen,
-    Geraeteliste, Zertifikate) bleibt erhalten, sofern nicht -RemoveData
+    Geräteliste, Zertifikate) bleibt erhalten, sofern nicht -RemoveData
     angegeben ist.
 
 .PARAMETER InstallDir
     Installationsverzeichnis. Vorgabe: C:\ProgramData\exo-smtp-relay
 
 .PARAMETER RemoveData
-    Auch das Installationsverzeichnis mit allen Daten loeschen.
+    Auch das Installationsverzeichnis mit allen Daten löschen.
 .PARAMETER AusApps
-    Aufruf ueber "Einstellungen -> Apps" (UninstallString aus install.ps1): fragt, ob die Daten
-    mit geloescht werden sollen - dort gibt es keine Kommandozeile fuer -RemoveData.
+    Aufruf über "Einstellungen -> Apps" (UninstallString aus install.ps1): fragt, ob die Daten
+    mit gelöscht werden sollen - dort gibt es keine Kommandozeile für -RemoveData.
 #>
 param(
     [string]$InstallDir = "C:\ProgramData\exo-smtp-relay",
@@ -27,7 +27,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 if ($AusApps -and -not $RemoveData) {
-    $antwort = Read-Host "Auch die Daten loeschen (Einstellungen, Geraeteliste, Zertifikate)? [j/N]"
+    $antwort = Read-Host "Auch die Daten löschen (Einstellungen, Geräteliste, Zertifikate)? [j/N]"
     if ($antwort -match '^\s*(j|ja|y|yes)\s*$') { $RemoveData = $true }
 }
 
@@ -35,7 +35,7 @@ function Write-Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cya
 function Write-Ok([string]$msg)   { Write-Host "    OK: $msg" -ForegroundColor Green }
 function Write-Warn([string]$msg) { Write-Host "    WARNUNG: $msg" -ForegroundColor Yellow }
 
-# Liegt $Pfad in $Ordner (oder ist er es)? Gross/klein egal, "...\relay-alt" liegt NICHT in "...\relay".
+# Liegt $Pfad in $Ordner (oder ist er es)? Groß/klein egal, "...\relay-alt" liegt NICHT in "...\relay".
 function Test-RelayUnter([string]$Pfad, [string]$Ordner) {
     if (-not $Pfad -or -not $Ordner) { return $false }
     $p = [IO.Path]::GetFullPath($Pfad).TrimEnd('\', '/')
@@ -46,9 +46,9 @@ function Test-RelayUnter([string]$Pfad, [string]$Ordner) {
 }
 
 # ".\uninstall.ps1 -RemoveData" aus ...\exo-smtp-relay\windows heraus scheitert ohne Ortswechsel
-# an "Cannot remove the item ... because it is in use" - PowerShell loescht keinen
+# an "Cannot remove the item ... because it is in use" - PowerShell löscht keinen
 # Ordner, in dem die eigene Sitzung steht. Deshalb vorher hinaus: Sitzungsort UND Prozess-
-# Arbeitsverzeichnis (pwsh 7 haelt es gleich, [IO]-Aufrufe nutzen es) auf den Elternordner.
+# Arbeitsverzeichnis (pwsh 7 hält es gleich, [IO]-Aufrufe nutzen es) auf den Elternordner.
 function Exit-RelayOrdner([string]$Ordner) {
     $ausweich = Split-Path -Parent ([IO.Path]::GetFullPath($Ordner).TrimEnd('\', '/'))
     if (-not $ausweich -or -not (Test-Path -LiteralPath $ausweich)) { $ausweich = [IO.Path]::GetTempPath() }
@@ -69,7 +69,7 @@ function Exit-RelayOrdner([string]$Ordner) {
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
 $principal = New-Object Security.Principal.WindowsPrincipal($identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw "Bitte als Administrator ausfuehren."
+    throw "Bitte als Administrator ausführen."
 }
 
 $venvPython = Join-Path $InstallDir "venv\Scripts\python.exe"
@@ -79,10 +79,10 @@ $dienst = Get-Service -Name "ExoSmtpRelay" -ErrorAction SilentlyContinue
 if ($dienst) {
     Write-Step "Halte Dienst an und entferne ihn"
     if ($dienst.Status -eq "Running") { Stop-Service -Name "ExoSmtpRelay" -Force }
-    # Exit-Codes pruefen (wie install.ps1): scheitert service.py, bleibt sc.exe.
+    # Exit-Codes prüfen (wie install.ps1): scheitert service.py, bleibt sc.exe.
     $entfernt = $false
     if ((Test-Path $venvPython) -and (Test-Path $service)) {
-        # EAP lokal Continue: unter PS 5.1 waere eine stderr-Zeile sonst ein beendender Fehler.
+        # EAP lokal Continue: unter PS 5.1 wäre eine stderr-Zeile sonst ein beendender Fehler.
         $vorher = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
         try { & $venvPython $service remove 2>&1 | Out-Null; $entfernt = ($LASTEXITCODE -eq 0) }
@@ -98,7 +98,7 @@ if ($dienst) {
 }
 
 # Nach einer ersten Deinstallation ohne -RemoveData ist der Dienst weg, ein Prozess kann aber noch
-# venv\...\servicemanager.pyd halten ("Access denied" beim Loeschen). Deshalb
+# venv\...\servicemanager.pyd halten ("Access denied" beim Löschen). Deshalb
 # IMMER - auch ohne registrierten Dienst - jeden Prozess beenden, der Dateien aus dem
 # Installationsordner geladen hat. Kriterium sind die geladenen Module, nicht der Pfad der exe:
 # venv\Scripts\python.exe startet den eigentlichen Interpreter aus der Python-Installation.
@@ -108,8 +108,8 @@ function Get-RelayProzesse([string]$Ordner) {
         $p = $_
         try {
             if ($p.Path -and (Test-RelayUnter $p.Path $Ordner)) { return $true }
-            # Nur Python-Prozesse ueber ihre Module - nie einen Systemprozess (svchost des
-            # Ereignisprotokolls kann servicemanager.pyd ebenfalls geladen haben; dafuer unten das
+            # Nur Python-Prozesse über ihre Module - nie einen Systemprozess (svchost des
+            # Ereignisprotokolls kann servicemanager.pyd ebenfalls geladen haben; dafür unten das
             # Wegschieben der Datei).
             if ($p.ProcessName -notlike "python*") { return $false }
             foreach ($m in @($p.Modules)) { if (Test-RelayUnter $m.FileName $Ordner) { return $true } }
@@ -118,7 +118,7 @@ function Get-RelayProzesse([string]$Ordner) {
     })
 }
 Write-Step "Prozesse aus $InstallDir"
-$prozesse = @(Get-RelayProzesse $InstallDir)   # @(): eine leere Rueckgabe waere $null (StrictMode, CI)
+$prozesse = @(Get-RelayProzesse $InstallDir)   # @(): eine leere Rückgabe wäre $null (StrictMode, CI)
 if ($prozesse.Count -gt 0) {
     foreach ($p in $prozesse) {
         Write-Host "    beende $($p.ProcessName) (PID $($p.Id))"
@@ -132,7 +132,7 @@ if ($prozesse.Count -gt 0) {
     Write-Ok "keine"
 }
 
-Write-Step "Startmenue-Eintrag"
+Write-Step "Startmenü-Eintrag"
 Remove-Item -Path (Join-Path ([Environment]::GetFolderPath("CommonPrograms")) "EXO SMTP Relay.url") -ErrorAction SilentlyContinue
 Write-Step "Eintrag unter Apps"
 Remove-Item -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\ExoSmtpRelay" -Recurse -ErrorAction SilentlyContinue
@@ -143,18 +143,18 @@ Get-NetFirewallRule -DisplayName "EXO SMTP Relay - *" -ErrorAction SilentlyConti
 Write-Ok "entfernt"
 
 if ($RemoveData) {
-    Write-Step "Loesche $InstallDir"
+    Write-Step "Lösche $InstallDir"
     if (Test-Path -LiteralPath $InstallDir) {
         $ausweich = Exit-RelayOrdner $InstallDir
         if ($ausweich) { Write-Host "    Arbeitsverzeichnis lag im Installationsordner - gewechselt nach $ausweich" }
         Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction SilentlyContinue
     }
-    # Uebrig bleiben kann venv\...\win32\servicemanager.pyd - "Access
+    # Übrig bleiben kann venv\...\win32\servicemanager.pyd - "Access
     # denied" trotz Vollzugriff, kein Prozess mit diesem Modul sichtbar, Dienst und Ereignisquelle
-    # schon weg. Die Datei enthaelt die Meldungstexte der Ereignisquelle; vermutlich haelt sie das
-    # Ereignisprotokoll geladen (Annahme). Eine geladene DLL laesst sich nicht loeschen, aber auf
+    # schon weg. Die Datei enthält die Meldungstexte der Ereignisquelle; vermutlich hält sie das
+    # Ereignisprotokoll geladen (Annahme). Eine geladene DLL lässt sich nicht löschen, aber auf
     # demselben Laufwerk umbenennen: Programmdateien (.pyd/.dll/.exe) daher aus dem Ordner
-    # schieben und zum Loeschen beim Neustart vormerken - Daten (offene Dateien) NICHT, dort gilt
+    # schieben und zum Löschen beim Neustart vormerken - Daten (offene Dateien) NICHT, dort gilt
     # die Meldung unten.
     if (Test-Path -LiteralPath $InstallDir) {
         $geladen = @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue |
@@ -168,7 +168,7 @@ if ($RemoveData) {
                 try {
                     Move-Item -LiteralPath $d.FullName -Destination $neu -Force -ErrorAction Stop
                     try { [Relay.Datei]::MoveFileEx($neu, $null, 4) | Out-Null } catch { }   # 4 = MOVEFILE_DELAY_UNTIL_REBOOT
-                    Write-Host "    $($d.Name) ist noch geladen - verschoben nach $restOrt, wird beim Neustart geloescht"
+                    Write-Host "    $($d.Name) ist noch geladen - verschoben nach $restOrt, wird beim Neustart gelöscht"
                 } catch { }
             }
             try { [Relay.Datei]::MoveFileEx($restOrt, $null, 4) | Out-Null } catch { }
@@ -176,20 +176,20 @@ if ($RemoveData) {
         }
     }
     if (Test-Path -LiteralPath $InstallDir) {
-        # Ein anderes Programm haelt noch etwas fest (Explorer-Fenster, Editor, zweite PowerShell).
-        # Keine rote Ausnahme: Dienst, Startmenue und Firewall sind schon weg, nur Dateien bleiben.
+        # Ein anderes Programm hält noch etwas fest (Explorer-Fenster, Editor, zweite PowerShell).
+        # Keine rote Ausnahme: Dienst, Startmenü und Firewall sind schon weg, nur Dateien bleiben.
         $rest = @(Get-ChildItem -LiteralPath $InstallDir -Recurse -Force -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object { $_.FullName })
         Write-Host ""
-        Write-Host "    WARNUNG: $InstallDir ist nicht vollstaendig geloescht - etwas darin ist noch in Benutzung." -ForegroundColor Yellow
+        Write-Host "    WARNUNG: $InstallDir ist nicht vollständig gelöscht - etwas darin ist noch in Benutzung." -ForegroundColor Yellow
         if ($rest.Count -gt 0) { Write-Host "    Noch vorhanden u. a.: $($rest -join ', ')" -ForegroundColor Yellow }
-        Write-Host "    Dienst, Startmenue-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt." -ForegroundColor Yellow
-        Write-Host "    Fenster und Programme schliessen, die dort Dateien offen haben, dann loeschen mit:" -ForegroundColor Yellow
+        Write-Host "    Dienst, Startmenü-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt." -ForegroundColor Yellow
+        Write-Host "    Fenster und Programme schließen, die dort Dateien offen haben, dann löschen mit:" -ForegroundColor Yellow
         Write-Host "      Remove-Item -Recurse -Force '$InstallDir'" -ForegroundColor Yellow
         exit 3
     }
-    Write-Ok "geloescht"
+    Write-Ok "gelöscht"
 } else {
     Write-Host ""
-    Write-Host "Daten bleiben unter $InstallDir\data (Einstellungen, Geraeteliste, Zertifikate)."
-    Write-Host "Vollstaendig entfernen: .\uninstall.ps1 -RemoveData"
+    Write-Host "Daten bleiben unter $InstallDir\data (Einstellungen, Geräteliste, Zertifikate)."
+    Write-Host "Vollständig entfernen: .\uninstall.ps1 -RemoveData"
 }

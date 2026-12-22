@@ -181,21 +181,21 @@ def _pruefen(tmp_path, funktionen: str) -> list[str]:
             "OK: entfernt auf logs: BUILTIN\\Benutzer Allow Modify",
             "OK: Vererbung wieder an: logs",
             "OK: entfernt auf settings.json: Jeder Allow Read",
-            "OK: data\\ nur fuer SYSTEM und Administratoren lesbar (1 fremde Eintraege entfernt, 2 Unterobjekte zurueckgesetzt)"]:
+            "OK: data\\ nur für SYSTEM und Administratoren lesbar (1 fremde Einträge entfernt, 2 Unterobjekte zurückgesetzt)"]:
         fehler.append("fremd_meldungen")
     if e.get("Zurueck") != ["C:\\d\\logs", "C:\\d\\settings.json"]:
         fehler.append("nur_abweichende_anfassen")
     e = _lauf(tmp_path, funktionen, "sauber")
     if e["Acls"]["C:\\d"] != _SOLL_WURZEL or e["Meldungen"] != [
-            "OK: data\\ nur fuer SYSTEM und Administratoren lesbar (0 fremde Eintraege entfernt, 0 Unterobjekte zurueckgesetzt)"]:
+            "OK: data\\ nur für SYSTEM und Administratoren lesbar (0 fremde Einträge entfernt, 0 Unterobjekte zurückgesetzt)"]:
         fehler.append("sauber")
     e = _lauf(tmp_path, funktionen, "gesperrt")
     if not e["Meldungen"] or not e["Meldungen"][-1].startswith("WARN: ") or \
-            not any("nicht zurueckgesetzt: alt" in m for m in e["Meldungen"]):
+            not any("nicht zurückgesetzt: alt" in m for m in e["Meldungen"]):
         fehler.append("gesperrt_warnt")
     # Der ECHTE Exit-Code und die icacls-Meldung stehen in der Warnung (EAP lokal Continue —
     # sonst bricht PS 5.1 an der stderr-Zeile ab, bevor der Exit-Code gelesen ist).
-    if not any("nicht zurueckgesetzt: alt (Exit 5: " in m and "Access is denied" in m for m in e["Meldungen"]):
+    if not any("nicht zurückgesetzt: alt (Exit 5: " in m and "Access is denied" in m for m in e["Meldungen"]):
         fehler.append("gesperrt_exitcode")
     if any(" /C" in a for a in e.get("Icacls") or []):
         fehler.append("icacls_ohne_C")
@@ -304,7 +304,7 @@ def test_data_acl_echt_auf_ntfs(tmp_path):
     meldungen = e["Meldungen"]
     assert any(m.startswith("OK: entfernt: ") and "Read" in m for m in meldungen), meldungen
     assert any(m.startswith("OK: Vererbung wieder an: ") and m.endswith("logs") for m in meldungen), meldungen
-    assert meldungen[-1].startswith("OK: data\\ nur fuer SYSTEM und Administratoren lesbar"), meldungen
+    assert meldungen[-1].startswith("OK: data\\ nur für SYSTEM und Administratoren lesbar"), meldungen
 
 
 def test_data_acl_statisch():
@@ -423,7 +423,7 @@ def test_data_acl_nie_beendend(tmp_path):
     """Ein Fehler im Rechte-Schritt darf install.ps1 nach dem Dienststopp nicht abbrechen:
     WARNUNG, das Skript läuft weiter (Exit 0 prüft _lauf)."""
     e = _lauf(tmp_path, _alle_funktionen(), "wurzel_kaputt")
-    assert e["Meldungen"] and e["Meldungen"][-1].startswith("WARN: Rechte auf data\\ nicht vollstaendig gesetzt: "), e
+    assert e["Meldungen"] and e["Meldungen"][-1].startswith("WARN: Rechte auf data\\ nicht vollständig gesetzt: "), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell (pwsh/powershell) vorhanden")

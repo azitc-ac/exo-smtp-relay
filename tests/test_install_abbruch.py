@@ -140,9 +140,9 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Version = (Get-Content "{zie
 ''')
     assert e["Version"] == "0.2.44", e
     assert e["Dienst"] == (["stop", "start"] if lief else ["stop"]), e
-    assert any("Vorige Fassung 0.2.44 zurueckgeholt" in m for m in e["Meldungen"]), e
+    assert any("Vorige Fassung 0.2.44 zurückgeholt" in m for m in e["Meldungen"]), e
     if lief:
-        assert e["Meldungen"][-1] == "WARN: Dienst laeuft wieder (Fassung 0.2.44)", e
+        assert e["Meldungen"][-1] == "WARN: Dienst läuft wieder (Fassung 0.2.44)", e
 
 
 def _hauptteil(code: str) -> str:
@@ -266,7 +266,7 @@ def test_dienst_dlls_nur_ohne_path_und_wieder_weg(tmp_path):
                                     "vcruntime140.dll", "vcruntime140_1.dll"], e
     e = _dll_lauf(tmp_path, venv, basis, rf"C:\Windows;{basis}\\")
     assert e["Dateien"] == ["pythonservice.exe"], e
-    assert e["Meldungen"][-1].startswith("OK: Python-DLL ueber den Maschinen-PATH"), e
+    assert e["Meldungen"][-1].startswith("OK: Python-DLL über den Maschinen-PATH"), e
 
 
 def test_dienst_dlls_vor_dem_start_abgeglichen():
@@ -306,7 +306,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ Fehler = $f; App = (Test-Path
 ''')
     assert "gesperrt" in e["Fehler"] and "windows" in e["Fehler"] and "nichts verschoben" in e["Fehler"], e
     assert e["App"] is True and e["Sicherung"] is False, e
-    assert any("nichts verschoben, die installierte Fassung ist unveraendert" in m for m in e["Meldungen"]), e
+    assert any("nichts verschoben, die installierte Fassung ist unverändert" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
@@ -325,8 +325,8 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ App = (Get-Content "$InstallD
     Sicherung = (Test-Path $sicherung); Meldungen = @($global:M) })
 ''')
     assert e["App"] == "alt" and e["Sicherung"] is False, e
-    assert any("Vorige Fassung 0.2.44 zurueckgeholt (app)" in m for m in e["Meldungen"]), e
-    assert not any("unveraendert" in m for m in e["Meldungen"]), e
+    assert any("Vorige Fassung 0.2.44 zurückgeholt (app)" in m for m in e["Meldungen"]), e
+    assert not any("unverändert" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
@@ -344,7 +344,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Gesichert = $g;
 ''')
     assert e["Gesichert"] == ["app", "windows", "VERSION"], e
     assert e["Alt"] == "alt", e
-    assert any("zurueckgeholt: app" in m for m in e["Meldungen"]), e
+    assert any("zurückgeholt: app" in m for m in e["Meldungen"]), e
 
 
 def test_lebenszeichen_vor_erfolg():
@@ -398,7 +398,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Gesichert = $g;
 ''')
     assert e["AltWindows"] is True, e                    # die ALTE windows\\ ist jetzt die Sicherung
     assert e["Gesichert"] == ["app", "windows", "VERSION"], e
-    assert any("zurueckgeholt (Fassung 0.2.44): windows" in m for m in e["Meldungen"]), e
+    assert any("zurückgeholt (Fassung 0.2.44): windows" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
@@ -411,7 +411,7 @@ try {{ Backup-RelayFassung -Ziel "{ziel}" -Sicherung "{ziel}/.install-alt" -Teil
 ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fehler = $f; Alt = (Test-Path "{ziel}/.install-alt/windows/alt.txt");
     Merker = (Test-Path "{ziel}/.install-alt/zurueckholen.json"); App = (Test-Path "{ziel}/app/main.py"); Meldungen = @($global:M) }})
 ''')
-    assert "nicht zurueckholbar: windows" in e["Fehler"], e
+    assert "nicht zurückholbar: windows" in e["Fehler"], e
     assert e["Alt"] and e["Merker"] and e["App"], e
     assert not any("entfernt" in m for m in e["Meldungen"]), e
 
@@ -436,7 +436,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Fw = @($global:Fw); Merker =
 ''')
     assert e["Fw"] == ([8443] if port_zurueck else []), e
     assert e["Merker"] == gesperrt or e["Merker"] == [gesperrt], e
-    assert any("UNVOLLSTAENDIG" in m for m in e["Meldungen"]), e
+    assert any("UNVOLLSTÄNDIG" in m for m in e["Meldungen"]), e
     if not port_zurueck:
         assert any("Web-Port bleibt wie eingestellt" in m for m in e["Meldungen"]), e
 
@@ -461,7 +461,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{ Teile = $leer; Gut = (Test-Pa
 ''')
     assert e["Teile"] == ["app"], e                                     # leerer windows-Rest zählt nicht
     assert e["Gut"] is True and e["App"] == "alt", e
-    assert not any("zurueckgeholt" in m for m in e["Meldungen"]), e
+    assert not any("zurückgeholt" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
@@ -489,7 +489,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Offen = $offen; Neu = (Test-
 def test_rest_nach_erfolg_als_warnung():
     code = _code()
     ende = code[code.index("\n} catch {\n", code.index("# -- Dienst anhalten")):]
-    assert "nicht loeschbar (gesperrt?) - kein Fehler" in ende
+    assert "nicht löschbar (gesperrt?) - kein Fehler" in ende
 
 
 def test_kein_move_item_im_installer():
@@ -540,7 +540,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Dateien = @(Get-ChildItem "{
     assert e["Dateien"] == ["config.py", "handler.py", "main.py", "routen/x.py", "settings_store.py", "webui/app.py"], e
     assert e["RestDa"] is True, e                             # nur das Doppelte bleibt liegen
     assert e["Verworfen"] is False, e                         # windows\\ am Platz → verworfene weg
-    assert any("zurueckgefuehrt" in m and "doppelt" in m for m in e["Meldungen"]), e
+    assert any("zurückgeführt" in m and "doppelt" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")
@@ -561,7 +561,7 @@ ConvertTo-Json -Compress -InputObject ([ordered]@{{ Offen = $offen; Datei = (Tes
     Service = (Test-Path "{ziel}/windows/service.py"); Sicherung = (Test-Path "{sich}"); Meldungen = @($global:M) }})
 ''')
     assert e["Offen"] == [] and e["Datei"] and e["Service"] and e["Sicherung"] is False, e
-    assert any("1 fehlende Datei(en) aus der Sicherung ergaenzt" in m for m in e["Meldungen"]), e
+    assert any("1 fehlende Datei(en) aus der Sicherung ergänzt" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not sys.platform.startswith("win"), reason="Sperrsemantik offener Dateien nur unter Windows")
@@ -647,7 +647,7 @@ def test_gleiche_fassung_eigener_lauf_wird_getauscht_nicht_ergaenzt(tmp_path):
     e["Dateien"] = [d.replace("\r\n", "\n") for d in e["Dateien"]]          # Windows schreibt CRLF
     assert e["Dateien"] == [".relay-fassung=0.2.51\nlauf=aaaa", "a.py=alt-a.py", "b.py=alt-b.py",
                             "c.py=alt-c.py", "main.py=alt"], e
-    assert not any("ergaenzt" in m for m in e["Meldungen"]), e
+    assert not any("ergänzt" in m for m in e["Meldungen"]), e
 
 
 @pytest.mark.skipif(not _ps(), reason="keine PowerShell vorhanden")

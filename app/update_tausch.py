@@ -278,10 +278,18 @@ WRAPPER_NEUSTART = "wrapper_neustart.json"     # in data/update: erwartete Wrapp
 def _powershell(args: list[str], cwd: Path | None = None) -> tuple[int, str]:
     umgebung = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     r = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", *args],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                       capture_output=True, timeout=300,
                        env=umgebung, cwd=str(cwd) if cwd else None,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return r.returncode, (r.stdout or "") + (r.stderr or "")
+    return r.returncode, _ausgabe_text(r.stdout) + _ausgabe_text(r.stderr)
+
+
+def _ausgabe_text(roh: bytes | None) -> str:
+    """Windows PowerShell 5.1 schreibt umgeleitete Ausgabe in der OEM-Codepage der Konsole, nicht in UTF-8."""
+    try:
+        return (roh or b"").decode("utf-8")
+    except UnicodeDecodeError:
+        return roh.decode("oem" if WINDOWS else "cp850", errors="replace")
 
 
 def daten_rechte_setzen(wurzel: Path) -> str:

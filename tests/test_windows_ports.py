@@ -106,7 +106,7 @@ def test_der_eigene_dienst_gilt_nicht_als_belegung(tmp_path):
 def test_ausweichport_darf_kein_anderer_port_des_relays_sein(tmp_path):
     rc, aus = _lauf(tmp_path, '$global:Belegt[587] = @{Pid=9; Name="x"}\n$global:Antworten.Enqueue("25"); $global:Antworten.Enqueue("1587")\n'
                               'Write-Output "ERG: $(Resolve-RelayPort "Login" 587 587 @(25) 0 $null $false)"')
-    assert rc == 0 and "schon fuer einen anderen Zweck" in aus and "ERG: 1587" in aus
+    assert rc == 0 and "schon für einen anderen Zweck" in aus and "ERG: 1587" in aus
 
 
 def test_wahl_kommt_in_dienstumgebung_und_firewall_an():

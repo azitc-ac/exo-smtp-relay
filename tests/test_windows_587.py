@@ -74,7 +74,7 @@ def test_schluesselordner_bekommt_dieselbe_haertung_wie_data(tmp_path):
               + 'Set-RelayDataAcl -Pfad "C:\\d" -Bezeichnung "schluessel"\n' + _AUSGABE)
     e = json.loads(_ps_lauf(tmp_path, skript))
     assert e["Acls"]["C:\\d"] == {"Geschuetzt": True, "Explizit": ["S-1-5-18 Allow FullControl", "S-1-5-32-544 Allow FullControl"], "Geerbt": 0}
-    assert e["Meldungen"][-1].startswith("OK: schluessel\\ nur fuer SYSTEM und Administratoren lesbar"), e["Meldungen"]
+    assert e["Meldungen"][-1].startswith("OK: schluessel\\ nur für SYSTEM und Administratoren lesbar"), e["Meldungen"]
 
 
 def test_installer_und_updater_haerten_schluessel_wie_data():

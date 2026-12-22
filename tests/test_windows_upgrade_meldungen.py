@@ -81,12 +81,12 @@ def test_oberflaeche_und_installer_teilen_eine_regel(monkeypatch):
 def test_install_ps1_meldet_kennwort_nach_regel():
     ps = (WURZEL / "windows" / "install.ps1").read_text(encoding="utf-8-sig")
     assert "app\\kennwort_stand.py" in ps
-    schluss = [z for z in ps.splitlines() if "Weboberflaeche: $weburl" in z]
+    schluss = [z for z in ps.splitlines() if "Weboberfläche: $weburl" in z]
     assert len(schluss) == 1, schluss
     assert "$kennwortHinweis" in schluss[0] and "admin / admin" not in schluss[0], schluss[0]
     # „admin / admin“ nur noch im Zweig für das Vorgabe-Kennwort.
-    zweige = [z for z in ps.splitlines() if "admin / admin - bitte aendern" in z]
-    assert zweige == ['    $kennwortHinweis = "admin / admin - bitte aendern"'], zweige
+    zweige = [z for z in ps.splitlines() if "admin / admin - bitte ändern" in z]
+    assert zweige == ['    $kennwortHinweis = "admin / admin - bitte ändern"'], zweige
 
 
 # ── 2. service.log in UTF-8 ────────────────────────────────────────────────────

@@ -115,7 +115,7 @@ def test_install_ps1_weist_lauf_aus_der_installation_ab():
     assert waechter > 0, "Abweisung Quelle = Ziel fehlt in install.ps1"
     assert code.find("if ($NurDatenRechte) {") < waechter < code.find("Backup-RelayFassung -Ziel $InstallDir"), \
         "Abweisung muss nach -NurDatenRechte und vor der Sicherung stehen"
-    assert "laeuft aus der Installation selbst" in code[waechter:waechter + 400]
+    assert "läuft aus der Installation selbst" in code[waechter:waechter + 400]
 
 
 def test_prozesse_werden_auch_ohne_registrierten_dienst_beendet():

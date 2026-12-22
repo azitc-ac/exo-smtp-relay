@@ -396,7 +396,7 @@ if (-not $Abschnitte -or (@("1b","2","3","5","6","7","8","9","10","11","12","13"
 if (Soll "2") {
 $r = Install-Lauf (New-Baum "q1") "2-upgrade-c2"
 Pruefe ($r.Rc -eq 0) "Upgrade mit gesperrter Datei: Exit 0 (ist $($r.Rc))"
-Pruefe ($r.Text -match "WARNUNG: nicht zurueckgesetzt: gesperrt\.json \(Exit [1-9]\d*: .*Access is denied") "WARNUNG mit echtem Exit-Code und 'Access is denied'"
+Pruefe ($r.Text -match "WARNUNG: nicht zur.{1,2}ckgesetzt: gesperrt\.json \(Exit [1-9]\d*: .*Access is denied") "WARNUNG mit echtem Exit-Code und 'Access is denied'"
 Pruefe ((Get-DienstStatus) -eq "Running") "Dienst laeuft"
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet $version"
@@ -431,9 +431,9 @@ if (Soll "5") {
 # 5 -- Upgrade, das an pip scheitert: Ruecknahme ---------------------------------------------
 $r = Install-Lauf (New-KaputterBaum $Quelle "q2") "5-abbruch"
 Pruefe ($r.Rc -ne 0) "Kaputtes Upgrade: Exit <> 0 (ist $($r.Rc))"
-Pruefe ($r.Text -match "ABBRUCH im Schritt 'Abhaengigkeiten'") "Abbruch im Schritt Abhaengigkeiten gemeldet"
-Pruefe ($r.Text -match "Vorige Fassung $([regex]::Escape($version)) zurueckgeholt") "vorige Fassung zurueckgeholt"
-Pruefe ($r.Text -match "Dienst laeuft wieder \(Fassung $([regex]::Escape($version))\)") "Dienst laeuft wieder gemeldet"
+Pruefe ($r.Text -match "ABBRUCH im Schritt 'Abh.{1,2}ngigkeiten'") "Abbruch im Schritt Abhaengigkeiten gemeldet"
+Pruefe ($r.Text -match "Vorige Fassung $([regex]::Escape($version)) zur.{1,2}ckgeholt") "vorige Fassung zurueckgeholt"
+Pruefe ($r.Text -match "Dienst l.{1,2}uft wieder \(Fassung $([regex]::Escape($version))\)") "Dienst laeuft wieder gemeldet"
 Pruefe ((Get-Fassung) -eq $version) "installierte VERSION wieder $version"
 Pruefe ((Get-DienstStatus) -eq "Running") "Dienst laeuft"
 Pruefe (-not (Test-Path (Join-Path $ziel ".install-alt"))) ".install-alt\ aufgeraeumt"
@@ -450,7 +450,7 @@ try {
         $r = Install-Lauf (New-Baum "q1") "6-gesperrt-$lauf"
         Pruefe ($r.Rc -ne 0) "windows\ gesperrt, Lauf ${lauf}: Exit <> 0 (ist $($r.Rc))"
         Pruefe ($r.Text -match "gesperrt .*windows.* - nichts verschoben") "windows\ gesperrt, Lauf ${lauf}: Sperre von windows\ gemeldet"
-        Pruefe ($r.Text -match "nichts verschoben, die installierte Fassung ist unveraendert") "windows\ gesperrt, Lauf ${lauf}: 'unveraendert' stimmt"
+        Pruefe ($r.Text -match "nichts verschoben, die installierte Fassung ist unver.{1,2}ndert") "windows\ gesperrt, Lauf ${lauf}: 'unveraendert' stimmt"
         Pruefe (Test-Path (Join-Path $ziel "app\main.py")) "windows\ gesperrt, Lauf ${lauf}: app\ am Platz"
         Pruefe ((Get-Fassung) -eq $version -and (Get-DienstStatus) -eq "Running") "windows\ gesperrt, Lauf ${lauf}: $version laeuft"
     }
@@ -459,7 +459,7 @@ try {
     if ($Gegenprobe046) {
         $r = Install-Lauf $Gegenprobe046 "6g-gesperrt-046-1"
         Pruefe ($r.Rc -ne 0 -and -not (Test-Path (Join-Path $ziel "app"))) "Gegentest 0.2.46, windows\ gesperrt: app\ fehlt nach dem Abbruch"
-        Pruefe ($r.Text -match "unveraendert") "Gegentest 0.2.46, windows\ gesperrt: meldet trotzdem 'unveraendert'"
+        Pruefe ($r.Text -match "unver.{1,2}ndert") "Gegentest 0.2.46, windows\ gesperrt: meldet trotzdem 'unveraendert'"
         $r = Install-Lauf $Gegenprobe046 "6g-gesperrt-046-2"
         Pruefe (-not (Test-Path (Join-Path $ziel "app")) -and -not (Test-Path (Join-Path $ziel ".install-alt\app"))) "Gegentest 0.2.46, windows\ gesperrt: zweiter Lauf loescht die einzige Sicherung von app\"
     }
@@ -479,7 +479,7 @@ Pruefe ((Get-Umgebungsport) -eq "8443") "stumme Fassung vorher: WEBUI_PORT=8443"
 $r = Install-Lauf (New-StummerBaum $Quelle "q4") "7-stumm" @("-WebPort", "9443")
 Pruefe ($r.Rc -ne 0) "stumme Fassung: Exit <> 0 (ist $($r.Rc))"
 Pruefe ($r.Text -match "ABBRUCH im Schritt 'Lebenszeichen'") "stumme Fassung: Abbruch im Schritt Lebenszeichen"
-Pruefe ($r.Text -match "Vorige Fassung $([regex]::Escape($version)) zurueckgeholt") "stumme Fassung: vorige Fassung zurueckgeholt"
+Pruefe ($r.Text -match "Vorige Fassung $([regex]::Escape($version)) zur.{1,2}ckgeholt") "stumme Fassung: vorige Fassung zurueckgeholt"
 Pruefe ((Get-Fassung) -eq $version) "stumme Fassung: VERSION wieder $version"
 Pruefe ((Get-Umgebungsport) -eq "8443") "stumme Fassung: WEBUI_PORT wieder 8443"
 $fw = @(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - Web *")
@@ -511,14 +511,14 @@ $qb = New-StummerBaum $Quelle "q6b"
 Set-IdnaAlt $qb
 $r = Install-Lauf $qb "8-hashlos-kaputt"
 Pruefe ($r.Rc -ne 0 -and $r.Text -match "ABBRUCH im Schritt 'Lebenszeichen'") "hash-lose Vorfassung: neue Fassung (idna 3.10) faellt am Lebenszeichen"
-Pruefe ($r.Text -match "Abhaengigkeiten auf Fassung 9\.9\.1 zurueckgesetzt") "hash-lose Vorfassung: Abhaengigkeiten zurueckgesetzt gemeldet"
+Pruefe ($r.Text -match "Abh.{1,2}ngigkeiten auf Fassung 9\.9\.1 zur.{1,2}ckgesetzt") "hash-lose Vorfassung: Abhaengigkeiten zurueckgesetzt gemeldet"
 Pruefe ((Get-Idna) -eq "3.18") "hash-lose Vorfassung: idna nach der Ruecknahme wieder 3.18 (ist $(Get-Idna))"
 Pruefe ((Get-Fassung) -eq "9.9.1") "hash-lose Vorfassung: VERSION wieder 9.9.1"
 if ($Gegenprobe048) {
     $qg = New-StummerBaum $Gegenprobe048 "q6g"
     Set-IdnaAlt $qg
     $r = Install-Lauf $qg "8g-hashlos-048"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "Abhaengigkeiten nicht zurueckgesetzt") "Gegentest 0.2.48-beta, hash-lose Vorfassung: Ruecknahme der Abhaengigkeiten scheitert"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "Abh.{1,2}ngigkeiten nicht zur.{1,2}ckgesetzt") "Gegentest 0.2.48-beta, hash-lose Vorfassung: Ruecknahme der Abhaengigkeiten scheitert"
     Pruefe ((Get-Idna) -eq "3.10") "Gegentest 0.2.48-beta, hash-lose Vorfassung: idna bleibt 3.10"
 }
 $r = Install-Lauf (New-Baum "q1") "8-hashlos-wiederherstellen"
@@ -533,17 +533,17 @@ $s = Start-SpaeteSperre "9.9.8"
 try {
     $r = Install-Lauf (New-StummerBaum $Quelle "q5") "9-lebenszeichen-1" @("-WebPort", "9443")
     Pruefe (Test-Path $s.PidDatei) "Sperre im Lebenszeichen: Sperre griff erst waehrend der Lebenszeichen-Wartezeit"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "Ruecknahme UNVOLLSTAENDIG: windows") "Sperre im Lebenszeichen: Ruecknahme UNVOLLSTAENDIG (windows) gemeldet"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "R.{1,2}cknahme UNVOLLST.{1,2}NDIG: windows") "Sperre im Lebenszeichen: Ruecknahme UNVOLLSTAENDIG (windows) gemeldet"
     Pruefe ((Get-Fassung) -eq $version) "Sperre im Lebenszeichen: VERSION wieder $version (app\ zurueck)"
     Pruefe ((Get-Umgebungsport) -eq "8443" -and (Get-FirewallPort) -eq "8443") "Sperre im Lebenszeichen (Port): Dienst-Umgebung UND Firewall wieder 8443 (ist $(Get-Umgebungsport)/$(Get-FirewallPort))"
     Pruefe ((Test-Path "$sich\windows") -and (Test-Path "$sich\zurueckholen.json")) "Sperre im Lebenszeichen: alte windows\ mit Merker in .install-alt"
     $r = Install-Lauf (New-Baum "q1") "9-lebenszeichen-2"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zurueckholbar: windows") "Sperre im Lebenszeichen (Folgelauf): Folgelauf bei Sperre bricht ab, ohne den Rest anzufassen"
-    Pruefe ($r.Text -notmatch "Vorige Fassung .* zurueckgeholt" -and $r.Text -notmatch "alle Teile am Platz") "Sperre im Lebenszeichen (Folgelauf): keine falsche Erfolgsmeldung, kein Loeschen"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zur.{1,2}ckholbar: windows") "Sperre im Lebenszeichen (Folgelauf): Folgelauf bei Sperre bricht ab, ohne den Rest anzufassen"
+    Pruefe ($r.Text -notmatch "Vorige Fassung .* zur.{1,2}ckgeholt" -and $r.Text -notmatch "alle Teile am Platz") "Sperre im Lebenszeichen (Folgelauf): keine falsche Erfolgsmeldung, kein Loeschen"
     Pruefe (Test-Path "$sich\windows") "Sperre im Lebenszeichen (Folgelauf): Sicherung der alten windows\ bleibt"
 } finally { Stop-Sperre $s }
 $r = Install-Lauf (New-Baum "q1") "9-lebenszeichen-3"
-Pruefe ($r.Rc -eq 0 -and $r.Text -match "zurueckgeholt \(Fassung $([regex]::Escape($version))\): windows") "Sperre im Lebenszeichen: nach dem Entsperren alte windows\ zurueck, Exit 0"
+Pruefe ($r.Rc -eq 0 -and $r.Text -match "zur.{1,2}ckgeholt \(Fassung $([regex]::Escape($version))\): windows") "Sperre im Lebenszeichen: nach dem Entsperren alte windows\ zurueck, Exit 0"
 $g = Get-Gesundheit
 Pruefe ($null -ne $g -and $g.version -eq $version -and -not (Test-Path $sich)) "Sperre im Lebenszeichen: /health $version, .install-alt weg"
 
@@ -568,11 +568,11 @@ $s = Start-SicherungsSperre "9.9.8"
 try {
     $r = Install-Lauf (New-StummerBaum $Quelle "q-altordner") "10-altordner-1"
     Pruefe (Test-Path $s.PidDatei) "Sperre in .install-alt (kaputte Fassung): Sperre in .install-alt\windows griff waehrend des Lebenszeichens"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "Ruecknahme UNVOLLSTAENDIG: windows") "Sperre in .install-alt (kaputte Fassung): UNVOLLSTAENDIG (windows) gemeldet"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "R.{1,2}cknahme UNVOLLST.{1,2}NDIG: windows") "Sperre in .install-alt (kaputte Fassung): UNVOLLSTAENDIG (windows) gemeldet"
     Pruefe (Test-Path (Join-Path $ziel "windows\service.py")) "Sperre in .install-alt (kaputte Fassung): windows\ am Platz (die neue - lieber als keine)"
     Pruefe (Test-Laeuft $version) "Sperre in .install-alt (kaputte Fassung): Dienst laeuft, /health $version"
     $r = Install-Lauf (New-Baum "q1") "10-altordner-2"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zurueckholbar: windows") "Sperre in .install-alt (kaputte Fassung), Folgelauf: bricht ab"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zur.{1,2}ckholbar: windows") "Sperre in .install-alt (kaputte Fassung), Folgelauf: bricht ab"
     Pruefe ((Test-Path (Join-Path $ziel "windows\service.py")) -and (Test-Laeuft $version)) "Sperre in .install-alt (kaputte Fassung), Folgelauf: windows\ am Platz, Dienst laeuft mit $version"
 } finally { Stop-Sperre $s }
 $r = Install-Lauf (New-Baum "q1") "10-altordner-3"
@@ -594,11 +594,11 @@ $s = Start-SicherungsSperre "9.9.7"
 try {
     $r = Install-Lauf (New-Baum997 $Quelle "q-altordner-upgrade") "11-altordner-upgrade-1"
     Pruefe (Test-Path $s.PidDatei) "Sperre in .install-alt (erfolgreiches Upgrade): Sperre in .install-alt\windows griff waehrend des Lebenszeichens"
-    Pruefe ($r.Rc -eq 0 -and $r.Text -match "nicht loeschbar \(gesperrt\?\) - kein Fehler") "Sperre in .install-alt (erfolgreiches Upgrade): Upgrade erfolgreich, Exit 0, WARNUNG zum Rest"
+    Pruefe ($r.Rc -eq 0 -and $r.Text -match "nicht l.{1,2}schbar \(gesperrt\?\) - kein Fehler") "Sperre in .install-alt (erfolgreiches Upgrade): Upgrade erfolgreich, Exit 0, WARNUNG zum Rest"
     Pruefe (Test-Laeuft "9.9.7") "Sperre in .install-alt (erfolgreiches Upgrade): 9.9.7 laeuft"
     $r = Install-Lauf (New-Baum "q1") "11-altordner-upgrade-2"
     Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht entfernbar") "Sperre in .install-alt (erfolgreiches Upgrade), Folgelauf: bricht am Rest ab"
-    Pruefe ($r.Text -notmatch "zurueckgeholt") "Sperre in .install-alt (erfolgreiches Upgrade), Folgelauf: nichts 'zurueckgeholt'"
+    Pruefe ($r.Text -notmatch "zur.{1,2}ckgeholt") "Sperre in .install-alt (erfolgreiches Upgrade), Folgelauf: nichts 'zurueckgeholt'"
     Pruefe ((Test-Path (Join-Path $ziel "windows\service.py")) -and (Test-Laeuft "9.9.7")) "Sperre in .install-alt (erfolgreiches Upgrade), Folgelauf: gutes windows\ bleibt, 9.9.7 laeuft"
 } finally { Stop-Sperre $s }
 $r = Install-Lauf (New-Baum "q1") "11-altordner-upgrade-3"
@@ -635,7 +635,7 @@ foreach ($fall in @(@{ Teil = "app"; Datei = "app\main.py" }, @{ Teil = "windows
             $r = Install-Lauf $Gegenprobe050 "12g-$teil-050"
             Pruefe ((Get-Reste) -contains "$teil.relay-sperrtest") "Gegentest 0.2.50, offene Datei in ${teil}: Teilverschiebung sichtbar ($((Get-Reste) -join ', '); $(Get-Anzahl (Join-Path $ziel $teil)) von $vorher am Platz)"
             $r = Install-Lauf (New-Baum "q1") "12h-$teil-heilen"
-            Pruefe ($r.Text -match "\.relay-sperrtest: \d+ Datei\(en\) nach $teil\\ zurueckgefuehrt") "Heilung offen ${teil}: Reste zurueckgefuehrt (unter Sperre)"
+            Pruefe ($r.Text -match "\.relay-sperrtest: \d+ Datei\(en\) nach $teil\\ zur.{1,2}ckgef.{1,2}hrt") "Heilung offen ${teil}: Reste zurueckgefuehrt (unter Sperre)"
             Pruefe ((Get-Anzahl (Join-Path $ziel $teil)) -eq $vorher -and @(Get-Reste).Count -eq 0) "Heilung offen ${teil}: wieder $vorher Dateien, keine Reste"
         }
     } finally { Stop-Sperre $s }
@@ -649,11 +649,11 @@ $s = Start-DateiSperre (Join-Path $ziel ".install-alt\windows\service.py") "9.9.
 try {
     $r = Install-Lauf (New-StummerBaum $Quelle "qo1") "12-alt-1"
     Pruefe (Test-Path $s.PidDatei) "offen .install-alt: Datei waehrend des Lebenszeichens geoeffnet"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "Ruecknahme UNVOLLSTAENDIG: windows") "offen .install-alt: UNVOLLSTAENDIG (windows) gemeldet"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "R.{1,2}cknahme UNVOLLST.{1,2}NDIG: windows") "offen .install-alt: UNVOLLSTAENDIG (windows) gemeldet"
     Pruefe ((Get-Anzahl (Join-Path $ziel "windows")) -eq $sollWindows -and (Get-Anzahl (Join-Path $ziel ".install-alt\windows")) -eq $sollWindows) "offen .install-alt: beide windows\ vollstaendig ($sollWindows Dateien), nichts geteilt"
     Pruefe (Test-Laeuft $version) "offen .install-alt: Dienst laeuft, /health $version"
     $r = Install-Lauf (New-Baum "q1") "12-alt-2"
-    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zurueckholbar: windows" -and $r.Text -notmatch "Vorige Fassung .* zurueckgeholt") "offen .install-alt Folgelauf: bricht ehrlich ab"
+    Pruefe ($r.Rc -ne 0 -and $r.Text -match "nicht zur.{1,2}ckholbar: windows" -and $r.Text -notmatch "Vorige Fassung .* zur.{1,2}ckgeholt") "offen .install-alt Folgelauf: bricht ehrlich ab"
     Pruefe ((Get-Anzahl (Join-Path $ziel "windows")) -eq $sollWindows -and (Test-Laeuft $version)) "offen .install-alt Folgelauf: windows\ vollstaendig, Dienst laeuft"
 } finally { Stop-Sperre $s }
 $r = Install-Lauf (New-Baum "q1") "12-alt-3"
@@ -675,13 +675,13 @@ $hApp = Get-Baumhash (Join-Path $ziel "app")
 $hWin = Get-Baumhash (Join-Path $ziel "windows")
 $r = Install-Lauf (New-GleicherKaputterBaum $Quelle "q-gleich") "13-gleich-kaputt"
 Pruefe ($r.Rc -ne 0 -and $r.Text -match "ABBRUCH im Schritt 'Lebenszeichen'") "gleiche Fassung: gleiche Fassung $version, kaputt -> Abbruch am Lebenszeichen"
-Pruefe ($r.Text -notmatch "ergaenzt") "gleiche Fassung: nichts nur 'ergaenzt'"
+Pruefe ($r.Text -notmatch "erg.{1,2}nzt") "gleiche Fassung: nichts nur 'ergaenzt'"
 Pruefe ((Get-Baumhash (Join-Path $ziel "app")) -eq $hApp) "gleiche Fassung: app\ per Hash wie vorher ($hApp)"
 Pruefe ((Get-Baumhash (Join-Path $ziel "windows")) -eq $hWin) "gleiche Fassung: windows\ per Hash wie vorher ($hWin)"
 Pruefe ((Test-Laeuft $version) -and -not (Test-Path (Join-Path $ziel ".install-alt"))) "gleiche Fassung: /health $version, keine Sicherung uebrig"
 if ($Gegenprobe051) {
     $r = Install-Lauf (New-GleicherKaputterBaum $Gegenprobe051 "q-gleich-g") "13g-gleich-kaputt-051"
-    Pruefe ($r.Text -match "ergaenzt" -and (Get-Baumhash (Join-Path $ziel "app")) -ne $hApp) "Gegentest 0.2.51, gleiche Fassung: 'ergaenzt', app\ per Hash anders ($(Get-Baumhash (Join-Path $ziel 'app')))"
+    Pruefe ($r.Text -match "erg.{1,2}nzt" -and (Get-Baumhash (Join-Path $ziel "app")) -ne $hApp) "Gegentest 0.2.51, gleiche Fassung: 'ergaenzt', app\ per Hash anders ($(Get-Baumhash (Join-Path $ziel 'app')))"
     $r = Install-Lauf (New-Baum "q1") "13g-wiederherstellen"
     Pruefe ($r.Rc -eq 0 -and (Test-Laeuft $version)) "Wiederherstellen nach dem Gegentest gleiche Fassung"
 }
@@ -771,7 +771,7 @@ $winOrt = Join-Path $ziel "windows"
 # install.ps1 aus der Installation selbst: abgewiesen, bevor etwas verschoben wird.
 $hashVorher = Get-Baumhash (Join-Path $ziel "app")
 $r = Install-Lauf $ziel "16-install-aus-installation"
-Pruefe ($r.Rc -ne 0 -and $r.Text -match "laeuft aus der Installation selbst") "install.ps1 aus der Installation: abgewiesen mit Meldung"
+Pruefe ($r.Rc -ne 0 -and $r.Text -match "l.{1,2}uft aus der Installation selbst") "install.ps1 aus der Installation: abgewiesen mit Meldung"
 Pruefe ((Test-Laeuft $version) -and (Get-Baumhash (Join-Path $ziel "app")) -eq $hashVorher -and -not (Test-Path (Join-Path $ziel ".install-alt"))) "install.ps1 aus der Installation: nichts verschoben, Dienst laeuft"
 if ($Stand054) {
     # Gegentest gegen 0.2.54-beta: uninstall.ps1 ohne Ortswechsel scheitert im eigenen Ordner.
@@ -790,7 +790,7 @@ $s = Start-DateiSperre $offen
 try {
     $r = Uninstall-Lauf $neuSkript $winOrt "16-rest-gesperrt"
     Pruefe ($r.Rc -eq 3) "Rest gesperrt: Exit 3"
-    Pruefe ($r.Text -match "noch in Benutzung" -and $r.Text -match "Dienst, Startmenue-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt") "Rest gesperrt: verstaendliche Meldung"
+    Pruefe ($r.Text -match "noch in Benutzung" -and $r.Text -match "Dienst, Startmen.{1,2}-Eintrag, Eintrag unter Apps und Firewall-Regeln sind entfernt") "Rest gesperrt: verstaendliche Meldung"
     Pruefe (-not $r.Err -and $r.Text -notmatch "in use|Exception") "Rest gesperrt: keine rote Ausnahme (stderr leer)"
     Pruefe ((Test-Path $offen) -and -not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Rest gesperrt: nur die offene Datei bleibt, Dienst weg"
 } finally { Stop-Sperre $s }
@@ -801,7 +801,7 @@ $apps = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninst
 Pruefe ($null -ne $apps -and $apps.DisplayName -eq "EXO SMTP Relay" -and $apps.DisplayVersion -eq $version) "Apps-Eintrag: Name und Version $version"
 Pruefe ($null -ne $apps -and $apps.UninstallString -like "*$winOrt\uninstall.ps1*-AusApps*" -and (Test-Path (Join-Path $winOrt "uninstall.ps1"))) "Apps-Eintrag: UninstallString ruft das vorhandene uninstall.ps1 -AusApps"
 $r = Uninstall-Lauf (Join-Path $winOrt "uninstall.ps1") $winOrt "16-deinstallieren-aus-windows"
-Pruefe ($r.Rc -eq 0 -and $r.Text -match "gewechselt nach" -and $r.Text -match "geloescht") "Deinstallation aus ...\windows heraus: Exit 0, Ordner verlassen, geloescht"
+Pruefe ($r.Rc -eq 0 -and $r.Text -match "gewechselt nach" -and $r.Text -match "gel.{1,2}scht") "Deinstallation aus ...\windows heraus: Exit 0, Ordner verlassen, geloescht"
 Pruefe (-not (Test-Path $ziel)) "Installationsordner vollstaendig entfernt"
 Pruefe (-not (Get-Service -Name ExoSmtpRelay -ErrorAction SilentlyContinue)) "Dienst entfernt"
 Pruefe (@(Get-NetFirewallRule -DisplayName "EXO SMTP Relay - *" -ErrorAction SilentlyContinue).Count -eq 0) "Firewall-Regeln entfernt"
