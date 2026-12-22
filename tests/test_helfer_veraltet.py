@@ -19,6 +19,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 from test_docker_update import AUFTRAG, docker_anlage, host, schluessel, _herzschlag, SKRIPT  # noqa: F401,E402
 from test_oberflaeche import client  # noqa: F401,E402
+import config
 import update_auftrag  # noqa: E402
 
 
@@ -72,7 +73,8 @@ def test_seite_zeigt_den_hinweis_nur_beim_veralteten_dienst(client, docker_anlag
     _herzschlag(docker_anlage)                                  # alter Dienst: lebt, schreibt keinen Marker
     html = client.get("/aktualisierung").text
     assert 'id="helfer-veraltet"' in html and "Update-Dienst veraltet" in html
-    assert "git pull" in html and "sudo linux/docker-update/install.sh" in html and "docker-compose.yml" in html
+    assert "git pull" not in html, "scheitert auf einem Release-Tag (kein Zweig)"
+    assert f"git checkout v{config.VERSION} -- linux app/os_inventar_host.py" in html and "sudo linux/docker-update/install.sh" in html and "docker-compose.yml" in html
     assert 'id="einspielen-btn"' in html, "der Knopf bleibt, der Hinweis ersetzt ihn nicht"
     _marker(docker_anlage, f"{update_auftrag.HELFER_STUFE_MIN}\n")      # neuer Dienst
     assert 'id="helfer-veraltet"' not in client.get("/aktualisierung").text
@@ -86,3 +88,18 @@ def test_der_helfer_schreibt_den_marker_in_der_geforderten_stufe(host):
     marker = host["ordner"] / "data" / update_auftrag.HELFER_MARKE
     assert marker.read_text(encoding="utf-8").strip() == str(stufe)
     assert update_auftrag.helfer_veraltet(host["ordner"] / "data") is False
+
+
+def test_befehl_holt_alles_was_der_dienst_braucht():
+    """Der Hinweis holt nur diese Pfade aus dem Release: Alles, was der Host-Dienst im Repository aufruft, muss darin liegen."""
+    import re
+    from pathlib import Path
+    ordner = Path(__file__).resolve().parent.parent
+    text = (ordner / "linux/docker-update/exo-smtp-relay-docker-update.sh").read_text(encoding="utf-8") \
+        + (ordner / "linux/docker-update/install.sh").read_text(encoding="utf-8")
+    basis = ordner / "linux/docker-update"
+    pfade = {(basis / p).resolve().relative_to(ordner).as_posix()
+             for p in re.findall(r"\$\{?(?:SKRIPT_ORDNER|HIER)\}?/([\w./-]+\.\w+)", text)}
+    assert "app/os_inventar_host.py" in pfade and "linux/docker-update/update_pruefen.py" in pfade
+    assert all((ordner / p).is_file() and (p.startswith("linux/") or p == "app/os_inventar_host.py") for p in pfade), pfade
+    assert "git pull" not in (ordner / "README.md").read_text(encoding="utf-8")

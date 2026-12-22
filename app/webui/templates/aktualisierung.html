@@ -51,8 +51,9 @@
   {% if d.helfer_veraltet %}
   <div class="alert warn" id="helfer-veraltet" style="margin-top:12px">
     <strong>Update-Dienst veraltet.</strong> Die neue Fassung prüft die Signatur jedes Updates selbst auf dem Host, statt sich auf den
-    Container zu verlassen. Einmal <code>git pull</code> und <code>sudo linux/docker-update/install.sh</code> im Ordner
-    mit der <code>docker-compose.yml</code> ausführen.
+    Container zu verlassen. Einmal im Ordner mit der <code>docker-compose.yml</code> ausführen:
+    <pre id="helfer-befehl" style="user-select:all;margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere">git fetch --tags && git checkout v{{ z.aktuell }} -- linux app/os_inventar_host.py
+sudo linux/docker-update/install.sh</pre>
   </div>
   {% endif %}
   {% if z.os and z.os.text %}

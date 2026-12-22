@@ -485,7 +485,9 @@ Was der Dienst (`exo-smtp-relay-docker-update.service`) tut:
   Datei ist mit demselben Schlüssel signiert wie die Pakete. Der Dienst prüft sie selbst auf dem Host und
   verlässt sich nicht auf den Container. Ohne gültige Signatur holt er nichts.
 - Der Dienst kommt nicht mit dem Abbild. Zeigt die Seite „Update-Dienst veraltet“, erneuere ihn einmal:
-  `git pull` und `sudo linux/docker-update/install.sh` im Ordner mit `docker-compose.yml`.
+  im Ordner mit `docker-compose.yml` erst
+  `git fetch --tags && git checkout v<version> -- linux app/os_inventar_host.py` (die laufende Fassung), dann
+  `sudo linux/docker-update/install.sh`. Die `docker-compose.yml` bleibt dabei unberührt.
 - Er schreibt den Digest nach `RELAY_IMAGE` und `MTA_IMAGE` in `.env` (die übrigen Zeilen bleiben),
   startet neu und wartet, bis der Container gesund ist und die neue Fassung meldet. Sonst stellt er
   die vorigen Werte wieder her und startet die vorige Fassung.
@@ -709,7 +711,7 @@ Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**
     Docker-Version, nur lesend. Die Seite „Aktualisierung“ vergleicht sie mit dem Vergleichsstand der Fassung
     (Debian 12 und 13, ARM und x86) und warnt bei ausstehendem Neustart, fehlenden automatischen
     Sicherheitsupdates, endender Unterstützung und voller Platte. Fehlen die Angaben, im Ordner mit der
-    Compose-Datei einmal `git pull` und `sudo linux/docker-update/install.sh` ausführen.
+    Compose-Datei den Update-Dienst einmal erneuern (Docker → „Update per Knopf“).
   - **Docker, selbst gebaut**: `git fetch --tags && git checkout v<version> && docker compose up -d --build`
     — `docker compose pull` holt hier nichts Neues. Für den Knopf einmal umsteigen (Docker →
     „Umstieg vom Selbstbau auf das fertige Abbild“).
