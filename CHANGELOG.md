@@ -4,9 +4,8 @@
 
 - **Neu (Docker): Die Seite „Aktualisierung“ zeigt, wie aktuell das Betriebssystem des Hosts ist.** Der Update-Dienst liest alle sechs Stunden Pakete, Kernel und Docker-Version, nur lesend. Die Karte vergleicht sie mit dem Stand, gegen den die Fassung verglichen wird (Debian 12 und 13, ARM und x86). Sie warnt, wenn ein Neustart aussteht, die automatischen Sicherheitsupdates fehlen, die Unterstützung der Debian-Fassung endet oder die Platte voll wird (gelb ab 85 %, rot ab 95 %)
 - **Geändert (Docker): Der DKIM-Zustand je Domäne steht in Farbe.** Grün: Schlüssel vorhanden und Eintrag im DNS passend. Gelb: Der Eintrag fehlt im DNS. Rot: Im DNS steht ein anderer Wert, oder der Schlüssel fehlt
-- **Geändert: Reine Informationen stehen hellblau, Gelb bleibt Warnungen und Rot Fehlern vorbehalten.** Im dunklen Design sind Code-Stellen, gesperrte Knöpfe und Datumsfelder besser lesbar
-- **Geändert: Auf dem Telefon steht über Tabellen, die seitlich weitergehen, ein Hinweis.** Die Dateiauswahl hat einen deutschen Text
-- **Geändert: Bei der Quelle der Adressen steht, was es bedeutet, wenn keine Adressen bekannt sind oder der Abruf nicht möglich ist**
+- **Geändert: Reine Informationen stehen hellblau, Gelb bleibt Warnungen und Rot Fehlern vorbehalten.** Im dunklen Design sind Code-Stellen, gesperrte Knöpfe und Datumsfelder besser lesbar. Auf dem Telefon steht über Tabellen, die seitlich weitergehen, ein Hinweis, und die Dateiauswahl hat einen deutschen Text
+- **Geändert: Unter Adressquelle steht, was es bedeutet, wenn keine Adressen bekannt sind oder der Abruf nicht möglich ist**
 - **Behoben (Docker): Nach „DNS prüfen“ blieb die Aufforderung, den TXT-Eintrag zu veröffentlichen, auch bei passendem Eintrag stehen**
 - **Behoben (Docker): Die Karten „Spezialfunktionen“ und „Direktversand“ konnten den Zustand des Direktversands verschieden anzeigen, wenn der Postfix-Container nicht erreichbar war**
 - **Behoben: Beim Start der Protokollsuche sprang die Seite, und die übrigen Suchknöpfe blieben bedienbar**

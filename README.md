@@ -702,6 +702,11 @@ Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**
     brauchen dafür einmal `windows\install.ps1` aus dem neuen Paket.
   - **Docker, fertiges Abbild**: per Knopf über den Update-Dienst auf dem Host (Docker →
     „Update per Knopf“), oder von Hand `docker compose pull && docker compose up -d`.
+  - **Docker, Betriebssystem des Hosts**: Der Update-Dienst liest alle sechs Stunden Pakete, Kernel und
+    Docker-Version, nur lesend. Die Karte „Betriebssystem“ vergleicht sie mit dem Vergleichsstand der Fassung
+    (Debian 12 und 13, ARM und x86) und warnt bei ausstehendem Neustart, fehlenden automatischen
+    Sicherheitsupdates, endender Unterstützung und voller Platte. Fehlen die Angaben, im Ordner mit der
+    Compose-Datei einmal `git pull` und `sudo linux/docker-update/install.sh` ausführen.
   - **Docker, selbst gebaut**: `git fetch --tags && git checkout v<version> && docker compose up -d --build`
     — `docker compose pull` holt hier nichts Neues. Für den Knopf einmal umsteigen (Docker →
     „Umstieg vom Selbstbau auf das fertige Abbild“).
