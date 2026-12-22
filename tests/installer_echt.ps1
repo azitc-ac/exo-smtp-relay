@@ -824,7 +824,7 @@ $ohne = Join-Path $arbeit "uninstall-ohne-prozesse.ps1"
 $text = Get-Content (Join-Path $Quelle "windows\uninstall.ps1") -Raw
 $text = [regex]::Replace($text, '(?s)Write-Step "Prozesse aus \$InstallDir".*?\r?\n\}\r?\n\r?\n', '')
 Set-Content -LiteralPath $ohne -Value $text -Encoding UTF8
-Pruefe ($text -notmatch 'Write-Step "Prozesse aus' -and $text -match 'Write-Step "Startmenue-Eintrag"') "17 Gegentest: Prozess-Schritt wirklich herausgenommen"
+Pruefe ($text -notmatch 'Write-Step "Prozesse aus' -and $text -match 'Write-Step "Startmen.{1,2}-Eintrag"') "17 Gegentest: Prozess-Schritt wirklich herausgenommen"
 # Den Ordner raeumt auch das Wegschieben (18) - der Gegentest prueft deshalb den PROZESS: ohne
 # den Schritt laeuft ein Relay-Python nach der Deinstallation weiter.
 $r = Uninstall-Lauf $ohne $arbeit "17-gegenprobe-ohne-prozesse"

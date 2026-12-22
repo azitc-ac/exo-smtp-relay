@@ -73,3 +73,12 @@ def test_installer_schreibt_umlaute():
             for text in re.findall(r'"((?:`.|[^"`])*)"', zeile):
                 frei = re.sub(r"\$\(?[\w:.]+|\w+\.json|\w+\\", "", text)
                 assert not ERSATZ.search(frei), f"{name}:{nr}: {text}"
+
+
+def test_pruefskripte_suchen_keine_texte_in_ersatzschreibung():
+    """Die echten Windows-Läufe vergleichen Ausgaben und Quelltext des Installers. Ein Muster mit „ue“ träfe dort nie
+    und fiele erst in der CI auf. Schreibweise: `.{1,2}` für den Umlaut, das trifft auch frühere Fassungen."""
+    for pfad in ("tests/installer_echt.ps1", "tools/offline_probe.ps1"):
+        for nr, zeile in enumerate((WURZEL / pfad).read_text(encoding="utf-8-sig").splitlines(), 1):
+            for _q, muster in re.findall(r"""-(?:not|c|i)?(?:match|like|replace) (["'])(.*?)\1""", zeile):
+                assert not ERSATZ.search(muster), f"{pfad}:{nr}: {muster}"

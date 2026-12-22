@@ -71,7 +71,7 @@ $kaputt = Join-Path $arbeit "kaputt.exe"
 Copy-Item $pyDatei $kaputt
 $fs = [IO.File]::Open($kaputt, "Append"); $fs.WriteByte(0); $fs.Close()
 $abgelehnt = $false
-try { Test-RelayDatei $kaputt $RelayPythonInstaller } catch { $abgelehnt = "$($_.Exception.Message)" -match "Pruefsumme stimmt nicht" }
+try { Test-RelayDatei $kaputt $RelayPythonInstaller } catch { $abgelehnt = "$($_.Exception.Message)" -match "Pr.{1,2}fsumme stimmt nicht" }
 Pruefe $abgelehnt "Gegenprobe: veraenderter Installer abgelehnt (Pruefsumme)"
 $abgelehnt = $false
 try { Test-RelaySignatur $pyDatei "Jemand Anderes" } catch { $abgelehnt = "$($_.Exception.Message)" -match "erwartet 'Jemand Anderes'" }
@@ -79,7 +79,7 @@ Pruefe $abgelehnt "Gegenprobe: falscher Signierer abgelehnt (Authenticode)"
 $unsigniert = Join-Path $arbeit "unsigniert.ps1"
 Set-Content -Path $unsigniert -Value "'x'"
 $abgelehnt = $false
-try { Test-RelaySignatur $unsigniert "Microsoft Corporation" } catch { $abgelehnt = "$($_.Exception.Message)" -match "nicht gueltig" }
+try { Test-RelaySignatur $unsigniert "Microsoft Corporation" } catch { $abgelehnt = "$($_.Exception.Message)" -match "nicht g.{1,2}ltig" }
 Pruefe $abgelehnt "Gegenprobe: unsignierte Datei abgelehnt"
 
 $wohin = Install-RelayExoModul (Join-Path $baum "offline\module\$($RelayExoModul.Datei)")
