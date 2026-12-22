@@ -174,7 +174,7 @@ def test_dienst_ruft_inventar_und_setzt_stufe():
 def test_referenz_gegen_sich_selbst_ist_ok(tmp_path):
     """Jede ausgelieferte Referenz, als Inventar eines Hosts, entspricht sich selbst — Anzeige „ok“, nichts abweichend."""
     namen = sorted(f.stem for f in oi.REFERENZ_ORDNER.glob("*.json"))
-    assert {"debian12-arm64", "debian13-amd64", "debian13-arm64"} <= set(namen)
+    assert {"debian12-amd64", "debian12-arm64", "debian13-amd64", "debian13-arm64"} <= set(namen)
     for n in namen:
         ref = oi.referenz_laden(n)
         (tmp_path / oi.INVENTAR_DATEI).write_text(json.dumps(ref))
