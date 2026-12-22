@@ -573,6 +573,12 @@ def ausgang_taeglich() -> dict | None:
     return ausgang_erkennen()
 
 
+def mta_erreichbar() -> bool:
+    """Nimmt der Postfix-Container Verbindungen an? Dieselbe Messung wie in status()."""
+    nur_docker.pruefen()
+    return bool(direktversand.status()["erreichbar"])
+
+
 def status() -> dict:
     """Postfix-Container erreichbar, und was meldet er? (direktversand.status) Dazu die Warnung,
     wenn die gespeicherte Ausgangsadresse von der zuletzt erkannten abweicht."""

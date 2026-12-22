@@ -83,7 +83,6 @@ ERWARTETE_BAENDER: dict[str, tuple] = {
     "dashboard-ohne-zertifikat": ("dashboard:Kein TLS-Zertifikat. Der Listener bietet kein",),
     "dashboard-rueckweg-umstellung": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
-    "einstellungen-exo": ("status:adressen-status:fehler",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
 }
 
@@ -326,6 +325,8 @@ def _umgebung() -> None:
     # bekannt“ und die Leiste „offline“ (/health antwortet 503, solange kein Listener bedient).
     import exo_mailboxes
     exo_mailboxes.known_addresses = lambda: {"chefin@firma.at", "lager@firma.at"}
+    exo_mailboxes.zustand = lambda: {"postfaecher": 2, "handeintraege": 0, "letzter_erfolg": "2026-12-01T08:00:00+00:00",
+                                     "letzter_fehler": "", "abfrage_moeglich": True, "abfrage_hinweis": "", "cache_datei": True}
     import runtime_state
     from types import SimpleNamespace
     runtime_state.smtp_controller = SimpleNamespace(server=True)

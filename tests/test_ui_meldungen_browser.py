@@ -176,6 +176,8 @@ def test_beide_karten_beurteilen_den_direktversand_gleich(client, monkeypatch, b
     import direktversand
     import direktweg
     import exo_quelle
+    import nur_docker
+    monkeypatch.setattr(nur_docker, "pruefen", lambda: None)
     monkeypatch.setattr(direktweg, "bereit", lambda: bereit)
     monkeypatch.setattr(direktversand, "status", lambda: {"erreichbar": erreichbar, "bericht": None})
     monkeypatch.setattr(exo_quelle, "zustand", lambda: {"aktiv": True, "docker": True, "mandant": True, "sperre": "",
