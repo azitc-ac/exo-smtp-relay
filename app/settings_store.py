@@ -30,6 +30,10 @@ DEFAULTS: dict = {
     "GATEWAY_NAME": "EXO SMTP Relay",
     "LOG_LEVEL": "INFO",
     "LOG_RETENTION_DAYS": 30,
+    # smtp_grenzen: Obergrenzen am Listener, 0 = keine; Überschreitung wird vorläufig abgelehnt
+    "SMTP_MAX_EMPFAENGER": 1000,
+    "SMTP_MAX_VERBINDUNGEN": 500,
+    "SMTP_MAX_JE_ADRESSE": 100,
     "SMTP_ARBEITER": 32,               # arbeiter_pool: gleichzeitig bearbeitete Nachrichten (1–256), wirkt nach Neustart
     "LOG_TIMEZONE": "Europe/Berlin",
     "WEBUI_USERNAME": "admin",

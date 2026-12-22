@@ -166,7 +166,7 @@ if ($RemoveData) {
             foreach ($d in $geladen) {
                 $neu = Join-Path $restOrt ("{0}-{1}" -f [guid]::NewGuid().ToString("N").Substring(0, 8), $d.Name)
                 try {
-                    Move-Item -LiteralPath $d.FullName -Destination $neu -Force -ErrorAction Stop
+                    Move-Item -LiteralPath $d.FullName -Destination $neu -Force -ErrorAction Stop   # file, not a folder
                     try { [Relay.Datei]::MoveFileEx($neu, $null, 4) | Out-Null } catch { }   # 4 = MOVEFILE_DELAY_UNTIL_REBOOT
                     Write-Host "    $($d.Name) ist noch geladen - verschoben nach $restOrt, wird beim Neustart gelöscht"
                 } catch { }

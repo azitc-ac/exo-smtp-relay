@@ -80,6 +80,11 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
             return JSONResponse({"ok": False, "error": "Gleichzeitige Übergaben: eine Zahl von %d bis %d."
                                  % arbeiter_pool.GRENZE}, status_code=400)
         uebernommen["SMTP_ARBEITER"] = n
+    import smtp_grenzen
+    try:
+        smtp_grenzen.pruefen(uebernommen)
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     if "LE_METHODE" in uebernommen and uebernommen["LE_METHODE"] not in ("http01", "dns01"):
         return JSONResponse({"ok": False, "error": "Methode muss http01 oder dns01 sein."}, status_code=400)
     if "DNS01_PROVIDER" in uebernommen:

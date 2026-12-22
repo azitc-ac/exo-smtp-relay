@@ -146,9 +146,23 @@
     <span class="hint">So viele Nachrichten bearbeitet das Relay zugleich (1–256). Ist das Maximum erreicht, antwortet es
       den Geräten sofort mit 451, und sie wiederholen. Wirkt nach dem Neustart.</span>
   </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_EMPFAENGER">Empfänger je Mail</label>
+    <input type="number" id="SMTP_MAX_EMPFAENGER" value="{{ s.SMTP_MAX_EMPFAENGER }}" min="0" max="50000" style="width:90px">
+    <span class="hint">Obergrenzen gegen ein Gerät, das das Relay überlastet; 0 = keine. Darüber lehnt das Relay vorläufig
+      ab, und der Absender versucht es erneut. Wirkt sofort.</span>
+  </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_VERBINDUNGEN">Gleichzeitige Verbindungen</label>
+    <input type="number" id="SMTP_MAX_VERBINDUNGEN" value="{{ s.SMTP_MAX_VERBINDUNGEN }}" min="0" max="10000" style="width:90px">
+  </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_JE_ADRESSE">Verbindungen je Adresse</label>
+    <input type="number" id="SMTP_MAX_JE_ADRESSE" value="{{ s.SMTP_MAX_JE_ADRESSE }}" min="0" max="10000" style="width:90px">
+  </div>
   <div class="actions">
-    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE,SMTP_ARBEITER"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE','SMTP_ARBEITER'])">Speichern</button>
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE,SMTP_ARBEITER,SMTP_MAX_EMPFAENGER,SMTP_MAX_VERBINDUNGEN,SMTP_MAX_JE_ADRESSE"
+            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE','SMTP_ARBEITER','SMTP_MAX_EMPFAENGER','SMTP_MAX_VERBINDUNGEN','SMTP_MAX_JE_ADRESSE'])">Speichern</button>
   </div>
   <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
 </div>

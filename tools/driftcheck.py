@@ -25,6 +25,7 @@ RELAY = Path(__file__).resolve().parent.parent
 # Dateien, die in beiden Anwendungen inhaltsgleich sein MÜSSEN.
 MIRRORED: list[tuple[str, str]] = [
     ("app/smtp_relay.py", "die drei Grenzen des Relays und der Lernmodus"),
+    ("app/smtp_grenzen.py", "Obergrenzen am Listener, Steuerzeichen in Adressen"),
     ("app/relay_hosts.py", "Geräteliste, Zähler, Abweisungen"),
     ("app/secure_io.py", "Schreiben von Geheimnissen (600/700, atomar)"),
     ("app/os_inventar.py", "Betriebssystem des Docker-Hosts: Inventar gegen erprobten Stand (Anzeige)"),

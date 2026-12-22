@@ -32,6 +32,7 @@ logging.basicConfig(
 import log_manager                                            # noqa: E402
 import scheduler                                              # noqa: E402
 import smtp_rauschen                                          # noqa: E402
+from smtp_grenzen import SmtpGrenzen  # noqa: E402
 from handler import RelayHandler                              # noqa: E402
 
 log = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ def smtp_ascii(text: str) -> str:
     return text.translate(_ASCII_ERSATZ).encode("ascii", "replace").decode("ascii")
 
 
-class _LenientSMTP(_BaseSMTP):
+class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
     """aiosmtpd.SMTP mit vier Anpassungen.
 
     1. `connection_made`: STARTTLS bleibt angeboten, wird aber für ein
@@ -102,6 +103,8 @@ class _LenientSMTP(_BaseSMTP):
         mit der Adresse des Proxys. Die Ursprungsadresse hängt deshalb an der Verbindung
         (`_echte_quelle`), nicht an der Sitzung."""
         starttls_wechsel = getattr(self, "_original_transport", None) is not None
+        if not starttls_wechsel and self.verbindung_abgelehnt(transport):
+            return
         if not starttls_wechsel:
             self._echte_quelle = None
             try:
@@ -144,6 +147,8 @@ class _LenientSMTP(_BaseSMTP):
         """Endet eine Verbindung einer eingetragenen Weiche ohne gültigen PROXY-Vorspann, steht
         das mit Abhilfe im Protokoll — der Absender sieht sonst nur
         „Connection closed by remote host“."""
+        if self.verbindung_beendet():
+            return
         try:
             if (getattr(self, "_proxy_timeout", None) is not None
                     and getattr(self, "_original_transport", None) is None
@@ -171,6 +176,8 @@ class _LenientSMTP(_BaseSMTP):
 
     @syntax('MAIL FROM: <address>', extended=' [SP <mail-parameters>]')
     async def smtp_MAIL(self, arg):
+        if await self.steuerzeichen_abgewiesen(arg):
+            return
         if await self.check_helo_needed():
             return
         if await self.check_auth_needed("MAIL"):
