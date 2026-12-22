@@ -104,7 +104,8 @@ async def _herkunft_pruefen(request: Request, call_next):
         quelle = request.headers.get("origin") or request.headers.get("referer") or ""
         if quelle:
             q_host = (urllib.parse.urlparse(quelle).hostname or "").lower()
-            if q_host and q_host not in _erlaubte_hosts(request):
+            # „null“ schickt eine Seite ohne eigene Herkunft (abgeschotteter Rahmen, lokale Datei): fremd.
+            if quelle.strip().lower() == "null" or (q_host and q_host not in _erlaubte_hosts(request)):
                 log.warning("Herkunftsprüfung: %s %s von fremder Herkunft %r abgewiesen",
                             request.method, request.url.path, quelle)
                 return JSONResponse({"detail": "Ungültige Herkunft"}, status_code=403)
