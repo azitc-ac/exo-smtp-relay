@@ -79,9 +79,12 @@ def test_sonderbetrieb_ist_information_fehlender_rueckweg_bleibt_warnung(seite):
     assert ["alert info", "Sonderbetrieb"] in klassen and ["alert warn", "Kein Rückweg "] in klassen, klassen
 
 
+@pytest.mark.parametrize("pfeil", ["", "20px"])                # Ersatzschrift des Systems: Pfeil höher als der Text
 @pytest.mark.parametrize("breite", [360, 1200])
-def test_suche_sperrt_die_knoepfe_und_verschiebt_nichts(seite, breite):
+def test_suche_sperrt_die_knoepfe_und_verschiebt_nichts(seite, breite, pfeil):
     s = seite("/log", breite)
+    if pfeil:
+        s.add_style_tag(content=f".btn[data-laeuft]::before, .statuszeile::before {{ font-size: {pfeil} !important; }}")
     lage = "document.getElementById('logWrap').getBoundingClientRect().top + scrollY"
     vorher = s.evaluate(lage)
     s.evaluate("() => { document.getElementById('searchInput').value = 'x'; doSearch(); }")

@@ -6,6 +6,10 @@
 /* Markierung im dunklen Kasten sichtbar machen. Der Kasten ist in beiden
  * Farbschemata dunkel; die Standardfarbe der Markierung (iOS: blasses Blau)
  * hebt sich davon kaum ab. */
+/* Feste Höhe: Der Pfeil „läuft“ kommt je nach System aus einer höheren Schrift und schöbe sonst die Seite. */
+#searchBtn, #searchBtn + .btn { height: 36px; padding-top: 0; padding-bottom: 0; }
+#searchStatsPlatz { display: flow-root; min-height: 64px; }
+#searchStats::before { line-height: 1; max-height: 1.45em; }
 .log-pre::selection, .log-pre *::selection { background: #1e40af; color: #fff; }
 </style>
 
@@ -25,7 +29,7 @@
     <button class="btn secondary" onclick="clearSearch()">Suche leeren</button>
   </div>
   {#- Platz der Statuszeile ist reserviert: Beim Start der Suche springt nichts. -#}
-  <div id="searchStatsPlatz" style="display:flow-root;min-height:52px"><div id="searchStats" style="display:none"></div></div>
+  <div id="searchStatsPlatz"><div id="searchStats" style="display:none"></div></div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
     <label for="searchFrom" style="font-size:12px;color:#888">Von</label>
     <input type="datetime-local" id="searchFrom" style="font-size:13px">
