@@ -92,7 +92,7 @@ def test_pruefer_trennt_muster_von_handtext():
 def test_gegenprobe_ohne_muster_wird_rot():
     """Nimmt man einer echten Funktion das Muster, fällt sie auf."""
     quelle = (WEB / "templates" / "einstellungen.html").read_text(encoding="utf-8")
-    assert "laeuftZeigen(zelle, 'DNS wird geprüft …')" in quelle
-    mutiert = quelle.replace("laeuftZeigen(", "zeigeText(")
+    assert "statusZeigen(zelle, 'laedt', 'DNS wird geprüft …')" in quelle
+    mutiert = quelle.replace("statusZeigen(", "zeigeText(")
     assert any(not ok for *_, ok in _treffer(mutiert, "einstellungen.html"))
     assert all(ok for *_, ok in _treffer(quelle, "einstellungen.html"))

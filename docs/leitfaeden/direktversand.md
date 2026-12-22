@@ -71,7 +71,7 @@ Einstellungen → DKIM.
 
 1. Bei „DKIM-Domäne“ die Absenderdomäne eintragen, „Domäne hinzufügen“. Das Relay erzeugt den Schlüssel.
 2. Den angezeigten TXT-Eintrag beim DNS-Anbieter veröffentlichen.
-3. Nach einigen Minuten „DNS prüfen“. Der Zustand muss „✓ veröffentlicht und passend“ zeigen.
+3. Nach einigen Minuten „DNS prüfen“. Der Zustand muss grün „veröffentlicht und passend“ zeigen.
 
 Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus.
 
@@ -130,8 +130,8 @@ Rückmeldungen der Knöpfe:
 gespeichert — Postfix übernimmt es in wenigen Sekunden
 Port 25 ausgehend offen —
 Port 25 ausgehend gesperrt oder keine Gegenstelle erreichbar:
-✓ veröffentlicht und passend
-✗ im DNS nicht gefunden
+veröffentlicht und passend
+im DNS nicht gefunden
 ```
 
 ## So prüfst du es

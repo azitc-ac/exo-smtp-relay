@@ -53,22 +53,22 @@ def kopie(tmp_path):
 # (Name, Datei, gesuchter Text, Ersatz, soll_anschlagen)
 FAELLE = [
     ("nackter Hex ohne Eigenschaftsnamen", "einstellungen.html",
-     "ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';",
+     "ziel.dataset.ergebnis = r.ok ? r.zustand : 'nicht_geprueft';",
      "ziel.style.background = '#dcfce7';", True),
     # ⚠️ Der Rahmen steht NEBEN einer Textfarbe, und das ist der Punkt: Stünde er allein, bliebe der
     # Fall grün, auch wenn die Kurzschreibweise fehlt — der Rückfall auf den nackten Hex stuft die
     # Zuweisung über cssText ohnehin als Fläche ein. Mit Textfarbe daneben hat `_DECL` einen Treffer,
     # der Rückfall entfällt, und der Rahmen wird nur gesehen, wenn das Muster `1px solid` überspringt.
     ("Rahmen in Kurzschreibweise neben einer Textfarbe", "einstellungen.html",
-     "ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';",
+     "ziel.dataset.ergebnis = r.ok ? r.zustand : 'nicht_geprueft';",
      "ziel.style.cssText = 'color:#dc2626;border-top:1px solid #e2e8f0';", True),
     ("Fläche per cssText", "einstellungen.html",
-     "ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';",
+     "ziel.dataset.ergebnis = r.ok ? r.zustand : 'nicht_geprueft';",
      "ziel.style.cssText = 'background:#f8fafc';", True),
     # Gegenrichtung: Textfarbe steht auf dem Grund der Seite und ist auf hell wie dunkel lesbar.
     # Schlägt sie an, meldet die Prüfung viele Vorlagen auf einmal — und wird dann pauschal weggedrückt.
     ("Textfarbe darf nicht anschlagen", "einstellungen.html",
-     "ziel.dataset.zustand = r.ok ? r.zustand : 'fehler';",
+     "ziel.dataset.ergebnis = r.ok ? r.zustand : 'nicht_geprueft';",
      "ziel.style.color = '#dc2626';", False),
 ]
 
