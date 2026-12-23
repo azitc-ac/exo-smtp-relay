@@ -224,7 +224,14 @@ async function knopfAktion(knopf, arbeitsText, arbeit, optionen) {
   } finally {
     if (!(optionen.gesperrtLassen && erg && erg.ok)) {
       laeuftZeigen(traeger, null);
-      if (knopf) { knopf.innerHTML = vorher; knopf.disabled = false; }
+      if (knopf) {
+        knopf.innerHTML = vorher;
+        // Ein Speichern-Knopf mit Wache geht nur wieder auf, wenn noch etwas offen ist: Die Arbeit hat das Sichern
+        // meist schon gemeldet (wacheFertig), ein blindes Freigeben höbe das auf.
+        const wache = knopf.id && _wachen.get(knopf.id);
+        knopf.disabled = !!(wache && wache.gesperrt && wache.gesperrt());
+        if (wache) _speicherLeisteZeichnen();
+      }
     }
   }
   return erg;
@@ -911,6 +918,7 @@ function speicherWache(knopf, felder, options) {
       stand = standJetzt();
       zeichnen();
     },
+    gesperrt() { return hinweis.dataset.zustand !== 'fehler' && standJetzt() === stand; },
   };
 }
 
