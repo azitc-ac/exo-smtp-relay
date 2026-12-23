@@ -320,6 +320,10 @@ _BEREICHE: list[tuple[str, str, str]] = [
      "settings.json — Rückweg, Tenant, Adressquelle, Anmeldung, Rechte der App"),
     ("geraete", "Geräteliste",
      "relay_hosts.db — freigegebene Geräte und Hosts, Sperren, Abweisungen"),
+    ("identitaeten", "Sende-Identitäten",
+     "sende_identitaeten.json — Logins der Geräte am Port 587, Passwörter nur als Prüfwert"),
+    ("dkim", "DKIM-Schlüssel",
+     "dkim/ — private Schlüssel, mit denen das Relay Post signiert"),
     ("tls", "TLS-Zertifikat des Listeners",
      "Zertifikat und privater Schlüssel, ggf. offene DNS-01-Bestellung bei Let's Encrypt"),
     ("auth", "Auth-Zertifikat für Exchange Online",
@@ -341,6 +345,10 @@ def _bereich_von(rel: str) -> str:
         return "tls"
     if rel == "auth.pfx":
         return "auth"
+    if rel == "sende_identitaeten.json":
+        return "identitaeten"
+    if rel.startswith("dkim/"):
+        return "dkim"
     if rel.endswith(".db"):
         return "datenbanken"
     return "sonstiges"

@@ -294,3 +294,15 @@ def test_settings_bak_geht_nicht_ins_backup(relay):
     namen = zipfile.ZipFile(io.BytesIO(zip_bytes)).namelist()
     assert "data/settings.json" in namen
     assert not any(n.endswith("settings.bak") for n in namen), namen
+
+
+def test_auswahl_nennt_identitaeten_und_dkim_beim_namen(relay, data_dir):
+    """Beides ging als „Weitere Betriebsdaten“ unter; wer das abwählte, hatte danach weder Logins noch Signaturschlüssel."""
+    (data_dir / "sende_identitaeten.json").write_text("{}", encoding="utf-8")
+    (data_dir / "dkim").mkdir(exist_ok=True)
+    (data_dir / "dkim" / "firma.at.pem").write_text("x", encoding="utf-8")
+    e = {x["titel"]: x["dateien"] for x in bm.inspect_backup(bm.create_backup()[0])["gruppen"][0]["eintraege"]}
+    assert e["Sende-Identitäten"] == ["data/sende_identitaeten.json"] and e["DKIM-Schlüssel"] == ["data/dkim/firma.at.pem"]
+    seite = (bm.Path(bm.__file__).parent / "webui/templates/backup.html").read_text(encoding="utf-8")
+    enthalten, fehlt = seite.split("Im Backup enthalten", 1)[1].split("Nicht enthalten", 1)
+    assert "sende_identitaeten.json" in enthalten and "dkim/" in enthalten and "OAuth-App" in fehlt.split("</ul>", 1)[0]

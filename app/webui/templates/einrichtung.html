@@ -220,7 +220,7 @@
     {% macro connector_felder(primaer) -%}
     <div class="settings-row">
       <label for="conn-ips">Öffentliche IP(s)</label>
-      <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:300px">
+      <input type="text" id="conn-ips" value="{{ (e.connector_lauf.ips or []) | join(', ') }}" data-bisher="{{ (e.connector_lauf.ips or []) | join(', ') }}" placeholder="z. B. 203.0.113.10" style="width:300px">
       <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>
     </div>
     <div class="actions" style="flex-wrap:wrap;gap:8px">
@@ -589,7 +589,14 @@ async function exoPruefen(btn) {
   showMsg('exo-result', r.text || errText(r), !!r.ok);
 }
 async function connectorEinrichten(btn) {
-  const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …', () => postJSON('/api/setup/connector', { sender_ips: document.getElementById('conn-ips').value }));
+  // Leeres Feld bei bisheriger Erkennung an der IP: Umstellen nur nach Rückfrage (exo_setup.connector_einrichten).
+  const feld = document.getElementById('conn-ips'), bisher = feld.dataset.bisher || '', leer = !feld.value.trim();
+  if (bisher && leer && !confirm('Der Connector erkennt das Relay bisher an der IP ' + bisher + '. Auf die Erkennung am Zertifikat umstellen? '
+      + 'Das geht nur mit einem Zertifikat einer öffentlichen CA. Sonst nimmt Exchange Online danach keine Post vom Relay mehr an.')) {
+    feld.value = bisher;
+    return;
+  }
+  const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …', () => postJSON('/api/setup/connector', { sender_ips: feld.value, ip_entfernen: leer }));
   psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet' + (r.rechte ? ' · ' + r.rechte.text : ''));
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
@@ -627,7 +634,7 @@ async function lernStarten(btn) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
     ? (r.eingetragen - r.verstanden) + (r.eingetragen - r.verstanden === 1 ? ' Angabe' : ' Angaben') + ' nicht verstanden — erwartet <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.'
-    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen auf dem <a href="/">Dashboard</a>.'
+    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen unter <a href="/relay">Relay</a>.'
       + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }
 async function geraetHinzufuegen(btn) {

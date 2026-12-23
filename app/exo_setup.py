@@ -193,12 +193,21 @@ def verbindung_testen() -> dict:
     return {"ok": False, "text": r.get("meldung") or "unbekannter Fehler", "output": r.get("output", "")[-2000:]}
 
 
-def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> dict:
-    """Inbound-Connector anlegen oder nachziehen (idempotent)."""
+def connector_einrichten(hostname: str, sender_ips: list[str] | None = None, ip_entfernen: bool = False) -> dict:
+    """Inbound-Connector anlegen oder nachziehen (idempotent).
+
+    Ohne Adressen stellt das Skript auf die Erkennung am Zertifikat um und löscht die bisherigen. Das geschieht nur mit
+    `ip_entfernen`: Ein leer gelassenes Feld ist keine Entscheidung, und erkennt Exchange das Zertifikat nicht (interne CA),
+    nimmt es danach keine Post mehr an."""
     ok, grund = _voraussetzungen()
     if not ok:
         return {"ok": False, "output": grund}
     ips = [i.strip() for i in (sender_ips or []) if i.strip()]
+    bisher = connector_ips()
+    if bisher and not ips and not ip_entfernen:
+        return {"ok": False, "output": (
+            f"Der Connector erkennt das Relay bisher an der IP {', '.join(bisher)}. Trage sie wieder ein, oder bestätige den "
+            "Wechsel auf die Erkennung am Zertifikat.")}
     # Zertifikatsvariante nur mit einem Zertifikat einer CA (Quelle im Modulkopf
     # von tls_cert.py: Microsoft verlangt ein CA-signiertes). Ohne entstünde ein
     # Connector, der das Relay nicht erkennt.
@@ -237,6 +246,12 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None) -> 
     else:
         log.error("Inbound-Connector fehlgeschlagen: %s", r.get("output", "")[-400:])
     return r
+
+
+def connector_ips() -> list[str]:
+    """Öffentliche IPs, an denen Exchange das Relay laut letzter Einrichtung erkennt; leer = am Zertifikat."""
+    lauf = settings_store.get("EXO_CONNECTOR_LAUF")
+    return [str(i) for i in (lauf.get("ips") or [])] if isinstance(lauf, dict) else []
 
 
 def connector_pruefen() -> dict:

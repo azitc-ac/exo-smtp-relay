@@ -428,7 +428,7 @@ async def api_exo_connector(request: Request, user: str = Depends(_require_admin
     ips = daten.get("sender_ips") or []
     if isinstance(ips, str):
         ips = [t.strip() for t in ips.split(",") if t.strip()]
-    r = await asyncio.to_thread(exo_setup.connector_einrichten, hostname, ips)
+    r = await asyncio.to_thread(exo_setup.connector_einrichten, hostname, ips, daten.get("ip_entfernen") is True)
     log.info("Inbound-Connector durch %s: %s", user, "ok" if r.get("ok") else "fehlgeschlagen")
     return JSONResponse(r)
 

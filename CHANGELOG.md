@@ -1,5 +1,13 @@
 # Changelog — EXO SMTP Relay
 
+## 0.7.1-beta.1 — 2026-12-23 — Connector behält die öffentliche IP, Backup-Seite vollständig
+
+- **Behoben: „Connector nachziehen“ löschte die öffentliche IP, wenn das Feld leer war.** Das Feld zeigt jetzt die eingetragene IP, und der Wechsel auf die Erkennung am Zertifikat fragt nach
+- **Behoben: Die Backup-Seite nennt jetzt auch Sende-Identitäten und DKIM-Schlüssel und sagt, was fehlt:** Zertifikat und Secret der OAuth-App für Port 587 trägst du nach dem Wiederherstellen neu ein
+- **Behoben: Der Link im Band „Lernmodus läuft“ führte auf das Dashboard statt auf die Seite Relay**
+
+**Zu tun:** Es ist nichts zu tun. Hast du mit 0.7.0 oder früher „Connector anlegen / nachziehen“ mit leerem IP-Feld gedrückt und erkennt Exchange dein Relay an der IP, prüfe unter Einstellungen → EXO-Anbindung → Connector, ob die IP noch eingetragen ist.
+
 ## 0.7.0 — 2026-12-23 — Stable: Update-Dienst prüft Updates selbst auf dem Host, Obergrenzen am SMTP-Eingang, Betriebssystem im Blick
 
 Diese Fassung enthält 0.6.1-beta.1 und alles danach. Eine Aktualisierung ist empfohlen.

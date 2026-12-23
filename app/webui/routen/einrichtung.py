@@ -330,7 +330,7 @@ async def api_setup_connector(request: Request, user: str = Depends(_require_adm
     ips = daten.get("sender_ips") or ""
     if isinstance(ips, str):
         ips = [t.strip() for t in ips.split(",") if t.strip()]
-    r = await asyncio.to_thread(exo_setup.connector_einrichten, hostname, ips)
+    r = await asyncio.to_thread(exo_setup.connector_einrichten, hostname, ips, daten.get("ip_entfernen") is True)
     log.info("Inbound-Connector über den Assistenten durch %s: %s", user, "ok" if r.get("ok") else "fehlgeschlagen")
     # Admin-Recht wird nur für den Connector gebraucht — gleich danach zurück auf
     # Lesen. Ohne frische Admin-Anmeldung meldet `herabstufen` das sichtbar.

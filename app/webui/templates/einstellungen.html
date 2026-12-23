@@ -391,7 +391,7 @@
   </p>
   <div class="settings-row">
     <label for="conn-ips">Öffentliche IP(s)</label>
-    <input type="text" id="conn-ips" placeholder="z. B. 203.0.113.10" style="width:320px">
+    {% set conn_ips = ((s.EXO_CONNECTOR_LAUF or {}).ips or []) | join(', ') %}<input type="text" id="conn-ips" value="{{ conn_ips }}" data-bisher="{{ conn_ips }}" placeholder="z. B. 203.0.113.10" style="width:320px">
     <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen (Reiter „Allgemein“, Karte „Relay“) — dann erkennt Exchange das Relay am Namen.</span>
   </div>
   <div class="actions" style="flex-wrap:wrap;gap:8px">
@@ -1227,8 +1227,15 @@ async function authErzeugen(btn) {
   setTimeout(function () { location.reload(); }, 2500);
 }
 async function connectorEinrichten(btn) {
+  // Leeres Feld bei bisheriger Erkennung an der IP: Umstellen nur nach Rückfrage (exo_setup.connector_einrichten).
+  const feld = document.getElementById('conn-ips'), bisher = feld.dataset.bisher || '', leer = !feld.value.trim();
+  if (bisher && leer && !confirm('Der Connector erkennt das Relay bisher an der IP ' + bisher + '. Auf die Erkennung am Zertifikat umstellen? '
+      + 'Das geht nur mit einem Zertifikat einer öffentlichen CA. Sonst nimmt Exchange Online danach keine Post vom Relay mehr an.')) {
+    feld.value = bisher;
+    return;
+  }
   const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …',
-                              () => postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: document.getElementById('conn-ips').value }));
+                              () => postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: feld.value, ip_entfernen: leer }));
   psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet');
 }
 async function connectorPruefen(btn) {
