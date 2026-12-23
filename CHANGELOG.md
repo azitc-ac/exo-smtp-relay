@@ -1,16 +1,29 @@
 # Changelog — EXO SMTP Relay
 
-## 0.6.1-beta.1 — 2026-12-22 — Betriebssystem des Docker-Hosts im Blick, DKIM-Zustand in Farbe, ruhigere Oberfläche
+## 0.7.0 — 2026-12-23 — Stable: Update-Dienst prüft Updates selbst auf dem Host, Obergrenzen am SMTP-Eingang, Betriebssystem im Blick
 
+Diese Fassung enthält 0.6.1-beta.1 und alles danach. Eine Aktualisierung ist empfohlen.
+
+- **Neu (Docker): Der Update-Dienst prüft die Signatur jedes Updates selbst auf dem Host.** Er lädt die Prüfsummen des Releases und prüft sie dort mit openssl, bevor er etwas einspielt. Bisher ließ er sie im laufenden Container prüfen. Auch die laufende Fassung liest er aus dem Abbild. Voraussetzung ist openssl ab Fassung 3 auf dem Host; `install.sh` prüft das und richtet den Dienst sonst nicht ein
+- **Neu: Der SMTP-Eingang hat Obergrenzen für Empfänger je Mail, gleichzeitige Verbindungen und Verbindungen je Adresse.** Ab Werk 1000, 500 und 100, änderbar unter Einstellungen. Darüber lehnt das Relay vorläufig ab, der Absender versucht es erneut. Hinter einer PROXY-Firewall und einem vorgelagerten Gateway gilt nur die Gesamtzahl
 - **Neu (Docker): Die Seite „Aktualisierung“ zeigt, wie aktuell das Betriebssystem des Hosts ist.** Der Update-Dienst liest alle sechs Stunden Pakete, Kernel und Docker-Version, nur lesend. Die Seite vergleicht sie mit einem mitgelieferten Vergleichsstand (Debian 12 und 13, ARM und x86). Sie warnt, wenn ein Neustart aussteht, die automatischen Sicherheitsupdates fehlen, die Unterstützung der Debian-Fassung endet oder die Platte voll wird (gelb ab 85 %, rot ab 95 %)
+- **Neu: Azure DNS lässt sich auch einrichten, wenn die Zone in einem anderen Tenant liegt.** Die Einrichtung schlägt die Tenants vor, die Azure zu deinem Konto nennt, oder du trägst den Tenant ein
+- **Geändert (Docker): Der Update-Dienst schreibt im Ordner `data/` nur noch eigene Dateien und folgt dort keinen Verweisen.** Die `docker-compose.yml` eines Updates prüft und verwendet er außerhalb von `data/`
+- **Geändert (Docker): Der Hinweis „Update-Dienst veraltet“ nennt den vollständigen Befehl zum Erneuern.** Er funktioniert auch bei einer Installation vom Release; `git pull` bricht dort ab
+- **Geändert: Schreibende Anfragen an die Oberfläche mit einer Anmeldesitzung brauchen eine Herkunftsangabe, wie jeder Browser sie mitschickt.** Skripte, die sich mit Benutzername und Kennwort anmelden, sind nicht betroffen
+- **Geändert: Der Live-Protokollstrom trägt seine Zugangsmarke nicht mehr in der Adresse**
+- **Geändert (Windows): Installer und Deinstallation schreiben echte Umlaute**
 - **Geändert (Docker): Der DKIM-Zustand je Domäne steht in Farbe.** Grün: Schlüssel vorhanden und Eintrag im DNS passend. Gelb: Der Eintrag fehlt im DNS. Rot: Im DNS steht ein anderer Wert, oder der Schlüssel fehlt
 - **Geändert: Reine Informationen stehen hellblau, Gelb bleibt Warnungen und Rot Fehlern vorbehalten.** Im dunklen Design sind Code-Stellen, gesperrte Knöpfe und Datumsfelder besser lesbar. Auf dem Telefon steht über Tabellen, die seitlich weitergehen, ein Hinweis, und die Dateiauswahl hat einen deutschen Text
 - **Geändert: Unter Adressquelle steht, was es bedeutet, wenn keine Adressen bekannt sind oder der Abruf nicht möglich ist**
+- **Behoben: Absender- und Empfängeradressen mit Steuerzeichen weist das Relay ab**
+- **Behoben: Die Einrichtung von Azure DNS zeigte bei Fehlern nur eine Nummer statt der Erklärung**
+- **Behoben: Das Löschdatum eines alten DKIM-Eintrags steht in der eingestellten Zeitzone**
 - **Behoben (Docker): Nach „DNS prüfen“ blieb die Aufforderung, den TXT-Eintrag zu veröffentlichen, auch bei passendem Eintrag stehen**
 - **Behoben (Docker): Die Karten „Spezialfunktionen“ und „Direktversand“ konnten den Zustand des Direktversands verschieden anzeigen, wenn der Postfix-Container nicht erreichbar war**
 - **Behoben: Beim Start der Protokollsuche sprang die Seite, und die übrigen Suchknöpfe blieben bedienbar**
 
-**Zu tun:** Docker mit Update per Knopf: Damit die Angaben zum Betriebssystem erscheinen, im Ordner mit der Compose-Datei einmal `git pull` und `sudo linux/docker-update/install.sh` ausführen. Ohne diesen Schritt funktioniert alles wie bisher. Sonst ist nichts zu tun.
+**Zu tun:** Docker mit Update per Knopf: Erneuere nach dem Update einmal den Update-Dienst. Er kommt nicht mit dem Abbild, und erst der neue prüft die Signatur auf dem Host und liefert die Angaben zum Betriebssystem. Führe im Ordner mit der `docker-compose.yml` aus: `git fetch --tags && git checkout v0.7.0 -- linux app/os_inventar_host.py`, dann `sudo linux/docker-update/install.sh`. Die Seite „Aktualisierung“ zeigt den Befehl auch an. Ohne diesen Schritt läuft alles wie bisher. Sonst ist nichts zu tun.
 
 ## 0.6.0 — 2026-12-20 — Stable: Sende-Identitäten am Port 587, Rückweg mit OAuth auf Port 587, TLS je Identität, Update per Knopf bringt die Compose-Datei mit
 

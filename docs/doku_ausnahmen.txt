@@ -1,2 +1,3 @@
 # Ausnahmen der Prüfung „Doku folgt dem Stand“ (tools/doku_folgt_stand.py)
 # Fassung | Anfang des Eintrags (Art: Überschrift) | Begründung (mindestens 10 Zeichen)
+0.7.0 | Geändert: Der Live-Protokollstrom trägt seine Zugangsmarke | Nichts zu bedienen oder einzustellen, die Seite „Log“ verhält sich wie bisher
