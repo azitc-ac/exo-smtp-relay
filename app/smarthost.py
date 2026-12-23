@@ -102,7 +102,7 @@ def altstand_sichern() -> str:
     settings_store.update(patch)
     settings_store.sicherung_bereinigen()
     log.warning("Rückweg: Port 587 mit Basic Authentication gibt es nicht mehr — Werte gesichert, Rückweg steht auf "
-                "„umstellung“ (451 an die Geräte, bis unter Einstellungen → Rückweg umgestellt ist)")
+                "„umstellung“ (451 an die Geräte, bis unter Einstellungen → EXO-Anbindung → Rückweg umgestellt ist)")
     return "gesichert"
 
 
@@ -124,6 +124,15 @@ def oauth_bereit() -> bool:
         return False
 
 
+def fehlt() -> bool:
+    """Ist der Rückweg gar nicht eingerichtet (ohne Netzaufruf)? Dann scheitert jede Übergabe in `send`, und das Gerät
+    bekommt 451: Umstellung offen, kein Smarthost eingetragen oder die App für „587 mit OAuth“ fehlt."""
+    weg = modus()
+    if weg == "oauth":
+        return not oauth_bereit()
+    return weg != "smarthost" or not (settings_store.get("EXO_SMARTHOST") or "").strip()
+
+
 def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
     """→ (user für XOAUTH2, Access-Token). Wirft OAuthFehler mit verständlichem Text."""
     import geheimspeicher
@@ -133,7 +142,7 @@ def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
     tenant = (settings_store.get("OAUTH_TENANT") or "").strip()
     if not client_id or not tenant:
         raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Mandant. "
-                                         "Einstellungen → Rückweg.")
+                                         "Einstellungen → EXO-Anbindung → Rückweg.")
     if not absender:
         raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
                                          "(das Postfach, in dessen Namen gesendet wird).")

@@ -104,7 +104,7 @@ def vorschlag() -> str:
 
 def abweisung(ip: str) -> str:
     return (f"554 5.7.1 Netz von {ip or '?'} nicht zugelassen — in der Oberfläche des Relays "
-            "unter Einstellungen → Relay „Erlaubte Netze“ eintragen")
+            "unter Einstellungen → Allgemein → Relay „Erlaubte Netze“ eintragen")
 
 
 def _als_netze(eintrag: str) -> list[str]:

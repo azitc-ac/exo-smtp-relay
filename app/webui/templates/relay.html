@@ -207,10 +207,52 @@ async function laden(mitNamen) {
     return;
   }
   _stand = r;
+  const offen = offeneEingaben();
   zeichneGeraete(r.geraete || []);
   zeichneAbgewiesen(r.abgewiesen || []);
   zeichneLernmodus(r.lernmodus);
-  wacheNeuMessen('geraete-btn');
+  wacheNeuMessen('geraete-btn');       // Ausgangsstand ist der gespeicherte, erst danach die offenen Eingaben
+  eingabenZurueck(offen);
+}
+
+// Getipptes, das noch nicht gespeichert ist, überlebt das Neuzeichnen (Hinzufügen, Sperren, Übernehmen, Namen auflösen).
+// Es wird nicht mitgespeichert: „Extern erlaubt“ gilt erst nach „Speichern“, bis dahin steht dort „noch nicht gespeichert“.
+function offeneEingaben() {
+  const aus = [];
+  document.querySelectorAll('#geraete-body tr[data-relay-ip]').forEach(function (tr) {
+    const [name, extern] = tr.querySelectorAll('input');
+    const e = { ip: tr.dataset.relayIp };
+    if (name.value !== name.defaultValue) e.name = name.value;
+    if (extern.checked !== extern.defaultChecked) e.extern = extern.checked;
+    if (document.activeElement === name) e.auswahl = [name.selectionStart, name.selectionEnd];
+    if (Object.keys(e).length > 1) aus.push(e);
+  });
+  return aus;
+}
+function eingabenZurueck(liste) {
+  liste.forEach(function (e) {
+    const tr = [...document.querySelectorAll('#geraete-body tr[data-relay-ip]')].find(function (z) { return z.dataset.relayIp === e.ip; });
+    if (!tr) return;
+    const [name, extern] = tr.querySelectorAll('input');
+    if ('name' in e) name.value = e.name;
+    if ('extern' in e) extern.checked = e.extern;
+    if (e.auswahl) { name.focus({ preventScroll: true }); name.setSelectionRange(e.auswahl[0], e.auswahl[1]); }
+    name.dispatchEvent(new Event('input', { bubbles: true }));   // die Wache am Speichern-Knopf misst neu
+  });
+}
+
+// Ergebnis direkt am Schalter oder Knopf einer Zeile. Erfolg verschwindet nach vier Sekunden, ein Fehler bleibt stehen.
+function meldeAmOrt(el, text, ok) {
+  let m = el.parentElement.querySelector('.field-msg');
+  if (!m) {
+    m = document.createElement('div');
+    m.className = 'field-msg';
+    m.setAttribute('role', 'status');
+    m.style.cssText = 'font-size:11px;white-space:normal;max-width:220px';
+    el.parentElement.appendChild(m);
+  }
+  showMsg(m, text, ok);
+  if (ok) setTimeout(function () { if (m.dataset.state === 'ok') m.remove(); }, 4000);
 }
 
 function zeichneGeraete(liste) {
@@ -300,13 +342,14 @@ async function geraeteSpeichern() {
 }
 async function sperreUmschalten(ip, sperren, btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, gesperrt: sperren }));
-  if (!r.ok) { showMsg(btn, r.error || 'Fehler', false); return; }
+  if (!r.ok) { meldeAmOrt(btn, 'Nicht gespeichert: ' + errText(r), false); return; }
   laden(false);
 }
 async function geraetLoeschen(ip, btn) {
   if (!confirm('Gerät ' + ip + ' entfernen? Es darf danach nicht mehr einliefern, und seine Zähler gehen verloren.')) return;
   // Gesperrt lassen: laden() zeichnet die Zeile ohnehin neu.
-  await knopfAktion(btn, '', () => postJSON('/api/relay/geraet/loeschen', { ip: ip }), {gesperrtLassen: true});
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet/loeschen', { ip: ip }), {gesperrtLassen: true});
+  if (!r.ok) { meldeAmOrt(btn, 'Nicht gelöscht: ' + errText(r), false); return; }
   laden(false);
 }
 async function geraetHinzufuegen(btn) {
@@ -322,11 +365,12 @@ async function geraetHinzufuegen(btn) {
 }
 async function uebernehmen(ip, btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, kommentar: '' }));
-  if (!r.ok) { showMsg(btn, r.error || 'Fehler', false); return; }
+  if (!r.ok) { meldeAmOrt(btn, 'Nicht gespeichert: ' + errText(r), false); return; }
   laden(false);
 }
 async function abweisungenLeeren(btn) {
-  await knopfAktion(btn, '', () => postJSON('/api/relay/abweisungen/leeren', {}));
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/abweisungen/leeren', {}));
+  if (!r.ok) { meldeAmOrt(btn, 'Nicht geleert: ' + errText(r), false); return; }
   laden(false);
 }
 async function namenAufloesen(btn) {
@@ -396,6 +440,8 @@ async function identitaetenLaden() {
   tb.innerHTML = '';
   liste.forEach(function (i) {
     const tr = document.createElement('tr');
+    tr.dataset.identId = i.id;
+    tr.dataset.identName = i.name || i.login;
     tr.innerHTML =
       '<td>' + esc(i.name || '—') + '</td>'
       + '<td style="white-space:nowrap"><code>' + esc(i.login) + '</code></td>'
@@ -419,6 +465,15 @@ async function identitaetenLaden() {
         + '<button class="btn danger btn-sm" onclick="identitaetLoeschen(\'' + escAttr(i.id) + '\', this)">Löschen</button></td>';
     tb.appendChild(tr);
   });
+}
+
+// Zeile einer Identität (auch nach dem Neuzeichnen) und ihr Name für Meldungen unter der Tabelle.
+function identZeile(id) {
+  return [...document.querySelectorAll('#identitaeten-body tr[data-ident-id]')].find(function (z) { return z.dataset.identId === id; });
+}
+function identMeldung(id, text, ok) {
+  const tr = identZeile(id);
+  showMsg('identitaeten-meldung', (tr ? tr.dataset.identName + ': ' : '') + text, ok);
 }
 
 function idTlsWarnung() {
@@ -487,7 +542,7 @@ async function identitaetHinzufuegen(btn) {
 
 async function identitaetPostfach(id, btn) {
   const r = await knopfAktion(btn, 'prüfe … (bis zu 1 Min)', () => postJSON('/api/relay/identitaet/postfach', { id: id }));
-  showMsg('identitaeten-meldung', r.ok ? r.text : 'Postfach nicht bereit: ' + (r.text || errText(r)), !!r.ok);
+  identMeldung(id, r.ok ? r.text : 'Postfach nicht bereit: ' + (r.text || errText(r)), !!r.ok);
 }
 
 const TLS_OHNE_TEXT = 'Ohne TLS wird das Kennwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.';
@@ -498,30 +553,35 @@ async function identitaetSchalter(id, feld, cb) {
     return;
   }
   const r = await postJSON('/api/relay/identitaet', { id: id, [feld]: cb.checked });
-  if (!r.ok) { cb.checked = !cb.checked; showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false); return; }
+  if (!r.ok) { cb.checked = !cb.checked; meldeAmOrt(cb, 'Nicht gespeichert: ' + errText(r), false); return; }
   if (feld === 'tls_erforderlich') {
     await identitaetenLaden();
-    showMsg('identitaeten-meldung', cb.checked ? 'TLS wird für diese Identität wieder verlangt.' : TLS_OHNE_TEXT, cb.checked);
+    identMeldung(id, cb.checked ? 'TLS wird wieder verlangt.' : TLS_OHNE_TEXT, cb.checked);
+    return;
   }
+  meldeAmOrt(cb, '✓ gespeichert', true);
 }
 
 async function identitaetKontingent(id, input) {
   const wert = parseInt(input.value, 10);
   const r = await postJSON('/api/relay/identitaet', { id: id, kontingent: isNaN(wert) ? 0 : wert });
-  if (!r.ok) showMsg('identitaeten-meldung', 'Nicht gespeichert: ' + errText(r), false);
-  else identitaetenLaden();
+  if (!r.ok) { meldeAmOrt(input, 'Nicht gespeichert: ' + errText(r), false); return; }
+  await identitaetenLaden();
+  const tr = identZeile(id);
+  if (tr) meldeAmOrt(tr.querySelector('input[type=number]'), '✓ gespeichert', true);
 }
 
 async function identitaetPasswort(id, btn) {
   const pw = prompt('Neues Passwort (mindestens 8 Zeichen):');
   if (pw === null) return;
   const r = await knopfAktion(btn, 'speichere …', () => postJSON('/api/relay/identitaet', { id: id, passwort: pw }));
-  showMsg('identitaeten-meldung', r.ok ? 'Passwort gesetzt.' : 'Nicht gespeichert: ' + errText(r), !!r.ok);
+  identMeldung(id, r.ok ? 'Passwort gesetzt.' : 'Nicht gespeichert: ' + errText(r), !!r.ok);
 }
 
 async function identitaetLoeschen(id, btn) {
   if (!confirm('Diese Identität entfernen? Das Login kann sich danach nicht mehr anmelden. Das Postfach in Exchange bleibt bestehen.')) return;
-  await knopfAktion(btn, null, () => postJSON('/api/relay/identitaet/loeschen', { id: id }), {gesperrtLassen: true});
+  const r = await knopfAktion(btn, null, () => postJSON('/api/relay/identitaet/loeschen', { id: id }), {gesperrtLassen: true});
+  if (!r.ok) { meldeAmOrt(btn, 'Nicht gelöscht: ' + errText(r), false); return; }
   identitaetenLaden();
 }
 

@@ -11,6 +11,7 @@ import sys
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
+import annahme
 import auth_cert
 import config
 import erneuerung
@@ -39,7 +40,7 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "le": _le_zustand(),
                  "exo": exo_mailboxes.zustand(),
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
-                 "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(),
+                 "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(), "annahme": annahme.stand(),
                  "direkt": _direkt_zustand(), "exo_an": exo_quelle.zustand(),
                  "umstellung": smarthost.modus() == "umstellung",
                  "altwerte_gesichert": smarthost.altwerte_gesichert()})
@@ -48,8 +49,8 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
 @router.get("/api/einstellungen/schalter")
 async def api_einstellungen_schalter(user: str = Depends(_require_admin)):
     """Gespeicherter Stand der Schalter mit Statuszeile (Relay, stündlicher Abruf) — zum
-    Neuzeichnen nach dem Speichern."""
-    return JSONResponse({"ok": True, "SMTP_RELAY_ENABLED": bool(settings_store.get("SMTP_RELAY_ENABLED")),
+    Neuzeichnen nach dem Speichern. `annahme`: nimmt das Relay Post an, und wenn nicht, warum."""
+    return JSONResponse({"ok": True, "annahme": annahme.stand(),
                          "EXO_ABFRAGE_AN": bool(settings_store.get("EXO_ABFRAGE_AN"))})
 
 

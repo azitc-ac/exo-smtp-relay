@@ -467,7 +467,7 @@ def restore_backup(zip_bytes: bytes, auswahl: list[str] | None = None) -> dict:
                     warnings.append(
                         "AUTH_PFX_RESTORED: auth.pfx wurde aus dem Backup wiederhergestellt — "
                         "bitte in der Entra-App-Registrierung prüfen, ob dieses Zertifikat noch "
-                        "hinterlegt ist (Einstellungen → Exchange Online).")
+                        "hinterlegt ist (Einstellungen → EXO-Anbindung → App-Anmeldung).")
                 if name == "data/settings.json":
                     warnings.append(
                         "Die Einstellungen des gesicherten Relays gelten jetzt — auch sein "

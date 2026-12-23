@@ -174,8 +174,7 @@ def _dns01_erneuern(tage: int) -> str:
 def _taeglich() -> None:
     import mail_audit
     import relay_hosts
-    import settings_store
-    mail_audit.prune_old_events(int(settings_store.get("LOG_RETENTION_DAYS") or 90))
+    mail_audit.prune_old_events(mail_audit.aufbewahrung_tage())
     relay_hosts.aufraeumen()
     # Ausgangsadresse des Direktversands nachmessen (nur Anzeige; gespeichert wird nie automatisch).
     import direktweg

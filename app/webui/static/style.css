@@ -232,6 +232,7 @@ nav a.nav-planned:hover { background: none; }
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
+        white-space: nowrap;
         padding-right: 8px;
     }
     .nav-version { display: none; }
@@ -264,6 +265,36 @@ nav a.nav-planned:hover { background: none; }
      * Schrumpfen unter die Inhaltsbreite bereits. */
     .nav-sub-tab { padding: 8px 12px; font-size: 13px; }
 }
+
+/* Dieselbe kompakte Kopfleiste über 600px, sobald die Menüpunkte nicht in die
+   Zeile passen. navPassung() in base.html misst das und setzt die Klasse: Wie
+   viele Punkte es sind, hängt von den Funktionen ab, eine feste Breite träfe
+   es nicht. Unter 600px gilt der Block oben, auch ohne Skript. */
+.nav-kompakt .nav-toggle { display: flex; }
+.nav-kompakt .nav-brand {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.nav-kompakt .nav-links {
+    display: none;
+    position: absolute;
+    top: 48px;
+    left: 0;
+    right: 0;
+    /* Die Kopfleiste steht fest: Was unten aus dem Fenster ragt (Telefon im
+       Querformat), wäre sonst nicht erreichbar. */
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
+    background: #0068c0;
+    padding: 6px 8px 10px;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.25);
+    border-top: 1px solid rgba(255,255,255,0.15);
+}
+.nav-kompakt .nav-links.open { display: block; }
+.nav-kompakt .nav-links ul { flex-direction: column; gap: 2px; }
+.nav-kompakt .nav-links a { padding: 10px 12px; font-size: 14px; border-radius: 6px; }
 
 /* Main */
 /* ⚠️ `overflow-x: clip` ist ein NETZ, keine Behebung.
@@ -1164,6 +1195,12 @@ input[type="password"]:focus { outline: none; border-color: #0078d4; }
     .config-table { font-size: 12px; }
     .config-table th, .config-table td { padding: 8px 10px; }
     .nav-online-text { display: none; }
+    /* Ein roter Punkt allein sagt nicht, was los ist. */
+    #nav-dot[data-online="0"] + .nav-online-text { display: inline; }
+}
+/* Auf den schmalsten Geräten bliebe vom Namen des Gateways sonst nichts übrig; das Band darunter nennt den Zustand. */
+@media (max-width: 350px) {
+    #nav-dot[data-online="0"] + .nav-online-text { display: none; }
 }
 
 /* Rechtsdokumente in Dialogen. white-space und Textfarbe MÜSSEN hier stehen und

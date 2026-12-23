@@ -138,5 +138,5 @@ def benutzeranmeldung_aufgeben() -> bool:
     except geheimspeicher.GeheimFehler:
         return False
     log.warning("Die Anmeldung als Benutzer (Browser/Gerätecode) gibt es nicht mehr; das gespeicherte Token wurde entfernt. "
-                "Richte unter Einstellungen → Rückweg die App-Anmeldung ein.")
+                "Richte unter Einstellungen → EXO-Anbindung → Rückweg die App-Anmeldung ein.")
     return True

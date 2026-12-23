@@ -78,7 +78,7 @@ Karte Testmail unter Rückweg. Kommt sie an, funktioniert der ganze Weg.
 ## Was du danach siehst
 
 Die Statuszeile oben im Bereich zeigt „App-Anmeldung eingerichtet“. Im Dashboard verschwindet das Fehlerband
-„Kein Rückweg konfiguriert“. „Anmeldung prüfen“ meldet die Anmeldung für das eingetragene Postfach.
+„Das Relay nimmt keine Post an, weil kein Rückweg eingerichtet ist“. „Anmeldung prüfen“ meldet die Anmeldung für das eingetragene Postfach.
 
 ## So prüfst du es
 

@@ -136,11 +136,11 @@ def install_pfx(pfx_bytes: bytes, password: str, expected_host: str = "",
     return aus
 
 
-_OEFFENTLICHE_WURZELN: set | None = None
+_OEFFENTLICHE_WURZELN: list | None = None
 
 
-def _oeffentliche_wurzeln() -> set:
-    """Namen der Wurzel-CAs aus dem Mozilla-Bündel (certifi) — die Liste öffentlich vertrauter CAs."""
+def _oeffentliche_wurzeln() -> list:
+    """Die Wurzel-CAs aus dem Mozilla-Bündel (certifi) — die Liste öffentlich vertrauter CAs."""
     global _OEFFENTLICHE_WURZELN
     if _OEFFENTLICHE_WURZELN is None:
         from cryptography import x509
@@ -150,19 +150,54 @@ def _oeffentliche_wurzeln() -> set:
             daten = Path(certifi.where()).read_bytes()
             with warnings.catch_warnings():                   # alte Wurzeln mit Seriennummer ≤ 0
                 warnings.simplefilter("ignore")
-                _OEFFENTLICHE_WURZELN = {c.subject for c in x509.load_pem_x509_certificates(daten)}
+                _OEFFENTLICHE_WURZELN = x509.load_pem_x509_certificates(daten)
         except Exception as exc:                              # noqa: BLE001
             log.warning("certifi-Bündel nicht lesbar (%s) — Zertifikate gelten als nicht öffentlich", exc)
-            _OEFFENTLICHE_WURZELN = set()
+            _OEFFENTLICHE_WURZELN = []
     return _OEFFENTLICHE_WURZELN
 
 
-def oeffentlich_vertraut(kette: list) -> bool:
-    """Endet die Kette (Blatt, ggf. Zwischen-CAs) bei einer öffentlichen Wurzel? Name-Abgleich gegen das
-    Mozilla-Bündel — für Hinweise in der Oberfläche, nicht für
-    Vertrauensentscheidungen: Ein Zertifikat einer internen CA kennen Browser und Exchange nicht."""
-    wurzeln = _oeffentliche_wurzeln()
-    return any(c.issuer in wurzeln or c.subject in wurzeln for c in kette)
+def _ausgestellt_von(cert, kandidaten) -> object | None:
+    """Das Zertifikat aus `kandidaten`, das `cert` wirklich unterschrieben hat (Name UND Signatur), sonst None."""
+    for ca in kandidaten:
+        if ca.subject != cert.issuer:
+            continue
+        try:
+            cert.verify_directly_issued_by(ca)
+            return ca
+        except Exception:                                     # noqa: BLE001 — anderer Schlüssel oder unbekanntes Verfahren
+            continue
+    return None
+
+
+def kette_pruefen(kette: list) -> str:
+    """Wohin führt die Kette vom Blatt (kette[0]) aus? „oeffentlich“: zu einer öffentlichen Wurzel (Mozilla-Bündel).
+    „intern“: zu einer eigenen Wurzel in der Datei. „offen“: In der Datei fehlt ein Aussteller — dann ist NICHT zu
+    erkennen, ob die CA öffentlich ist, auch ein gekauftes Zertifikat sieht ohne Zwischenzertifikate so aus.
+
+    Für Hinweise in der Oberfläche, nicht für Vertrauensentscheidungen."""
+    cert = kette[0]
+    for _ in kette:                                           # höchstens so viele Schritte wie Zertifikate
+        if _ausgestellt_von(cert, _oeffentliche_wurzeln()):
+            return "oeffentlich"
+        if cert.issuer == cert.subject:
+            return "intern"
+        naechstes = _ausgestellt_von(cert, kette)
+        if naechstes is None:
+            return "offen"
+        cert = naechstes
+    return "offen"
+
+
+def connector_variante(st: dict, hostname: str) -> str:
+    """Woran kann Exchange das Relay erkennen (Einrichtung, Schritt 4)? „zertifikat“: öffentliche CA und der Hostname
+    steht darin. „kette“: Es fehlen Zwischenzertifikate, ob die CA öffentlich ist, bleibt offen. Sonst „ip“."""
+    if not st.get("vorhanden") or st.get("fehler") or st.get("staging") \
+            or not host_matches(hostname, st.get("hostnames") or []):
+        return "ip"
+    if st.get("lets_encrypt") or st.get("oeffentlich"):
+        return "zertifikat"
+    return "kette" if st.get("kette") == "offen" else "ip"
 
 
 def oeffentlicher_name(name: str) -> bool:
@@ -201,6 +236,7 @@ def info() -> dict:
         selbst = cert.issuer == cert.subject
         aussteller = cert.issuer.rfc4514_string()
         staging = "(STAGING)" in aussteller.upper()
+        stand_kette = kette_pruefen(kette)
         rest = cert.not_valid_after_utc - _dt.datetime.now(_dt.timezone.utc)
         return {"vorhanden": True, "hostnames": cert_hostnames(cert),
                 "not_after": cert.not_valid_after_utc.isoformat(),
@@ -209,7 +245,8 @@ def info() -> dict:
                 "staging": staging,
                 "ca_signiert": not selbst and not staging,
                 "lets_encrypt": "let's encrypt" in aussteller.lower(),
-                "oeffentlich": not staging and oeffentlich_vertraut(kette),
+                "oeffentlich": not staging and stand_kette == "oeffentlich",
+                "kette": stand_kette,
                 "aussteller": aussteller,
                 "aussteller_name": _cn(cert.issuer) or aussteller,
                 "aussteller_anzeige": aussteller_anzeige(cert.issuer),

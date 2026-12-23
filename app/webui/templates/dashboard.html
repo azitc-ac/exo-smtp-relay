@@ -7,8 +7,11 @@
   <h1 style="margin:0">Dashboard</h1>
   <label class="hint" for="db-tage" style="margin-left:auto">Zeitraum</label>
   <select id="db-tage" onchange="laden(false)" style="font-size:13px">
-    <option value="1">heute</option><option value="7">7 Tage</option>
-    <option value="30" selected>30 Tage</option><option value="90">90 Tage</option>
+    <option value="1">heute</option>
+    {#- Die Zahlen kommen aus dem Mail-Protokoll: Was die Aufbewahrung gelöscht hat, zählt auch kein längerer Zeitraum. #}
+    {%- for t in (7, 30, 90) %}
+    <option value="{{ t }}"{% if t == 30 %} selected{% endif %}>{{ t }} Tage{% if t > aufbewahrung %} (nur {{ aufbewahrung }} aufbewahrt){% endif %}</option>
+    {%- endfor %}
   </select>
 </div>
 <p class="hint" style="max-width:720px;margin:0 0 16px">
@@ -29,7 +32,8 @@
     Das steht hier und an jeder Testmail-Zeile der Tabelle, sonst wirkt „Zugestellt 0“ neben einer
     zugestellten Testmail wie ein Fehler. -#}
 <p class="hint" id="zaehler-ohne-testmail" style="margin:-12px 0 20px">Die Kacheln zählen nur Post von Geräten —
-  Testmails stehen unten in der Tabelle, gehen aber nicht in die Zahlen ein.</p>
+  Testmails stehen unten in der Tabelle, gehen aber nicht in die Zahlen ein.
+  „Geräte“ und „Abgewiesene Geräte“ zeigen den jetzigen Stand, unabhängig vom Zeitraum.</p>
 
 <!-- ── Geräte ────────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px">
@@ -134,10 +138,15 @@ async function hinweisGesehen(knopf, hinweis) {
 function zeichneWarnungen(r) {
   // Relay abgeschaltet, keine Adressen, Zustellfehler: Band auf jeder Seite
   // (base.html, deps.py) — hier stünden sie doppelt.
-  const w = [];      // Warnungen; ein Eintrag {info: …} ist reine Information
-  if (!r.rueckweg.konfiguriert) w.push('<strong>Kein Rückweg konfiguriert.</strong> Angenommene Post kann nicht zugestellt werden.'
-    + (r.rueckweg.umstellung ? ' „Port 587 mit Basic Authentication“ gibt es nicht mehr: Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an, die Geräte wiederholen sie.' : '')
-    + ' <a href="/einstellungen#rueckweg">Einstellungen → Rückweg</a>.');
+  const w = [];      // Warnungen; {info: …} ist reine Information, {fehler: …} heißt: Es wird keine Post angenommen
+  const an = r.annahme || {};      // annahme.py: dieselbe Aussage wie in den Einstellungen
+  if (!r.rueckweg.konfiguriert) {
+    const t = (r.rueckweg.umstellung ? ' „Port 587 mit Basic Authentication“ gibt es nicht mehr: Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“.' : '')
+      + ' <a href="/einstellungen#rueckweg">Einstellungen → EXO-Anbindung → Rückweg</a>.';
+    w.push(an.nimmt_an ? '<strong>Kein Rückweg eingerichtet.</strong> Das Relay nimmt nur Post an, die es selbst zustellt. Alles andere weist es vorerst ab, die Geräte versuchen es erneut.' + t
+      : {fehler: '<strong>Das Relay nimmt keine Post an, weil kein Rückweg eingerichtet ist.</strong> Die Geräte versuchen es erneut.' + t});
+  }
+  if (an.kennung === 'netze' || an.kennung === 'geraete_netz') w.push({fehler: '<strong>' + esc(an.text) + '.</strong> <a href="/einstellungen#quell-netze">Einstellungen → Allgemein → Relay</a>.'});
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an und Port 587 (Einlieferung mit Login) bleibt zu. <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
   if ((r.abgewiesen || []).length) w.push('<strong>' + mz(r.abgewiesen.length, 'Gerät', 'Geräte') + ' abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Relay</a>.');
@@ -155,7 +164,7 @@ function zeichneWarnungen(r) {
   if ((b.abgewiesen || 0) > 0) w.push(gesehenKnopf('abgewiesen', '<strong>' + b.abgewiesen + ' Empfänger endgültig abgelehnt</strong> (letzte 30 Tage), ' + mz(b.ndr, 'Unzustellbarkeitsbericht', 'Unzustellbarkeitsberichte') + ' an Absender gesendet' + (b.ndr_unterdrueckt ? ', ' + b.ndr_unterdrueckt + ' ohne Bericht (leerer Absender, automatische Post oder fremde Domäne)' : '') + '. <a href="/log">Protokolle</a>'));
   if (r.exo && r.exo.letzter_fehler) w.push('<strong>Postfachliste:</strong> ' + esc(r.exo.letzter_fehler) + (r.exo.postfaecher ? ' — es gilt der letzte Stand (' + mz(r.exo.postfaecher, 'Postfach', 'Postfächer') + ').' : ''));
   document.getElementById('db-warnungen').innerHTML = w.map(function (t) {
-    return '<div class="alert ' + (t.info ? 'info' : 'warn') + '" style="margin-bottom:8px">' + (t.info || t) + '</div>';
+    return '<div class="alert ' + (t.info ? 'info' : t.fehler ? 'error' : 'warn') + '" style="margin-bottom:8px">' + (t.info || t.fehler || t) + '</div>';
   }).join('');
 }
 

@@ -47,7 +47,7 @@
   </div>
   <div class="step-body">
     {% if e.password_ok %}
-    <p class="hint" style="margin:0">Eigenes Passwort gesetzt. Ändern unter <a href="/einstellungen#passwort">Einstellungen → Anmeldung</a>.</p>
+    <p class="hint" style="margin:0">Eigenes Passwort gesetzt. Ändern unter <a href="/einstellungen#passwort">Einstellungen → Allgemein → Anmeldung</a>.</p>
     {% if not e.hostname %}<p class="hint" style="margin:6px 0 0">Umzug eines bestehenden Relays? Statt der weiteren Schritte das Backup unter <a href="/backup#backup-wiederherstellen">Backup</a> einspielen.</p>{% endif %}
     {% else %}
     <p class="hint" style="margin:0 0 10px">Die Anmeldung läuft noch mit <code>admin</code> / <code>admin</code>.</p>
@@ -230,6 +230,16 @@
     <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
     <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:240px;overflow:auto;font-size:11px"></pre></details>
     {%- endmacro %}
+    {% macro connector_hinweis() -%}
+    {% if e.connector_variante == 'zertifikat' %}
+    <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat einer öffentlichen CA vorhanden ({{ e.tls.aussteller_anzeige or e.tls.aussteller_name or e.tls.aussteller }}) —
+      Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
+    {% elif e.connector_variante == 'kette' %}
+    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Ob dein Zertifikat von einer öffentlichen CA stammt, ist nicht zu erkennen: In der Datei fehlen die Zwischenzertifikate. Ist es gekauft, lade es in <a href="#step-2">Schritt 2</a> mit der ganzen Kette hoch. Sonst trag unten die öffentliche IP ein. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
+    {% else %}
+    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay nur an seiner öffentlichen IP: trag sie unten ein. Besser: erst in <a href="#le-block">Schritt 2</a> ausstellen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
+    {% endif %}
+    {%- endmacro %}
     {% macro rechte_login() -%}
       <div id="paste-rechte" data-fortsetzung style="display:none;margin-top:10px">
         <p class="hint" style="margin:0 0 4px">Landet das Login-Fenster auf einer Fehlerseite (<code>localhost</code> oder ein Name, den dein Browser nicht erreicht):</p>
@@ -243,12 +253,7 @@
 
     {% if not e.connector_created %}
     <h3 style="margin:0 0 6px">Voraussetzungen</h3>
-    {% if e.tls.lets_encrypt and not e.tls.staging %}
-    <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
-      Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
-    {% else %}
-    <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen CA — dann erkennt Exchange das Relay nur an seiner öffentlichen IP: trag sie unten ein. Besser: erst in <a href="#le-block">Schritt 2</a> ausstellen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
-    {% endif %}
+    {{ connector_hinweis() }}
     {% if r.eigene_app and r.lauf.text %}
     <div class="alert {{ 'success' if r.lauf.ok else 'warn' }}" style="margin-bottom:10px">{{ r.lauf.text }}
       <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '') | ortszeit }})</span></div>
@@ -292,12 +297,7 @@
       {% if e.connector_created %}
       <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="conn-nachziehen">
         <h3 style="margin:0 0 6px">Connector</h3>
-    {% if e.tls.lets_encrypt and not e.tls.staging %}
-        <div class="alert success" id="conn-variante" style="margin-bottom:10px">Zertifikat von Let's Encrypt vorhanden —
-          Feld „Öffentliche IP(s)“ leer lassen, dann erkennt Exchange das Relay an <code>{{ e.hostname }}</code>.</div>
-    {% else %}
-        <div class="alert warn" id="conn-variante" style="margin-bottom:10px">Noch kein Zertifikat einer öffentlichen CA — dann erkennt Exchange das Relay nur an seiner öffentlichen IP: trag sie unten ein. Besser: erst in <a href="#le-block">Schritt 2</a> ausstellen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></div>
-    {% endif %}
+    {{ connector_hinweis() }}
         <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
           <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
           <span id="exo-result" style="font-size:12px"></span>
@@ -421,7 +421,7 @@
     <p class="hint" id="quell-netze-hinweis" style="margin-top:10px">Erlaubte Netze für Port 25:
       {% if e.quell_netze %}<code>{{ e.quell_netze|join(', ') }}</code>{% else %}<strong>noch keine — niemand darf einliefern</strong>{% endif %}.
       Der Lernbereich und von Hand eingetragene Geräte kommen automatisch dazu; ändern unter
-      <a href="/einstellungen#relay">Einstellungen → Relay</a>.</p>
+      <a href="/einstellungen#relay">Einstellungen → Allgemein → Relay</a>.</p>
     <div data-alternative style="margin-top:14px">
       <p class="hint" style="margin:0 0 6px">Oder ein Gerät von Hand eintragen:</p>
       <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">

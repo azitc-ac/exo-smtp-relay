@@ -8,6 +8,7 @@ import queue as _queue_mod
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
+import annahme
 import config
 import exo_mailboxes
 import mail_audit
@@ -42,7 +43,7 @@ async def dashboard(request: Request, user: str = Depends(_require_admin)):
     return templates.TemplateResponse(
         request=request, name="dashboard.html",
         context={"active": "dashboard", "gateway_name": _gateway_name(),
-                 "fenster": list(relay_hosts.FENSTER)})
+                 "fenster": list(relay_hosts.FENSTER), "aufbewahrung": mail_audit.aufbewahrung_tage()})
 
 
 @router.get("/api/dashboard")
@@ -59,9 +60,6 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
             "zugestellt": 0, "tls": 0, "klartext": 0, "intern": 0, "extern": 0, "abgelehnt": 0, "fehler": 0}
     adressen = exo_mailboxes.known_addresses()
     modus = smarthost.modus()
-    rueckweg_ok = bool((settings_store.get("EXO_SMARTHOST") or "").strip()) if modus == "smarthost" \
-        else smarthost.oauth_bereit() if modus == "oauth" \
-        else False
     bis = smtp_relay.lernmodus_bis()
     from datetime import datetime, timezone
     import bilanz
@@ -76,6 +74,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "exo_annahme": exo_quelle.zustand(),
         "tage": tage,
         "relay_an": bool(settings_store.get("SMTP_RELAY_ENABLED")),
+        "annahme": annahme.stand(),
         "lernmodus": {
             "aktiv": bis is not None,
             "rest_sek": max(0, int((bis - datetime.now(timezone.utc)).total_seconds())) if bis else 0,
@@ -91,7 +90,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "heute": mail_audit.zaehler_heute(),
         "adressen": len(adressen),
         "exo": exo_mailboxes.zustand(),
-        "rueckweg": {"modus": modus, "konfiguriert": rueckweg_ok,
+        "rueckweg": {"modus": modus, "konfiguriert": not smarthost.fehlt(),
                      "umstellung": modus == "umstellung",
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},

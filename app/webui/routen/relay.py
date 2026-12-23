@@ -22,6 +22,9 @@ from webui.deps import templates, log, _require_admin
 
 router = APIRouter()
 
+NICHT_GESCHRIEBEN = "Die Geräteliste ließ sich nicht schreiben. Einzelheiten stehen im Protokoll."
+NICHT_ENTFERNT = "Der Eintrag ist nicht mehr vorhanden oder ließ sich nicht entfernen. Lade die Seite neu."
+
 
 def _zustand() -> dict:
     bis = smtp_relay.lernmodus_bis()
@@ -76,7 +79,8 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
     felder = {k: daten[k] for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")
               if k in daten}
     neu_angelegt = relay_hosts.host(ip) is None
-    relay_hosts.speichern(ip, **felder)
+    if not relay_hosts.speichern(ip, **felder):
+        return JSONResponse({"ok": False, "error": NICHT_GESCHRIEBEN}, status_code=500)
     relay_hosts.vergiss_abweisung(ip)
     # Nur ein NEU freigegebenes Gerät nimmt seine Adresse in die erlaubten Netze auf — Kommentar
     # oder Sperre eines bestehenden ändern die Netze nicht (der Betreiber kann sie bewusst enger
@@ -95,7 +99,7 @@ async def api_relay_geraet_loeschen(request: Request, user: str = Depends(_requi
     weg = relay_hosts.entfernen(ip)
     if weg:
         log.info("SMTP-Relay: Gerät %s durch %s entfernt", ip, user)
-    return JSONResponse({"ok": weg})
+    return JSONResponse({"ok": weg} if weg else {"ok": False, "error": NICHT_ENTFERNT})
 
 
 @router.post("/api/relay/lernmodus")
@@ -247,4 +251,4 @@ async def api_relay_identitaet_loeschen(request: Request, user: str = Depends(_r
     weg = sende_identitaeten.entfernen(id_)
     if weg:
         log.info("Sende-Identität %s durch %s entfernt (das Postfach in Exchange bleibt)", id_, user)
-    return JSONResponse({"ok": weg})
+    return JSONResponse({"ok": weg} if weg else {"ok": False, "error": NICHT_ENTFERNT})

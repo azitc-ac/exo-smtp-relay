@@ -80,6 +80,7 @@ def zustand() -> dict:
         "tls": tls,
         # Kann Let's Encrypt für diesen Namen überhaupt ausstellen?
         "name_oeffentlich": tls_cert.oeffentlicher_name(s.get("PUBLIC_HOSTNAME") or ""),
+        "connector_variante": tls_cert.connector_variante(tls, s.get("PUBLIC_HOSTNAME") or ""),
         "login_rechte": pkce_mod.bootstrap_rechte(),
         "login_standard": pkce_mod.DIALOG_STANDARD,
         "bootstrap_client_id": s.get("BOOTSTRAP_CLIENT_ID") or "",

@@ -45,7 +45,7 @@ import direktversand
 
 log = logging.getLogger(__name__)
 
-HINWEIS_HOSTNAME = ("Der Direktversand braucht den Hostnamen des Relays (Einstellungen → Relay → "
+HINWEIS_HOSTNAME = ("Der Direktversand braucht den Hostnamen des Relays (Einstellungen → Allgemein → Relay → "
                     "Hostname). Er ist der HELO-Name, mit dem Postfix sich bei den Empfängern meldet.")
 
 

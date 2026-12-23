@@ -222,7 +222,7 @@ def connector_einrichten(hostname: str, sender_ips: list[str] | None = None, ip_
         return {"ok": False, "output": (
             f"Das TLS-Zertifikat {art}. Exchange Online erkennt das Relay "
             "am Zertifikat nur mit einem Zertifikat einer öffentlichen CA. Trage die "
-            "öffentliche IP ein, hole unter Einstellungen → TLS ein Zertifikat von "
+            "öffentliche IP ein, hole unter Einstellungen → Allgemein → TLS-Zertifikat ein Zertifikat von "
             "Let's Encrypt oder importiere ein CA-Zertifikat.")}
     skript = SCRIPTS / "setup_relay_connector.ps1"
     if not skript.exists():

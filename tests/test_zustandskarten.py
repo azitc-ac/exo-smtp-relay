@@ -138,8 +138,11 @@ def test_api_zustand(client, lage):
     assert "smarthost_passwort" not in r["direkt"] and "DIREKT_SMARTHOST_PW" not in str(r)
 
 
-def test_relay_schalter_zeigt_seinen_stand_ohne_neuladen(client, lage):
-    lage["SMTP_RELAY_ENABLED"] = True
+def test_relay_schalter_zeigt_seinen_stand_ohne_neuladen(client, lage, monkeypatch, tmp_path):
+    import relay_hosts
+    monkeypatch.setattr(relay_hosts, "DB_PATH", tmp_path / "relay_hosts.db")
+    relay_hosts.speichern("192.0.2.10")               # ein freigegebenes Gerät: Das Relay nimmt wirklich Post an
+    lage.update({"SMTP_RELAY_ENABLED": True, "SMTP_QUELL_NETZE": ["192.0.2.0/24"]})
     sync_api, weiter = _browser(client)
     with sync_api.sync_playwright() as p:
         try:

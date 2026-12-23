@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 
 HERABGESTUFT_TEXT = ("Die Exchange-Rechte dieser App sind herabgestuft; zum Anlegen des Postfachs braucht sie Schreibrechte. "
-                     "Erst heraufstufen (Einrichtung → Rechte „Admin-Recht für Änderungen holen“), dann erneut versuchen "
+                     "Erst heraufstufen (Einrichtung → Schritt 4 → „Admin-Recht für Änderungen holen“), dann erneut versuchen "
                      "und danach wieder herabstufen.")
 
 

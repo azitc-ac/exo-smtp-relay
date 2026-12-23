@@ -662,7 +662,7 @@ def main() -> None:
 
     import mail_audit
     mail_audit.init_db()
-    mail_audit.prune_old_events(int(settings_store.get("LOG_RETENTION_DAYS") or 90))
+    mail_audit.prune_old_events(mail_audit.aufbewahrung_tage())
 
     import tls_cert
     try:
@@ -673,7 +673,7 @@ def main() -> None:
                      st.get("not_after", "?"))
         else:
             log.info("Kein TLS-Zertifikat — Oberfläche über HTTP, SMTP ohne STARTTLS "
-                     "(Let's Encrypt oder PFX-Import unter Einstellungen → TLS)")
+                     "(Let's Encrypt oder PFX-Import unter Einstellungen → Allgemein → TLS-Zertifikat)")
     except Exception as exc:                                  # noqa: BLE001
         log.error("TLS-Zertifikat nicht lesbar: %s", exc)
 

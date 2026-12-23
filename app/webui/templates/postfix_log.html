@@ -11,7 +11,7 @@
 <div class="settings-card" style="margin-bottom:20px">
   <h2 style="margin-top:0">Postfix-Protokoll</h2>
   <p class="hint" style="margin:0 0 12px">Jede Zustellung des Direktversands samt Antwort des fremden Servers; bleibt über Updates erhalten.
-    {% if tage %}Aufbewahrung: <strong>{{ tage }} Tage</strong> (Einstellungen → Betrieb).{% else %}Nicht dauerhaft: „Aufbewahrung (Tage)“ in den Einstellungen größer 0 setzen.{% endif %}</p>
+    {% if tage %}Aufbewahrung: <strong>{{ tage }} Tage</strong> (<a href="/einstellungen#betrieb">Einstellungen → Allgemein → Betrieb</a>).{% else %}Nicht dauerhaft: „Aufbewahrung (Tage)“ in den Einstellungen größer 0 setzen.{% endif %}</p>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
     <input type="text" id="pfSuche" aria-label="Suchbegriff" placeholder="Suchbegriff, z. B. Empfängeradresse, Warteschlangen-ID, status=bounced"
       style="flex:1; min-width:180px" onkeydown="if(event.key==='Enter') pfLaden()">

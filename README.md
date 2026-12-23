@@ -80,7 +80,7 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
 
 **smarthost (Vorgabe)** — Port 25 + TLS-Zertifikat
   - Der Inbound-Connector erkennt dein Relay am TLS-Zertifikat
-  - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → TLS, siehe
+  - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → TLS-Zertifikat, siehe
     [Let's Encrypt](#lets-encrypt-http-01-und-dns-01): HTTP-01 mit certbot, Linux/Docker; DNS-01
     über die DNS-API von IONOS oder Azure DNS mit automatischer Erneuerung oder von Hand, auch unter Windows)
     bzw. als PFX importiert — **oder** IP-basiert (feste Adresse nötig). Ein neues Zertifikat nutzt
@@ -544,7 +544,7 @@ Welche Post diesen Weg nimmt, legst du unter Einstellungen → Erweitert → Mai
 selbst zustellen (Vorgabe) oder über Exchange Online, dazu Ausnahmen je Empfängerdomäne. Post an
 die eigenen Domänen des Tenants geht immer über Exchange Online.
 Damit Empfänger sie annehmen, signiert es jede Mail per DKIM mit dem Schlüssel der Domäne im
-`From:`-Kopf. Unter Einstellungen → DKIM-Schlüssel fügst du die Domäne hinzu; das Relay erzeugt
+`From:`-Kopf. Unter Einstellungen → Erweitert → DKIM fügst du die Domäne hinzu; das Relay erzeugt
 den Schlüssel (abgelegt in `data/dkim/`, nur für den Dienst lesbar) und zeigt den TXT-Eintrag
 `<selektor>._domainkey.<domäne>`. Den veröffentlichst du beim DNS-Anbieter und prüfst ihn dann mit
 „DNS prüfen“. Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus. Unter Windows

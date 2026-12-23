@@ -71,12 +71,12 @@ def test_keine_mehrzahl_klammern_in_den_vorlagen():
     assert treffer == []
 
 
-def test_sonderbetrieb_ist_information_fehlender_rueckweg_bleibt_warnung(seite):
+def test_sonderbetrieb_ist_information_fehlender_rueckweg_ist_fehler(seite):
     s = seite("/")
     r = {**_stand(0), "rueckweg": {"konfiguriert": False}}
     klassen = s.evaluate("""r => { zeichneWarnungen(r); return [...document.querySelectorAll('#db-warnungen > div')]
         .map(e => [e.className, e.textContent.slice(0, 13)]); }""", r)
-    assert ["alert info", "Sonderbetrieb"] in klassen and ["alert warn", "Kein Rückweg "] in klassen, klassen
+    assert ["alert info", "Sonderbetrieb"] in klassen and ["alert error", "Das Relay nim"] in klassen, klassen
 
 
 @pytest.mark.parametrize("pfeil", ["", "20px"])                # Ersatzschrift des Systems: Pfeil höher als der Text

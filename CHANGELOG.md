@@ -1,7 +1,13 @@
 # Changelog — EXO SMTP Relay
 
-## 0.7.1-beta.1 — 2026-12-23 — Connector behält die öffentliche IP, Backup-Seite vollständig
+## 0.7.1-beta.1 — 2026-12-23 — Connector behält die öffentliche IP, Anzeige „nimmt Post an“ stimmt, Backup-Seite vollständig
 
+- **Behoben: „Relay nimmt Post an“ stand auch da, wenn Rückweg, Postfachadressen, erlaubte Netze oder Geräte fehlten.** Einstellungen und Dashboard sagen jetzt übereinstimmend, ob Post angenommen wird und was sonst fehlt
+- **Behoben: Getippte Namen und „Extern erlaubt“ in der Geräteliste gingen bei Hinzufügen, Sperren, Übernehmen und Namen auflösen verloren.** Sie bleiben stehen, bis du speicherst
+- **Behoben: Schritt 4 der Einrichtung erkennt gekaufte Zertifikate einer öffentlichen CA, nicht nur Let's Encrypt.** Fehlen in der Datei Zwischenzertifikate, sagt die Seite das
+- **Behoben: Schalter und Löschen auf der Relay-Seite melden am Ort, ob es geklappt hat.** Ließ sich ein Gerät nicht speichern, stand dort bisher nichts
+- **Behoben: Das Dashboard nennt es, wenn weniger Tage aufbewahrt werden, als der gewählte Zeitraum umfasst**
+- **Behoben: Hinweise nannten Reiter und Karten, die es so nicht gibt.** Das betrifft auch die SMTP-Antwort an Geräte außerhalb der erlaubten Netze
 - **Behoben: „Connector nachziehen“ löschte die öffentliche IP, wenn das Feld leer war.** Das Feld zeigt jetzt die eingetragene IP, und der Wechsel auf die Erkennung am Zertifikat fragt nach
 - **Behoben: Die Backup-Seite nennt jetzt auch Sende-Identitäten und DKIM-Schlüssel und sagt, was fehlt:** Zertifikat und Secret der OAuth-App für Port 587 trägst du nach dem Wiederherstellen neu ein
 - **Behoben: Der Link im Band „Lernmodus läuft“ führte auf das Dashboard statt auf die Seite Relay**
