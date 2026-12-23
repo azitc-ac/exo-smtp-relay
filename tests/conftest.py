@@ -192,3 +192,17 @@ def _kein_speicherband_durch_den_rechner(monkeypatch):
     except Exception:                                         # noqa: BLE001
         return
     monkeypatch.setitem(deps.templates.env.globals, "speicher_warnung", lambda: None)
+
+
+def _testclient_wie_ein_browser():
+    """Browser nennen ihre Herkunft; TestClient tut es nicht. Tests der Prüfung selbst: test_herkunftspruefung.py."""
+    from fastapi.testclient import TestClient
+    echt = TestClient.__init__
+
+    def init(self, *a, **kw):
+        echt(self, *a, **kw)
+        self.headers.setdefault("origin", str(self.base_url).rstrip("/"))
+    TestClient.__init__ = init
+
+
+_testclient_wie_ein_browser()

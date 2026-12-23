@@ -311,7 +311,7 @@ async function wiederverbinden() {
 function connect() {
     if (es) { es.close(); es = null; }
     setStatus('Verbinde…', 'connecting');
-    es = new EventSource('/log/stream?token={{ stream_token }}');
+    es = new EventSource('/log/stream');
     es.onopen    = function() { _fehlVersuche = 0; setStatus('Live', 'live'); };
     es.onmessage = function(e) { try { appendLine(JSON.parse(e.data)); } catch(_) { ursache(_, 'log:170'); } };
     es.onerror   = function() {

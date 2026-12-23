@@ -128,17 +128,23 @@ async def api_dashboard_gesehen(request: Request, user: str = Depends(_require_a
     return JSONResponse({"ok": True})
 
 
+LOG_KEKS = "log_strom"
+
+
 @router.get("/log", response_class=HTMLResponse)
 async def log_page(request: Request, user: str = Depends(_require_admin)):
-    return templates.TemplateResponse(
-        request=request, name="log.html",
-        context={"active": "log", "stream_token": _make_log_token(),
-                 "gateway_name": _gateway_name()})
+    antwort = templates.TemplateResponse(
+        request=request, name="log.html", context={"active": "log", "gateway_name": _gateway_name()})
+    # Als Keks, nicht in der Adresse: Adressen landen in Protokollen von Proxys und im Verlauf. Eine eigene Marke statt
+    # der Sitzung, weil der Protokollstrom auch beim Notzugang mit Kennwort (ohne Sitzung) laufen muss.
+    antwort.set_cookie(LOG_KEKS, _make_log_token(), max_age=3600, path="/log/stream", httponly=True, samesite="strict",
+                       secure=request.url.scheme == "https")
+    return antwort
 
 
 @router.get("/log/stream")
-async def log_stream(request: Request, token: str = ""):
-    if not _check_log_token(token):
+async def log_stream(request: Request):
+    if not _check_log_token(request.cookies.get(LOG_KEKS, "")):
         raise HTTPException(status_code=401, detail="Invalid or expired token")
     q: _queue_mod.Queue = _queue_mod.Queue(maxsize=200)
     with _LOG_SUBSCRIBERS_LOCK:

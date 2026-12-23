@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 import settings_store
+import sitzung
 
 from webui.deps import _NotAuthenticated, _KennwortZuerst, _STATIC_DIR, log  # noqa: F401
 
@@ -109,4 +110,10 @@ async def _herkunft_pruefen(request: Request, call_next):
                 log.warning("Herkunftsprüfung: %s %s von fremder Herkunft %r abgewiesen",
                             request.method, request.url.path, quelle)
                 return JSONResponse({"detail": "Ungültige Herkunft"}, status_code=403)
+        elif request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none") \
+                or request.cookies.get(sitzung.SESSION_COOKIE):
+            # Browser nennen bei schreibenden Anfragen ihre Herkunft. Eine Sitzung ohne diese Angabe kommt nicht von
+            # unserer Oberfläche. Aufrufe ohne Sitzung (Skripte mit Kennwort) bleiben möglich.
+            log.warning("Herkunftsprüfung: %s %s ohne Herkunft abgewiesen", request.method, request.url.path)
+            return JSONResponse({"detail": "Ungültige Herkunft"}, status_code=403)
     return await call_next(request)
