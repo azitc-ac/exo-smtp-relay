@@ -195,6 +195,7 @@ function dns01AnmeldungZeigen() {
 }
 // ── Azure DNS selbst einrichten (routen/azure_dns.py) ──────────────────────
 // Anmelden (Fenster links, Rückadresse http://localhost) → Adresse einfügen → Zone wählen → einrichten.
+const AZURE_FREMDER_TENANT = {{ le.azure_fremder_tenant | tojson }};   // routen/azure_dns.py
 let AZURE_FENSTER = null, AZURE_VORGANG = '';
 function azureMeldung(r, okText) {
   // Verständlicher Satz sichtbar, die Antwort von Azure nur aufklappbar (wie bei den Connector-Fehlern).
@@ -208,7 +209,7 @@ function azurePasteZeigen() {
 async function azureAnmelden(btn) {
   // Fenster im Klick öffnen (common.js): knopfAktion ruft anmeldeFenster ohne await davor auf.
   const r = await knopfAktion(btn, '', () => anmeldeFenster(async function () {
-    const d = await getJSON('/api/tls/azure/anmelden?tenant=' + encodeURIComponent(document.getElementById('azure-tenant').value.trim()));
+    const d = await getJSON('/api/tls/azure/anmelden' + (AZURE_FREMDER_TENANT ? '?tenant=' + encodeURIComponent(feldWert('azure-tenant')) : ''));
     if (!d.ok) throw new Error(errText(d));
     return d.auth_url;
   }, 'exo-relay-azure', 'links'));
@@ -222,6 +223,7 @@ function azureIstRueckadresse(text) {
 }
 // Keine passende Zone: Der Tenant der Zone lässt sich wählen (bekannte Tenants des Kontos) oder eintippen.
 function azureTenantAnbieten(liste) {
+  if (!AZURE_FREMDER_TENANT) return;
   document.getElementById('azure-tenant-box').open = true;
   document.getElementById('azure-tenant-liste').replaceChildren(...(liste || []).map(t => {
     const o = document.createElement('option');
@@ -254,7 +256,9 @@ async function azureEinloesen(btn) {
   });
   document.getElementById('azure-zone-hinweis').textContent = r.vorschlag
     ? 'Vorschlag: die Zone, in der ' + r.hostname + ' liegt.'
-    : (r.hostname ? 'Keine Zone enthält ' + r.hostname + '. Liegt sie in einem anderen Tenant, gib ihn oben an und melde dich erneut an.' : '');
+    : (r.hostname ? 'Keine Zone enthält ' + r.hostname + '. ' + (AZURE_FREMDER_TENANT
+        ? 'Liegt sie in einem anderen Tenant, gib ihn oben an und melde dich erneut an.'
+        : 'Melde dich mit einem Konto des Tenants an, in dem die Zone liegt.') : '');
   if (!r.vorschlag && r.hostname) azureTenantAnbieten(r.andere_tenants);
   document.getElementById('azure-paste').style.display = 'none';
   document.getElementById('azure-zonen').style.display = '';

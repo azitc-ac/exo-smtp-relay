@@ -9,6 +9,8 @@ import urllib.parse
 import httpx
 import pytest
 
+from test_oberflaeche import _anmelden as _einloggen, client  # noqa: F401  (Fixture)
+
 HEIMAT = "aaaaaaaa-0000-0000-0000-000000000001"
 FREMD = "bbbbbbbb-0000-0000-0000-000000000002"
 DOMAENE = "zonen.example"
@@ -132,3 +134,53 @@ def test_unbekannter_fehler_bleibt_im_wortlaut(ms):
     ms.fehler = "AADSTS99999: Something new."
     with pytest.raises(EinrichtungFehler, match="AADSTS99999: Something new"):
         _anmelden(FREMD)
+
+
+# ── Oberfläche und Routen des Relays: Schalter routen/azure_dns.FREMDER_TENANT ────────────────────────────────
+
+@pytest.fixture(params=[False, True])
+def schalter(request, ms, client, monkeypatch):  # noqa: F811
+    """Beide Stellungen; ausgeliefert wird False (eigener Test unten)."""
+    from webui.routen import azure_dns
+    monkeypatch.setattr(azure_dns, "FREMDER_TENANT", request.param)
+    _einloggen(client)
+    return request.param
+
+
+def test_ausgeliefert_ist_der_andere_tenant_ausgeschaltet():
+    from webui.routen import azure_dns
+    assert azure_dns.FREMDER_TENANT is False
+
+
+def test_seite_zeigt_das_tenant_feld_nur_mit_schalter(client, schalter):  # noqa: F811
+    html = client.get("/einstellungen").text
+    assert "azure-einrichten-btn" in html
+    assert ('id="azure-tenant"' in html) is schalter
+    assert f"const AZURE_FREMDER_TENANT = {str(schalter).lower()};" in html
+
+
+def test_anmeldung_mit_tenant_nur_mit_schalter(client, schalter):  # noqa: F811
+    import azure_dns_app
+    r = client.get("/api/tls/azure/anmelden", params={"tenant": FREMD})
+    if schalter:
+        assert r.status_code == 200 and f"/{FREMD}/" in r.json()["auth_url"]
+    else:
+        assert r.status_code == 400 and "auth_url" not in r.json() and azure_dns_app._sitzungen == {}
+    # Ohne Angabe geht es in beiden Stellungen, im Heimat-Tenant.
+    r = client.get("/api/tls/azure/anmelden")
+    assert r.status_code == 200 and "/organizations/" in r.json()["auth_url"]
+
+
+@pytest.mark.parametrize("zonen, status", [([], 404), ([ANDERE], 200)])
+def test_keine_passende_zone_verweist_nur_mit_schalter_auf_andere_tenants(client, ms, schalter, zonen, status):  # noqa: F811
+    ms.heimat_zonen = zonen
+    url = client.get("/api/tls/azure/anmelden").json()["auth_url"]
+    state = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["state"][0]
+    r = client.post("/api/tls/azure/einloesen", json={"url": f"http://localhost/?code=C&state={state}"},
+                    headers={"Origin": "http://testserver"})
+    d = r.json()
+    assert r.status_code == status and ("andere_tenants" in d) is schalter, d
+    if status == 404:
+        assert HEIMAT in d["error"] and d["error"] == d["meldung"]
+        assert ("gib ihn unten an" in d["error"]) is schalter
+        assert ("mit einem Konto des Tenants" in d["error"]) is not schalter

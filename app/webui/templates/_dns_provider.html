@@ -24,6 +24,7 @@
           Microsoft an und wählst die Zone; den Rest richtet das Relay ein und erneuert es selbst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/azure-dns.md" target="_blank" rel="noopener">Mehr dazu</a></p>
         <p class="hint" style="margin:0 0 6px">Dafür brauchst du in Microsoft Entra die Rolle „Anwendungsentwickler“ oder
           „Cloudanwendungsadministrator“ und auf der Zone „Besitzer“ oder „Administrator für Benutzerzugriff“.</p>
+        {%- if le.azure_fremder_tenant %}
         <details id="azure-tenant-box" style="margin:0 0 8px">
             <summary class="hint" style="cursor:pointer">Die Zone liegt in einem anderen Tenant als dein Konto</summary>
             <div class="settings-row" style="margin-top:6px">
@@ -33,6 +34,7 @@
             <p class="hint" style="margin:4px 0 0">Tenant-ID oder Domäne. Dein Konto muss dort Mitglied oder Gast sein und die Rechte oben haben.
               Bei der ersten Anmeldung fragt Microsoft nach der Zustimmung; je nach Einstellung des Tenants muss sie ein Administrator dort geben.</p>
           </details>
+        {%- endif %}
           <div class="actions" style="gap:8px">
           <button class="btn {{ 'secondary' if le.azure_app.eingerichtet else 'primary' }}" id="azure-einrichten-btn" onclick="azureAnmelden(this)">{{ 'Azure DNS erneut einrichten' if le.azure_app.eingerichtet else 'Azure DNS einrichten' }}</button>
           <a href="#" class="paste-notweg" style="font-size:12px" onclick="azurePasteZeigen();return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
