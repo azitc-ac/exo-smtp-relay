@@ -30,6 +30,8 @@ def test_gekuerzter_text_ohne_angeschnittene_zeile(anlage, einstellungen, pfad, 
     einstellungen["PUBLIC_HOSTNAME"] = "relay.firma-mit-langem-namen.de"
     einstellungen["SETUP_COMPLETE"] = False
     alle_reiter = "(document.querySelectorAll('.reiter-fenster').forEach(f => f.hidden = false), true)"   # versteckte Reiter messen 0
+    alle_reiter += (" && (document.querySelectorAll('details').forEach(d => d.open = true),"
+                    " document.querySelectorAll('[data-braucht-direktversand]').forEach(k => k.hidden = false), true)")
     m = _messen(pfad, 1366, alle_reiter + " && document.readyState === 'complete'", _ANGESCHNITTEN)
     assert m["gekuerzt"] >= mindestens, m
     assert not m["funde"], m["funde"]

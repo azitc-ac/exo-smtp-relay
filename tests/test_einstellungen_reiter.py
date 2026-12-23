@@ -27,9 +27,9 @@ SEITE = (VORLAGEN / "einstellungen.html").read_text("utf-8")
 
 # Die gewollte Zuordnung. Ändert sie sich, ändert sich dieser Test mit — bewusst.
 ERWARTET = {
-    "allgemein": ["relay", "tls", "dns-provider", "passwort", "betrieb"],
+    "allgemein": ["relay", "tls", "passwort", "betrieb"],
     "exo": ["rueckweg", "tenant", "adressen", "connector"],
-    "erweitert": ["direkt", "routing", "dkim", "exo-annahme"],
+    "erweitert": ["lastgrenzen", "direkt", "routing", "dkim", "exo-annahme", "proxy"],
 }
 
 
@@ -140,8 +140,8 @@ def test_zuordnung_wie_geplant():
 
 
 def test_dns_felder_haben_genau_einen_speichernknopf(anlage):  # noqa: F811
-    """Let's Encrypt und DNS-Provider sind getrennte Karten mit je einem Knopf: kein Feld hat zwei
-    (die Speicherleiste würde sonst doppelt klicken), und zusammen sind es alle Felder des Blocks."""
+    """Let's Encrypt und DNS-Provider stehen in einer Karte mit EINEM Speichern-Knopf für alle Felder des Blocks:
+    kein Feld hat zwei (die Speicherleiste würde sonst doppelt klicken), keines hat keinen."""
     from fastapi.testclient import TestClient
     from webui.app import app
     from webui.deps import _check_auth
@@ -151,11 +151,11 @@ def test_dns_felder_haben_genau_einen_speichernknopf(anlage):  # noqa: F811
     finally:
         app.dependency_overrides.pop(_check_auth, None)
     le = set(re.search(r'id="le-btn" data-wache="([^"]*)"', html).group(1).split(","))
-    dns = set(re.search(r'id="dns-btn" data-wache="([^"]*)"', html).group(1).split(","))
+    andere = {f for w in re.findall(r'data-wache="([^"]*)"', html) for f in w.split(",")} - le
     alle = set(json.loads(re.search(r"const LE_FELDER = (\[.*?\]);", html).group(1)))
-    assert not le & dns, le & dns
-    assert le | dns == alle, (alle - (le | dns), (le | dns) - alle)
-    assert {"DNS01_PROVIDER", "DNS01_WARTEN_S"} <= dns and "LE_DOMAIN" in le
+    assert html.count('data-wache="LE_DOMAIN,') == 1 and not alle & andere, alle & andere
+    assert le == alle, (alle - le, le - alle)
+    assert {"DNS01_PROVIDER", "DNS01_WARTEN_S", "LE_DOMAIN"} <= le
 
 
 # ── Gegenprobe ───────────────────────────────────────────────────────────────
@@ -207,7 +207,8 @@ def client(anlage):  # noqa: F811
 
 @pytest.mark.parametrize("anker,reiter", [("#direkt", "erweitert"), ("#dkim", "erweitert"), ("#exo-annahme", "erweitert"),
                                            ("#reiter-routing", "erweitert"), ("#tls", "allgemein"),
-                                           ("#rueckweg", "exo"), ("#letsencrypt", "allgemein"),
+                                           ("#rueckweg", "exo"), ("#letsencrypt", "allgemein"), ("#dns-provider", "allgemein"),
+                                           ("#proxy-details", "erweitert"), ("#tenant", "exo"),
                                            ("#reiter-exo", "exo"), ("", "allgemein")])
 def test_anker_oeffnet_reiter(client, anker, reiter):
     sync_api = pytest.importorskip("playwright.sync_api")
@@ -269,6 +270,8 @@ def _tabellen_ueberlauf(client, breite: int, rollen_erlaubt_ab: str | None = Non
             seite = b.new_page(viewport={"width": breite, "height": 800})
             seite.route("https://testserver/**", weiter)
             seite.goto("https://testserver/einstellungen#direkt")
+            seite.evaluate("""() => { direktAbhaengigZeigen(true);          // Karten wie bei laufendem Direktversand, aufgeklappt
+                document.querySelectorAll('#routing details, #dkim details').forEach(d => { d.open = true; }); }""")
             return seite.evaluate("""() => [...document.querySelectorAll('.einst-tabelle')].map(t => {
                 const r = t.closest('.tabellen-rollbereich');
                 return (r.scrollWidth > r.clientWidth + 1 ? 'rollt: ' : 'passt: ') + t.querySelector('tbody').id;

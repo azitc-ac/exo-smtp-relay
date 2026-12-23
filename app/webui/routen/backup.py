@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import config
+import sitzung
 
 from webui.deps import templates, log, _gateway_name, _require_admin
 
@@ -119,7 +120,7 @@ async def api_backup_inspect(file: UploadFile = File(...), passwort: str = Form(
 
 
 @router.post("/api/backup/restore")
-async def api_backup_restore(file: UploadFile = File(...), auswahl: str = Form(""),
+async def api_backup_restore(request: Request, file: UploadFile = File(...), auswahl: str = Form(""),
                              passwort: str = Form(""), user: str = Depends(_require_admin)):
     """Backup hochladen und wiederherstellen.
 
@@ -144,4 +145,13 @@ async def api_backup_restore(file: UploadFile = File(...), auswahl: str = Form("
     log.warning("Backup-Wiederherstellung durch %s gestartet", user)
     result = await asyncio.get_event_loop().run_in_executor(
         None, _bm.restore_backup, data, gewaehlt)
-    return JSONResponse(result)
+    if result.get("ok"):
+        import tls_umschalten
+        result["umschalten"] = tls_umschalten.kommt()
+    antwort = JSONResponse(result)
+    # Mit den Einstellungen kommen Passwort und Sitzungsgeheimnis des gesicherten Relays: Die Sitzung wäre sofort
+    # ungültig und „Jetzt neu starten“ abgewiesen. Wie beim Passwortwechsel bekommt nur diese Sitzung ein neues Merkmal.
+    if result.get("ok") and request.cookies.get(sitzung.SESSION_COOKIE):
+        antwort.set_cookie(sitzung.SESSION_COOKIE, sitzung.create_session_cookie(user), max_age=sitzung.SESSION_TTL,
+                           httponly=True, samesite="lax", secure=request.url.scheme == "https")
+    return antwort

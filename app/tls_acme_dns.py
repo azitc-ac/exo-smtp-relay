@@ -362,7 +362,7 @@ async def automatisch(namen: list[str], email: str, staging: bool = False, provi
     except dns_provider.DnsProviderFehler as exc:
         raise ValueError(provider.schwaerzen(str(exc))) from None
     except dnsabfrage.PropagationZeitueberschreitung as exc:
-        raise ValueError(f"DNS-01: {exc}. Erhöhe „Warten auf DNS (s)“ unter Einstellungen → Allgemein → DNS-Provider.") from None
+        raise ValueError(f"DNS-01: {exc}. Erhöhe „Warten auf DNS (s)“ unter Einstellungen → Allgemein → TLS-Zertifikat.") from None
     finally:
         for name, wert in angelegt:
             try:

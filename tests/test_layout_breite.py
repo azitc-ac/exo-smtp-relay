@@ -530,15 +530,19 @@ def test_haken_automatisch_erneuern_kommt_mit_dem_dns_provider(seiten_lesen_dies
 
 
 @pytest.mark.parametrize("breite", [1280, 393])
-def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_werte, breite):
-    """Die Liste der Rechte darf in der Kurzansicht nicht mit „mehr“ enden — genau sie will ein Admin vor der Zustimmung prüfen. Gemessen nachdem der Kürzer (common.js, beim Sichtbarwerden)
+def test_rechte_vor_der_microsoft_anmeldung_vollstaendig(seiten_lesen_dieselben_werte, breite):
+    """Die Rechte stehen vor dem Knopf in einem Aufklapper, der sagt, was darin steht. Aufgeklappt darf die Liste nicht mit „mehr“ enden — genau sie will ein Admin vor der Zustimmung prüfen. Gemessen nachdem der Kürzer (common.js, beim Sichtbarwerden)
     gelaufen ist: jede Zeile sichtbar, nichts abgeschnitten, kein „mehr“."""
     m = _messen("/einrichtung", breite, "document.readyState === 'complete'", """() => new Promise(fertig => {
-      const box = document.getElementById('login-rechte');
+      const klappe = document.getElementById('login-rechte');
+      const box = klappe.querySelector('.hint');
+      const vorher = {titel: klappe.querySelector('summary').textContent.trim(),
+                      vor_dem_knopf: !!(klappe.compareDocumentPosition(document.querySelector('#login-block button')) & 4)};
+      klappe.open = true;
       box.scrollIntoView();
       setTimeout(() => {
         const b = box.getBoundingClientRect();
-        fertig({zeilen: [...box.querySelectorAll('li')].map(l => l.getClientRects().length > 0
+        fertig({...vorher, zeilen: [...box.querySelectorAll('li')].map(l => l.getClientRects().length > 0
                          && l.getBoundingClientRect().bottom <= b.bottom + 1),
                 abgeschnitten: box.scrollHeight - box.clientHeight,
                 // Der Kürzer (common.js) hängt seinen Schalter direkt dahinter an
@@ -546,6 +550,7 @@ def test_rechte_vor_der_microsoft_anmeldung_ausgeklappt(seiten_lesen_dieselben_w
                 zustand: box.dataset.clamp || ''});
       }, 900); })""")
     # ≤ 8 px: Rundung der Schriftmetrik (CI-Runner: 2 px); gekürzt fehlen ganze Zeilen (rund 100 px)
+    assert m["titel"] == "Welche Rechte fragt Microsoft ab?" and m["vor_dem_knopf"], m
     assert len(m["zeilen"]) == 4 and all(m["zeilen"]) and m["abgeschnitten"] <= 8 and not m["mehr"], m
 
 

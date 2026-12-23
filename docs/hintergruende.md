@@ -30,7 +30,7 @@ dem Knopf „Rücknahme nachholen“.
 ## Backup: Geheimnisse im Archiv
 
 Das Archiv enthält alle Geheimnisse des Relays: den privaten Schlüssel des TLS-Zertifikats, den
-privaten Schlüssel des Auth-Zertifikats für Exchange Online, die Zugangsdaten des Rückwegs und des
+privaten Schlüssel des Auth-Zertifikats für Exchange Online, die Zugangsdaten der Zustellung an Exchange und des
 DNS-Providers sowie den Hash des Anmeldepassworts. Ohne Passwort liegen sie im Klartext im ZIP. Ein
 unverschlüsseltes Archiv bewahrst du so sicher auf wie die Schlüssel selbst, also nicht in einem
 geteilten Ordner oder Postfach.
@@ -38,8 +38,9 @@ geteilten Ordner oder Postfach.
 ## Wiederherstellen und Neustart
 
 Ausgewählte Elemente überschreiben die vorhandenen. Mit den Einstellungen gilt auch das Anmeldepasswort
-des gesicherten Relays, du wirst abgemeldet. Danach den Dienst neu starten, damit Listener und
-Zertifikat den neuen Stand nutzen.
+des gesicherten Relays, du wirst abgemeldet. Danach klickst du auf „Jetzt neu starten“, damit Listener und
+Zertifikat den neuen Stand nutzen, und meldest dich mit diesem Passwort an. Hast du das Relay von Hand gestartet, beendest
+und startest du den Prozess selbst.
 
 ## Fehlerseite bei der Anmeldung
 
@@ -115,11 +116,11 @@ Die Rolle Exchange-Administrator braucht die App nur zum Anlegen des Connectors.
 noch die Postfachliste, über eine eigene Rollengruppe mit „View-Only Recipients“ und „View-Only
 Configuration“. Sie meldet sich mit dem Auth-Zertifikat dieses Servers an; dessen privater Schlüssel
 liegt geschützt auf diesem Server (lesbar nur für den Dienst und lokale Administratoren). Das
-Herabstufen sichert zusätzlich ab. Exchange übernimmt es erst nach einiger Zeit, bis zu einigen Stunden.
+Zurücksetzen auf Leserechte (Herabstufen) sichert zusätzlich ab. Exchange übernimmt es erst nach einiger Zeit, bis zu einigen Stunden.
 Das Relay misst stündlich und zeigt, ab wann es wirkt.
 
 Für Änderungen am Connector, die Admin-Rechte brauchen, holst du das Recht unter Einrichtung, Schritt 4
-mit „Admin-Recht für Änderungen holen“ zurück und stufst danach dort wieder herab.
+mit „Admin-Recht für Änderungen holen“ zurück und setzt die App danach dort wieder auf Leserechte zurück.
 
 ## Lernmodus
 
@@ -127,7 +128,7 @@ Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, startest du d
 einen Bereich für höchstens zwei Stunden frei, und jedes Gerät, das darin gültig einliefert, wird
 eingetragen. Löse dann an jedem Gerät eine Test-E-Mail oder einen Scan an eine Mailadresse aus. Die
 Geräte stellst du ein auf den Namen des Relays, den SMTP-Port, keine Anmeldung und STARTTLS wenn möglich.
-Gelernte Geräte dürfen nur an interne Empfänger senden. „Extern erlaubt“ setzt du je Gerät unter Relay,
+Gelernte Geräte dürfen nur an interne Empfänger senden. „Darf extern senden“ setzt du je Gerät unter Geräte,
 beim Lernmodus auch gleich für alle neuen Geräte.
 
 ## Zulässige Netze
@@ -149,7 +150,7 @@ Läuft die Weiche als Container auf demselben Rechner wie das Relay, ist die Adr
 Gateway des Docker-Netzes (z. B. `192.0.2.1`), nicht die des Rechners. Diese Adresse ist
 einzutragen. Sie ändert sich, wenn das Docker-Netz neu angelegt wird; empfohlen ist deshalb ein festes Subnetz
 in der Override-Datei von Docker Compose. Kommt ein PROXY-Vorspann von einer Adresse, die nicht eingetragen
-ist, wird er nicht beachtet. Das Dashboard zeigt dann einen Hinweis mit der Zahl der letzten 30 Tage und der
+ist, wird er nicht beachtet. Die Übersicht zeigt dann einen Hinweis mit der Zahl der letzten 30 Tage und der
 zuletzt gemeldeten Adresse, im Protokoll steht eine Zeile mit der Abhilfe (je Adresse höchstens alle fünf
 Minuten).
 
@@ -167,12 +168,12 @@ ab. Das Relay bietet „Port 587 mit Basic Authentication“ deshalb nicht mehr 
 „Port 587 mit OAuth“ (Leitfaden `docs/leitfaeden/rueckweg-587-oauth.md`); der Regelfall bleibt der Smarthost auf
 Port 25, der kein SMTP AUTH braucht.
 
-Stand der Rückweg auf Basic Authentication, passiert beim ersten Start der neuen Fassung Folgendes: Konto, Kennwort
+Stand die Zustellung an Exchange auf Basic Authentication, passiert beim ersten Start der neuen Version Folgendes: Konto, Passwort
 und frühere Client-Werte kommen verschlüsselt in die Geheimablage und werden zurückgelesen. Erst dann werden sie aus
-den Einstellungen geleert; gelingt das Sichern nicht, bleibt alles unverändert. Der Rückweg steht danach auf
+den Einstellungen geleert; gelingt das Sichern nicht, bleibt alles unverändert. Die Zustellung steht danach auf
 „umstellung“: Das Relay nimmt keine Post an, die Geräte bekommen 451 und wiederholen, bis unter Einstellungen →
-EXO-Anbindung → Rückweg „Smarthost, Port 25“ oder „Port 587 mit OAuth“ gewählt ist. Dashboard und Karte sagen das.
-Der Rückweg läuft nicht still weiter und nicht still ins Leere.
+EXO-Anbindung → Zustellung an Exchange „Smarthost, Port 25“ oder „Port 587 mit OAuth“ gewählt ist. Übersicht und Karte
+sagen das. Die Zustellung läuft nicht still weiter und nicht still ins Leere.
 
 Die gesicherten Werte kommen nicht in ein Backup. Wer sie braucht, liest sie mit dem Schlüssel aus `./schluessel`
 und `./data/geheim`; eine Oberfläche dafür gibt es nicht.
@@ -180,9 +181,10 @@ und `./data/geheim`; eine Oberfläche dafür gibt es nicht.
 ## Reiter Erweitert
 
 Selten gebrauchte Funktionen liegen im Reiter Erweitert der Einstellungen. Ab Werk sind sie aus; wer sie schon
-eingeschaltet hat, behält sie und ihre Einstellungen unverändert. Der Reiter enthält Direktversand mit
-Zustellprotokoll, Mail-Routing, DKIM, die Spezialfunktionen (Exchange Online als Absender, vorgeschaltete
-Firewall mit PROXY-Protokoll) und den Verweis auf das Postfix-Protokoll mit Suche. Verweise auf frühere
+eingeschaltet hat, behält sie und ihre Einstellungen unverändert. Der Reiter enthält die Lastgrenzen, den
+Direktversand mit Zustellprotokoll, Mail-Routing und DKIM (beide erscheinen, sobald der Direktversand eingeschaltet ist),
+Exchange Online als Absender und die vorgeschaltete Firewall mit PROXY-Protokoll. Das Postfix-Protokoll mit Suche steht
+unter Protokolle. Verweise auf frühere
 Einstellungsanker wie `#direkt`, `#dkim` oder `#exo-annahme` und der frühere Reitername `#reiter-routing`
 öffnen weiter den richtigen Bereich.
 
@@ -217,7 +219,7 @@ Zertifikatsname zu einer akzeptierten Domäne passt oder alle Absenderdomänen a
 
 ## Zertifikatswechsel und Neustart
 
-Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso der Rückweg zu Exchange
+Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung, ebenso die Zustellung an Exchange
 (dort dient es als Client-Zertifikat). Die Weboberfläche wechselt beim ersten Zertifikat von selbst auf
 HTTPS, das Relay startet dazu neu. Ein erneuertes Zertifikat mit denselben Namen übernimmt sie ohne
 Neustart, eines mit anderen Namen nach einem Neustart. Ein Banner oben auf der Seite weist darauf hin.
@@ -229,11 +231,11 @@ Bei sehr großen Protokollen (viele hundert Megabyte) ist sie begrenzt: höchste
 8 Sekunden. Greift eine Grenze, bevor alle Dateien durchsucht sind, steht „Suche unvollständig“ unter der
 Trefferzeile — ältere Einträge können dann fehlen. Abhilfe: einen genaueren Suchbegriff wählen (die Suche
 endet dann früher, weil weniger gelesen werden muss, wenn die Treffer neu sind) oder die Aufbewahrung
-(Einstellungen → Betrieb) verkürzen.
+(Einstellungen → Allgemein → Betrieb) verkürzen.
 
 ## Speicherplatz
 
-Das Relay schreibt Protokolle und Sicherungen in den Ordner `data/`. Das Dashboard zeigt, wie viel Platz auf dem
+Das Relay schreibt Protokolle und Sicherungen in den Ordner `data/`. Einstellungen → Allgemein → Betrieb zeigt, wie viel Platz auf dem
 Laufwerk dieses Ordners frei ist, und die Größe des Postfix-Protokolls. Unter 15 % oder unter 2 GB frei steht
 „Speicher wird knapp“, unter 5 % oder unter 512 MB „Speicher fast voll“ — dann als Band auf jeder Seite.
 Abhilfe: „Aufbewahrung (Tage)“ in den Einstellungen verkürzen, alte Sicherungen löschen oder die Platte
@@ -248,34 +250,34 @@ Unzustellbarkeitsbericht an den Absender (nie bei leerem Absender, nie auf autom
 eigene Absenderdomäne); ist niemand zugestellt worden, antwortet das Relay dem Gerät sofort mit 550. Ein
 4xx-Empfänger löst „451“ aus, das Gerät wiederholt, und die Wiederholung geht nur noch an die Übrigen.
 Das Relay rechnet am Ende jeder Verarbeitung nach. Stimmt die Bilanz nicht, steht „EMPFÄNGER-BILANZ“
-im Protokoll, das Dashboard zeigt einen Hinweis, und die Mail wird mit 451 zurückgewiesen statt
-bestätigt. Treffer in den letzten 30 Tagen zählt das Dashboard; ein Hinweis erscheint nur, wenn es
+im Protokoll, die Übersicht zeigt einen Hinweis, und die Mail wird mit 451 zurückgewiesen statt
+bestätigt. Treffer in den letzten 30 Tagen zählt die Übersicht; ein Hinweis erscheint nur, wenn es
 welche gab. Mit „Gesehen“ am Hinweis nimmst du ihn weg, ohne 30 Tage zu warten: Das Relay merkt sich in
 `data/bilanz_gesehen.json`, wie viele Ereignisse je Tag schon gezählt waren, und zeigt den Hinweis erst wieder,
 wenn neue dazukommen (dann nur die neuen). Die Zähler selbst und die Hinweise zu Speicher, Zertifikat,
-Rückweg und „Sonderbetrieb“ bleiben davon unberührt.
+Zustellung an Exchange und „Sonderbetrieb“ bleiben davon unberührt.
 
 ## Exchange Online als Absender (Smarthost-Modus)
 
 Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll; für Drucker, Scanner
-und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Erweitert unter „Spezialfunktionen“,
-ist ab Werk aus und gilt nur in der Docker-Variante mit bekannter Mandanten-ID und laufendem Direktversand.
+und Anwendungen ist es nicht erforderlich. Der Schalter steht im Reiter Erweitert unter „Exchange Online als Absender (Smarthost-Modus)“,
+ist ab Werk aus und gilt nur in der Docker-Variante mit bekannter Tenant-ID und laufendem Direktversand.
 Die Betriebsart ist eingefroren: Das Relay bietet keine Karte, die den Connector in Exchange anlegt. Die Schritte mit den
 PowerShell-Befehlen stehen im [Leitfaden Exchange Online als Absender](leitfaeden/exo-als-absender.md).
 
-Das Relay nimmt dann Post aus dem eigenen Exchange-Online-Mandanten an (Connector „Partner“ → dieses Relay)
+Das Relay nimmt dann Post aus dem eigenen Exchange-Online-Tenant an (Connector „Partner“ → dieses Relay)
 und stellt sie über den Direktversand ins Internet zu. Exchange Online wird am Zertifikat der Verbindung
 erkannt (`mail.protection.outlook.com`, ohne Platzhalter); ohne STARTTLS oder ohne dieses Zertifikat gilt alles
-wie für jeden Fremden. Der eigene Mandant wird am Kopf `X-MS-Exchange-CrossTenant-Id` erkannt; fehlt er, ist er
-leer oder weicht er ab, antwortet das Relay mit 550. Post an Empfänger des eigenen Mandanten wird nicht
-angenommen, und nichts geht zu Exchange Online zurück. Eingeschaltet zeigt das Dashboard einen Hinweis.
+wie für jeden Fremden. Der eigene Tenant wird am Kopf `X-MS-Exchange-CrossTenant-Id` erkannt; fehlt er, ist er
+leer oder weicht er ab, antwortet das Relay mit 550. Post an Empfänger des eigenen Tenants wird nicht
+angenommen, und nichts geht zu Exchange Online zurück. Eingeschaltet zeigt die Übersicht einen Hinweis.
 
 **Grenze bei Weiterleitungen:** Der Absender wird am Umschlag (MAIL FROM) geprüft, nicht am Kopf-From. Eine
-Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Mandanten, DMARC
+Weiterleitung aus Exchange (SRS) wird angenommen; das Relay signiert sie mit der Domäne des Tenants, DMARC
 beim Empfänger richtet sich aber nach dem Kopf-From des ursprünglichen Absenders.
 
 **Signatur bei Post aus Exchange Online:** Das Relay signiert diese Post nur, wenn die Absenderdomäne im
-Kopf (From) zu den Domänen des eigenen Mandanten gehört. Trägt der Kopf eine andere Domäne, geht die Post
+Kopf (From) zu den Domänen des eigenen Tenants gehört. Trägt der Kopf eine andere Domäne, geht die Post
 unsigniert weiter, auch wenn für diese Domäne ein DKIM-Schlüssel hinterlegt ist. Post von Geräten ist davon
 nicht betroffen.
 
@@ -283,7 +285,7 @@ nicht betroffen.
 
 Post, die das Relay Richtung Exchange Online verlässt, trägt einen Durchlauf-Stempel (`X-Relay-Durchlauf`). Kommt eine
 Nachricht mit diesem Stempel wieder an, weist das Relay sie mit 554 ab (Mailschleife erkannt) und zählt sie; das
-Dashboard zeigt die Zahl der letzten 30 Tage. Meist leitet eine Regel in Exchange Online Post zurück an das Relay —
+Übersicht zeigt die Zahl der letzten 30 Tage. Meist leitet eine Regel in Exchange Online Post zurück an das Relay —
 diese Regel ist dann zu prüfen. Wiederholt ein Gerät dieselbe Nachricht 20-mal gegen 451, erscheint einmal ein
 Hinweis; verworfen wird nichts.
 
@@ -293,7 +295,7 @@ Das Relay bearbeitet nur so viele Nachrichten gleichzeitig, wie du in den Einste
 Übergaben“ einstellst (1 bis 256, Standard 32, wirkt nach dem Neustart). Jede bearbeitete Nachricht belegt einen Faden,
 solange die Übergabe an Exchange Online oder Postfix läuft; auf die Antwort nach dem Ende der Daten wartet das Relay
 bis zu 10 Minuten. Ist die Zahl erreicht, antwortet das Relay der nächsten Nachricht sofort mit „451 4.3.2“, das
-Gerät wiederholt später, und das Dashboard zählt diese Fälle. Dieselbe Nachricht bearbeitet das Relay nie zweimal
+Gerät wiederholt später, und die Übersicht zählt diese Fälle. Dieselbe Nachricht bearbeitet das Relay nie zweimal
 gleichzeitig: Wiederholt das Gerät sie, während die erste Übergabe noch läuft, bekommt es ebenfalls „451 4.3.2“. Ist
 die erste Übergabe fertig, bleibt sie noch eine Stunde als übergeben vermerkt; eine Wiederholung in dieser Zeit
 bekommt 250, ohne dass die Nachricht noch einmal übergeben wird.

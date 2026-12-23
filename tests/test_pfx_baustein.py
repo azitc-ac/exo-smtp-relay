@@ -104,7 +104,7 @@ def test_einstellungen_zwei_eindeutige_pfx_bloecke_kennwort_vor_datei_vor_knopf(
         pw, datei, knopf = b.index(f'id="{kid}-pw"'), b.index(f'id="{kid}-datei"'), b.index(f'id="{kid}-btn"')
         assert pw < datei < knopf, kid                                     # Kennwort → Datei → Knopf
         marke = 'TLS-PFX' if kid == 'tls-pfx' else 'Auth-PFX'
-        assert f'<label for="{kid}-pw">{marke}-Kennwort</label>' in b and f'>{marke}-Datei</label>' in b, kid
+        assert f'<label for="{kid}-pw">{marke}-Passwort</label>' in b and f'>{marke}-Datei</label>' in b, kid
         assert re.search(rf'id="{kid}-btn" disabled', b), kid             # erst nach der Dateiwahl
         datei_tag = b[b.rindex("<input", 0, datei):b.index(">", datei)]
         assert "pfxGewaehlt" in datei_tag and "Hochladen" not in datei_tag, datei_tag  # Wahl ≠ Import

@@ -210,7 +210,7 @@ async def auth_start(request: Request, user: str = Depends(_require_admin)):
 
 _ERFOLG = {   # Text je Zweck des Logins, nicht immer „eingerichtet“
     "einrichtung": "App-Registrierung und Auth-Zertifikat eingerichtet.",
-    "herabstufen": "Anmeldung erfolgreich — die Rechte der App werden herabgestuft.",
+    "herabstufen": "Anmeldung erfolgreich — die App wird auf Leserechte zurückgesetzt.",
     "hochstufen": "Anmeldung erfolgreich — die App hat wieder Exchange-Administrator.",
 }
 

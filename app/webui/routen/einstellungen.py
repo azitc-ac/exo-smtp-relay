@@ -20,6 +20,7 @@ import exo_quelle
 import exo_setup
 import settings_store
 import smarthost
+import speicher
 import testmail
 import le_certbot
 import tls_acme_dns
@@ -42,8 +43,50 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
                  "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(), "annahme": annahme.stand(),
                  "direkt": _direkt_zustand(), "exo_an": exo_quelle.zustand(),
+                 "anbindung": _anbindung(), "speicher": speicher.stand(),
                  "umstellung": smarthost.modus() == "umstellung",
                  "altwerte_gesichert": smarthost.altwerte_gesichert()})
+
+
+def _anbindung() -> dict:
+    """Statuszeilen „App-Anmeldung“ und „Connector“: was gespeichert ist, ohne Abfrage bei Exchange."""
+    return {"app": _app_stand(), "connector": _connector_stand()}
+
+
+def _app_stand() -> dict:
+    import rechte
+    cert, z, abruf = auth_cert.info(), rechte.zustand(), exo_mailboxes.zustand()
+    if not settings_store.get("CLIENT_ID"):
+        return {"zustand": "warnung", "text": "Noch keine App eingerichtet. Ohne sie gibt es keine Postfachliste aus Exchange Online."}
+    if not cert.get("vorhanden") or cert.get("fehler"):
+        return {"zustand": "fehler", "text": "App eingetragen, aber das Auth-Zertifikat "
+                + ("ist nicht lesbar." if cert.get("fehler") else "fehlt.")}
+    offen = not z["herabgestuft"] and bool(settings_store.get("EXO_CONNECTOR_CREATED"))
+    if not z["eigene_app"]:
+        text, offen = "App von Hand eingetragen", False
+    elif z["herabgestuft"]:
+        text = "App eingerichtet, nur Leserechte"
+    else:
+        text = "App eingerichtet, " + ("noch " if offen else "") + "mit der Rolle Exchange-Administrator"
+    text += " · Auth-Zertifikat gültig bis " + erneuerung.datum(cert.get("not_after"))
+    if abruf["letzter_fehler"]:
+        return {"zustand": "warnung", "text": text + " · Der letzte Abruf der Postfachliste ist gescheitert, siehe „Adressquelle“."}
+    return {"zustand": "warnung" if offen else "ok", "text": text}
+
+
+def _connector_stand() -> dict:
+    from webui.deps import ortszeit
+    if not settings_store.get("EXO_CONNECTOR_CREATED"):
+        if smarthost.modus() == "oauth":
+            return {"zustand": "aus", "text": "Kein Connector angelegt. Für „Port 587 mit OAuth“ ist keiner nötig."}
+        return {"zustand": "warnung", "text": "Noch kein Connector angelegt."}
+    lauf = settings_store.get("EXO_CONNECTOR_LAUF") or {}
+    text = "Connector angelegt" + (" am " + ortszeit(lauf["zeit"]) if lauf.get("zeit") else "")
+    if lauf.get("ips"):
+        text += ", erkannt an der IP " + ", ".join(lauf["ips"])
+    elif lauf.get("zeit"):
+        text += ", erkannt am Zertifikat für " + (lauf.get("hostname") or settings_store.get("PUBLIC_HOSTNAME") or "")
+    return {"zustand": "ok", "text": text}
 
 
 @router.get("/api/einstellungen/schalter")
@@ -67,7 +110,7 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
                             status_code=400)
     import aktualisierung
     if "UPDATE_KANAL" in uebernommen and uebernommen["UPDATE_KANAL"] not in aktualisierung.KANAELE:
-        return JSONResponse({"ok": False, "error": "Kanal muss stable oder beta sein."}, status_code=400)
+        return JSONResponse({"ok": False, "error": "Kanal muss Stabil oder Beta sein."}, status_code=400)
     if "UPDATE_PRUEF_STUNDEN" in uebernommen and \
             str(uebernommen["UPDATE_PRUEF_STUNDEN"]) not in {str(h) for h in aktualisierung.INTERVALLE_H}:
         return JSONResponse({"ok": False, "error": "Unzulässiges Prüfintervall."}, status_code=400)
@@ -527,7 +570,8 @@ async def api_tls_stand(user: str = Depends(_require_admin)):
 
 @router.post("/api/tls/neustart")
 async def api_tls_neustart(user: str = Depends(_require_admin)):
-    """Den Dienst neu starten, damit die Oberfläche das neue Zertifikat ausliefert.
+    """Den Dienst neu starten: für ein neues Zertifikat der Oberfläche oder nach dem Wiederherstellen eines Backups.
+    `adresse_neu`: Danach liefert die Oberfläche ein anderes Zertifikat aus, erreichbar unter `ziel`.
 
     Der Prozess beendet sich (Code 3) kurz nach der Antwort; neu starten ihn der Dienst-Wrapper
     (Windows) oder Docker (restart: unless-stopped). Von Hand
@@ -539,11 +583,13 @@ async def api_tls_neustart(user: str = Depends(_require_admin)):
         return JSONResponse({"ok": False, "error": "Der Dienst wurde von Hand gestartet — bitte selbst "
                              "beenden und neu starten."}, status_code=409)
     ziel = startmenue.ziel_url()
-    log.warning("Neustart durch %s angefordert (neues TLS-Zertifikat) — danach %s", user, ziel)
+    import tls_stand
+    adresse_neu = bool(tls_stand.stand().get("neustart_noetig"))
+    log.warning("Neustart durch %s angefordert%s — danach %s", user, " (neues TLS-Zertifikat)" if adresse_neu else "", ziel)
     import os
     import threading
     threading.Timer(1.0, os._exit, (3,)).start()
-    return JSONResponse({"ok": True, "ziel": ziel})
+    return JSONResponse({"ok": True, "ziel": ziel, "adresse_neu": adresse_neu})
 
 
 def _umschalten() -> dict | None:
@@ -605,7 +651,7 @@ def _le_zustand() -> dict:
     return {"erneuerung": {**z, "art": art, "text": text},
             "certbot": le_certbot.verfuegbar(), "verwaltet": le_certbot.verwaltet(),
             "windows": sys.platform == "win32",
-            "methode": settings_store.get("LE_METHODE") or "http01",
+            "methode": settings_store.get("LE_METHODE") or settings_store.DEFAULTS["LE_METHODE"],
             "provider": settings_store.get("DNS01_PROVIDER") or "",
             "katalog": _katalog(), "katalog_version": dns_provider.__version__,
             "azure_app": azure_dns_app.zustand(), "azure_fremder_tenant": azure_dns.FREMDER_TENANT,

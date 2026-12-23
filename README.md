@@ -25,7 +25,7 @@ S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64) od
   zusätzlich dessen DNS-API (IONOS, Azure DNS).
 - **GitHub** — nur für die Prüfung auf neue Fassungen und deren Download.
 
-Die Weboberfläche selbst hat ein eigenes Konto mit Kennwort; eine Anmeldung mit
+Die Weboberfläche selbst hat ein eigenes Konto mit Passwort; eine Anmeldung mit
 Microsoft-Konto gibt es dort nicht.
 
 ```
@@ -72,9 +72,9 @@ du verlierst nichts.
 |---|---|---|
 | **Inbound-Connector** (OnPremises) | Exchange nimmt Post vom Relay für beliebige Absender deiner Domänen an | ja |
 | **App-Registrierung** mit `Exchange.ManageAsApp` + Zertifikat — *Exchange-Administrator* nur zum Anlegen des Connectors, danach **nur Lesen** | Postfachliste abrufen, Connector anlegen | empfohlen |
-| Ausgehend **Port 25** zum Smarthost `<tenant>.mail.protection.outlook.com` (oder Port 587) | Rückweg zu Exchange | ja |
+| Ausgehend **Port 25** zum Smarthost `<tenant>.mail.protection.outlook.com` (oder Port 587) | Zustellung an Exchange | ja |
 
-### Rückweg: smarthost oder submit
+### Zustellung an Exchange: smarthost oder submit
 
 Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben:
 
@@ -96,10 +96,10 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
     ([Leitfaden](docs/leitfaeden/rueckweg-587-oauth.md))
   - Achtung: Fehlt der Anmeldung das Recht auf eine Absenderadresse, lehnt Exchange die Mail ab
     (`SendAsDenied`); der Absender wird nicht umgeschrieben. „Absender prüfen“ zeigt fehlende Rechte samt Befehl
-  - In der Web-Oberfläche unter *Einstellungen → Rückweg* „Port 587 mit OAuth“ wählen
-  - „Port 587 mit Basic Authentication“ (Konto und Kennwort) gibt es nicht mehr, weil Microsoft SMTP AUTH mit Basic
-    Authentication abschaltet. Stand ein Rückweg darauf, sichert das Relay Konto und Kennwort verschlüsselt, stellt
-    nichts mehr zu (die Geräte wiederholen) und zeigt, dass der Rückweg umzustellen ist
+  - In der Web-Oberfläche unter *Einstellungen → EXO-Anbindung → Zustellung an Exchange* „Port 587 mit OAuth“ wählen
+  - „Port 587 mit Basic Authentication“ (Konto und Passwort) gibt es nicht mehr, weil Microsoft SMTP AUTH mit Basic
+    Authentication abschaltet. Stand die Zustellung darauf, sichert das Relay Konto und Passwort verschlüsselt, stellt
+    nichts mehr zu (die Geräte wiederholen) und zeigt, dass die Zustellung umzustellen ist
     ([Hintergrund](docs/hintergruende.md#port-587-mit-basic-authentication-entfällt))
 
 Der Inbound-Connector ist **in beiden Modi nötig** — er sagt Exchange, welche Adressen vom Relay kommen dürfen.
@@ -212,7 +212,7 @@ Alle Fassungen findest du auf der Release-Seite
   Einträge sind Vorabversionen. Du findest sie in der Liste unter *Releases*.
 
 Welchen Kanal das installierte Relay später selbst verfolgt, stellst du unter
-*Aktualisierung* ein (`stable` oder `beta`, siehe [Betrieb](#betrieb)).
+*Update & Backup → Aktualisierung* ein (Stabil oder Beta, siehe [Betrieb](#betrieb)).
 
 Jedes Release enthält:
 
@@ -468,7 +468,7 @@ Zurück zum Selbstbau: die beiden Zeilen aus `.env` entfernen, dann `docker comp
 
 #### Update per Knopf (fertiges Abbild)
 
-Unter Aktualisierung → „Einspielen“ aktualisiert sich das Relay dann selbst. Den Tausch macht ein
+Unter Update & Backup → Aktualisierung → „Jetzt aktualisieren“ aktualisiert sich das Relay dann selbst. Den Tausch macht ein
 kleiner Dienst auf dem Host, denn ein Container kann sich nicht selbst ersetzen. Einrichten, einmal,
 im Ordner mit `docker-compose.yml` (braucht `python3` und `openssl` ab Fassung 3 auf dem Host,
 also etwa Debian 12 oder Ubuntu 22.04):
@@ -500,7 +500,7 @@ Was der Dienst (`exo-smtp-relay-docker-update.service`) tut:
 Die Weboberfläche erreichst du unter `http://<host>:8443` — bis ein Zertifikat da ist über HTTP,
 danach unter `https://<Hostname>:8443` (im Container lauscht sie auf 8080, `docker-compose.yml`
 bildet sie auf 8443 ab),
-Anmeldung `admin` / `admin`. Mit diesem Auslieferungs-Kennwort ist nur Schritt 1
+Anmeldung `admin` / `admin`. Mit diesem Auslieferungs-Passwort ist nur Schritt 1
 der Einrichtung erreichbar, bis du ein eigenes gesetzt hast. Port 25 ist im
 Container freigegeben; das Abbild enthält PowerShell 7 und das
 ExchangeOnlineManagement-Modul.
@@ -527,10 +527,10 @@ Post an Empfänger außerhalb deines Tenants kann das
 Relay über den mitgelieferten Postfix-Container selbst zustellen (Einstellungen → Erweitert → Direktversand).
 Schritt für Schritt: [Leitfaden Direktversand einrichten und prüfen](docs/leitfaeden/direktversand.md).
 
-Rückweg auf Port 587 mit OAuth: [Leitfaden Rückweg auf Port 587 mit OAuth einrichten und prüfen](docs/leitfaeden/rueckweg-587-oauth.md).
+Zustellung an Exchange über Port 587 mit OAuth: [Leitfaden Zustellung an Exchange über Port 587 mit OAuth einrichten und prüfen](docs/leitfaeden/rueckweg-587-oauth.md).
 
 Geräte mit eigenem Login am Port 587: [Leitfaden Sende-Identitäten einrichten und prüfen](docs/leitfaeden/sende-identitaeten.md).
-Port 587 gibt es nur mit TLS-Zertifikat (jede Instanz hat eines; die Einrichtung ist erst damit fertig). Je Identität lässt sich „TLS erforderlich“ abwählen, damit sich ein altes Gerät ohne TLS anmelden kann. Das Kennwort geht dann unverschlüsselt über das Netz.
+Port 587 gibt es nur mit TLS-Zertifikat (jede Instanz hat eines; die Einrichtung ist erst damit fertig). Je Identität lässt sich „TLS erforderlich“ abwählen, damit sich ein altes Gerät ohne TLS anmelden kann. Das Passwort geht dann unverschlüsselt über das Netz.
 
 Exchange Online sendet über das Relay (eingefroren, Einrichtung nur von Hand): [Leitfaden Exchange Online als Absender einrichten und prüfen](docs/leitfaeden/exo-als-absender.md).
 Die öffentliche Ausgangsadresse dort ermittelt „Erkennen“: Das Relay meldet sich per EHLO bei
@@ -604,7 +604,7 @@ sichtbarem Zustand:
 6. **Abschluss** — eine **Testmail** prüft den ganzen Weg bis Exchange Online. Sie wird mit den Regeln
    eines freigegebenen Geräts geprüft. Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die
    Adresse `192.0.2.10` ein (für Beispiele reserviert, kein Gerät sendet von dort) und lösch den
-   Eintrag nach dem Test wieder. Danach führt dich die Startseite zum Dashboard.
+   Eintrag nach dem Test wieder. Danach führt dich die Startseite zur Übersicht.
 
 Alles, was der Assistent setzt, änderst du später unter *Einstellungen*. Ohne
 Entra-Login geht es auch: App-ID, Tenant und Zertifikat von Hand, oder ganz ohne
@@ -671,29 +671,30 @@ Ist das gesperrt, wartet das Relay das Zeitlimit ab und versucht es trotzdem. Ei
 
 ## Betrieb
 
-Seiten: **Dashboard**, **Relay**, **Einrichtung**, **Einstellungen**, **Backup**, **Aktualisierung**, **Protokolle**.
+Seiten: **Übersicht**, **Geräte**, **Einrichtung**, **Einstellungen**, **Update & Backup**, **Protokolle**.
 
-- **Dashboard**: Zähler für den gewählten Zeitraum (heute / 7 / 30 / 90 Tage);
-  je Gerät die Einlieferungen mit **TLS** bzw. **Klartext** und an **interne**
-  bzw. **externe** Empfänger, dazu Abgelehntes und das Aufkommen der letzten
-  30/90/180/360 Tage. Hier sperrst, kommentierst und gibst du Geräte frei;
-  abgewiesene Adressen siehst du mit Absender, Ziel und Grund — *Übernehmen*
-  genügt für ein neues Gerät; Lernmodus; letzte Einlieferungen.
-- **Einstellungen**: Rückweg, Tenant und App, Adressquelle, Connector,
+- **Übersicht**: oben in einer Zeile, ob Post angenommen und zugestellt wird, mit dem Zeitpunkt der letzten
+  Zustellung; darunter Hinweise, Zähler für den gewählten Zeitraum (letzte 24 Stunden, 7, 30 oder 90 Tage) und die letzten
+  Einlieferungen.
+- **Geräte**: je Gerät die Mails mit **TLS** bzw. im **Klartext**, an **interne** bzw. **externe** Empfänger und
+  Abgelehntes im gewählten Zeitraum, dazu ein Vermerk, wenn es seit 90 Tagen nicht genutzt wurde. Hier sperrst, benennst
+  und gibst du Geräte frei; abgewiesene Adressen siehst du mit Absender, Ziel und Grund — *Übernehmen* genügt für
+  ein neues Gerät; Lernmodus; Sende-Identitäten.
+- **Einstellungen**: Zustellung an Exchange, Tenant und App, Adressquelle, Connector,
   Zertifikate, Anmeldung, Betrieb.
 - **Protokolle**: Live-Protokoll und Suche; jede Nachricht trägt eine
   `[mail:…]`-Trace-ID.
 - **Daten**: alles liegt unter `data/` (Einstellungen, Geräteliste,
   Mail-Protokoll, Zertifikate) — Rechte 600/700; unter Windows nur SYSTEM und
   Administratoren.
-- **Backup**: das ganze `data/` (ohne Logs) als ZIP, optional mit Passwort
+- **Update & Backup → Backup**: das ganze `data/` (ohne Logs) als ZIP, optional mit Passwort
   verschlüsselt (`.relaybak`, AES-256). Ohne Passwort liegen Schlüssel und
   Zugangsdaten im Klartext im Archiv. Wiederherstellen mit Auswahl; für einen
-  Umzug zuerst Schritt 1 der Einrichtung, dann Backup einspielen, Dienst neu
-  starten. Betriebszustände (Relay aus, keine Adressen, Zustellfehler) stehen
+  Umzug zuerst Schritt 1 der Einrichtung, dann das Backup wiederherstellen und
+  „Jetzt neu starten“ klicken. Betriebszustände (Relay aus, keine Adressen, Zustellfehler) stehen
   als Band oben auf jeder Seite.
 
-- **Aktualisierung**: prüft über die GitHub-Releases-API, ob im gewählten
+- **Update & Backup → Aktualisierung**: prüft über die GitHub-Releases-API, ob im gewählten
   Kanal (`stable` oder `beta`, Einstellung `UPDATE_KANAL`) eine neuere Fassung
   erschienen ist — von Hand oder planmässig (`UPDATE_PRUEF_STUNDEN`, Vorgabe
   24; 0 = nie). Eine neue Fassung steht als Band auf jeder Seite. Eingespielt

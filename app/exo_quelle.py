@@ -206,7 +206,7 @@ def zustand() -> dict:
     if not nur_docker.aktiv():
         sperre = nur_docker.MELDUNG
     elif not mandant:
-        sperre = "Die Mandanten-ID (Tenant-ID) ist noch nicht bekannt — erst die Exchange-Anbindung einrichten."
+        sperre = "Die Tenant-ID ist noch nicht bekannt — erst die Exchange-Anbindung einrichten."
     return {"aktiv": bool(settings_store.get("EXO_SMARTHOST_ANNAHME")), "docker": nur_docker.aktiv(),
             "mandant": mandant, "sperre": sperre, "direkt_bereit": direktweg.bereit(),
             "angenommen": st.get("exo_angenommen", 0), "abgewiesen": st.get("exo_abgewiesen", 0)}
@@ -217,7 +217,7 @@ def speichern(aktiv: bool) -> dict:
     import nur_docker
     nur_docker.pruefen()
     if aktiv and not eigener_mandant():
-        raise ValueError("Die Mandanten-ID (Tenant-ID) ist noch nicht bekannt — ohne sie ließe sich Post aus dem "
-                         "eigenen Mandanten nicht von fremder unterscheiden.")
+        raise ValueError("Die Tenant-ID ist noch nicht bekannt — ohne sie ließe sich Post aus dem "
+                         "eigenen Tenant nicht von fremder unterscheiden.")
     settings_store.update({"EXO_SMARTHOST_ANNAHME": bool(aktiv)})
     return zustand()

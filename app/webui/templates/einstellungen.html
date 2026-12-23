@@ -3,7 +3,7 @@
 {% from "_statuszeile.html" import statuszeile %}
 {% block content %}
 {# Kennzeichen für Funktionen im Vorschau-Stand. #}
-{% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Fassungen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
+{% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Versionen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
 <style>
 /* Die Tabellen von Mail-Routing und DKIM werden auf Telefonbreite zu Karten: Eine Zeile steht
    untereinander, nichts rollt, kein Spaltenkopf ist angeschnitten. Farben neutral (hell und dunkel). */
@@ -12,9 +12,13 @@
   .einst-tabelle thead { display: none; }
   .einst-tabelle tr { display: block; border-top: 1px solid rgba(128, 128, 128, .35); padding: 8px 0; }
   .einst-tabelle td { display: block; border: 0; padding: 2px 0; overflow-wrap: anywhere; max-width: none !important; }
-  #routing-ziel { margin-left: 0 !important; width: 100%; }
   #dkim-body td:nth-child(3)::before { content: "TXT-Eintrag"; display: block; font-size: 11px; opacity: .7; }
 }
+/* Selten gebrauchte Karte: zugeklappt nur die Überschrift mit ihrem Stand. */
+.karte-zu > summary { cursor: pointer; }
+.karte-zu > summary h2 { display: inline; margin: 0; }
+.karte-zu > summary .hint { display: inline; margin-left: 8px; }
+.karte-zu[open] > summary { margin-bottom: 12px; }
 </style>
 <h1>Einstellungen</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Alles, was der Assistent unter <a href="/einrichtung">Einrichtung</a> automatisch setzt, änderst du hier von Hand.</p>
@@ -61,6 +65,7 @@
 </div>
 
 <!-- ── TLS ───────────────────────────────────────────────────────────────── -->
+{% set zert_gilt = tls.vorhanden and not tls.fehler and not tls.staging and (tls.tage_rest or 0)|int > (s.LE_RENEW_DAYS or 14)|int %}
 <div class="settings-card" style="margin-bottom:20px" id="tls">
   <h2 style="margin-top:0">TLS-Zertifikat</h2>
   <p class="hint" style="margin-top:0">Gilt für SMTP (STARTTLS) und die Weboberfläche (HTTPS). Nur Zertifikate einer CA —
@@ -76,22 +81,17 @@
         Zertifikat: Sie ist die Statuszeile des Schalters „automatisch erneuern“ (LE_AUTO_RENEW). -#}
     {{ statuszeile('erneuerung-status', 'ok' if le.erneuerung.art == 'success' else 'warnung', le.erneuerung.text, kennung='LE_AUTO_RENEW', erneuerung=true) }}
   </div>
-  <details id="tls-pfx-box" style="margin:14px 0 6px"><summary class="hint" style="cursor:pointer">Eigenes Zertifikat (PFX) hochladen</summary>
-  {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
+  {#- Gültiges Zertifikat: nichts zu tun, alles Weitere zugeklappt. Fehlt es oder läuft es bald ab, ist der Bereich offen. -#}
+  <details id="tls-einrichten" data-baustein {% if not zert_gilt %}open{% endif %} style="margin-top:12px">
+    <summary style="cursor:pointer;font-size:13px">{% if zert_gilt %}Einstellungen und neu ausstellen{% else %}Zertifikat einrichten{% endif %}</summary>
+    <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
+    <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lets-encrypt-voraussetzungen" target="_blank" rel="noopener">Mehr dazu</a></p>
+    {% include "_letsencrypt.html" %}
+    <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung. Die Weboberfläche übernimmt es selbst; ein Banner oben weist auf einen nötigen Neustart hin. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikatswechsel-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></p>
+    <details id="tls-pfx-box" style="margin:14px 0 6px"><summary class="hint" style="cursor:pointer">Eigenes Zertifikat (PFX) hochladen</summary>
+    {{ pfx.feld('tls-pfx', 'tls', 'TLS-Zertifikat (PFX) hochladen', s.PUBLIC_HOSTNAME) }}
+    </details>
   </details>
-
-  <h3 style="margin:18px 0 6px;font-size:14px" id="letsencrypt">Let's Encrypt</h3>
-  <p class="hint" style="margin-top:0">Kostenloses Zertifikat einer öffentlichen CA — nötig, wenn Exchange Online das Relay am Zertifikat erkennen soll (Connector ohne feste IP). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lets-encrypt-voraussetzungen" target="_blank" rel="noopener">Mehr dazu</a></p>
-  {% set le_dns_getrennt = true %}
-  {% include "_letsencrypt.html" %}
-  <p class="hint">Ein neues Zertifikat nutzt der SMTP-Listener ab der nächsten Verbindung. Die Weboberfläche übernimmt es selbst; ein Banner oben weist auf einen nötigen Neustart hin. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikatswechsel-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></p>
-</div>
-
-<!-- ── DNS-Provider (für Let's Encrypt mit DNS-01) ───────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px{% if le.methode != 'dns01' %};display:none{% endif %}" id="dns-provider">
-  <h2 style="margin-top:0">DNS-Provider</h2>
-  <p class="hint" style="margin-top:0">Für Let's Encrypt mit DNS-01 unter TLS-Zertifikat: Das Relay legt den TXT-Record über den Provider selbst an.</p>
-  {% include "_dns_provider.html" %}
 </div>
 
 <!-- ── Passwort ──────────────────────────────────────────────────────────── -->
@@ -140,30 +140,13 @@
     <label for="LOG_TIMEZONE">Zeitzone</label>
     <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
   </div>
-  <div class="settings-row">
-    <label for="SMTP_ARBEITER">Gleichzeitige Übergaben</label>
-    <input type="number" id="SMTP_ARBEITER" value="{{ s.SMTP_ARBEITER }}" min="1" max="256" style="width:90px">
-    <span class="hint">So viele Nachrichten bearbeitet das Relay zugleich (1–256). Ist das Maximum erreicht, antwortet es
-      den Geräten sofort mit 451, und sie wiederholen. Wirkt nach dem Neustart.</span>
-  </div>
-  <div class="settings-row">
-    <label for="SMTP_MAX_EMPFAENGER">Empfänger je Mail</label>
-    <input type="number" id="SMTP_MAX_EMPFAENGER" value="{{ s.SMTP_MAX_EMPFAENGER }}" min="0" max="50000" style="width:90px">
-    <span class="hint">Obergrenzen gegen ein Gerät, das das Relay überlastet; 0 = keine. Darüber lehnt das Relay vorläufig
-      ab, und der Absender versucht es erneut. Wirkt sofort.</span>
-  </div>
-  <div class="settings-row">
-    <label for="SMTP_MAX_VERBINDUNGEN">Gleichzeitige Verbindungen</label>
-    <input type="number" id="SMTP_MAX_VERBINDUNGEN" value="{{ s.SMTP_MAX_VERBINDUNGEN }}" min="0" max="10000" style="width:90px">
-  </div>
-  <div class="settings-row">
-    <label for="SMTP_MAX_JE_ADRESSE">Verbindungen je Adresse</label>
-    <input type="number" id="SMTP_MAX_JE_ADRESSE" value="{{ s.SMTP_MAX_JE_ADRESSE }}" min="0" max="10000" style="width:90px">
-  </div>
   <div class="actions">
-    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE,SMTP_ARBEITER,SMTP_MAX_EMPFAENGER,SMTP_MAX_VERBINDUNGEN,SMTP_MAX_JE_ADRESSE"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE','SMTP_ARBEITER','SMTP_MAX_EMPFAENGER','SMTP_MAX_VERBINDUNGEN','SMTP_MAX_JE_ADRESSE'])">Speichern</button>
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
+            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
   </div>
+  <h3 style="margin:18px 0 6px;font-size:14px">Speicherplatz</h3>
+  {{ statuszeile('speicher-stand', {'ok': 'ok', 'warnung': 'warnung', 'fehler': 'fehler'}.get(speicher.zustand, 'aus'), speicher.text ~ ((' · Postfix-Protokoll ' ~ (speicher.protokoll_bytes // 1048576) ~ ' MB') if speicher.protokoll_bytes >= 1048576 else '')) }}
+  <p class="hint" style="margin-top:4px">Wird der Platz knapp, warnt das Relay auf jeder Seite. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#speicherplatz" target="_blank" rel="noopener">Mehr dazu</a></p>
   <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
 </div>
 
@@ -172,7 +155,7 @@
 <div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>
 <!-- ── Rückweg ───────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="rueckweg">
-  <h2 style="margin-top:0">Rückweg</h2>
+  <h2 style="margin-top:0">Zustellung an Exchange</h2>
   <p style="font-size:13px;color:#555;margin:0 0 14px">
     Angenommene Post wird unverändert an Exchange Online übergeben. Der
     <strong>Smarthost</strong> auf Port 25 ist der Regelfall: Exchange erkennt den
@@ -183,14 +166,14 @@
   </p>
   {% if umstellung %}
   <div id="umstellung-hinweis" class="alert warn" style="margin:0 0 14px;max-width:720px">
-    <strong>Der Rückweg ist noch nicht umgestellt.</strong> „Port 587 mit Basic Authentication“ gibt es nicht mehr. Das Relay nimmt keine Post an, bis du „Smarthost, Port 25“ oder „Port 587 mit OAuth“ wählst.{% if altwerte_gesichert %} Konto und Kennwort von früher sind gesichert.{% endif %}
+    <strong>Die Zustellung an Exchange ist noch nicht umgestellt.</strong> „Port 587 mit Basic Authentication“ gibt es nicht mehr. Das Relay nimmt keine Post an, bis du „Smarthost, Port 25“ oder „Port 587 mit OAuth“ wählst.{% if altwerte_gesichert %} Konto und Passwort von früher sind gesichert.{% endif %}
     <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#port-587-mit-basic-authentication-entfällt" target="_blank" rel="noopener">Mehr dazu</a>
   </div>
   {% endif %}
   <div class="settings-row">
-    <label>Weg</label>
+    <label>Weg zu Exchange</label>
     <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE == 'smarthost' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
-    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="oauth" id="modus-oauth" {% if s.EXO_SUBMIT_MODE == 'oauth' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit OAuth</label>
+    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="oauth" id="modus-oauth" {% if s.EXO_SUBMIT_MODE == 'oauth' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit OAuth{{ vorschau }}</label>
   </div>
   <div id="teil-smarthost">
     <div class="settings-row">
@@ -204,24 +187,20 @@
     </div>
   </div>
   <div id="teil-oauth" style="display:none">
+    <p class="hint" id="oauth-pruefstand" style="margin-top:0">Vorschau: Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Tenant. Prüfe sie vor dem Betrieb mit Schritt 3 und einer Testmail.</p>
     {{ statuszeile('oauth-status', 'laedt', 'Wird geladen …', versteckt=false) }}
-    <div class="settings-row">
-      <label for="SUBMIT_HOST">Server</label>
-      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
-      <input type="number" id="SUBMIT_PORT" aria-label="Port des Servers" value="{{ s.SUBMIT_PORT }}" style="width:90px;margin-left:8px">
-    </div>
     <p class="hint" id="oauth-schluessel-hinweis" style="display:none">Der Schlüssel der Anmeldung liegt neben den Daten, weil in der Compose-Datei das Volume „./schluessel:/app/schluessel“ fehlt. Trage es ein und starte neu, dann liegt er getrennt.</p>
-    <p class="hint" id="oauth-hinweis-flow" style="margin-top:0">Das Relay meldet sich mit dem Zertifikat oder dem Secret der eigenen App an, ganz ohne Benutzer. Die App braucht das Recht SMTP.SendAsApp, einen Dienstprinzipal in Exchange und für jede Absenderadresse ein Postfachrecht.</p>
-    <p class="hint" id="oauth-pruefstand" style="margin-top:0">Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten Mandanten. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail.</p>
+    <h3 style="margin:18px 0 6px;font-size:14px">1. App</h3>
+    <p class="hint" id="oauth-hinweis-flow" style="margin-top:0">Das Relay meldet sich mit einer eigenen App an, ganz ohne Benutzer. Sie braucht das Recht SMTP.SendAsApp und einen Dienstprinzipal in Exchange. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/leitfaeden/rueckweg-587-oauth.md" target="_blank" rel="noopener">Mehr dazu</a></p>
     <div class="settings-row">
       <label for="OAUTH_CLIENT_ID">App-ID der OAuth-App</label>
       <input type="text" id="OAUTH_CLIENT_ID" value="{{ s.OAUTH_CLIENT_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:340px" autocomplete="off">
       <span class="hint">Eine eigene App-Registrierung, nicht die Exchange-App der Einrichtung.</span>
     </div>
     <div class="settings-row">
-      <label for="OAUTH_TENANT">Mandant</label>
+      <label for="OAUTH_TENANT">Tenant</label>
       <input type="text" id="OAUTH_TENANT" value="{{ s.OAUTH_TENANT }}" placeholder="z. B. contoso.onmicrosoft.com" style="width:260px" autocomplete="off">
-      <span class="hint" id="oauth-tenant-hinweis">Mandanten-ID oder -Domäne.</span>
+      <span class="hint" id="oauth-tenant-hinweis">Tenant-ID oder Domäne.</span>
     </div>
     <div id="oauth-appteil">
       <div class="settings-row">
@@ -253,21 +232,19 @@
           <span id="oauth-secret-result" style="font-size:12px;margin-left:8px"></span>
         </div>
       </div>
-      <div class="settings-row">
-        <label for="OAUTH_SP_ID">Objekt-ID der Unternehmens-App</label>
-        <input type="text" id="OAUTH_SP_ID" value="{{ s.OAUTH_SP_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:340px" autocomplete="off">
-        <span class="hint">Für die fertigen Befehle zu den Postfachrechten („Absender prüfen“).</span>
-      </div>
     </div>
-    <div class="settings-row">
-      <label for="OAUTH_USER" id="oauth-user-label">Absender zum Prüfen</label>
-      <input type="text" id="OAUTH_USER" value="{{ s.OAUTH_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
-      <span class="hint" id="oauth-user-hinweis">Das Postfach, für das „Anmeldung prüfen“ die Anmeldung durchführt.</span>
-    </div>
+    <h3 style="margin:18px 0 6px;font-size:14px">2. Absender der Geräte</h3>
     <div class="settings-row">
       <label for="OAUTH_ABSENDER">Absender der Geräte</label>
       <textarea id="OAUTH_ABSENDER" rows="3" style="width:100%;max-width:420px" placeholder="z. B. scanner@example.com — eine Adresse je Zeile">{{ (s.OAUTH_ABSENDER or [])|join('\n') }}</textarea>
       <span class="hint">Nur diese Adressen prüft „Absender prüfen“. Trage die Absender ein, die deine Geräte verwenden.</span>
+    </div>
+    <h3 style="margin:18px 0 6px;font-size:14px">3. Prüfen</h3>
+    <p class="hint" style="margin-top:0">Geprüft wird, was gespeichert ist. Nach einer Änderung zuerst „Speichern“.</p>
+    <div class="settings-row">
+      <label for="OAUTH_USER" id="oauth-user-label">Absender zum Prüfen</label>
+      <input type="text" id="OAUTH_USER" value="{{ s.OAUTH_USER }}" placeholder="z. B. relay@example.com" style="width:260px" autocomplete="off">
+      <span class="hint" id="oauth-user-hinweis">Das Postfach, für das „Anmeldung prüfen“ die Anmeldung durchführt.</span>
     </div>
     <div class="actions">
       <button class="btn secondary" id="oauth-pruefen-btn" onclick="oauthPruefen(this)">Anmeldung prüfen</button>
@@ -275,12 +252,27 @@
       <span id="oauth-result" style="font-size:12px;margin-left:8px"></span>
     </div>
     <div id="oauth-absender-liste" style="display:none;margin-top:10px"></div>
+    <details id="oauth-erweitert" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Erweitert: Server und Port, Objekt-ID</summary>
+    <div class="settings-row" style="margin-top:10px">
+      <label for="SUBMIT_HOST">SMTP-Server</label>
+      <input type="text" id="SUBMIT_HOST" value="{{ s.SUBMIT_HOST }}" style="width:260px">
+    </div>
+    <div class="settings-row">
+      <label for="SUBMIT_PORT">Port (meist 587)</label>
+      <input type="number" id="SUBMIT_PORT" value="{{ s.SUBMIT_PORT }}" style="width:90px">
+    </div>
+    <div class="settings-row">
+      <label for="OAUTH_SP_ID">Objekt-ID der Unternehmens-App</label>
+      <input type="text" id="OAUTH_SP_ID" value="{{ s.OAUTH_SP_ID }}" placeholder="z. B. 00000000-0000-0000-0000-000000000000" style="width:340px" autocomplete="off">
+      <span class="hint">Für die fertigen Befehle zu den Postfachrechten („Absender prüfen“).</span>
+    </div>
+    </details>
   </div>
   <div class="actions">
     <button class="btn secondary" id="rueckweg-btn"
             data-wache="modus-smarthost,modus-oauth,EXO_SMARTHOST,EXO_PORT,SUBMIT_HOST,SUBMIT_PORT,OAUTH_CLIENT_ID,OAUTH_TENANT,OAUTH_USER,OAUTH_ABSENDER,OAUTH_APP_AUTH,OAUTH_SP_ID"
             onclick="rueckwegSpeichern()">Speichern</button>
-    <button class="btn secondary" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
+    <button class="btn secondary" id="smarthost-test-btn" onclick="testen(this, '/api/smarthost/test', 'rueckweg-result')">Smarthost testen</button>
     <span id="rueckweg-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="testmail">
@@ -292,13 +284,14 @@
 <!-- ── Tenant und App-Registrierung ──────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="tenant">
   <h2 style="margin-top:0">App-Anmeldung</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Der Dienst holt die Postfachliste per PowerShell aus Exchange Online. Dafür braucht er
-    eine App-Registrierung in Entra mit der Anwendungsberechtigung
-    <code>Exchange.ManageAsApp</code> (Office 365 Exchange Online) und dem unten erzeugten
-    Auth-Zertifikat als Anmeldenachweis. Nur zum Anlegen oder Ändern des Inbound-Connectors
-    braucht die App zusätzlich die Rolle <em>Exchange-Administrator</em>; im Betrieb genügt
-    Lesen (Einrichtung, Schritt 4).
+  <p style="font-size:13px;color:#555;margin:0 0 12px">Mit dieser App-Registrierung in Entra holt das Relay die Postfachliste aus Exchange Online und legt den Connector an.</p>
+  {{ statuszeile('app-stand', anbindung.app.zustand, anbindung.app.text) }}
+  <div class="actions"><a class="btn secondary" href="/einrichtung#step-3">{{ 'App ändern' if s.CLIENT_ID else 'App einrichten' }}</a></div>
+  <details id="app-von-hand" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">App von Hand einrichten</summary>
+  <p style="font-size:13px;color:#555;margin:12px 0 14px">
+    Die App braucht die Anwendungsberechtigung <code>Exchange.ManageAsApp</code> (Office 365 Exchange Online) und das unten
+    erzeugte Auth-Zertifikat. Nur zum Anlegen oder Ändern des Connectors braucht sie zusätzlich die Rolle
+    <em>Exchange-Administrator</em>; im Betrieb genügt Lesen.
   </p>
   <div class="settings-row">
     <label for="TENANT_DOMAIN">Tenant-Domäne</label>
@@ -332,13 +325,12 @@
   <p class="hint">Lade die <code>.cer</code>-Datei in Entra unter <em>App-Registrierung → Zertifikate &amp; Geheimnisse</em> hoch. Betreibst du das Signatur-Gateway, kannst du dessen <code>auth.pfx</code> und App-ID hier übernehmen.</p>
   <div id="auth-result" style="display:none;margin-top:10px"></div>
 
-  <h3 style="margin-top:20px">Prüfen</h3>
-  <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" onclick="testen(this, '/api/exo/modul', 'exo-result')">PowerShell-Modul prüfen</button>
-    <button class="btn secondary" onclick="testen(this, '/api/exo/verbindung', 'exo-result')">Anmeldung testen</button>
+  <div class="actions" style="flex-wrap:wrap;gap:8px;margin-top:14px">
+    <button class="btn secondary" onclick="testen(this, '/api/setup/exo-check', 'exo-result')">Modul und Anmeldung prüfen</button>
     <span id="exo-result" style="font-size:12px"></span>
   </div>
   <p class="hint">PowerShell: <code>{{ pwsh }}</code>. Unter Linux ist <code>pwsh</code> nötig; unter Windows genügt die eingebaute PowerShell 5.1 mit ExchangeOnlineManagement 3.10.1 — <code>windows\install.ps1</code> installiert es geprüft (Prüfsumme, Microsoft-Signatur; im Offline-Paket liegt es bei).</p>
+  </details>
 </div>
 
 <!-- ── Adressquelle ──────────────────────────────────────────────────────── -->
@@ -383,11 +375,13 @@
 <!-- ── Connector ─────────────────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="connector">
   <h2 style="margin-top:0">Connector</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 14px">
-    Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Er
-    erkennt den Dienst entweder am <strong>TLS-Zertifikat</strong> (nur mit einem
-    Zertifikat einer öffentlichen CA, z. B. <a href="#letsencrypt">Let's Encrypt</a>) oder an der <strong>öffentlichen IP</strong>
-    (feste Adresse nötig — ohne Zertifikat einer CA der einzige Weg).
+  <p style="font-size:13px;color:#555;margin:0 0 12px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an.</p>
+  {{ statuszeile('conn-stand', anbindung.connector.zustand, anbindung.connector.text) }}
+  <div class="actions"><a class="btn secondary" href="/einrichtung#{{ 'conn-nachziehen' if s.EXO_CONNECTOR_CREATED and s.AZURE_APP_CREATED else 'step-4' }}">{{ 'Connector ändern' if s.EXO_CONNECTOR_CREATED else 'Connector einrichten' }}</a></div>
+  <details id="conn-von-hand" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Connector von Hand einrichten</summary>
+  <p style="font-size:13px;color:#555;margin:12px 0 14px">
+    Exchange erkennt das Relay entweder am <strong>TLS-Zertifikat</strong> (nur mit einem Zertifikat einer öffentlichen CA,
+    z. B. <a href="#letsencrypt">Let's Encrypt</a>) oder an der <strong>öffentlichen IP</strong> (feste Adresse nötig).
   </p>
   <div class="settings-row">
     <label for="conn-ips">Öffentliche IP(s)</label>
@@ -395,20 +389,51 @@
     <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für den Hostnamen (Reiter „Allgemein“, Karte „TLS-Zertifikat“) — dann erkennt Exchange das Relay am Namen.</span>
   </div>
   <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn primary" onclick="connectorEinrichten(this)">Connector anlegen / nachziehen</button>
-    <button class="btn secondary" onclick="connectorPruefen(this)">Prüfen</button>
+    <button class="btn secondary" onclick="connectorEinrichten(this)">{{ 'Connector aktualisieren' if s.EXO_CONNECTOR_CREATED else 'Connector anlegen' }}</button>
+    <button class="btn secondary" onclick="connectorPruefen(this)">Connector prüfen</button>
     <span id="conn-result" style="font-size:12px"></span>
   </div>
   <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
   <pre id="conn-output" class="log-wrap log-pre" style="margin-top:6px;max-height:260px;overflow:auto;font-size:11px"></pre></details>
-  <p class="hint">Anlegen und Nachziehen braucht die Rolle Exchange-Administrator. Ist die App herabgestuft, hol dir das Recht unter Einrichtung, Schritt 4 zurück. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
+  <p class="hint">Dafür braucht die App die Rolle Exchange-Administrator. Hat sie nur Leserechte, hol dir das Recht unter Einrichtung, Schritt 4 zurück. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
   <p class="hint">Legst du den Connector lieber selbst an: <code>app/scripts/setup_relay_connector.ps1</code> läuft auch auf einem Windows-Rechner mit PowerShell 5.1.</p>
+  </details>
 </div>
 
 </div>
 
 <div class="reiter-fenster" id="fenster-erweitert" data-reiter="erweitert" role="tabpanel" hidden>
 <p style="font-size:13px;color:#555;margin:0 0 14px;max-width:720px">Selten gebrauchte Funktionen. Für Drucker, Scanner und Anwendungen ist hier nichts einzustellen. Was schon eingeschaltet ist, bleibt unverändert.</p>
+<!-- ── Lastgrenzen ───────────────────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="lastgrenzen">
+  <h2 style="margin-top:0">Lastgrenzen</h2>
+  <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">Schutz gegen ein Gerät, das das Relay überlastet. Die Vorgaben passen fast immer.</p>
+  <div class="settings-row">
+    <label for="SMTP_ARBEITER">Gleichzeitige Übergaben</label>
+    <input type="number" id="SMTP_ARBEITER" value="{{ s.SMTP_ARBEITER }}" min="1" max="256" style="width:90px">
+    <span class="hint">So viele Mails bearbeitet das Relay zugleich (1–256). Sind es mehr, wiederholen die Geräte. Wirkt nach dem Neustart.</span>
+  </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_EMPFAENGER">Empfänger je Mail</label>
+    <input type="number" id="SMTP_MAX_EMPFAENGER" value="{{ s.SMTP_MAX_EMPFAENGER }}" min="0" max="50000" style="width:90px">
+    <span class="hint">Mehr Empfänger lehnt das Relay vorläufig ab. 0 = keine Grenze.</span>
+  </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_VERBINDUNGEN">Gleichzeitige Verbindungen</label>
+    <input type="number" id="SMTP_MAX_VERBINDUNGEN" value="{{ s.SMTP_MAX_VERBINDUNGEN }}" min="0" max="10000" style="width:90px">
+    <span class="hint">Von allen Geräten zusammen. 0 = keine Grenze.</span>
+  </div>
+  <div class="settings-row">
+    <label for="SMTP_MAX_JE_ADRESSE">Verbindungen je Adresse</label>
+    <input type="number" id="SMTP_MAX_JE_ADRESSE" value="{{ s.SMTP_MAX_JE_ADRESSE }}" min="0" max="10000" style="width:90px">
+    <span class="hint">Von einem einzelnen Gerät gleichzeitig. 0 = keine Grenze.</span>
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="last-btn" data-wache="SMTP_ARBEITER,SMTP_MAX_EMPFAENGER,SMTP_MAX_VERBINDUNGEN,SMTP_MAX_JE_ADRESSE"
+            onclick="speichern('last-btn', ['SMTP_ARBEITER','SMTP_MAX_EMPFAENGER','SMTP_MAX_VERBINDUNGEN','SMTP_MAX_JE_ADRESSE'])">Speichern</button>
+  </div>
+</div>
+
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
   <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
@@ -430,14 +455,14 @@
     <div class="settings-row">
       <label for="direkt-modus">Betriebsart</label>
       <select id="direkt-modus" onchange="direktModusZeigen()">
-        <option value="mx" {% if direkt.modus != 'smarthost' %}selected{% endif %}>Selbst per MX zustellen</option>
+        <option value="mx" {% if direkt.modus != 'smarthost' %}selected{% endif %}>Direkt an den Mailserver des Empfängers</option>
         <option value="smarthost" {% if direkt.modus == 'smarthost' %}selected{% endif %}>Über einen Smarthost</option>
       </select>
     </div>
     <div class="settings-row">
-      <label>HELO-Name</label>
+      <label>Name gegenüber fremden Mailservern (HELO)</label>
       <code class="wert" id="direkt-helo">{{ direkt.helo or '—' }}</code>
-      <span class="hint">Der Hostname aus dem Reiter „Allgemein“, Karte „Relay“. Er sollte zum PTR der Ausgangsadresse passen.</span>
+      <span class="hint">Der Hostname aus dem Reiter „Allgemein“, Karte „Relay“. Der Rückwärtseintrag (PTR) der Ausgangsadresse sollte auf ihn zeigen.</span>
     </div>
     <div class="settings-row">
       <label for="direkt-ip">Ausgangsadresse</label>
@@ -454,7 +479,10 @@
       <div class="settings-row">
         <label for="direkt-sh-host">Smarthost des Direktversands</label>
         <input type="text" id="direkt-sh-host" value="{{ direkt.smarthost }}" placeholder="z. B. smtp.example.net" style="width:260px" autocomplete="off">
-        <input type="number" id="direkt-sh-port" aria-label="Port des Smarthosts" value="{{ direkt.smarthost_port or 587 }}" min="1" max="65535" style="width:90px;margin-left:8px">
+      </div>
+      <div class="settings-row">
+        <label for="direkt-sh-port">Port des Smarthosts</label>
+        <input type="number" id="direkt-sh-port" value="{{ direkt.smarthost_port or 587 }}" min="1" max="65535" style="width:90px">
       </div>
       <div class="settings-row">
         <label for="direkt-sh-user">Login am Smarthost</label>
@@ -493,22 +521,26 @@
     </div>
     <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:14px" id="direkt-testmail-karte">
       <h3 style="margin:0 0 6px">Testmail</h3>
-      <p class="hint" style="margin:0 0 8px;max-width:720px">Zum Prüfen des Direktversands: ein Gerät wählen, das
-        „(extern erlaubt)“ ist, und als Empfänger ein Postfach bei einem fremden Anbieter eintragen.</p>
+      <p class="hint" style="margin:0 0 8px;max-width:720px">Zum Prüfen des Direktversands: ein Gerät wählen, hinter dem
+        „(darf extern senden)“ steht, und als Empfänger ein Postfach bei einem fremden Anbieter eintragen.</p>
       {% with tm_p = 'direkt-testmail' %}{% include "_testmail.html" %}{% endwith %}
     </div>
     </details>
   </fieldset>
   <p class="hint" style="margin:12px 0 0;max-width:720px">
     Damit Empfänger die Post annehmen, braucht jede Absenderdomäne die Ausgangsadresse im
-    <strong>SPF-Eintrag</strong> und möglichst einen <strong>PTR</strong>, der zum HELO-Namen passt.
+    <strong>SPF-Eintrag</strong> und möglichst einen Rückwärtseintrag (<strong>PTR</strong>), der auf den Namen des Relays zeigt.
     In Azure, AWS und ähnlichen Clouds ist Port 25 ausgehend meist gesperrt — dort nur über einen Smarthost.
   </p>
 </div>
 
+{#- Wirken nur mit eingeschaltetem Direktversand: vorher eine Zeile statt zweier leerer Karten (direktAbhaengigZeigen). -#}
+<p class="hint" id="direkt-abhaengig" style="margin:0 0 20px"{% if direkt.docker and direkt.aktiv %} hidden{% endif %}>Mail-Routing und DKIM erscheinen, sobald der Direktversand läuft.</p>
+
 <!-- ── Mail-Routing (nur Docker) ─────────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="routing">
-  <h2 style="margin-top:0">Mail-Routing{{ vorschau }}</h2>
+<div class="settings-card" style="margin-bottom:20px" id="routing" data-braucht-direktversand{% if not (direkt.docker and direkt.aktiv) %} hidden{% endif %}>
+  <details class="karte-zu" data-mit-anker>
+  <summary><h2>Mail-Routing{{ vorschau }}</h2></summary>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Welcher Weg Post an <strong>Empfänger außerhalb deines Tenants</strong> nimmt: selbst zugestellt
     (Direktversand oben) oder über Exchange Online. Post an Empfänger deiner eigenen Domänen geht
@@ -523,11 +555,11 @@
     <div class="alert warn" id="routing-ausgang-warnung" data-ausgang-warnung {% if not direkt.ausgang_warnung %}hidden{% endif %}>{{ direkt.ausgang_warnung }}</div>
     <div class="settings-row">
       <label for="routing-extern">Externe Empfänger</label>
-      <select id="routing-extern" data-einstellung="EXTERN_ROUTE">
+      <select id="routing-extern" data-einstellung="EXTERN_ROUTE" onchange="routingExternSpeichern(this)">
         <option value="direkt">Selbst zustellen (Direktversand)</option>
         <option value="exo">Über Exchange Online</option>
       </select>
-      <button class="btn secondary" id="routing-extern-btn" onclick="routingExternSpeichern(this)">Speichern</button>
+      <span id="routing-extern-result" style="font-size:12px"></span>
     </div>
     <h3 style="font-size:14px;margin:18px 0 6px">Ausnahmen nach Empfängerdomäne</h3>
     <p class="hint" style="margin:0 0 8px;max-width:720px">
@@ -546,7 +578,10 @@
       <label for="routing-domain">Empfängerdomäne</label>
       <input type="text" id="routing-domain" placeholder="z. B. example.com" style="width:220px" autocomplete="off"
              autocapitalize="none" spellcheck="false">
-      <select id="routing-ziel" aria-label="Weg für diese Domäne" style="margin-left:8px">
+    </div>
+    <div class="settings-row">
+      <label for="routing-ziel">Weg für diese Domäne</label>
+      <select id="routing-ziel">
         <option value="exo">Über Exchange Online</option>
         <option value="direkt">Selbst zustellen</option>
       </select>
@@ -554,11 +589,13 @@
     </div>
     <div id="routing-result" style="font-size:12px;margin:6px 0 0"></div>
   </fieldset>
+  </details>
 </div>
 
 <!-- ── DKIM-Schlüssel (nur Docker) ───────────────────────────────────────── -->
-<div class="settings-card" style="margin-bottom:20px" id="dkim">
-  <h2 style="margin-top:0">DKIM{{ vorschau }}</h2>
+<div class="settings-card" style="margin-bottom:20px" id="dkim" data-braucht-direktversand{% if not (direkt.docker and direkt.aktiv) %} hidden{% endif %}>
+  <details class="karte-zu" data-mit-anker>
+  <summary><h2>DKIM{{ vorschau }}</h2></summary>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Beim Direktversand signiert das Relay jede Mail mit dem Schlüssel der Domäne im
     <code>From:</code>-Kopf. Empfänger prüfen die Signatur gegen den TXT-Eintrag im DNS.
@@ -588,23 +625,23 @@
       <label for="dkim-domain">DKIM-Domäne</label>
       <input type="text" id="dkim-domain" placeholder="z. B. example.com" style="width:220px" autocomplete="off"
              autocapitalize="none" spellcheck="false">
-      <input type="text" id="dkim-selektor" aria-label="Selektor (leer = Vorgabe)" placeholder="Selektor (leer = Vorgabe)"
-             style="width:180px;margin-left:8px" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="settings-row">
+      <label for="dkim-selektor">Selektor</label>
+      <input type="text" id="dkim-selektor" placeholder="leer = Vorgabe"
+             style="width:180px" autocomplete="off" autocapitalize="none" spellcheck="false">
       <button class="btn secondary btn-sm" id="dkim-hinzu-btn" onclick="dkimHinzufuegen(this)">Domäne hinzufügen</button>
     </div>
     <div id="dkim-result" style="font-size:12px;margin:6px 0 0"></div>
   </fieldset>
+  </details>
 </div>
 
-<!-- ── Spezialfunktionen: Exchange Online als Absender (Smarthost-Modus, nur Docker) ─────────── -->
+<!-- ── Exchange Online als Absender (Smarthost-Modus, nur Docker) ─────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="exo-annahme">
-  <h2 style="margin-top:0">Spezialfunktionen{{ vorschau }}</h2>
-  <p style="font-size:13px;color:#555;margin:0 0 10px;max-width:720px">
-    Nur für besondere Betriebsarten. Für Drucker, Scanner und Anwendungen ist hier nichts einzustellen.
-  </p>
-  <details id="exo-annahme-details" data-mit-anker>
-    <summary style="cursor:pointer;font-weight:600">Exchange Online als Absender (Smarthost-Modus)
-      <span class="hint" id="exo-annahme-kurz" style="font-weight:400;margin-left:8px">{{ 'eingeschaltet' if exo_an.aktiv else 'aus' }}</span></summary>
+  <details class="karte-zu" id="exo-annahme-details" data-mit-anker>
+    <summary><h2>Exchange Online als Absender (Smarthost-Modus){{ vorschau }}</h2>
+      <span class="hint" id="exo-annahme-kurz">{{ 'eingeschaltet' if exo_an.aktiv else 'aus' }}</span></summary>
     <p style="font-size:13px;color:#555;margin:10px 0 12px;max-width:720px">
       Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll.
       Für Drucker und Geräte nicht erforderlich.
@@ -614,24 +651,24 @@
       {{ statuszeile('exo-annahme-status', 'laedt', 'Wird geladen …', kennung='exo-annahme-aktiv') }}
       <div class="settings-row">
         <label for="exo-annahme-aktiv">Post von Exchange Online annehmen</label>
-        <input type="checkbox" id="exo-annahme-aktiv" data-schalter {% if exo_an.aktiv %}checked{% endif %}
+        <input type="checkbox" id="exo-annahme-aktiv" data-schalter onchange="exoAnnahmeSpeichern(this)" {% if exo_an.aktiv %}checked{% endif %}
                {% if exo_an.sperre and not exo_an.aktiv %}disabled{% endif %}>
-        <span class="hint">Verlangt die Mandanten-ID und den laufenden Direktversand.</span>
+        <span class="hint">Verlangt die Tenant-ID und den laufenden Direktversand.</span>
       </div>
-      <div class="actions">
-        <button class="btn secondary" id="exo-annahme-btn" data-wache-label="Exchange Online als Absender"
-                data-wache="exo-annahme-aktiv" onclick="exoAnnahmeSpeichern()">Speichern</button>
-        <span id="exo-annahme-result" style="font-size:12px;margin-left:8px"></span>
-      </div>
+      <div id="exo-annahme-result" style="font-size:12px"></div>
     </fieldset>
     <p class="hint" style="margin:12px 0 0;max-width:720px">
-      Erkannt wird Exchange Online am Zertifikat der Verbindung, dein Mandant an seiner Kennung; Post an Empfänger
-      deines Mandanten wird nicht angenommen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#exchange-online-als-absender-smarthost-modus" target="_blank" rel="noopener">Mehr dazu</a>
+      Erkannt wird Exchange Online am Zertifikat der Verbindung, dein Tenant an seiner Kennung; Post an Empfänger
+      deines Tenants wird nicht angenommen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#exchange-online-als-absender-smarthost-modus" target="_blank" rel="noopener">Mehr dazu</a>
     </p>
   </details>
-  <details id="proxy-details" style="margin-top:12px">
-    <summary style="cursor:pointer;font-weight:600">Vorgeschaltete Firewall (PROXY-Protokoll)
-      <span class="hint" id="proxy-kurz" style="font-weight:400;margin-left:8px">{{ 'eingeschaltet' if s.SMTP_PROXY_QUELLEN else 'aus' }}</span></summary>
+</div>
+
+<!-- ── Vorgeschaltete Firewall ───────────────────────────────────────────── -->
+<div class="settings-card" style="margin-bottom:20px" id="proxy">
+  <details class="karte-zu" id="proxy-details" data-mit-anker>
+    <summary><h2>Vorgeschaltete Firewall (PROXY-Protokoll)</h2>
+      <span class="hint" id="proxy-kurz">{{ 'eingeschaltet' if s.SMTP_PROXY_QUELLEN else 'aus' }}</span></summary>
   <div class="settings-row" style="margin-top:10px">
     <label for="proxy-quellen">Adresse der Firewall</label>
     <input type="text" id="proxy-quellen" placeholder="z. B. 192.0.2.1" style="width:260px"
@@ -641,11 +678,6 @@
     <span id="proxy-quellen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <p class="hint" style="margin:0 0 4px">Schreibt eine Firewall oder ein Load Balancer die Absenderadresse um, trage hier ihre Adresse ein, wenn sie das PROXY-Protokoll kann. Leer = aus. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#proxy-protokoll" target="_blank" rel="noopener">Mehr dazu</a></p>
-  </details>
-  <details id="postfix-protokoll-details" style="margin-top:12px">
-    <summary style="cursor:pointer;font-weight:600">Postfix-Protokoll mit Suche
-      <span class="hint" id="postfix-kurz" style="font-weight:400;margin-left:8px">{{ 'Direktversand an' if s.DIREKT_ENABLED else 'Direktversand aus' }}</span></summary>
-    <p class="hint" style="margin:10px 0 0;max-width:720px">Das Protokoll des eigenen Postfix beim Direktversand, durchsuchbar nach Absender, Empfänger und Zustellstatus: <a href="/log/postfix">Postfix-Protokoll öffnen</a>.</p>
   </details>
 </div>
 
@@ -675,6 +707,7 @@
     // #reiter-<name> wählt einen Reiter. Es gibt absichtlich KEIN Element mit dieser Kennung: Der
     // Browser sprang sonst zum Fenster, und die Reiterleiste verschwand unter der Kopfleiste.
     if (id === 'reiter-routing') id = 'reiter-erweitert';   // alter Name des Reiters (Lesezeichen, Verweise)
+    if (id === 'postfix-protokoll-details') { location.replace('/log/postfix'); return false; }   // früher ein Eintrag hier
     if (id.indexOf('reiter-') === 0) {
       var w = document.getElementById('fenster-' + id.slice(7));
       if (!w) return false;
@@ -685,6 +718,7 @@
     var f = el && el.closest('.reiter-fenster');
     if (!f) return false;
     zeigen(f.dataset.reiter);
+    if (el.closest('[data-braucht-direktversand][hidden]')) el = document.getElementById('direkt-abhaengig');
     // Ein zugeklappter Bereich in der Karte (data-mit-anker) öffnet sich mit dem Sprung zur Karte.
     var innen = el.querySelector('details[data-mit-anker]');
     if (innen) innen.open = true;
@@ -743,6 +777,7 @@ function modusZeigen() {
   const smarthost = document.getElementById('modus-smarthost').checked;
   document.getElementById('teil-smarthost').style.display = smarthost ? '' : 'none';
   document.getElementById('teil-oauth').style.display = oauth ? '' : 'none';
+  document.getElementById('smarthost-test-btn').hidden = oauth;   // prüfte dort dasselbe wie „Anmeldung prüfen“
   if (oauth) oauthFlowZeigen();
 }
 function oauthFlowZeigen() {
@@ -776,7 +811,7 @@ async function oauthStatus() {
   document.getElementById('oauth-secret-hinweis').textContent = (r.app || {}).secret ? 'Ein Secret ist gespeichert.' : 'Noch keines gespeichert.';
   document.getElementById('oauth-schluessel-hinweis').style.display = r.schluessel_ort === 'im-datenordner' ? '' : 'none';
   statusZeigen('oauth-status', r.bereit ? 'ok' : 'warnung', r.bereit
-    ? 'App-Anmeldung eingerichtet — „Anmeldung prüfen“ führt die Anmeldung durch' : 'App-Anmeldung fehlt (App-ID, Mandant und Zertifikat oder Secret)');
+    ? 'App-Anmeldung eingerichtet — „Anmeldung prüfen“ führt die Anmeldung durch' : 'App-Anmeldung fehlt (App-ID, Tenant und Zertifikat oder Secret)');
 }
 async function oauthAbsender(knopf) {
   const zusatz = wert('OAUTH_ABSENDER').split(/[\s,;]+/).filter(Boolean);
@@ -811,6 +846,7 @@ async function proxyQuellenSpeichern() {
   const werte = wert('proxy-quellen').split(/[\s,]+/).filter(Boolean);
   const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', {SMTP_PROXY_QUELLEN: werte}));
   wacheFertig('proxy-quellen-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  if (r.ok) document.getElementById('proxy-kurz').textContent = werte.length ? 'eingeschaltet' : 'aus';
   showMsg('proxy-quellen-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert — nur IP-Adressen oder Netze wie 192.0.2.1 oder 192.0.2.0/24'), !!r.ok);
 }
 async function rueckwegSpeichern() {
@@ -932,6 +968,12 @@ async function direktZustandLaden() {
   sperre.hidden = !d.sperre;
   document.getElementById('direkt-helo').textContent = d.helo || '—';
   document.getElementById('direkt-aktiv').disabled = !!(d.sperre && !d.aktiv);
+  direktAbhaengigZeigen(!!d.aktiv);
+}
+// Mail-Routing und DKIM wirken nur mit dem Direktversand: Ist er aus, steht dort eine Zeile.
+function direktAbhaengigZeigen(an) {
+  document.querySelectorAll('[data-braucht-direktversand]').forEach(function (k) { k.hidden = !an; });
+  document.getElementById('direkt-abhaengig').hidden = an;
 }
 zustandsKarte(direktZustandLaden);
 // Statuszeilen der Schalter „Relay eingeschaltet“ und „Stündlich abrufen“ — gespeicherter Stand,
@@ -965,18 +1007,18 @@ async function exoAnnahmeLaden() {
   statusZeigen('exo-annahme-status', z.aktiv ? (laeuft ? 'ok' : (z.direkt_bereit ? 'fehler' : 'warnung')) : 'aus', text);
 }
 zustandsKarte(exoAnnahmeLaden);
-async function exoAnnahmeSpeichern() {
-  const knopf = klickKnopf();
-  const r = await knopfAktion(knopf, '', () => postJSON('/api/exo-annahme', { aktiv: document.getElementById('exo-annahme-aktiv').checked }));
-  wacheFertig('exo-annahme-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
-  showMsg('exo-annahme-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
+async function exoAnnahmeSpeichern(cb) {
+  const r = await knopfAktion(cb, '', () => postJSON('/api/exo-annahme', { aktiv: cb.checked }));
+  if (!r.ok) cb.checked = !cb.checked;
+  showMsg('exo-annahme-result', r.ok ? '✓ gespeichert' : 'Nicht gespeichert: ' + errText(r), !!r.ok);
   if (r.ok) exoAnnahmeLaden();
 }
 // ── Mail-Routing ──
 const ROUTING_WEG = { exo: 'Über Exchange Online', direkt: 'Selbst zustellen' };
 function routingZeichnen(r) {
   const sel = document.getElementById('routing-extern');
-  if (document.activeElement !== sel) sel.value = r.extern === 'direkt' ? 'direkt' : 'exo';
+  sel.dataset.gespeichert = r.extern === 'direkt' ? 'direkt' : 'exo';
+  if (document.activeElement !== sel) sel.value = sel.dataset.gespeichert;
   // Kein eigener Zustand: Ob der Direktversand läuft, zeigt seine Karte. Hier nur der Verweis.
   statusZeigen('routing-stand', r.bereit ? 'ok' : 'warnung', r.bereit
     ? 'Die Regeln unten gelten, solange der Direktversand läuft'
@@ -1009,10 +1051,12 @@ async function routingLaden() {
   routingZeichnen(r);
 }
 zustandsKarte(routingLaden);
-async function routingExternSpeichern(btn) {
-  const r = await knopfAktion(btn, '', () => postJSON('/api/routing/extern', { ziel: document.getElementById('routing-extern').value }));
-  showMsg('routing-result', r.ok ? 'gespeichert' : (r.error || 'nicht gespeichert'), !!r.ok);
-  if (r.ok) routingZeichnen(r);
+async function routingExternSpeichern(sel) {
+  sel.disabled = true;      // Auswahl selbst sperren: knopfAktion baute ihren Inhalt neu auf und verlöre die Wahl
+  const r = await knopfAktion(null, 'speichert …', () => postJSON('/api/routing/extern', { ziel: sel.value }), {anzeige: 'routing-extern-result'});
+  sel.disabled = false;
+  showMsg('routing-extern-result', r.ok ? '✓ gespeichert' : 'Nicht gespeichert: ' + errText(r), !!r.ok);
+  if (r.ok) routingZeichnen(r); else sel.value = sel.dataset.gespeichert || 'exo';
 }
 async function routingHinzufuegen(btn) {
   const domain = wert('routing-domain');
@@ -1237,6 +1281,7 @@ async function connectorEinrichten(btn) {
   const r = await knopfAktion(btn, 'läuft (bis zu einer Minute) …',
                               () => postJSON('/api/exo/connector', { hostname: wert('PUBLIC_HOSTNAME'), sender_ips: feld.value, ip_entfernen: leer }));
   psErgebnis(r, 'conn-result', 'conn-output', 'Connector eingerichtet');
+  if (r.ok) setTimeout(function () { location.reload(); }, 2500);   // Statuszeile und Knopfname auf den neuen Stand
 }
 async function connectorPruefen(btn) {
   const r = await knopfAktion(btn, 'prüft …', () => getJSON('/api/exo/connector'));

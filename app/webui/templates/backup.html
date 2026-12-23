@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Backup</h1>
+<h1>Update &amp; Backup</h1>
+<ul class="nav-sub-tabs" aria-label="Update &amp; Backup">
+  <li><a href="/aktualisierung" class="nav-sub-tab">Aktualisierung</a></li>
+  <li><a href="/backup" class="nav-sub-tab active" aria-current="page">Backup</a></li>
+</ul>
 <p class="hint" style="max-width:720px;margin:0 0 16px">Sichern und Wiederherstellen aller Daten des Relays —
   für den Umzug auf einen anderen Server (Docker, Linux oder Windows) oder als regelmäßige Sicherungskopie.</p>
 
@@ -25,7 +29,7 @@
     <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px">
       <div style="font-size:12px;font-weight:600;color:#334155;margin-bottom:8px">Nicht enthalten</div>
       <ul style="font-size:12px;color:#64748b;margin:0;padding-left:16px;line-height:1.8">
-        <li>Zertifikat und Secret der OAuth-App für den Rückweg über Port 587 — nach dem Wiederherstellen neu erzeugen bzw. eintragen</li>
+        <li>Zertifikat und Secret der OAuth-App für Port 587 — nach dem Wiederherstellen neu erzeugen bzw. eintragen</li>
         <li><code>logs/</code> — Laufzeit-Logs</li>
         <li><code>update/</code> — geladene Release-Pakete</li>
         <li>Zwischenstände (<code>settings.bak</code>)</li>
@@ -62,7 +66,7 @@
 <!-- ── Backup wiederherstellen ─────────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="backup-wiederherstellen">
   <h2 style="margin-top:0">Backup wiederherstellen</h2>
-  <div class="alert warn" style="margin-bottom:16px"><strong>Achtung:</strong> Ausgewählte Elemente überschreiben die vorhandenen, mit den Einstellungen auch das Anmeldepasswort — du wirst abgemeldet. Danach {% if neustart %}den Dienst neu starten (<code id="neustart-befehl">{{ neustart }}</code>){% else %}das Relay neu starten{% endif %}. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#wiederherstellen-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></div>
+  <div class="alert warn" style="margin-bottom:16px"><strong>Achtung:</strong> Ausgewählte Elemente überschreiben die vorhandenen, mit den Einstellungen auch das Anmeldepasswort — du wirst abgemeldet. Danach {% if neustart %}startest du das Relay hier mit einem Klick neu{% else %}musst du das Relay neu starten{% endif %}. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#wiederherstellen-und-neustart" target="_blank" rel="noopener">Mehr dazu</a></div>
   <p style="font-size:13px;color:#555;margin-bottom:14px;line-height:1.6">
     Backup-Datei auswählen. Der Inhalt wird zunächst nur <em>angezeigt</em>; erst danach
     entscheidest du, was zurückgeholt wird. Das TLS-Zertifikat wird an den Pfad geschrieben,
@@ -107,15 +111,16 @@
     <li>Relay auf dem neuen Server installieren (Docker, Linux oder Windows).</li>
     <li>Anmelden und in der <a href="/einrichtung">Einrichtung</a> Schritt 1 abschließen (Startpasswort ändern).</li>
     <li>Hier das Backup hochladen und wiederherstellen; danach gilt das Anmeldepasswort des alten Relays.</li>
-    <li>Dienst neu starten.</li>
-    <li>Nur beim Rückweg „Port 587 mit OAuth“: unter Einstellungen → EXO-Anbindung → Rückweg das Zertifikat der App neu erzeugen oder das Secret eintragen.</li>
+    <li>Dort „Jetzt neu starten“ klicken und mit diesem Passwort anmelden.</li>
+    <li>Nur bei „Port 587 mit OAuth“: unter Einstellungen → EXO-Anbindung → Zustellung an Exchange das Zertifikat der App neu erzeugen oder das Secret eintragen.</li>
     <li>DNS-Eintrag und — bei Erkennung über die IP — den Inbound-Connector auf die neue Adresse umstellen;
         die Geräte auf den neuen Server zeigen lassen.</li>
   </ol>
 </div>
 
 <script>
-const NEUSTART = {{ (neustart or "")|tojson }};   // Neustart-Befehl dieser Betriebsart (leer: von Hand gestartet)
+// Neustart-Befehl dieser Betriebsart, falls der Knopf scheitert. Leer: von Hand gestartet, niemand startet das Relay wieder.
+const NEUSTART = {{ (neustart or "")|tojson }};
 async function backupDownload() {
   const result = document.getElementById('backup-dl-result');
   result.style.display = 'none';
@@ -241,7 +246,7 @@ function backupRestoreConfirm() {
   const namen = gewaehlt.map(e => e.parentElement.querySelector('span').firstChild.textContent.trim());
   const liste = gewaehlt.length === eintraege.length ? 'ALLE Elemente des Backups' : '• ' + namen.join('\n• ');
   if (!confirm('Aus "' + input.files[0].name + '" wiederherstellen:\n\n' + liste + '\n\n'
-               + 'Vorhandenes wird überschrieben. Danach den Dienst neu starten.\n\nFortfahren?')) return;
+               + 'Vorhandenes wird überschrieben. Danach ist ein Neustart nötig.\n\nFortfahren?')) return;
   backupRestore();
 }
 
@@ -257,15 +262,35 @@ async function backupRestore() {
                               () => sendeFormular('/api/backup/restore', fd), {anzeige: 'backup-restore-spinner'});
   if (d.ok) {
     const warnItems = (d.warnings || []).map(w => `<li style="color:#92400e">${esc(w.replace(/^AUTH_PFX_RESTORED: /, ''))}</li>`).join('');
+    const naechstes = NEUSTART ? 'Zum Übernehmen das Relay neu starten und danach neu anmelden.'
+      : 'Zum Übernehmen das Relay neu starten: Du hast es von Hand gestartet, beende den Prozess und starte ihn wieder. Danach neu anmelden.';
+    const knopf = NEUSTART && !d.umschalten
+      ? '<div class="actions"><button type="button" class="btn secondary" id="backup-neustart-btn" onclick="backupNeustart(this)">Jetzt neu starten</button></div>' : '';
     result.innerHTML = `<div class="alert success">
       <strong>Wiederhergestellt:</strong> ${esc(d.restored_files)} Dateien.
       ` + (warnItems ? '<ul style="margin:8px 0 0;padding-left:18px">' + warnItems + '</ul>' : '') + `
-      <div style="margin-top:10px">Jetzt ` + (NEUSTART ? 'den Dienst neu starten (<code>' + esc(NEUSTART) + '</code>)' : 'das Relay neu starten') + ` und danach neu anmelden.</div>
+      <div style="margin-top:10px" id="backup-neustart-text">${esc(naechstes)}</div>` + knopf + `
     </div>`;
+    // Erstes Zertifikat aus dem Backup: Das Relay startet gerade von selbst neu (tls_umschalten).
+    if (d.umschalten) tlsWechseln(d.umschalten.ziel, function (h) { document.getElementById('backup-neustart-text').innerHTML = h; });
   } else {
     result.innerHTML = `<div class="alert error"><strong>Fehler:</strong> ${esc(errText(d))}</div>`;
   }
   result.style.display = 'block';
+}
+
+// Derselbe Weg wie beim neuen TLS-Zertifikat (Band in base.html): Der Dienst beendet sich, Docker bzw. der
+// Windows-Dienst startet ihn wieder. Danach gilt das Passwort aus dem Backup, deshalb zur Anmeldung.
+async function backupNeustart(btn) {
+  const text = document.getElementById('backup-neustart-text');
+  const r = await knopfAktion(btn, '', () => postJSON('/api/tls/neustart', {}), {gesperrtLassen: true});
+  if (!r.ok) {
+    btn.disabled = false;
+    text.innerHTML = 'Der Neustart hat nicht geklappt: ' + esc(errText(r)) + '<br>Starte das Relay auf dem Server neu: <code>' + esc(NEUSTART) + '</code>';
+    return;
+  }
+  btn.style.display = 'none';
+  tlsWechseln(r.adresse_neu ? r.ziel : location.origin, function (h) { text.innerHTML = h; }, {neustart: true, pfad: '/auth/logout'});
 }
 </script>
 {% endblock %}

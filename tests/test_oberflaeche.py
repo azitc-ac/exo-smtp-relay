@@ -311,7 +311,7 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
     settings_store.update({"RECHTE_MESSUNG": {}})
     seite = client.get("/einrichtung").text
     # Ohne Messung keine Aussage, ob Exchange übernommen hat
-    assert "Ob Exchange das Herabstufen übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach." \
+    assert "Ob Exchange das übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach." \
         in seite and "noch nicht übernommen" not in seite
     settings_store.update({"RECHTE_MESSUNG": {"zeit": "2026-10-07T03:21:37Z", "stufe": "admin",
                                               "text": "Schreibrechte vorhanden (Set-Mailbox)."}})
@@ -321,7 +321,7 @@ def test_einrichtung_zeigt_ob_das_herabstufen_in_exchange_wirkt(client):
     seite = client.get("/einrichtung").text
     assert "noch nicht übernommen" not in seite
     # Keine Scheingenauigkeit (gemessen wird stündlich) — 290 min → rund 5 Stunden
-    assert "rund 5 Stunden nach dem Herabstufen" in seite and "290 Minuten" not in seite
+    assert "rund 5 Stunden nach dem Zurücksetzen" in seite and "290 Minuten" not in seite
 
 
 _HINWEIS = re.compile(r'<div class="alert info adressleiste-hinweis"[^>]*>(.*?)</div>', re.S)
@@ -333,8 +333,10 @@ def test_localhost_fehlerseite_anleitung_steht_hervorgehoben_im_warnkasten(clien
     import settings_store
     _anmelden(client)
     seite = client.get("/einrichtung").text
-    login = seite.split('id="login-block"', 1)[1].split('id="paste"', 1)[0]
-    kasten = _HINWEIS.findall(login)
+    # Erst nach dem Klick, neben dem Eingabefeld: Vor dem Knopf ginge die Anleitung im Text unter.
+    davor, danach = seite.split('id="login-block"', 1)[1].split('id="paste"', 1)
+    assert not _HINWEIS.findall(davor), "Anleitung steht schon vor dem Knopf"
+    kasten = _HINWEIS.findall(danach.split('id="paste-url"', 1)[0])
     assert len(kasten) == 1, "Anleitung beim ersten Login nicht im Warnkasten"
     assert "<strong>komplette Adresse aus der Adressleiste</strong>" in kasten[0]
     assert "<strong>Die Fehlerseite ist normal.</strong>" in kasten[0]
@@ -369,16 +371,8 @@ def _le_teil(seite: str) -> str:
     return m.group(0)
 
 
-def _le_gesamt(seite: str) -> str:
-    """Block aus _letsencrypt.html samt Karte „DNS-Provider“ (nur in den Einstellungen eigene Karte)."""
-    teil = _le_teil(seite)
-    karte = re.search(r'<div class="settings-card"[^>]*id="dns-provider">.*?(?=<!-- ── Passwort)', seite, re.S)
-    return teil + (karte.group(0) if karte else "")
-
-
 def _kennungen(html: str) -> set:
-    """Kennungen ohne die der Speichern-Knöpfe: Einstellungen führen zwei (Let's Encrypt, DNS-Provider)."""
-    return set(re.findall(r'\bid="([^"]+)"', html)) - {"le-btn", "dns-btn", "dns-provider", "le-weitere"}
+    return set(re.findall(r'\bid="([^"]+)"', html))
 
 
 def _le_skript(seite: str) -> str:
@@ -410,9 +404,7 @@ def test_assistent_bietet_lets_encrypt_als_empfohlenen_weg_auf_denselben_wegen(c
     assert "DNS-01 wird empfohlen" in block, "Empfehlung DNS-01 fehlt in der Einrichtung"
     # Ein Pfad: derselbe Block, dieselben Felder, dieselben Endpunkte wie unter Einstellungen.
     einst = client.get("/einstellungen").text
-    # Der Aufbau darf abweichen (Einstellungen: eigene Karte „DNS-Provider“, Seltenes aufklappbar), die
-    # Felder, Knöpfe und das Skript nicht: dieselben Kennungen, dasselbe JavaScript.
-    assert _kennungen(_le_gesamt(assistent)) == _kennungen(_le_gesamt(einst)), "Assistent und Einstellungen weichen ab"
+    assert _kennungen(_le_teil(assistent)) == _kennungen(_le_teil(einst)), "Assistent und Einstellungen weichen ab"
     assert _le_skript(assistent) == _le_skript(einst), "Assistent und Einstellungen: verschiedenes Skript"
     vorlage = (WURZEL / "app" / "webui" / "templates" / "_letsencrypt.html").read_text(encoding="utf-8")
     assert _le_endpunkte(vorlage) >= {"/api/letsencrypt", "/api/tls/dns01/auto", "/api/tls/dns01/start",

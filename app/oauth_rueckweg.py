@@ -51,7 +51,7 @@ _AADSTS = {
              "Authentifizierung → Umleitungs-URI genau so eintragen, wie sie das Relay anzeigt.",
     "65001": "Die Zustimmung fehlt. Ein Administrator muss in der App-Registrierung unter API-Berechtigungen die "
              "Zustimmung erteilen (delegiert SMTP.Send, App-only SMTP.SendAsApp).",
-    "700016": "Die App-ID ist in diesem Mandanten unbekannt. App-ID und Mandant prüfen.",
+    "700016": "Die App-ID ist in diesem Tenant unbekannt. App-ID und Tenant prüfen.",
     "7000215": "Das Geheimnis der App ist ungültig oder abgelaufen.",
     "700027": "Das Zertifikat passt nicht zur App-Registrierung. Zertifikat unter „Zertifikate & Geheimnisse“ der App "
               "hochladen.",
@@ -79,7 +79,7 @@ def smtp_text(code: int, antwort: str) -> str:
     """Verständlicher Text zu einer Ablehnung durch smtp.office365.com bei XOAUTH2."""
     a = antwort or ""
     if "5.7.139" in a or "SmtpClientAuthentication" in a and "disabled" in a:
-        return ("SMTP AUTH ist für dieses Postfach oder den Mandanten abgeschaltet. In Exchange Online: "
+        return ("SMTP AUTH ist für dieses Postfach oder den Tenant abgeschaltet. In Exchange Online: "
                 "Set-CASMailbox -Identity <Postfach> -SmtpClientAuthenticationDisabled $false (wirkt nach bis zu "
                 "einer Stunde).")
     if "5.7.3" in a:
@@ -138,5 +138,5 @@ def benutzeranmeldung_aufgeben() -> bool:
     except geheimspeicher.GeheimFehler:
         return False
     log.warning("Die Anmeldung als Benutzer (Browser/Gerätecode) gibt es nicht mehr; das gespeicherte Token wurde entfernt. "
-                "Richte unter Einstellungen → EXO-Anbindung → Rückweg die App-Anmeldung ein.")
+                "Richte unter Einstellungen → EXO-Anbindung → Zustellung an Exchange die App-Anmeldung ein.")
     return True

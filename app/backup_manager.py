@@ -317,7 +317,7 @@ def validate_backup(zip_bytes: bytes) -> list[str]:
 _BEREICHE: list[tuple[str, str, str]] = [
     # (Schlüssel, Titel, Erläuterung)
     ("einstellungen", "Einstellungen",
-     "settings.json — Rückweg, Tenant, Adressquelle, Anmeldung, Rechte der App"),
+     "settings.json — Zustellung an Exchange, Tenant, Adressquelle, Anmeldung, Rechte der App"),
     ("geraete", "Geräteliste",
      "relay_hosts.db — freigegebene Geräte und Hosts, Sperren, Abweisungen"),
     ("identitaeten", "Sende-Identitäten",
@@ -471,12 +471,12 @@ def restore_backup(zip_bytes: bytes, auswahl: list[str] | None = None) -> dict:
                 if name == "data/settings.json":
                     warnings.append(
                         "Die Einstellungen des gesicherten Relays gelten jetzt — auch sein "
-                        "Anmeldekennwort. Die laufende Sitzung endet.")
+                        "Anmeldepasswort. Nach dem Neustart meldest du dich damit an.")
 
         try:
             secure_io.harden_tree(DATA_DIR)
         except Exception as exc:                              # noqa: BLE001
-            warnings.append(f"Rechte nicht nachgezogen: {exc}")
+            warnings.append(f"Dateirechte nicht gesetzt: {exc}")
 
         # Einstellungen live neu laden
         try:

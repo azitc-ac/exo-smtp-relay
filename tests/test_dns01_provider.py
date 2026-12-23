@@ -718,10 +718,22 @@ def test_http01_und_manuell_lehnen_wildcard_ab(client):  # noqa: F811
     assert r.status_code == 400 and "Provider" in r.json()["error"]
 
 
-def test_vorgabe_der_methode_je_plattform():
-    """Windows hat kein certbot — dort ist DNS-01 die Vorgabe."""
+def test_neuinstallation_beginnt_mit_dns01_bestand_behaelt_seine_methode(monkeypatch, tmp_path):
+    """Eine Einstellungsdatei ohne den Schlüssel stammt aus der Zeit mit HTTP-01 als Vorgabe (Windows: DNS-01, dort gibt
+    es kein certbot) und darf nicht still umgestellt werden: Ihre Erneuerung liefe sonst ins Leere."""
+    import json
     import settings_store
-    assert settings_store.DEFAULTS["LE_METHODE"] == ("dns01" if sys.platform == "win32" else "http01")
+    datei = tmp_path / "settings.json"
+    monkeypatch.setattr(settings_store, "SETTINGS_FILE", datei)
+    monkeypatch.setattr(settings_store, "_data", {})
+    settings_store.init({})
+    assert settings_store._data["LE_METHODE"] == "dns01"
+    datei.write_text(json.dumps({"LE_EMAIL": "it@example.com"}), encoding="utf-8")
+    settings_store.init({})
+    assert settings_store._data["LE_METHODE"] == ("dns01" if sys.platform == "win32" else "http01")
+    datei.write_text(json.dumps({"LE_METHODE": "dns01"}), encoding="utf-8")
+    settings_store.init({})
+    assert settings_store._data["LE_METHODE"] == "dns01"
 
 
 def test_namen_aus():

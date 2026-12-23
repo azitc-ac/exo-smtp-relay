@@ -141,6 +141,8 @@ def query_events(*, action: str | None = None, quelle: str | None = None,
 # dennoch ab: Er beweist, dass der Rückweg wieder offen ist.
 TESTMAIL_PRAEFIX = "Testmail ("
 _OHNE_TESTMAIL = "COALESCE(quelle, '') NOT LIKE 'Testmail (%'"   # NULL-Quelle zählt weiter
+# Post, die Exchange Online einliefert (exo_quelle): kein Gerät und kein Login. Die Übersicht zählt sie im Hinweis „Sonderbetrieb“.
+_OHNE_EXO = "COALESCE(quelle, '') <> 'exo'"
 
 
 def testmail_quelle(geraet: str) -> str:
@@ -220,8 +222,24 @@ def zustellfehler_offen(stunden: int = ZUSTELLFEHLER_STUNDEN) -> int:
         return 0
 
 
+def letzte_uebergabe() -> dict | None:
+    """Der jüngste Versuch, Post weiterzugeben: {ts, action} mit `relay` (gelungen), `relay_fehler` oder
+    `relay_zurueckgehalten` (ein Teil der Empfänger vorläufig abgelehnt); None ohne Verkehr.
+    Testmails zählen hier mit: Sie gehen denselben Weg, ihr Ausgang ist ein Beleg."""
+    if not _initialised:
+        return None
+    try:
+        with _conn() as conn:
+            z = conn.execute("SELECT ts, action FROM mail_log WHERE action IN ('relay', 'relay_fehler', 'relay_zurueckgehalten') "
+                             "ORDER BY id DESC LIMIT 1").fetchone()
+        return dict(z) if z else None
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("mail_audit: letzte Übergabe nicht lesbar: %s", exc)
+        return None
+
+
 def auswertung(tage: int = 30) -> dict:
-    """Für das Dashboard: je Gerät, was in den letzten `tage` Tagen geschah.
+    """Für Übersicht und Geräteliste: was Geräte und Logins in den letzten `tage` × 24 Stunden einlieferten.
 
     Liefert {"quellen": {ip: {...}}, "gesamt": {...}} mit je: zugestellt, tls,
     klartext, intern, extern, abgelehnt, fehler. Die Zahlen kommen aus dem
@@ -244,7 +262,7 @@ def auswertung(tage: int = 30) -> dict:
                 "SUM(CASE WHEN action='relay' AND extern=1 THEN 1 ELSE 0 END) AS extern, "
                 "SUM(CASE WHEN action='relay_abgelehnt' THEN 1 ELSE 0 END) AS abgelehnt, "
                 "SUM(CASE WHEN action='relay_fehler' THEN 1 ELSE 0 END) AS fehler "
-                f"FROM mail_log WHERE ts >= ? AND {_OHNE_TESTMAIL} GROUP BY quelle", (grenze,)).fetchall()
+                f"FROM mail_log WHERE ts >= ? AND {_OHNE_TESTMAIL} AND {_OHNE_EXO} GROUP BY quelle", (grenze,)).fetchall()
     except Exception as exc:                                  # noqa: BLE001
         log.warning("mail_audit: Auswertung fehlgeschlagen: %s", exc)
         return {"quellen": {}, "gesamt": leer()}
@@ -256,6 +274,29 @@ def auswertung(tage: int = 30) -> dict:
         for k in gesamt:
             gesamt[k] += d[k]
     return {"quellen": quellen, "gesamt": gesamt, "tage": tage}
+
+
+def zurueckgehalten(tage: int = 30) -> int:
+    """Einlieferungen der letzten `tage` × 24 Stunden, bei denen ein Ziel Empfänger vorläufig ablehnte (451 an den Absender,
+    der wiederholt) — je Versuch, von Geräten und Logins."""
+    if not _initialised:
+        return 0
+    grenze = (datetime.now(timezone.utc) - timedelta(days=tage)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        with _conn() as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM mail_log WHERE ts >= ? AND action = 'relay_zurueckgehalten' "
+                                    f"AND {_OHNE_TESTMAIL} AND {_OHNE_EXO}", (grenze,)).fetchone()[0])
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("mail_audit: zurückgehaltene Mails nicht zählbar: %s", exc)
+        return 0
+
+
+def mit_statistik(geraete: list[dict], ausgewertet: dict) -> list[dict]:
+    """Die Geräteliste, je Gerät ergänzt um seine Zahlen aus `auswertung()` (ohne Post: lauter Nullen)."""
+    leer = {"zugestellt": 0, "tls": 0, "klartext": 0, "intern": 0, "extern": 0, "abgelehnt": 0, "fehler": 0}
+    for g in geraete:
+        g["statistik"] = ausgewertet["quellen"].get(g["ip"]) or dict(leer)
+    return geraete
 
 
 def aufbewahrung_tage() -> int:

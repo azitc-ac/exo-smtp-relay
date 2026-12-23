@@ -141,7 +141,7 @@ def test_herabgestufte_rechte_legen_keine_halbe_identitaet_an(client, ident, mon
     r = client.post("/api/relay/identitaet", json={"name": "Drucker", "login": "drucker.eg", "passwort": "geheim-1234",
                                                    "domaene": "firma.at"})
     assert r.status_code == 409 and r.json()["herabgestuft"] is True
-    assert "heraufstufen" in r.json()["error"]
+    assert "Admin-Recht für Änderungen holen" in r.json()["error"]
     assert ident.liste() == []                       # keine Identität ohne Postfach
     assert aufrufe == []                              # und Exchange wurde nicht angefasst
 
@@ -151,7 +151,7 @@ def test_postfach_pruefen_bei_herabgestuften_rechten_nennt_das_heraufstufen(clie
     kennung = ident.anlegen("Drucker", "drucker.eg", "geheim-1234", domaene="firma.at")["id"]
     settings_store.update({"RECHTE_HERABGESTUFT": "2026-12-19", "CLIENT_ID": "app-1", "TENANT_DOMAIN": "firma.onmicrosoft.com"})
     r = client.post("/api/relay/identitaet/postfach", json={"id": kennung}).json()
-    assert r["ok"] is False and "heraufstufen" in r["text"]
+    assert r["ok"] is False and "Admin-Recht für Änderungen holen" in r["text"]
 
 
 def test_liste_meldet_zertifikat_und_herabstufung(client, ident):

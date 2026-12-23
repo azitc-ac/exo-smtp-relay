@@ -4,9 +4,8 @@
     /api/tls/dns01/…), dasselbe JavaScript — keine zweite Logik. Braucht im Kontext
     `s` (settings_store.public_view) und `le` (routen/einstellungen._le_zustand). -#}
   {% set ns = namespace(felder=['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY','DNS01_PROVIDER','DNS01_WARTEN_S']) %}
-  {#- Mit eigener DNS-Karte (Einstellungen) speichert dieser Knopf nur die Felder dieser Karte; die
-      DNS-Felder speichert der Knopf der DNS-Karte. Kein Feld hat zwei Knöpfe (Speicherleiste). -#}
-  {% set le_knopf_felder = ['LE_DOMAIN','LE_EMAIL','LE_METHODE','LE_AUTO_RENEW','LE_RENEW_DAYS','ACME_HTTP_PROXY'] %}
+  {#- zert_gilt (von der Seite gesetzt): Solange ein gültiges Zertifikat da ist, ist Ausstellen nicht der nächste
+      Schritt — die Knöpfe sind dann grau. -#}
   {#- Felder, die die Einrichtung setzt (von_einrichtung, z. B. das PEM der Azure-DNS-App), haben kein
       Eingabefeld und gehen nicht in LE_FELDER: „Speichern“ fasst sie nie an. -#}
   {% for p in le.katalog %}{% for f in p.felder %}{% if not f.von_einrichtung %}{% set ns.felder = ns.felder + [f.id] %}{% endif %}{% endfor %}{% endfor %}
@@ -27,6 +26,7 @@
     </select>
     <span class="hint">Gilt für Ausstellen und automatische Erneuerung.{% if not le.certbot %} Auf diesem System gibt es kein certbot — nimm DNS-01.{% endif %}</span>
   </div>
+  <div id="dns-provider">{% include "_dns_provider.html" %}</div>
   <div class="settings-row">
     <label for="LE_AUTO_RENEW">Automatisch erneuern</label>
     {#- Nur bedienbar, wenn die Erneuerung WIRKT: HTTP-01 mit certbot oder DNS-01 mit DNS-Provider
@@ -38,7 +38,7 @@
     <input type="checkbox" id="LE_AUTO_RENEW" data-schalter data-gespeichert="{{ '1' if s.LE_AUTO_RENEW is not false else '' }}" {% if s.LE_AUTO_RENEW and le_erneuerbar %}checked{% endif %}{% if not le_erneuerbar %} disabled{% endif %}>
     <span class="hint" id="le-erneuern-hinweis">HTTP-01 über certbot, DNS-01 über den DNS-Provider. DNS-01 von Hand und PFX erneuerst du selbst — ein Banner hier in der Oberfläche erinnert dich rechtzeitig daran (siehe „Tage vor Ablauf“).</span>
   </div>
-  {% if le_dns_getrennt %}<details id="le-weitere" style="margin:4px 0 8px"><summary class="hint" style="cursor:pointer">Weitere Einstellungen: Erneuerungsfrist, Proxy</summary>{% endif %}
+  <details id="le-weitere" style="margin:4px 0 8px"><summary class="hint" style="cursor:pointer">Weitere Einstellungen: Erneuerungsfrist, Proxy</summary>
   <div class="settings-row">
     <label for="LE_RENEW_DAYS">Tage vor Ablauf</label>
     <input type="number" id="LE_RENEW_DAYS" value="{{ s.LE_RENEW_DAYS }}" min="1" max="60" style="width:90px">
@@ -49,19 +49,15 @@
     <input type="text" id="ACME_HTTP_PROXY" value="{{ s.ACME_HTTP_PROXY }}" placeholder="z. B. http://proxy.example.com:8080" style="width:260px" autocomplete="off">
     <span class="hint">Nur für Let's Encrypt.</span>
   </div>
-  {% if le_dns_getrennt %}</details>{% endif %}
-
-  {% if not le_dns_getrennt %}{% include "_dns_provider.html" %}{% endif %}
+  </details>
 
   <div class="actions" style="flex-wrap:wrap;gap:8px">
     {#- data-wache-label: Ohne ihn nennt der schwebende Hinweis die Überschrift des Schritts
         („Noch nicht gespeichert: Hostname“). -#}
-    <button class="btn secondary" id="le-btn" data-wache="{{ (le_knopf_felder if le_dns_getrennt else ns.felder)|join(',') }}" data-wache-label="Let's Encrypt"
-            onclick="speichern('le-btn', {{ (le_knopf_felder if le_dns_getrennt else ns.felder)|tojson|forceescape }})">Speichern</button>
-    {% if not le_dns_getrennt %}
+    <button class="btn secondary" id="le-btn" data-wache="{{ ns.felder|join(',') }}" data-wache-label="Let's Encrypt"
+            onclick="speichern('le-btn', {{ ns.felder|tojson|forceescape }})">Speichern</button>
     <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
     <span id="dns01-test-result" style="font-size:12px"></span>
-    {% endif %}
   </div>
   {% if le.lauf.zeit %}
   <p style="font-size:12px;margin:8px 0 0" id="le-lauf">Letzter Vorgang ({{ le.lauf_anzeige.weg }}, {{ le.lauf.zeit | ortszeit }}):
@@ -74,7 +70,7 @@
   {% if le.certbot %}
   <p class="hint" style="margin-top:0">Let's Encrypt ruft <code>http://&lt;Name&gt;/.well-known/acme-challenge/…</code> auf. Port 80 muss dafür aus dem Internet erreichbar sein (Docker: <code>80:80</code>). <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#port-80-und-lets-encrypt-http-01" target="_blank" rel="noopener">Mehr dazu</a>{% if le.verwaltet %} <strong>Das aktuelle Zertifikat wird so verwaltet und automatisch erneuert.</strong>{% endif %}</p>
   <div class="actions">
-    <button class="btn primary" onclick="leHttp(this)">Zertifikat über HTTP-01 ausstellen</button>
+    <button class="btn {{ 'secondary' if zert_gilt else 'primary' }}" onclick="leHttp(this)">Zertifikat über HTTP-01 ausstellen</button>
   </div>
   {% else %}
   <p class="hint" style="margin-top:0" id="le-ohne-certbot">Auf diesem System ist <code>certbot</code> nicht installiert{% if le.windows %} — unter Windows gibt es certbot nicht mehr{% endif %}. Nimm DNS-01 oder importiere ein PFX.{% if not le.windows %} Linux ohne Docker: <code>sudo apt install certbot</code>.{% endif %}</p>
@@ -86,7 +82,7 @@
     <h4 style="margin:14px 0 4px;font-size:13px">DNS-01 über den DNS-Provider</h4>
     <p class="hint" style="margin-top:0" data-le-ablauf>Erst „DNS-Provider testen“, dann ausstellen. Gespeichert wird beim Ausstellen von selbst. Dauert meist ein bis drei Minuten.</p>
     <div class="actions" style="gap:8px">
-      <button class="btn primary" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
+      <button class="btn {{ 'secondary' if zert_gilt else 'primary' }}" onclick="dns01Auto(this)">Zertifikat über DNS-01 ausstellen</button>
       <label style="display:inline-flex;gap:6px;align-items:center;font-size:12px"><input type="checkbox" id="dns01-auto-staging" data-option> Über den Provider erst in der Testumgebung (Staging — nur Probe, installiert nichts)</label>
     </div>
   </div>
@@ -161,8 +157,6 @@ function leMethodeZeigen() {
   const dns = wert('LE_METHODE') === 'dns01';
   document.getElementById('le-teil-http01').style.display = dns ? 'none' : '';
   document.getElementById('le-teil-dns01').style.display = dns ? '' : 'none';
-  const dnsKarte = document.getElementById('dns-provider');   // eigene Karte in den Einstellungen
-  if (dnsKarte) dnsKarte.style.display = dns ? '' : 'none';
   document.getElementById('le-teil-dns01-aktion').style.display = dns ? '' : 'none';
   dns01ProviderZeigen();
 }
@@ -339,7 +333,6 @@ async function leVorherSpeichern() {
   const g = await postJSON('/api/einstellungen', daten);
   if (!g.ok) { showAlert(document.getElementById('le-result'), 'error', esc(g.error || 'nicht gespeichert')); return false; }
   wacheFertig('le-btn', true);
-  wacheFertig('dns-btn', true);                 // nur mit eigener DNS-Karte vorhanden
   erneuerungAktualisieren();
   return true;
 }

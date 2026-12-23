@@ -103,8 +103,9 @@ DEFAULTS: dict = {
     "LE_EMAIL": "",                 # Kontakt bei Let's Encrypt (Ablaufwarnungen)
     # Methodenschalter: http01 = certbot/Port 80, dns01 = TXT-Record
     # (von Hand oder über DNS01_PROVIDER). Gilt für Ausstellen UND Erneuern
-    # (scheduler._tls_pruefen). Windows hat kein certbot → dort dns01 vorgegeben.
-    "LE_METHODE": "dns01" if sys.platform == "win32" else "http01",
+    # (scheduler._tls_pruefen). Neuinstallationen beginnen mit dns01; eine Einstellungsdatei ohne den
+    # Schlüssel behält die frühere Vorgabe (METHODE_OHNE_EINTRAG).
+    "LE_METHODE": "dns01",
     "LE_AUTO_RENEW": True,          # Zeitplaner erneuert (HTTP-01 über certbot, DNS-01 über die DNS-API)
     "LE_RENEW_DAYS": 14,            # so viele Tage vor Ablauf erneuern bzw. warnen (Band)
     "ACME_HTTP_PROXY": "",          # Proxy für Let's Encrypt (acme_client und certbot)
@@ -198,6 +199,8 @@ MASK = "••••••••"
 
 _lock = RLock()
 _data: dict = {}
+# Eine vorhandene Einstellungsdatei, in der LE_METHODE fehlt: Dort galt HTTP-01 (Windows ohne certbot: DNS-01).
+METHODE_OHNE_EINTRAG = "dns01" if sys.platform == "win32" else "http01"
 
 
 def init(env_seed: dict | None = None) -> None:
@@ -207,6 +210,7 @@ def init(env_seed: dict | None = None) -> None:
         if env_seed:
             merged.update({k: v for k, v in env_seed.items() if k in DEFAULTS and v not in ("", None)})
         if SETTINGS_FILE.exists():
+            merged["LE_METHODE"] = METHODE_OHNE_EINTRAG
             try:
                 merged.update(json.loads(SETTINGS_FILE.read_text(encoding="utf-8")))
             except Exception as exc:                          # noqa: BLE001

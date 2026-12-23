@@ -130,7 +130,7 @@ def test_neustart_endpunkt(client, monkeypatch):
     monkeypatch.setenv("RELAY_BETRIEBSART", "windows")
     zert_hilfe.ablegen("relay.firma.at")
     r = client.post("/api/tls/neustart", json={})
-    assert r.json() == {"ok": True, "ziel": "https://relay.firma.at:" + str(__import__("config").WEBUI_PORT) + "/"}
+    assert r.json() == {"ok": True, "ziel": "https://relay.firma.at:" + str(__import__("config").WEBUI_PORT) + "/", "adresse_neu": False}
     assert len(geplant) == 1 and geplant[0][2] == (3,), "Prozess endet mit Code 3 → Wrapper/systemd/Docker starten neu"
 
 

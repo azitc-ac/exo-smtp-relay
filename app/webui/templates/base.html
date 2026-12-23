@@ -97,12 +97,11 @@
         <div class="nav-links" id="nav-links">
             <ul>
                 {% if active != 'login' %}
-                <li><a href="/" class="{% if active == 'dashboard' %}active{% endif %}">Dashboard</a></li>
-                <li><a href="/relay" class="{% if active == 'relay' %}active{% endif %}">Relay</a></li>
+                <li><a href="/" class="{% if active == 'dashboard' %}active{% endif %}">Übersicht</a></li>
+                <li><a href="/relay" class="{% if active == 'relay' %}active{% endif %}">Geräte</a></li>
                 <li><a href="/einrichtung" class="{% if active == 'einrichtung' %}active{% endif %}">Einrichtung</a></li>
                 <li><a href="/einstellungen" class="{% if active == 'einstellungen' %}active{% endif %}">Einstellungen</a></li>
-                <li><a href="/backup" class="{% if active == 'backup' %}active{% endif %}">Backup</a></li>
-                <li><a href="/aktualisierung" class="{% if active == 'aktualisierung' %}active{% endif %}">Aktualisierung</a></li>
+                <li><a href="/aktualisierung" class="{% if active in ('aktualisierung', 'backup') %}active{% endif %}">Update &amp; Backup</a></li>
                 <li><a href="/log" class="{% if active == 'log' %}active{% endif %}">Protokolle</a></li>
                 {% endif %}
             </ul>
@@ -207,8 +206,8 @@
       <strong>Zustellfehler</strong>
       <span>{{ _zustellfehler }} Einlieferung{{ '' if _zustellfehler == 1 else 'en' }} konnte{{ '' if _zustellfehler == 1 else 'n' }}
         seit der letzten erfolgreichen Zustellung nicht an Exchange Online weitergegeben werden.
-        Die Geräte erhielten 451 und versuchen es selbst erneut. Bleibt es dabei, prüfe den Rückweg.</span>
-      <a href="/einstellungen#rueckweg" style="color:#991b1b;font-weight:700;margin-left:auto">Zum Rückweg</a>
+        Die Geräte erhielten 451 und versuchen es selbst erneut. Bleibt es dabei, prüfe die Zustellung an Exchange.</span>
+      <a href="/einstellungen#rueckweg" style="color:#991b1b;font-weight:700;margin-left:auto">Zur Zustellung an Exchange</a>
     </div>
     {% endif %}
     {% set _update_neu = update_verfuegbar() %}
@@ -235,7 +234,8 @@
     {% endif %}
 
     <script>
-    /* Wechsel auf die Adresse nach dem Neustart (HTTP → HTTPS, ggf. anderer Name).
+    /* Warten auf den Neustart, dann die Adresse danach öffnen (HTTP → HTTPS, ggf. anderer Name).
+     * wahl.neustart: gewöhnlicher Neustart ohne Wechsel auf HTTPS; wahl.pfad: Seite danach statt der jetzigen.
      * Ein Weg für das Band („Jetzt neu starten“) und für den Neustart von selbst nach dem ersten
      * Zertifikat (tls_umschalten; Antworten der Zertifikats-Routen mit `umschalten`). */
     // Der Dienst kennt nur seinen Port im Container bzw. Prozess (WEBUI_PORT). Unter Docker ordnet
@@ -257,7 +257,8 @@
         el.textContent = zielMitEigenemPort(el.textContent.trim()) + '/';
       });
     });
-    function tlsWechseln(ziel, zeigen) {
+    function tlsWechseln(ziel, zeigen, wahl) {
+      wahl = wahl || {};
       // Feste Wartezeit, dann die
       // neue Adresse ÖFFNEN — nicht vorher per fetch abfragen: Eine Abfrage von https://<Name>/health
       // aus der HTTP-Seite heraus lehnt der Browser ab („Failed to fetch“), obwohl der Dienst läuft.
@@ -288,17 +289,20 @@
         document.body.style.paddingTop = neu + 'px';   // alles rückt um die Höhe des Bands nach unten
       }
       function anzeigen(schritt) {
-        const h = '<strong>' + (schritt === 1 ? 'Wechsel auf HTTPS, Teil 1 von 2: Der Dienst beendet sich' : 'Wechsel auf HTTPS, Teil 2 von 2: Der Dienst startet neu')
-          + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach wechselt die Seite von selbst auf <code>'
-          + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal. Dort meldest du dich einmal neu an — '
-          + 'die Anmeldung gilt nur für die bisherige Adresse.';   // Neuanmeldung vorher ankündigen
+        const h = '<strong>' + (wahl.neustart ? 'Neustart' : 'Wechsel auf HTTPS')
+          + (schritt === 1 ? ', Teil 1 von 2: Der Dienst beendet sich' : ', Teil 2 von 2: Der Dienst startet neu')
+          + ' — bitte warten.</strong> Das dauert etwa eine Minute; danach '
+          + (wahl.neustart ? 'öffnet sich von selbst die Anmeldung unter <code>' : 'wechselt die Seite von selbst auf <code>')
+          + esc(ziel) + '</code>. „offline“ oben rechts ist dabei normal. '
+          + (wahl.neustart ? 'Melde dich dort mit dem Passwort aus dem Backup an.'
+            : 'Dort meldest du dich einmal neu an — die Anmeldung gilt nur für die bisherige Adresse.');   // Neuanmeldung vorher ankündigen
         hinweis.innerHTML = h;
         laeuftZeigen(hinweis.querySelector('strong'));
         polstern();
         zeigen(h);
       }
       anzeigen(1);
-      function oeffnen() { location.href = ziel + location.pathname + location.search + location.hash; }
+      function oeffnen() { location.href = ziel + (wahl.pfad || location.pathname + location.search + location.hash); }
       async function alterDienstWeg() {
         try {
           // JEDE Antwort heißt: der alte Prozess lebt noch (auch 503 — /health meldet so ein

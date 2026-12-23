@@ -9,7 +9,6 @@
 /* Der Pfeil „läuft“ kommt je nach System aus einer höheren Schrift: Ohne eigene Zeilenhöhe macht er den Knopf
  * nicht höher und schiebt die Seite nicht. */
 #searchBtn[data-laeuft]::before { line-height: 0; }
-#searchStatsPlatz { display: flow-root; min-height: 64px; }
 #searchStats::before { line-height: 1; max-height: 1.45em; }
 .log-pre::selection, .log-pre *::selection { background: #1e40af; color: #fff; }
 </style>
@@ -29,8 +28,6 @@
     <button class="btn secondary" id="searchBtn" onclick="doSearch()">Suchen</button>
     <button class="btn secondary" onclick="clearSearch()">Suche leeren</button>
   </div>
-  {#- Platz der Statuszeile ist reserviert: Beim Start der Suche springt nichts. -#}
-  <div id="searchStatsPlatz"><div id="searchStats" style="display:none"></div></div>
   <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px">
     <label for="searchFrom" style="font-size:12px;color:#888">Von</label>
     <input type="datetime-local" id="searchFrom" style="font-size:13px">
@@ -51,6 +48,8 @@
     </div>
   </details>
   <script>if (window.innerWidth > 600) document.getElementById('qs-details').open = true;</script>
+  {#- Unter allen Bedienelementen: Beim Start der Suche verschiebt sich keines davon. -#}
+  <div id="searchStats" style="display:none;margin-top:10px"></div>
   <div id="searchResults" style="margin-top:10px;display:none">
     {#- Eigene Namen statt zweimal „Kopieren“: kein Knopftext doppelt je Seite. -#}
     <button id="btnKopierenSuche" class="btn secondary btn-sm" style="margin-bottom:6px" data-titel="Treffer kopieren"

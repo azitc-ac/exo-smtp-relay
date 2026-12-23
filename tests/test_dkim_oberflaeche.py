@@ -387,6 +387,7 @@ def test_karte_im_browser(client, lage):
                 rueckfragen.append(d.message)
                 d.accept()
             seite.on("dialog", rueckfrage)
+            lage["DIREKT_ENABLED"] = True              # die Karte erscheint erst mit dem Direktversand
             seite.goto("https://testserver/einstellungen#dkim")
             seite.wait_for_function("document.querySelector('#dkim-body').textContent.includes('Noch keine Domäne')")
             ablauf = seite.inner_text("#dkim-ablauf")

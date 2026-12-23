@@ -81,7 +81,7 @@ ERWARTETE_BAENDER: dict[str, tuple] = {
                             "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
                             "dashboard:2 Verbindungen mit PROXY-Vorspann von einer n"),
     "dashboard-ohne-zertifikat": ("dashboard:Kein TLS-Zertifikat. Der Listener bietet kein",),
-    "dashboard-rueckweg-umstellung": ("dashboard:Kein Rückweg konfiguriert. Angenommene Post k",),
+    "dashboard-rueckweg-umstellung": ("dashboard:Zustellung an Exchange nicht eingerichtet. Da", "status:db-gesamt-stand:warnung"),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
     "einstellungen-spezial-an-ohne-direktversand": ("status:exo-annahme-aktiv:warnung",),
 }
@@ -317,7 +317,7 @@ def _umgebung() -> None:
         # Rückweg eingerichtet wie im Normalbetrieb: sonst trüge jedes Dashboard-Bild das Fehlerband „Kein Rückweg konfiguriert“.
         "EXO_SMARTHOST": "firma-at.mail.protection.outlook.com",
         # Automatische Erneuerung eingeschaltet wie im Normalbetrieb mit Let's Encrypt
-        "LE_AUTO_RENEW": True,
+        "LE_AUTO_RENEW": True, "LE_METHODE": "http01",
     })
     import relay_hosts
     relay_hosts.speichern("192.168.1.50", kommentar="Scanner", extern=True)
@@ -330,8 +330,10 @@ def _umgebung() -> None:
     import runtime_state
     from types import SimpleNamespace
     runtime_state.smtp_controller = SimpleNamespace(server=True)
+    from datetime import datetime, timezone
     direktversand.status = lambda: {"erreichbar": True, "bericht": {
-        "heute": {"gesendet": 12, "zurueckgestellt": 1, "abgewiesen": 0}, "warteschlange": 1}}
+        "stand": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "heute": {"gesendet": 12, "zurueckgestellt": 1, "abgewiesen": 0}, "warteschlange": 0}}
     direktversand.port25_test = lambda: {"ok": True, "host": "mx.example.com",
                                          "antwort": "220 mx.example.com ESMTP"}
     import aktualisierung
@@ -423,6 +425,11 @@ def rendern(ziel: Path) -> dict[str, dict]:
     from fastapi.testclient import TestClient
     from playwright.sync_api import sync_playwright
     from webui.app import app
+    # App und Connector eingerichtet wie im Normalbetrieb (sonst stünden dort zwei gelbe Statuszeilen).
+    from webui.routen import einstellungen as _einst
+    _einst._anbindung = lambda: {
+        "app": {"zustand": "ok", "text": "App eingerichtet, nur Leserechte · Auth-Zertifikat gültig bis 01.11.2027"},
+        "connector": {"zustand": "ok", "text": "Connector angelegt am 01.12.2026 10:00, erkannt am Zertifikat für relay.firma.at"}}
     from webui.deps import _check_auth
     import config
 
@@ -498,6 +505,8 @@ def rendern(ziel: Path) -> dict[str, dict]:
 
     def aufnehmen(seite, name: str, thema: str, breite: str) -> None:
         _ruhe(seite)
+        # Die Hinweise der Übersicht liegen in einem Aufklapper: offen aufnehmen, sonst zeigte kein Bild ihren Text.
+        seite.evaluate("() => { const h = document.getElementById('db-hinweise'); if (h) h.open = true; }")
         baender = sorted(set(seite.evaluate(BAENDER_JS)))
         if os.environ.get("DURCHSICHT_BAENDER_ERFASSEN") == "1":
             print(f"BAND {name}: {baender}")
@@ -526,11 +535,11 @@ def rendern(ziel: Path) -> dict[str, dict]:
                               env={**os.environ, "LC_ALL": "de_DE.UTF-8", "LANG": "de_DE.UTF-8", "LANGUAGE": "de"})
         hilfsseite = b.new_page()
         hilfsseite.goto("about:blank")
-        # Seitenliste aus der Navigation der Startseite, nicht von Hand gepflegt.
+        # Seitenliste aus der Navigation der Startseite, nicht von Hand gepflegt; „Backup“ ist ein Reiter von „Update & Backup“.
         k0 = b.new_context(viewport={"width": 1440, "height": 900})
         s0 = k0.new_page(); s0.route("https://testserver/**", weiter)
         s0.goto("https://testserver/")
-        hrefs = s0.eval_on_selector_all("#main-nav a[href^='/']", "e => e.map(a => a.getAttribute('href'))")
+        hrefs = s0.eval_on_selector_all("#main-nav a[href^='/']", "e => e.map(a => a.getAttribute('href'))") + ["/backup"]
         k0.close()
         seiten = [("dashboard" if h == "/" else h.strip("/").replace("/", "-"), h) for h in dict.fromkeys(hrefs)
                   if "logout" not in h]
@@ -556,7 +565,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(1500)
-                if "Mailschleife" not in s.inner_text("#db-warnungen"):
+                if "Mailschleife" not in s.text_content("#db-warnungen"):
                     sys.exit("dashboard-meldungen: die Hinweise der Empfänger-Bilanz fehlen (Abruf des Dashboards fehlgeschlagen?)")
                 aufnehmen(s, "dashboard-meldungen", thema, breite)
                 # Laufende Zustände mittendrin
@@ -698,7 +707,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                             # Der Kasten zeigt seinen ganzen Text: nichts abgeschnitten, nichts über den Rand
                             if not s.evaluate("e => e.scrollHeight <= e.clientHeight + 1 && !e.dataset.clamp", s.query_selector("#umstellung-hinweis")):
                                 sys.exit(f"{szene}: der Hinweis ist gekürzt oder läuft über")
-                        elif "gibt es nicht mehr" not in s.inner_text("#db-warnungen"):
+                        elif "gibt es nicht mehr" not in s.text_content("#db-warnungen"):
                             sys.exit(f"{szene}: das Fehlerband nennt die fällige Umstellung des Rückwegs nicht")
                         aufnehmen(s, szene, thema, breite)
                     finally:
@@ -718,7 +727,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     for szene, fehlt, herab, erwartet in (
                             ("relay-identitaeten-tls", False, False, ("ohne TLS", None)),
                             ("relay-identitaeten-ohne-zertifikat-herabgestuft", True, True,
-                             ("bleibt zu, solange kein TLS-Zertifikat", "herabgestuft"))):
+                             ("bleibt zu, solange kein TLS-Zertifikat", "auf Lesen zurückgesetzt"))):
                         ZUSTAND.clear()
                         if fehlt:
                             ZUSTAND["tls_fehlt"] = True
@@ -760,7 +769,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                     s.goto("https://testserver/")
                     s.add_style_tag(content=STIL)
                     s.wait_for_timeout(1500)
-                    if "Port 587" not in s.inner_text("#db-warnungen"):
+                    if "Port 587" not in s.text_content("#db-warnungen"):
                         sys.exit("dashboard-ohne-zertifikat: der Hinweis auf das fehlende Zertifikat fehlt")
                     aufnehmen(s, "dashboard-ohne-zertifikat", thema, breite)
                 finally:
@@ -775,7 +784,7 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(1500)
-                if "Sonderbetrieb" not in s.inner_text("#db-warnungen"):
+                if "Sonderbetrieb" not in s.text_content("#db-warnungen"):
                     sys.exit("dashboard-sonderbetrieb: der Hinweis auf den Sonderbetrieb fehlt")
                 aufnehmen(s, "dashboard-sonderbetrieb", thema, breite)
                 # Postfix-Protokoll mit festen Zeilen

@@ -6,7 +6,7 @@ Gilt für das **EXO SMTP Relay** im Smarthost-Modus unter Docker. Exchange Onlin
 
 ## Ziel
 
-Post, die Benutzer deines Mandanten an externe Empfänger senden, läuft von Exchange Online über das Relay ins Internet, mit der IP-Adresse und der DKIM-Signatur des Relays. Am Ende zeigt der Nachrichtenverlauf in Exchange den Connector, und das Relay zählt die angenommene Post.
+Post, die Benutzer deines Tenants an externe Empfänger senden, läuft von Exchange Online über das Relay ins Internet, mit der IP-Adresse und der DKIM-Signatur des Relays. Am Ende zeigt der Nachrichtenverlauf in Exchange den Connector, und das Relay zählt die angenommene Post.
 
 ## Wann brauche ich das
 
@@ -14,14 +14,14 @@ Nur wenn Exchange Online selbst über dieses Relay senden soll, etwa weil ausgeh
 
 ## Voraussetzungen
 
-- Docker-Variante, Rückweg „Smarthost, Port 25“, Direktversand läuft (Leitfaden Direktversand).
-- Die Mandanten-ID ist im Relay bekannt (Einrichtung).
+- Docker-Variante, Zustellung an Exchange „Smarthost, Port 25“, Direktversand läuft (Leitfaden Direktversand).
+- Die Tenant-ID ist im Relay bekannt (Einrichtung).
 - Das Relay hat unter seinem Hostnamen ein Zertifikat einer öffentlichen CA und ist aus dem Internet auf Port 25 erreichbar. Exchange prüft dieses Zertifikat.
 - Du hast in Exchange Online eine Rolle, die Connectors und Transportregeln anlegen darf (Exchange-Administrator), und das Modul ExchangeOnlineManagement.
 
 ## Schritte
 
-1. **Im Relay einschalten.** Reiter Erweitert, Karte „Spezialfunktionen“, Eintrag „Exchange Online als Absender“, Haken bei „Post von Exchange Online annehmen“, Speichern. Ist der Haken gesperrt, steht darüber der Grund (Mandanten-ID fehlt oder der Direktversand läuft nicht).
+1. **Im Relay einschalten.** Reiter Erweitert, Karte „Exchange Online als Absender (Smarthost-Modus)“, Haken bei „Post von Exchange Online annehmen“; er speichert sofort. Ist der Haken gesperrt, steht darüber der Grund (Tenant-ID fehlt oder der Direktversand läuft nicht).
 2. **Mit Exchange Online verbinden** (PowerShell, `<relay.example.com>` ist der Hostname des Relays):
 
    ```powershell
@@ -39,7 +39,7 @@ Nur wenn Exchange Online selbst über dieses Relay senden soll, etwa weil ausgeh
 
    `DomainValidation` prüft laut Microsoft zusätzlich zu Verschlüsselung und Zertifikatskette, ob der Name im Zertifikat des Relays zu `-TlsDomain` passt. `-TlsDomain` hat nur mit diesem Wert eine Wirkung. `CertificateValidation` prüft nur die Kette und den Sperrstatus, nicht den Namen. Deshalb ist `DomainValidation` hier die bessere Wahl. Es braucht auf Port 25 ein Zertifikat einer öffentlichen CA, dessen Name zum Hostnamen passt.
 
-   **Zwei Wege, die Post zu steuern.** Entweder über eine Transportregel (dieser Schritt und der nächste, `-IsTransportRuleScoped $true`) oder über Zieldomänen: Dann lässt du `-IsTransportRuleScoped` weg und gibst `-RecipientDomains "<ziel.example.com>"` an, und der Connector gilt für Post an diese Domänen. Der Regelweg lässt dich nach Absender, Gruppe oder weiteren Bedingungen auswählen. Der Domänenweg ist einfacher, wenn nur bestimmte Zieldomänen über das Relay laufen sollen. Microsoft warnt davor, den Connector auf alle Domänen auszudehnen, wenn du nur testen willst. Achtung: `-RecipientDomains "*"` ohne Bindung an eine Transportregel (`IsTransportRuleScoped $false`) macht den Connector für die gesamte externe Post des Mandanten wirksam. Dann läuft alles, was die Organisation nach außen schickt, über das Relay. Nimm für Tests eine einzelne Zieldomäne oder die Transportregel mit `-From`.
+   **Zwei Wege, die Post zu steuern.** Entweder über eine Transportregel (dieser Schritt und der nächste, `-IsTransportRuleScoped $true`) oder über Zieldomänen: Dann lässt du `-IsTransportRuleScoped` weg und gibst `-RecipientDomains "<ziel.example.com>"` an, und der Connector gilt für Post an diese Domänen. Der Regelweg lässt dich nach Absender, Gruppe oder weiteren Bedingungen auswählen. Der Domänenweg ist einfacher, wenn nur bestimmte Zieldomänen über das Relay laufen sollen. Microsoft warnt davor, den Connector auf alle Domänen auszudehnen, wenn du nur testen willst. Achtung: `-RecipientDomains "*"` ohne Bindung an eine Transportregel (`IsTransportRuleScoped $false`) macht den Connector für die gesamte externe Post des Tenants wirksam. Dann läuft alles, was die Organisation nach außen schickt, über das Relay. Nimm für Tests eine einzelne Zieldomäne oder die Transportregel mit `-From`.
 
 4. **Transportregel anlegen**, die ausgehende Post an externe Empfänger über diesen Connector leitet:
 
@@ -53,7 +53,7 @@ Nur wenn Exchange Online selbst über dieses Relay senden soll, etwa weil ausgeh
 
 ## Was du danach siehst
 
-- Im Relay zeigt das Dashboard einen Hinweis auf die Spezialfunktion; die Karte meldet „eingeschaltet“.
+- Im Relay zeigt die Übersicht einen Hinweis auf den Sonderbetrieb; die Karte meldet „eingeschaltet“.
 - In Exchange stehen Connector und Regel aktiv in der Liste. Eine Testmail eines Benutzers an eine externe Adresse kommt dort an, und im Nachrichtenverlauf steht der Connector.
 
 ## So prüfst du es
@@ -70,12 +70,12 @@ Status Delivered heißt: Das Relay hat die Post angenommen und weitergegeben. Da
 ## Typische Fehlerbilder und Lösung
 
 - **Status Pending oder Failed mit TLS-Fehler:** Exchange prüft das Zertifikat des Relays. Der Name im Zertifikat muss zu `-TlsDomain` passen (bei `DomainValidation`) und von einer öffentlichen CA stammen; Port 25 muss aus dem Internet erreichbar sein.
-- **Das Relay antwortet mit 550:** Der Mandant im Kopf der Post passt nicht zur bekannten Mandanten-ID, oder der Empfänger gehört dem eigenen Mandanten. Post an den eigenen Mandanten nimmt das Relay nicht an.
+- **Das Relay antwortet mit 550:** Der Tenant im Kopf der Post passt nicht zur bekannten Tenant-ID, oder der Empfänger gehört dem eigenen Tenant. Post an den eigenen Tenant nimmt das Relay nicht an.
 - **Die ganze Post läuft über das Relay:** Der Connector ist nicht auf die Regel beschränkt. Prüfe `IsTransportRuleScoped`; es muss `True` sein.
 - **Mailschleife erkannt (554):** Eine Regel in Exchange leitet Post zurück an das Relay. Diese Regel prüfen.
-- **Der Haken im Relay bleibt gesperrt:** Mandanten-ID eintragen und den Direktversand einschalten (Leitfaden Direktversand).
+- **Der Haken im Relay bleibt gesperrt:** Tenant-ID eintragen und den Direktversand einschalten (Leitfaden Direktversand).
 
-Hinweis: Die Befehle sind aus der Dokumentation von Microsoft zusammengestellt und nicht gegen einen echten Mandanten geprüft.
+Hinweis: Die Befehle sind aus der Dokumentation von Microsoft zusammengestellt und nicht gegen einen echten Tenant geprüft.
 
 ## Rückbau
 

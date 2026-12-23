@@ -1,14 +1,14 @@
 {#- PFX hochladen — EIN Baustein für Einstellungen (TLS, Auth-Zertifikat) und Einrichtung Schritt 2.
-    Reihenfolge Kennwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung:
-    Startete der Import schon bei der Dateiauswahl, importierte, wer zuerst wählt, ohne Kennwort. Die
+    Reihenfolge Passwort → Datei → eigener Knopf (gesperrt bis zur Dateiwahl), eindeutige Beschriftung:
+    Startete der Import schon bei der Dateiauswahl, importierte, wer zuerst wählt, ohne Passwort. Die
     Statuszeile folgt sofort dem neuen Stand, eine interne CA wird beim Namen genannt. -#}
 {% macro feld(id, art, knopf, hostname="") -%}
-{#- Beschriftung je Art eindeutig (TLS-PFX-Datei, Auth-PFX-Kennwort …): „PFX-Datei“ stäke sonst in
-    „Kennwort der PFX-Datei“ und käme auf /einstellungen zweimal vor. -#}
+{#- Beschriftung je Art eindeutig (TLS-PFX-Datei, Auth-PFX-Passwort …): „PFX-Datei“ stäke sonst in
+    „Passwort der PFX-Datei“ und käme auf /einstellungen zweimal vor. -#}
 {%- set marke = 'TLS-PFX' if art == 'tls' else 'Auth-PFX' %}
 <div class="pfx-import" id="{{ id }}" data-art="{{ art }}" data-hostname="{{ hostname }}">
   <div class="settings-row">
-    <label for="{{ id }}-pw">{{ marke }}-Kennwort</label>
+    <label for="{{ id }}-pw">{{ marke }}-Passwort</label>
     <input type="password" id="{{ id }}-pw" autocomplete="off" style="width:240px" placeholder="leer lassen, wenn keins gesetzt">
   </div>
   <div class="settings-row">

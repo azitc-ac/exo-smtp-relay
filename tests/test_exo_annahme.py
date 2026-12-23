@@ -315,7 +315,7 @@ def test_quelle_exo_entscheidet_auch_ohne_den_tls_kontext_nach_dem_schalter(lage
 
 def test_dashboard_meldet_den_sonderbetrieb_und_die_oberflaeche_klappt_den_bereich_zu(lage, monkeypatch):
     """Eingeschaltet liefert /api/dashboard den Zustand (für den Hinweis); die Vorlage zeigt ihn und der Bereich ist
-    ab Werk zugeklappt, in der Karte der Spezialfunktionen am Ende des Reiters Mail-Routing."""
+    ab Werk zugeklappt, in einer eigenen Karte im Reiter Erweitert."""
     lage.einst.update({"SETUP_COMPLETE": True})
     from fastapi.testclient import TestClient
     from webui.app import app
@@ -331,8 +331,8 @@ def test_dashboard_meldet_den_sonderbetrieb_und_die_oberflaeche_klappt_den_berei
         dash = c.get("/").text
     finally:
         app.dependency_overrides.pop(_check_auth, None)
-    assert '<details id="exo-annahme-details" data-mit-anker>' in seite, "ab Werk zugeklappt (kein open)"
-    assert "Spezialfunktionen" in seite and "Nur nötig, wenn Exchange Online seine ausgehende Post" in seite
+    assert '<details class="karte-zu" id="exo-annahme-details" data-mit-anker>' in seite, "ab Werk zugeklappt (kein open)"
+    assert "<h2>Exchange Online als Absender (Smarthost-Modus)<" in seite and "Nur nötig, wenn Exchange Online seine ausgehende Post" in seite
     assert "Sonderbetrieb: Exchange Online als Absender" in dash and "#exo-annahme" in dash
 
 

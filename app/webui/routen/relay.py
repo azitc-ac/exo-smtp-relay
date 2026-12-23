@@ -1,4 +1,4 @@
-"""Schnittstelle des Relays — Geräteliste, Lernmodus, Abweisungen (Seite: Dashboard).
+"""Schnittstelle des Relays — Geräteliste, Lernmodus, Abweisungen (Seite „Geräte“).
 
 Kein `REINJECT_MODE` (fest `smtp`). Der Zustand der Adressquelle wird mitgeliefert, weil
 ein Relay ohne bekannte Adressen jede Einlieferung mit 451 abweist — das soll
@@ -14,6 +14,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 import config
 import exo_mailboxes
+import mail_audit
 import relay_hosts
 import settings_store
 import smtp_relay
@@ -44,17 +45,19 @@ async def relay_page(request: Request, user: str = Depends(_require_admin)):
     """SMTP-Relay-Verwaltungsseite: Geräte, Lernmodus, Abweisungen."""
     return templates.TemplateResponse(
         request=request, name="relay.html",
-        context={"active": "relay", "fenster": list(relay_hosts.FENSTER)},
+        context={"active": "relay", "aufbewahrung": mail_audit.aufbewahrung_tage()},
     )
 
 
 @router.get("/api/relay/liste")
-async def api_relay_liste(namen: int = 0, user: str = Depends(_require_admin)):
+async def api_relay_liste(namen: int = 0, tage: int = 30, user: str = Depends(_require_admin)):
     if namen:
         relay_hosts.namen_nachtragen()
+    tage = tage if tage in (1, 7, 30, 90) else 30
     return JSONResponse({
         "ok": True,
-        "geraete": relay_hosts.liste(),
+        "tage": tage,
+        "geraete": mail_audit.mit_statistik(relay_hosts.liste(), mail_audit.auswertung(tage)),
         "abgewiesen": relay_hosts.abgewiesene(),
         "fenster": list(relay_hosts.FENSTER),
         "lernmodus": _zustand(),
@@ -145,7 +148,6 @@ async def api_relay_abweisungen_leeren(user: str = Depends(_require_admin)):
 # ── Sende-Identitäten (Port 587) ──────────────────────────────────────────────
 
 def _identitaeten_liste() -> list:
-    import mail_audit
     import sende_identitaeten
     liste = sende_identitaeten.liste()
     zuletzt = mail_audit.zuletzt_je_quelle("587:")

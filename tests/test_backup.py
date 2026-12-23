@@ -237,7 +237,7 @@ def client(monkeypatch, relay):
 
 def test_seite_und_navigation(client):
     r = client.get("/backup")
-    assert r.status_code == 200 and 'href="/backup" class="active"' in r.text
+    assert r.status_code == 200 and 'class="active">Update &amp; Backup</a>' in r.text
     assert "im Klartext" in r.text
 
 

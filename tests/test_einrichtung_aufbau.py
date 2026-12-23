@@ -128,9 +128,9 @@ ZUSTAENDE = {
     "frisch": ({}, False, None),
     "app_angelegt": ({**_GRUND, **_APP}, False, "Connector anlegen"),
     "connector_admin_ohne_anmeldung": ({**_GRUND, **_APP, **_ADMIN_LAUF, "EXO_CONNECTOR_CREATED": True},
-                                       False, "Anmelden und herabstufen"),
+                                       False, "Anmelden und auf Leserechte zurücksetzen"),
     "connector_admin_angemeldet": ({**_GRUND, **_APP, "EXO_CONNECTOR_CREATED": True},
-                                   True, "Jetzt auf Lesen herabstufen"),
+                                   True, "Jetzt auf Leserechte zurücksetzen"),
     "herabgestuft": ({**_GRUND, **_APP, "EXO_CONNECTOR_CREATED": True,
                       "RECHTE_HERABGESTUFT": "2026-11-27T10:00:00Z"}, False, None),
     "fremde_app": ({**_GRUND, "AZURE_APP_CREATED": True, "CLIENT_ID": "c", "EXO_CONNECTOR_CREATED": True},
@@ -154,12 +154,12 @@ def test_genau_ein_primaerknopf_am_kartenende(client, monkeypatch, name):  # noq
     assert set(primaer) == {f"step-{i}" for i in range(1, 7)}, primaer
     assert primaer["step-4"] == erwartet, (name, primaer["step-4"])
     if werte.get("EXO_CONNECTOR_CREATED") and werte.get("APP_EIGEN"):
-        assert "Connector nachziehen" in seite, "Nachziehen fehlt in der Pflege"
+        assert "Connector aktualisieren" in seite, "Aktualisieren fehlt in der Pflege"
     if name == "connector_admin_ohne_anmeldung":
         # Nächster Schritt als Anleitung, nicht als Störung: kein gelber Kasten „abgelaufen“.
         block = seite.split('id="herabstufen-block"', 1)[1].split("<!-- ── 5", 1)[0]
-        assert "Nächster Schritt: Rechte der App herabstufen" in block
-        assert "Kurz anmelden, dann stuft das Relay herab." in block
+        assert "Nächster Schritt: App auf Leserechte zurücksetzen" in block
+        assert "Dafür meldest du dich kurz an." in block
         assert "Admin-Anmeldung abgelaufen" not in seite, "Normalfall erscheint als Störung"
 
 
@@ -295,7 +295,7 @@ def test_herabgestuft_und_lernmodus_bleiben_sichtbar(client):  # noqa: F811
     settings_store.update({**_GRUND, **_APP, "EXO_CONNECTOR_CREATED": True,
                            "RECHTE_HERABGESTUFT": "2026-11-27T10:00:00Z"})
     seite = client.get("/einrichtung").text
-    assert re.search(r'id="rechte-ergebnis"[^>]*>✓ Rechte herabgestuft am 27.11.2026 11:00', seite)  # Europe/Berlin
+    assert re.search(r'id="rechte-ergebnis"[^>]*>✓ Auf Leserechte zurückgesetzt am 27.11.2026 11:00', seite)  # Europe/Berlin
     assert 'href="#step-5">Schritt 5' in seite
     assert 'id="lern-ergebnis"' not in seite
     settings_store.update({"SMTP_RELAY_LERN_NETZE": ["10.99.0.0/24"],
@@ -343,8 +343,11 @@ def test_jeder_anmeldeknopf_kuendigt_die_zustimmung_an(client, monkeypatch, name
     seite = client.get("/einrichtung").text
     teile = re.split(r'<button[^>]*onclick="anmelden\(', seite)
     for i, davor in enumerate(teile[:-1]):
-        assert "zustimmung-hinweis" in davor, f"{name}: Anmeldeknopf {i + 1} ohne Hinweis auf die Zustimmung"
-        assert "Consent on behalf of your organization" in davor
+        # Erste Anmeldung: Der Hinweis erscheint nach dem Klick neben dem Eingabefeld, sonst steht er vor dem Knopf.
+        erste = teile[i + 1].startswith("this, 'paste')")
+        ort = teile[i + 1].split('id="paste-url"', 1)[0] if erste else davor
+        assert "zustimmung-hinweis" in ort, f"{name}: Anmeldeknopf {i + 1} ohne Hinweis auf die Zustimmung"
+        assert "Consent on behalf of your organization" in ort
 
 
 # ── Rückadresse: die Adresse, die der Browser des Admins erreicht ────────────
@@ -511,8 +514,8 @@ def test_regel_ueberspringt_nur_ausgeblendete_knoepfe():
 
 
 @pytest.mark.parametrize("herab, muss, darf_nicht", [
-    ("", "Noch mit Admin-Rechten", "Herabgestuft — Exchange übernimmt"),
-    ("2026-11-27T10:00:00Z", "Herabgestuft — Exchange übernimmt", "Noch mit Admin-Rechten"),
+    ("", "Noch mit Admin-Rechten", "Auf Leserechte zurückgesetzt — Exchange übernimmt"),
+    ("2026-11-27T10:00:00Z", "Auf Leserechte zurückgesetzt — Exchange übernimmt", "Noch mit Admin-Rechten"),
 ])
 def test_rechte_text_folgt_dem_herabstufen(client, herab, muss, darf_nicht):  # noqa: F811
     """„Sobald Exchange das übernommen hat, kann ein kopierter Schlüssel nichts mehr ändern“ gilt nur

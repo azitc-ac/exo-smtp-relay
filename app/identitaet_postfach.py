@@ -25,9 +25,9 @@ import settings_store
 log = logging.getLogger(__name__)
 
 
-HERABGESTUFT_TEXT = ("Die Exchange-Rechte dieser App sind herabgestuft; zum Anlegen des Postfachs braucht sie Schreibrechte. "
-                     "Erst heraufstufen (Einrichtung → Schritt 4 → „Admin-Recht für Änderungen holen“), dann erneut versuchen "
-                     "und danach wieder herabstufen.")
+HERABGESTUFT_TEXT = ("Die App hat in Exchange nur Leserechte; zum Anlegen des Postfachs braucht sie Schreibrechte. "
+                     "Erst unter Einrichtung → Schritt 4 „Admin-Recht für Änderungen holen“, dann erneut versuchen "
+                     "und danach wieder auf Leserechte zurücksetzen.")
 
 
 def rechte_herabgestuft() -> bool:

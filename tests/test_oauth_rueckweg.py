@@ -1,5 +1,6 @@
 """Gespeicherte Werte der früheren Wege gehen beim Laden und Speichern nicht verloren; der Tokenerwerb steht nur im
 OAuth-Modul. (Das Sichern der Altwerte und der Stand „umstellung“ prüft test_basic_entfallen.py.)"""
+import re
 import json
 import sys
 from pathlib import Path
@@ -103,12 +104,11 @@ def test_bestehende_einschaltungen_bleiben_und_die_bereiche_zeigen_eingeschaltet
     assert kurz("proxy-kurz") == "eingeschaltet" and kurz("exo-annahme-kurz") == "eingeschaltet"
 
 
-def test_postfix_bereich_zeigt_einen_kurzzustand_und_die_firewall_ihre_adresse(speicher):
-    s = speicher({"DIREKT_ENABLED": True})
-    seite, _ = _seiten(s)
-    assert 'id="postfix-kurz"' in seite and "Direktversand an" in seite
-    s = speicher({"DIREKT_ENABLED": False})
-    seite, _ = _seiten(s)
-    assert "Direktversand aus" in seite
+def test_firewall_zeigt_kurzzustand_und_adresse_das_postfix_protokoll_steht_unter_protokolle(speicher):
+    seite, _ = _seiten(speicher({"SMTP_PROXY_QUELLEN": ["192.0.2.1"]}))
+    assert re.search(r'id="proxy-kurz">eingeschaltet<', seite)
+    seite, _ = _seiten(speicher({"SMTP_PROXY_QUELLEN": []}))
+    assert re.search(r'id="proxy-kurz">aus<', seite)
+    assert 'id="postfix-kurz"' not in seite, "keine Einstellung, sondern ein Reiter unter Protokolle"
     assert '<label for="proxy-quellen">Adresse der Firewall</label>' in seite
     assert seite.count("Vorgeschaltete Firewall (PROXY-Protokoll)") == 1

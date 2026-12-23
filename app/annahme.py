@@ -23,7 +23,7 @@ GRUENDE = {
     "geraete": ("warnung", "Noch kein Gerät ist freigegeben", "Geräteliste", "/relay"),
     "geraete_netz": ("fehler", "Kein freigegebenes Gerät liegt in den „Erlaubten Netzen“", "Geräteliste", "/relay"),
     "adressen": ("fehler", "Keine Postfachadressen sind bekannt", "Adressquelle", "/einstellungen#adressen"),
-    "rueckweg": ("fehler", "Der Rückweg zu Exchange Online ist nicht eingerichtet", "Rückweg", "/einstellungen#rueckweg"),
+    "rueckweg": ("fehler", "Die Zustellung an Exchange Online ist nicht eingerichtet", "Zustellung an Exchange", "/einstellungen#rueckweg"),
 }
 
 

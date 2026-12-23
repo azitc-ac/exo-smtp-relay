@@ -171,8 +171,7 @@ def test_karte_im_browser(client, lage):
             assert seite.input_value("#routing-extern") == "direkt"
 
             seite.select_option("#routing-extern", "exo")
-            seite.click("#routing-extern-btn")
-            seite.wait_for_function("document.querySelector('#routing-result').textContent.includes('gespeichert')")
+            seite.wait_for_function("document.querySelector('#routing-extern-result').textContent.includes('gespeichert')")
             assert lage["EXTERN_ROUTE"] == ""
 
             seite.fill("#routing-domain", "example.net")

@@ -229,12 +229,12 @@ def test_waehrend_des_laufs_ist_einspielen_gesperrt_und_es_gibt_keinen_zweiten_v
 
 
 def test_kanalauswahl_zeigt_den_gespeicherten_kanal(client, monkeypatch):
-    """Beschriftung „Neueste im Kanal …“ und Auswahl stammen aus derselben Einstellung."""
+    """Beschriftung „Neueste (…)“ und Auswahl stammen aus derselben Einstellung."""
     import settings_store
     settings_store.update({"UPDATE_KANAL": "beta"})
     try:
         seite = _seite(client, monkeypatch, {"zustand": "ruhe"})
-        assert "Neueste im Kanal beta" in seite
+        assert "Neueste (Beta)" in seite
         assert '<option value="beta" selected>' in seite and '<option value="stable" selected>' not in seite
     finally:
         settings_store.update({"UPDATE_KANAL": "stable"})

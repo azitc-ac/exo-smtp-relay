@@ -51,7 +51,7 @@ def digests(version: str, aktuell: str | None = None) -> dict[str, str]:
     if ziel is None:
         raise update_paket.PaketFehler(f"Keine Release-Version: {version!r}")
     if jetzt is not None and ziel <= jetzt:
-        raise update_paket.PaketFehler(f"{version} ist nicht neuer als die laufende Fassung {aktuell} — "
+        raise update_paket.PaketFehler(f"{version} ist nicht neuer als die laufende Version {aktuell} — "
                                        "zurück geht es nur von Hand.")
     basis = f"{RELEASE_DOWNLOAD}/v{version}"
     try:
@@ -68,7 +68,7 @@ def _nicht_neuer_pruefen(version: str, aktuell: str | None) -> None:
     if ziel is None:
         raise update_paket.PaketFehler(f"Keine Release-Version: {version!r}")
     if jetzt is not None and ziel <= jetzt:
-        raise update_paket.PaketFehler(f"{version} ist nicht neuer als die laufende Fassung {aktuell} — "
+        raise update_paket.PaketFehler(f"{version} ist nicht neuer als die laufende Version {aktuell} — "
                                        "zurück geht es nur von Hand.")
 
 

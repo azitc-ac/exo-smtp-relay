@@ -1,10 +1,7 @@
 {% from "_statuszeile.html" import statuszeile %}
 {#- DNS-Provider für Let's Encrypt (DNS-01): Auswahl, Felder je Provider, Azure-Einrichtung, Wartezeit.
-    EIN Baustein für den Einrichtungsassistenten (innerhalb von _letsencrypt.html) und die Einstellungen
-    (eigene Karte „DNS-Provider“, `le_dns_getrennt`). Dieselben Felder (DNS01_*), dieselben Endpunkte,
-    dasselbe JavaScript aus _letsencrypt.html. Braucht `s` und `le`. -#}
-{% set dns = namespace(felder=['DNS01_PROVIDER','DNS01_WARTEN_S']) %}
-{% for p in le.katalog %}{% for f in p.felder %}{% if not f.von_einrichtung %}{% set dns.felder = dns.felder + [f.id] %}{% endif %}{% endfor %}{% endfor %}
+    Teil von _letsencrypt.html, unter der Methode. Gespeichert und getestet wird mit den Knöpfen dort.
+    Braucht `s` und `le`. -#}
   <div id="le-teil-dns01" {% if le.methode != 'dns01' %}style="display:none"{% endif %}>
     <div class="settings-row">
       <label for="DNS01_PROVIDER">DNS-Provider</label>
@@ -36,7 +33,7 @@
           </details>
         {%- endif %}
           <div class="actions" style="gap:8px">
-          <button class="btn {{ 'secondary' if le.azure_app.eingerichtet else 'primary' }}" id="azure-einrichten-btn" onclick="azureAnmelden(this)">{{ 'Azure DNS erneut einrichten' if le.azure_app.eingerichtet else 'Azure DNS einrichten' }}</button>
+          <button class="btn {{ 'secondary' if le.azure_app.eingerichtet or zert_gilt else 'primary' }}" id="azure-einrichten-btn" onclick="azureAnmelden(this)">{{ 'Azure DNS erneut einrichten' if le.azure_app.eingerichtet else 'Azure DNS einrichten' }}</button>
           <a href="#" class="paste-notweg" style="font-size:12px" onclick="azurePasteZeigen();return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
         </div>
         <div id="azure-paste" data-fortsetzung style="display:none;margin-top:8px">
@@ -92,12 +89,3 @@
       <span class="hint">So lange wartet das Relay, bis der TXT-Record auf allen autoritativen Nameservern steht.</span>
     </div>
   </div>
-
-{% if le_dns_getrennt %}
-  <div class="actions" style="flex-wrap:wrap;gap:8px">
-    <button class="btn secondary" id="dns-btn" data-wache="{{ dns.felder|join(',') }}" data-wache-label="DNS-Provider"
-            onclick="speichern('dns-btn', {{ dns.felder|tojson|forceescape }})">Speichern</button>
-    <button class="btn secondary" id="dns01-test-btn" onclick="dns01Testen(this)" {% if le.methode != 'dns01' or not le.provider %}style="display:none"{% endif %}>DNS-Provider testen</button>
-    <span id="dns01-test-result" style="font-size:12px"></span>
-  </div>
-{% endif %}

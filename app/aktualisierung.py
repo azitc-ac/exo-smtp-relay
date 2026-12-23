@@ -149,7 +149,7 @@ def tauscher_bereit(art: str | None = None) -> tuple[bool, str]:
         return _docker_bereit()
     if art == "manuell":
         return False, ("Das Relay läuft weder als Windows-Dienst noch in Docker — "
-                       "das Paket bitte von Hand einspielen.")
+                       "das Paket bitte von Hand installieren.")
     w = update_tausch.json_lesen(_bereich() / "waechter.json")
     if int(w.get("protokoll") or 0) >= update_tausch.PROTOKOLL:
         return True, ""
@@ -372,7 +372,7 @@ def einspielen(angefordert_von: str) -> dict:
     if not bereit:
         return {"ok": False, "error": hinweis}
     if not update_paket.RELEASE_SCHLUESSEL:
-        return {"ok": False, "error": "Kein Prüfschlüssel eingebaut — Einspielen gesperrt."}
+        return {"ok": False, "error": "Kein Prüfschlüssel eingebaut — Aktualisieren gesperrt."}
     if art == "docker":
         return _docker_einspielen(angefordert_von)
     if status().get("zustand") in ("wartet", "laeuft") and update_tausch.auftrag_pfad(_daten()).exists():
@@ -390,7 +390,7 @@ def einspielen(angefordert_von: str) -> dict:
         return {"ok": True, "nachholen": True}
     s = stand()
     if not (s.get("ok") and s.get("verfuegbar") and s.get("neueste")):
-        return {"ok": False, "error": "Keine neuere Fassung bekannt — bitte zuerst prüfen."}
+        return {"ok": False, "error": "Keine neuere Version bekannt — bitte zuerst prüfen."}
     version = s["neueste"]
     paket = update_paket.paket_name(version, paket_art(art))
     assets = s.get("assets") or {}
@@ -438,7 +438,7 @@ def _docker_einspielen(angefordert_von: str) -> dict:
     import settings_store
     s = stand()
     if not (s.get("ok") and s.get("verfuegbar") and s.get("neueste")):
-        return {"ok": False, "error": "Keine neuere Fassung bekannt — bitte zuerst prüfen."}
+        return {"ok": False, "error": "Keine neuere Version bekannt — bitte zuerst prüfen."}
     version = s["neueste"]
     if update_paket.BILDER not in (s.get("assets") or {}):
         return {"ok": False, "error": f"Im Release v{version} fehlt {update_paket.BILDER} — ohne signierte "

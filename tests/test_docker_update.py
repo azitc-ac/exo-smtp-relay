@@ -537,7 +537,7 @@ def test_seite_zeigt_je_installationsart_den_weg(client, docker_anlage, monkeypa
     assert "docker compose pull &amp;&amp; docker compose up -d" in html
     _herzschlag(docker_anlage)
     html = client.get("/aktualisierung").text
-    assert 'id="einspielen-btn"' in html and f"Einspielen (v{NEU})" in html and 'id="docker-befehl"' not in html
+    assert 'id="einspielen-btn"' in html and f"Jetzt aktualisieren (v{NEU})" in html and 'id="docker-befehl"' not in html
 
 
 def test_compose_nimmt_abbild_aus_env_und_reicht_es_durch():

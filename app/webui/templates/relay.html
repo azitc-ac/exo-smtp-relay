@@ -2,14 +2,13 @@
 {# weit: Geräte- und Abweisungstabelle sind breiter als 960px. #}
 {% block main_klasse %}weit{% endblock %}
 {% block content %}
-{#- Verwaltung des Relays: Lernmodus, Geräteliste, Abweisungen — die EINE Stelle
-    dafür. Das Dashboard zeigt nur noch die Auswertung (Kennzahlen, Aufkommen je
-    Gerät, letzte Einlieferungen) und verweist hierher.
+{#- Verwaltung des Relays: Lernmodus, Geräteliste mit ihren Zahlen, Abweisungen — die EINE Stelle
+    dafür. Die Übersicht zeigt nur Kennzahlen und letzte Einlieferungen.
 
     ⚠️ Alles, was aus Einlieferungen stammt (Absender, Empfänger, Grund, DNS-Name
     aus dem Reverse-Lookup), ist von außen steuerbar — nur über esc()/escAttr()
     in die Seite. -#}
-<h1>Relay</h1>
+<h1>Geräte</h1>
 <p class="hint" style="max-width:720px;margin:0 0 16px">
   Geräte und Anwendungen im eigenen Netz — Drucker, Scanner, Fachanwendungen —
   liefern hier ab. Nur Geräte aus der Liste dürfen einliefern; alle anderen werden
@@ -40,7 +39,7 @@
         <input type="number" id="lern-minuten" min="1" max="120" value="15" style="width:90px">
       </div>
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;padding-bottom:6px">
-        <input type="checkbox" id="lern-extern"><span style="font-size:13px">neue Geräte: Extern erlaubt</span>
+        <input type="checkbox" id="lern-extern"><span style="font-size:13px">neue Geräte dürfen extern senden</span>
       </label>
       <button class="btn secondary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
@@ -53,25 +52,32 @@
   <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
     <h2 style="margin:0">Geräte</h2>
     <span class="hint" id="geraete-anzahl"></span>
-    <button class="btn secondary btn-sm" style="margin-left:auto" onclick="namenAufloesen(this)">Namen auflösen</button>
+    <label class="hint" for="geraete-tage" style="margin-left:auto">Zeitraum</label>
+    <select id="geraete-tage" onchange="laden(false)" style="font-size:13px">
+      <option value="1">letzte 24 Stunden</option>
+      {%- for t in (7, 30, 90) %}
+      <option value="{{ t }}"{% if t == 30 %} selected{% endif %}>{{ t }} Tage{% if t > aufbewahrung %} (nur {{ aufbewahrung }} aufbewahrt){% endif %}</option>
+      {%- endfor %}
+    </select>
+    <button class="btn secondary btn-sm" onclick="namenAufloesen(this)">Namen auflösen</button>
   </div>
   <p style="font-size:13px;color:#555;margin:10px 0 12px">
-    Nur diese Geräte dürfen einliefern. Rechts das Aufkommen der letzten
-    30/90/180/360 Tage — ein Eintrag mit durchgehend 0 wird nicht mehr genutzt.
-    Die Auswertung nach TLS und intern/extern steht im <a href="/">Dashboard</a>.
+    Nur diese Geräte dürfen einliefern. Die Zahlen zählen ihre Mails im gewählten Zeitraum.
   </p>
   <div class="tabellen-rollbereich">
-    <table class="config-table" style="min-width:820px">
+    <table class="config-table" style="min-width:960px">
       <thead>
         <tr>
-          <th>Adresse</th><th>Name / Kommentar</th>
-          <th style="text-align:center">Extern erlaubt</th>
-          <th>TLS</th><th>Letzte Mail</th>
-          <th style="text-align:right">30/90/180/360</th>
+          <th>Adresse</th><th>Name</th>
+          <th style="text-align:center">Darf extern senden</th>
+          <th style="text-align:right">TLS / Klartext</th>
+          <th style="text-align:right">Intern / Extern</th>
+          <th style="text-align:right">Abgelehnt</th>
+          <th>Letzte Mail</th>
           <th></th>
         </tr>
       </thead>
-      <tbody id="geraete-body"><tr><td colspan="7" style="color:#888">Wird geladen …</td></tr></tbody>
+      <tbody id="geraete-body"><tr><td colspan="8" style="color:#888">Wird geladen …</td></tr></tbody>
     </table>
   </div>
   <div class="actions" style="margin-top:10px">
@@ -88,7 +94,7 @@
         <input type="text" id="neu-ip" placeholder="z. B. 203.0.113.7">
       </div>
       <div style="flex:1;min-width:160px">
-        <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
+        <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name des Geräts</label>
         <input type="text" id="neu-kommentar" placeholder="z. B. Kopierer Empfang" style="width:100%">
       </div>
       <button class="btn secondary" onclick="geraetHinzufuegen(this)">Hinzufügen</button>
@@ -107,7 +113,7 @@
   <p style="font-size:13px;color:#555;margin:10px 0 12px">
     Meist ein noch nicht eingetragenes Gerät — dann genügt <em>Übernehmen</em>.
     Steht die Adresse bereits in der Geräteliste, wurde die Mail selbst abgelehnt — etwa wegen
-    einer fremden Absenderdomäne oder eines externen Empfängers ohne „Extern erlaubt“. Der Grund
+    einer fremden Absenderdomäne oder eines externen Empfängers ohne „Darf extern senden“. Der Grund
     steht daneben.
   </p>
   <div class="tabellen-rollbereich">
@@ -131,7 +137,7 @@
   </p>
   <label class="checkbox-label" style="margin-bottom:6px">
     <input type="checkbox" id="SUBMISSION_ENABLED" onchange="submissionUmschalten(this)">
-    Einlieferung mit Login einschalten
+    Anmeldung mit Login (Port 587) einschalten
     <span id="submission-result" style="font-size:12px;margin-left:8px"></span>
   </label>
   <p class="hint" id="submission-hinweis" style="margin:0 0 14px;display:none"></p>
@@ -140,8 +146,8 @@
     <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).
   </div>
   <div class="alert warn" id="identitaeten-rechte-hinweis" style="margin:0 0 14px;display:none">
-    Die Exchange-Rechte dieses Relays sind herabgestuft. Eine neue Identität samt Postfach braucht zuerst das
-    <a href="/einrichtung#rechte-block">Heraufstufen</a>; danach wieder herabstufen.
+    Die Exchange-Rechte dieses Relays sind auf Lesen zurückgesetzt. Eine neue Identität samt Postfach braucht zuerst das
+    <a href="/einrichtung#rechte-block">Admin-Recht</a>; danach wieder auf Leserechte zurücksetzen.
   </div>
   <div class="tabellen-rollbereich">
     <table class="config-table" style="min-width:760px">
@@ -183,7 +189,7 @@
       </div>
     </div>
     <div id="neu-id-vorschau" class="hint" style="margin:10px 0 0;display:none"></div>
-    <p id="neu-id-tls-warnung" class="field-msg" data-state="err" style="margin:8px 0 0;font-size:12px;display:none">Ohne TLS wird das Kennwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.</p>
+    <p id="neu-id-tls-warnung" class="field-msg" data-state="err" style="margin:8px 0 0;font-size:12px;display:none">Ohne TLS wird das Passwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.</p>
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px">
       <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-extern"> auch an externe Empfänger senden</label>
       <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-tls" checked onchange="idTlsWarnung()"> TLS erforderlich</label>
@@ -195,15 +201,15 @@
 </div>
 
 <script>
-const FENSTER = {{ fenster|tojson }};
+const UNGENUTZT_TAGE = 90;
 let _stand = null;
 
 function zeitKurz(iso) { return ortszeitJs(iso, false, true) || '—'; }
 
 async function laden(mitNamen) {
-  const r = await getJSON('/api/relay/liste' + (mitNamen ? '?namen=1' : ''));
+  const r = await getJSON('/api/relay/liste?tage=' + feldWert('geraete-tage') + (mitNamen ? '&namen=1' : ''));
   if (!r.ok) {
-    document.getElementById('geraete-body').innerHTML = '<tr><td colspan="7" style="color:#991b1b">Nicht abrufbar: ' + esc(r.error) + '</td></tr>';
+    document.getElementById('geraete-body').innerHTML = '<tr><td colspan="8" style="color:#991b1b">Nicht abrufbar: ' + esc(r.error) + '</td></tr>';
     return;
   }
   _stand = r;
@@ -216,7 +222,7 @@ async function laden(mitNamen) {
 }
 
 // Getipptes, das noch nicht gespeichert ist, überlebt das Neuzeichnen (Hinzufügen, Sperren, Übernehmen, Namen auflösen).
-// Es wird nicht mitgespeichert: „Extern erlaubt“ gilt erst nach „Speichern“, bis dahin steht dort „noch nicht gespeichert“.
+// Es wird nicht mitgespeichert: „Darf extern senden“ gilt erst nach „Speichern“, bis dahin steht dort „noch nicht gespeichert“.
 function offeneEingaben() {
   const aus = [];
   document.querySelectorAll('#geraete-body tr[data-relay-ip]').forEach(function (tr) {
@@ -255,16 +261,22 @@ function meldeAmOrt(el, text, ok) {
   if (ok) setTimeout(function () { if (m.dataset.state === 'ok') m.remove(); }, 4000);
 }
 
+const TLS_TITEL = {ja: 'Letzte Mail mit TLS', nein: 'Letzte Mail im Klartext', unbekannt: 'Noch keine Mail'};
+// Ohne Mail zählt der Tag des Eintragens: Ein eben eingetragenes Gerät ist nicht „ungenutzt“.
+function ungenutzt(g) {
+  const t = Date.parse(g.letzte_mail || g.erstellt || '');
+  return !isNaN(t) && Date.now() - t > UNGENUTZT_TAGE * 86400000;
+}
 function zeichneGeraete(liste) {
   const tb = document.getElementById('geraete-body');
   document.getElementById('geraete-anzahl').textContent = liste.length ? liste.length + ' Gerät' + (liste.length === 1 ? '' : 'e') : '';
   if (!liste.length) {
-    tb.innerHTML = '<tr><td colspan="7" style="color:#888">Noch kein Gerät eingetragen — Lernmodus starten oder eines von Hand eintragen.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="8" style="color:#888">Noch kein Gerät eingetragen — Lernmodus starten oder eines von Hand eintragen.</td></tr>';
     return;
   }
   tb.innerHTML = '';
   liste.forEach(function (g) {
-    const zahlen = FENSTER.map(function (f) { return (g.zaehler || {})[f] || 0; }).join(' / ');
+    const s = g.statistik || {};
     const tr = document.createElement('tr');
     tr.dataset.relayIp = g.ip;
     tr.innerHTML =
@@ -273,11 +285,14 @@ function zeichneGeraete(liste) {
         + (g.gelernt ? ' <span style="font-size:10px;color:#64748b">gelernt</span>' : '')
         + (g.dns && g.dns !== '—' ? '<div style="font-size:11px;color:#64748b">' + esc(g.dns) + '</div>' : '')
       + '</td>'
-      + '<td><input type="text" value="' + escAttr(g.kommentar || '') + '" placeholder="Kommentar" style="width:100%;min-width:120px"></td>'
+      + '<td><input type="text" value="' + escAttr(g.kommentar || '') + '" placeholder="Name" style="width:100%;min-width:120px"></td>'
       + '<td style="text-align:center"><input type="checkbox"' + (g.extern ? ' checked' : '') + '></td>'
-      + '<td style="font-size:12px">' + esc(g.tls || 'unbekannt') + '</td>'
-      + '<td style="white-space:nowrap;font-size:12px">' + esc(zeitKurz(g.letzte_mail)) + '</td>'
-      + '<td style="text-align:right;white-space:nowrap;font-size:12px">' + esc(zahlen) + '</td>'
+      + '<td style="text-align:right;white-space:nowrap" title="' + escAttr(TLS_TITEL[g.tls] || TLS_TITEL.unbekannt) + '">' + (s.tls || 0) + ' / '
+        + (s.klartext ? '<span data-state="err">' + s.klartext + '</span>' : '0') + '</td>'
+      + '<td style="text-align:right;white-space:nowrap">' + (s.intern || 0) + ' / ' + (s.extern || 0) + '</td>'
+      + '<td style="text-align:right"' + ((s.abgelehnt || s.fehler) ? ' data-state="err"' : '') + '>' + ((s.abgelehnt || 0) + (s.fehler || 0)) + '</td>'
+      + '<td style="white-space:nowrap;font-size:12px">' + esc(zeitKurz(g.letzte_mail))
+        + (ungenutzt(g) ? '<div class="hint" data-ungenutzt style="margin:2px 0 0">nicht genutzt seit ' + UNGENUTZT_TAGE + ' Tagen</div>' : '') + '</td>'
       + '<td style="white-space:nowrap">'
         + '<button class="btn secondary btn-sm" onclick="sperreUmschalten(\'' + escAttr(g.ip) + '\', ' + (g.gesperrt ? 'false' : 'true') + ', this)">' + (g.gesperrt ? 'Entsperren' : 'Sperren') + '</button> '
         + '<button class="btn danger btn-sm" onclick="geraetLoeschen(\'' + escAttr(g.ip) + '\', this)">Löschen</button>'
@@ -321,7 +336,7 @@ function zeichneLernmodus(l) {
   const min = Math.max(1, Math.round(l.rest_sek / 60));
   document.getElementById('lern-restzeit').textContent = 'Läuft noch ' + min + ' Minute' + (min === 1 ? '' : 'n');
   document.getElementById('lern-bereiche-aktiv').textContent = 'Bereich: ' + (l.bereiche || []).join(', ')
-    + (l.extern_vorgabe ? ' · neue Geräte: Extern erlaubt' : ' · neue Geräte dürfen nur intern senden');
+    + (l.extern_vorgabe ? ' · neue Geräte dürfen extern senden' : ' · neue Geräte dürfen nur intern senden');
 }
 
 // ── Aktionen ────────────────────────────────────────────────────────────────
@@ -454,7 +469,7 @@ async function identitaetenLaden() {
       + '<td style="text-align:center"><input type="checkbox"' + (i.extern ? ' checked' : '')
         + ' title="auch an externe Empfänger senden" onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'extern\', this)"></td>'
       + '<td style="text-align:center"><input type="checkbox"' + (i.tls_erforderlich ? ' checked' : '')
-        + ' title="Anmeldung nur mit TLS. Abgewählt wird das Kennwort dieser Identität unverschlüsselt übertragen."'
+        + ' title="Anmeldung nur mit TLS. Abgewählt wird das Passwort dieser Identität unverschlüsselt übertragen."'
         + ' onchange="identitaetSchalter(\'' + escAttr(i.id) + '\', \'tls_erforderlich\', this)">'
         + (i.tls_erforderlich ? '' : '<div style="font-size:11px;color:#991b1b" data-state="err">ohne TLS</div>') + '</td>'
       + '<td style="text-align:center"><input type="checkbox"' + (i.aktiv ? ' checked' : '')
@@ -545,7 +560,7 @@ async function identitaetPostfach(id, btn) {
   identMeldung(id, r.ok ? r.text : 'Postfach nicht bereit: ' + (r.text || errText(r)), !!r.ok);
 }
 
-const TLS_OHNE_TEXT = 'Ohne TLS wird das Kennwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.';
+const TLS_OHNE_TEXT = 'Ohne TLS wird das Passwort dieser Identität unverschlüsselt im Netz übertragen. Nur für alte Geräte, die kein TLS können.';
 
 async function identitaetSchalter(id, feld, cb) {
   if (feld === 'tls_erforderlich' && !cb.checked && !confirm(TLS_OHNE_TEXT + '\n\nTLS wirklich nicht mehr verlangen?')) {

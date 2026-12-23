@@ -311,6 +311,7 @@ def test_erkennen_im_browser(client, lage, monkeypatch):
             assert "Speichern" in seite.inner_text("#direkt-result")
             assert "203.0.113.20" in seite.inner_text("#direkt-ip-messung")
             seite.wait_for_selector("#direkt-ausgang-warnung:not([hidden])")
+            seite.evaluate("document.querySelector('#routing details').open = true")
             for kennung in ("#direkt-ausgang-warnung", "#routing-ausgang-warnung"):
                 text = seite.inner_text(kennung)
                 assert "203.0.113.1" in text and "203.0.113.20" in text, kennung

@@ -124,8 +124,8 @@ def test_leitfaden_beantwortet_die_stolpersteine():
     text = (LEITFADEN / "direktversand.md").read_text(encoding="utf-8")
     assert "ob der Direktversand läuft" in text and "Statuszeile" in text          # wo steht, ob er läuft
     assert "Was „Selbst zustellen“ bedeutet" in text                              # was heißt das
-    assert "Testrechner" in text and "Erlaubte Netze" in text and "Extern erlaubt" in text
-    assert "Testmail" in text and "extern erlaubt" in text                         # Testmail, Gerät extern erlaubt
+    assert "Testrechner" in text and "Erlaubte Netze" in text and "Darf extern senden" in text
+    assert "Testmail" in text and "darf extern senden" in text                         # Testmail, Gerät extern erlaubt
     assert "Antwort des eigenen Postfix" in text and "status=sent" in text          # nicht „Antwort von Exchange“
 
 

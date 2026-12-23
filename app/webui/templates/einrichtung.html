@@ -30,7 +30,7 @@
 
 {% if e.setup_complete and not e.offene_schritte %}
 <div class="alert success" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-  <span>Die Einrichtung ist abgeschlossen. Zum <a href="/">Dashboard</a>.</span>
+  <span>Die Einrichtung ist abgeschlossen. Zur <a href="/">Übersicht</a>.</span>
   <button class="btn secondary btn-sm" style="margin-left:auto" onclick="knopfAktion(klickKnopf(), '', function(){return postJSON('/api/setup/reopen',{});}, {gesperrtLassen: true}).then(function(){location.reload();})">Erneut durchgehen</button>
 </div>
 {% elif e.setup_complete %}
@@ -55,7 +55,7 @@
     <div class="settings-row"><label for="pw-neu">Neues Passwort</label><input type="password" id="pw-neu" style="width:200px" autocomplete="new-password"><span class="hint">Mindestens 10 Zeichen.</span></div>
     <div class="settings-row"><label for="pw-neu2">Wiederholung des neuen Passworts</label><input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password"></div>
     <div class="actions"><button class="btn primary" onclick="passwortSetzen(this)">Passwort setzen</button><span id="pw-result" style="font-size:12px;margin-left:8px"></span></div>
-    <p class="hint" style="margin:10px 0 0">Umzug eines bestehenden Relays? Erst hier ein Passwort setzen, dann unter <strong>Backup</strong> das alte Relay einspielen.</p>
+    <p class="hint" style="margin:10px 0 0">Umzug eines bestehenden Relays? Erst hier ein Passwort setzen, dann unter <strong>Update &amp; Backup</strong> das Backup des alten Relays einspielen.</p>
     <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
     {% endif %}
   </div>
@@ -147,7 +147,7 @@
       {% if e.auth_cert.vorhanden %}Auth-Zertifikat hochgeladen, Thumbprint <code>{{ e.auth_cert.thumbprint }}</code>.{% endif %}
     </div>
     <details style="margin-top:12px">
-      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ Erneut anmelden — legt App und Auth-Zertifikat neu an und gibt der App wieder Exchange-Administrator (danach erneut herabstufen)</summary>
+      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ Erneut anmelden — legt App und Auth-Zertifikat neu an und gibt der App wieder Exchange-Administrator (danach erneut auf Leserechte zurücksetzen)</summary>
       <div style="margin-top:12px" id="login-block-retry">
         {{ zustimmung_hinweis() }}
         <div class="actions"><button class="btn secondary" onclick="anmelden(this, 'paste-retry')">Jetzt anmelden →</button>
@@ -160,34 +160,23 @@
       </div>
     </details>
     {% else %}
-    <p style="font-size:13px;margin:0 0 12px">
-      Einmal als Entra-Administrator anmelden — danach legt der Dienst
-      <strong>automatisch</strong> die App-Registrierung an (die App selbst bekommt nur <code>Exchange.ManageAsApp</code>),
-      erteilt die Zustimmung, weist die Rolle Exchange-Administrator zu — nur bis der
-      Connector in Schritt 4 steht, danach wird auf Lesen herabgestuft —, erzeugt das
-      Auth-Zertifikat und lädt es hoch. Tenant und Smarthost werden dabei erkannt.
-      Die Login-App des Relays wird dabei erkannt oder, wenn es noch keine gibt, angelegt.
-    </p>
-
-    <div style="border-top:1px solid #e2e8f0;padding-top:12px;margin-top:12px" id="login-block">
-      <p style="font-weight:600;font-size:13px;margin:0 0 6px">Als Entra-Administrator anmelden</p>
-      <p class="hint" style="margin-bottom:8px">Dieser Login läuft über Microsofts Graph-CLI-App; die späteren Logins für die Rechte der App laufen über die Login-App des Relays.</p>
-      {#- data-clamp="nie": Die Rechte will ein Admin VOR der Zustimmung lesen, nicht hinter „mehr“. -#}
-      <div class="hint" id="login-rechte" data-clamp="nie" style="margin:0 0 8px">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten. Das Relay nutzt sie nur für die Einrichtung und hält das Token nur im Arbeitsspeicher:
-        <ul style="margin:4px 0 0 18px">
-          {% for recht, dialog, zweck in e.login_rechte %}<li><code>{{ recht }}</code> (im Dialog: „{{ dialog }}“) — {{ zweck }}</li>{% endfor %}
-        </ul>
-        <p style="margin:4px 0 0" id="login-standardrechte">Dazu zeigt Microsoft drei Standardeinträge:
-          {% for t in e.login_standard %}„{{ t }}“{{ ', ' if not loop.last else '' }}{% endfor %}. Das Relay nutzt sie nicht. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></p></div>
-      <ol style="margin:0 0 10px 16px;line-height:1.9;font-size:13px">
-        <li><strong>Jetzt anmelden</strong> öffnet den Microsoft-Login in einem neuen Fenster (MFA wird unterstützt).</li>
-        <li>Danach landet der Browser auf <code>localhost</code> mit einer Fehlerseite.
-          {{ adressleiste_hinweis() }}</li>
-      </ol>
-      {{ zustimmung_hinweis() }}
+    <div id="login-block">
+      <p style="font-size:13px;margin:0 0 10px">Melde dich einmal als Entra-Administrator an. Das Relay richtet App, Zertifikat und Rechte selbst ein.</p>
+      <details id="login-rechte" style="margin:0 0 12px">
+        <summary style="cursor:pointer;font-size:13px">Welche Rechte fragt Microsoft ab?</summary>
+        <div class="hint" data-clamp="nie" style="margin:8px 0 0">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten. Das Relay nutzt sie nur für die Einrichtung und hält das Token nur im Arbeitsspeicher:
+          <ul style="margin:4px 0 0 18px">
+            {% for recht, dialog, zweck in e.login_rechte %}<li><code>{{ recht }}</code> (im Dialog: „{{ dialog }}“) — {{ zweck }}</li>{% endfor %}
+          </ul>
+          <p style="margin:4px 0 0" id="login-standardrechte">Dazu zeigt Microsoft drei Standardeinträge:
+            {% for t in e.login_standard %}„{{ t }}“{{ ', ' if not loop.last else '' }}{% endfor %}. Das Relay nutzt sie nicht. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></p></div>
+        <p class="hint" data-clamp="nie" style="margin:6px 0 0">Die App des Relays selbst bekommt nur <code>Exchange.ManageAsApp</code> und, bis der Connector in Schritt 4 steht, die Rolle Exchange-Administrator. Dieser Login läuft über Microsofts Graph-CLI-App; spätere Logins laufen über die Login-App des Relays.</p>
+      </details>
       <div class="actions"><button class="btn primary" onclick="anmelden(this, 'paste')">Jetzt anmelden →</button>
         <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a></div>
       <div id="paste" data-fortsetzung style="display:none;margin-top:10px">
+        {{ zustimmung_hinweis() }}
+        {{ adressleiste_hinweis() }}
         <label for="paste-url" style="font-size:12px;color:#555">Adresse aus der Adressleiste</label>
         <input type="text" id="paste-url" placeholder="{{ e.erstlogin_uri }}/?code=…&state=…" style="width:100%;font-family:monospace;font-size:12px;margin-top:3px" autocapitalize="off" spellcheck="false">
         <div id="paste-result" style="display:none;margin-top:8px"></div>
@@ -195,7 +184,7 @@
       </div>
     </div>
     {% endif %}
-    <p class="hint" style="margin-top:12px">Ohne Entra-Login: App-ID, Tenant und Zertifikat unter <a href="/einstellungen#tenant">Einstellungen</a> von Hand — oder ganz ohne App-Registrierung mit <a href="/einstellungen#adressen">Adressen von Hand</a>.</p>
+    <p class="hint" style="margin-top:12px">Ohne Entra-Login: App-ID, Tenant und Zertifikat unter <a href="/einstellungen#app-von-hand">Einstellungen</a> von Hand — oder ganz ohne App-Registrierung mit <a href="/einstellungen#adressen">Adressen von Hand</a>.</p>
   </div>
 </div>
 
@@ -224,7 +213,7 @@
       <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>
     </div>
     <div class="actions" style="flex-wrap:wrap;gap:8px">
-      <button class="btn {{ 'primary' if primaer else 'secondary' }}" onclick="connectorEinrichten(this)">{% if e.connector_created %}Connector nachziehen{% else %}Connector anlegen{% endif %}</button>
+      <button class="btn {{ 'primary' if primaer else 'secondary' }}" onclick="connectorEinrichten(this)">{% if e.connector_created %}Connector aktualisieren{% else %}Connector anlegen{% endif %}</button>
       <span id="conn-result" style="font-size:12px"></span>
     </div>
     <details id="conn-output-box" style="display:none;margin-top:10px"><summary class="hint" style="cursor:pointer">Ausgabe von PowerShell</summary>
@@ -276,18 +265,18 @@
     {% endif %}
 
     {% if r.herabgestuft %}
-    <div class="alert success" id="rechte-ergebnis" style="margin-bottom:8px">✓ Rechte herabgestuft am {{ r.herabgestuft | ortszeit }} —
+    <div class="alert success" id="rechte-ergebnis" style="margin-bottom:8px">✓ Auf Leserechte zurückgesetzt am {{ r.herabgestuft | ortszeit }} —
       Rolle Exchange-Administrator entfernt, die App darf nur noch lesen.{% if not e.geraete %} Weiter mit <a href="#step-5">Schritt 5</a>.{% endif %}</div>
     {% if r.wirksam.zeit %}
     <div class="alert success" style="margin-bottom:8px">In Exchange wirksam: keine Schreibrechte mehr
-      {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Herabstufen){% endif %}
+      {% if r.wirksam.minuten is not none %}(festgestellt bei der stündlichen Messung, rund {{ ((r.wirksam.minuten / 60) | round) | int }} Stunde{{ '' if ((r.wirksam.minuten / 60) | round) | int == 1 else 'n' }} nach dem Zurücksetzen){% endif %}
       <span style="font-size:11px;opacity:.8">({{ (r.wirksam.zeit or '') | ortszeit }})</span></div>
     {% else %}
     {#- Ohne Messung nichts behaupten: „noch nicht übernommen“ steht nur nach einer Messung. -#}
-    <div class="alert warn" style="margin-bottom:8px" id="herabstufen-messung">{% if r.messung.zeit %}Exchange hat das Herabstufen noch nicht übernommen
+    <div class="alert warn" style="margin-bottom:8px" id="herabstufen-messung">{% if r.messung.zeit %}Exchange hat das noch nicht übernommen
       — letzte Messung: {{ r.messung.text }}
       <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span>. Der Dienst misst stündlich nach.
-      {%- else %}Ob Exchange das Herabstufen übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach.{% endif %}</div>
+      {%- else %}Ob Exchange das übernommen hat, ist noch nicht gemessen; der Dienst misst stündlich nach.{% endif %}</div>
     {% endif %}
     {% endif %}
     <details id="conn-pflege" style="margin:4px 0 10px">
@@ -312,7 +301,7 @@
         {% if not r.eigene_app %}
         <p class="hint" style="margin:0">{{ r.hinweis }}</p>
         {% else %}
-        <p class="hint" style="margin:0 0 8px">Exchange-Administrator braucht die App nur zum Anlegen des Connectors. {% if r.herabgestuft %}Herabgestuft — Exchange übernimmt das erst nach einiger Zeit; das Relay zeigt oben, ab wann es wirkt.{% else %}Noch mit Admin-Rechten — nach dem Connector herabstufen.{% endif %} <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
+        <p class="hint" style="margin:0 0 8px">Exchange-Administrator braucht die App nur zum Anlegen des Connectors. {% if r.herabgestuft %}Auf Leserechte zurückgesetzt — Exchange übernimmt das erst nach einiger Zeit; das Relay zeigt oben, ab wann es wirkt.{% else %}Noch mit Admin-Rechten — nach dem Connector auf Leserechte zurücksetzen.{% endif %} <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-herabstufen" target="_blank" rel="noopener">Mehr dazu</a></p>
         {% if r.messung.zeit %}
         <p class="hint" id="messung-ergebnis" style="margin:0 0 8px">Letzte Messung: {{ r.messung.text }}
           <span style="font-size:11px;opacity:.8">({{ (r.messung.zeit or '') | ortszeit }})</span></p>
@@ -323,9 +312,9 @@
           {% if not e.connector_created and not r.herabgestuft %}
           {#- Vor dem Connector ist Herabstufen nicht der Ablauf — wer gar keinen anlegt, findet es hier. -#}
           {% if r.admin_token %}
-          <button class="btn secondary" onclick="herabstufen(this)">Jetzt auf Lesen herabstufen</button>
+          <button class="btn secondary" onclick="herabstufen(this)">Jetzt auf Leserechte zurücksetzen</button>
           {% else %}
-          <button class="btn secondary" onclick="anmelden(this, 'paste-rechte', 'herabstufen')">Anmelden und herabstufen</button> <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste-rechte');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
+          <button class="btn secondary" onclick="anmelden(this, 'paste-rechte', 'herabstufen')">Anmelden und auf Leserechte zurücksetzen</button> <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste-rechte');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
           {% endif %}
           {% endif %}
           {% if r.herabgestuft %}
@@ -358,7 +347,7 @@
     {{ connector_felder(true) }}
     {% elif herab_offen %}
     <div style="border-top:1px solid #e2e8f0;padding-top:12px" id="herabstufen-block">
-      <h3 style="margin:0 0 6px">Nächster Schritt: Rechte der App herabstufen</h3>
+      <h3 style="margin:0 0 6px">Nächster Schritt: App auf Leserechte zurücksetzen</h3>
       {#- Kein Warnkasten für den Normalfall „Admin-Anmeldung abgelaufen“ (stufe admin) — das ist
           der nächste Schritt, keine Störung. Echte Fehler des letzten Versuchs bleiben sichtbar. -#}
       {% if r.lauf.text and not r.lauf.ok and r.lauf.stufe != 'admin' %}
@@ -367,13 +356,13 @@
       {% endif %}
       <p class="hint" style="margin:0 0 8px">Die App braucht Exchange-Administrator nur zum Anlegen des
         Connectors und liest künftig nur die Postfachliste.
-        {% if r.admin_token %}Ein Klick, dann stuft das Relay herab.{% else %}Kurz anmelden, dann stuft das Relay herab.{% endif %}</p>
+        {% if r.admin_token %}Ein Klick genügt.{% else %}Dafür meldest du dich kurz an.{% endif %}</p>
       {% if not r.admin_token %}{{ zustimmung_hinweis() }}{% endif %}
       <div class="actions" style="flex-wrap:wrap;gap:8px">
         {% if r.admin_token %}
-        <button class="btn primary" onclick="herabstufen(this)">Jetzt auf Lesen herabstufen</button>
+        <button class="btn primary" onclick="herabstufen(this)">Jetzt auf Leserechte zurücksetzen</button>
         {% else %}
-        <button class="btn primary" onclick="anmelden(this, 'paste-rechte', 'herabstufen')">Anmelden und herabstufen</button> <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste-rechte');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
+        <button class="btn primary" onclick="anmelden(this, 'paste-rechte', 'herabstufen')">Anmelden und auf Leserechte zurücksetzen</button> <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste-rechte');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a>
         {% endif %}
         <span id="rechte-result" style="font-size:12px"></span>
       </div>
@@ -395,14 +384,14 @@
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.
-      Beenden und Geräteliste unter <a href="/relay">Relay</a>.</div>
+      Beenden und Geräteliste unter <a href="/relay">Geräte</a>.</div>
     {% endif %}
     {#- Zwei gleich gebaute, beschriftete Zeilen (.feldzeile), Meldungen verschwinden bei Eingabe,
         eingetragene Geräte als Liste unten. -#}
     {% if e.geraete_liste %}
     <div id="geraete-liste" style="margin:0 0 12px;font-size:13px">Eingetragen:
-      <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · extern erlaubt{% endif %}</li>{% endfor %}</ul>
-      {% if e.geraete > e.geraete_liste|length %}<span class="hint">… und {{ e.geraete - e.geraete_liste|length }} weitere unter <a href="/relay">Relay</a>.</span>{% endif %}
+      <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · darf extern senden{% endif %}</li>{% endfor %}</ul>
+      {% if e.geraete > e.geraete_liste|length %}<span class="hint">… und {{ e.geraete - e.geraete_liste|length }} weitere unter <a href="/relay">Geräte</a>.</span>{% endif %}
     </div>
     {% endif %}
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -430,7 +419,7 @@
           <input type="text" id="neu-ip" placeholder="z. B. 203.0.113.7" style="width:150px" oninput="meldungWeg('neu-result')">
         </div>
         <div style="flex:1;min-width:200px">
-          <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name/Bemerkung</label>
+          <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name des Geräts</label>
           <input type="text" id="neu-kommentar" placeholder="z. B. Kopierer Empfang" style="width:100%">
         </div>
         <button class="btn secondary" onclick="geraetHinzufuegen(this)">Gerät eintragen</button>
@@ -452,7 +441,7 @@
         einigen Minuten — ein Abschluss, der daran hängt, scheiterte an fremder Verzögerung. -#}
     <h3 style="margin:0 0 6px">Testmail <span class="hint" style="display:inline;font-weight:400">empfohlen</span></h3>
     {% include "_testmail.html" %}
-    <p class="hint" style="margin:14px 0 10px">Danach führt dich die Startseite zum Dashboard. Alles Weitere — Rückweg, Zertifikate, Adressen — findest du unter Einstellungen.</p>
+    <p class="hint" style="margin:14px 0 10px">Danach öffnet die Startseite die Übersicht. Alles Weitere — Zustellung an Exchange, Zertifikate, Adressen — findest du unter Einstellungen.</p>
     <div class="actions">
       <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete and not e.offene_schritte %}disabled{% endif %}>Einrichtung abschließen</button>
       <span id="abschluss-result" style="font-size:12px;margin-left:8px"></span>
@@ -607,7 +596,7 @@ async function rechteMessen(btn) {
   if (r.stufe === 'lesen') setTimeout(function () { location.reload(); }, 2500);
 }
 async function herabstufen(btn) {
-  const r = await knopfAktion(btn, 'stuft herab …', () => postJSON('/api/setup/rechte/herabstufen', {}));
+  const r = await knopfAktion(btn, 'setzt zurück …', () => postJSON('/api/setup/rechte/herabstufen', {}));
   showMsg(btn.parentNode.querySelector('span[id$="-result"]'), r.text || errText(r), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 2500);
 }
@@ -634,7 +623,7 @@ async function lernStarten(btn) {
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
   showAlert(box, r.verstanden < r.eingetragen ? 'warn' : 'success', r.verstanden < r.eingetragen
     ? (r.eingetragen - r.verstanden) + (r.eingetragen - r.verstanden === 1 ? ' Angabe' : ' Angaben') + ' nicht verstanden — erwartet <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.'
-    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen unter <a href="/relay">Relay</a>.'
+    : 'Lernmodus läuft. Jetzt an den Geräten einen Testversand auslösen — sie erscheinen unter <a href="/relay">Geräte</a>.'
       + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }
 async function geraetHinzufuegen(btn) {

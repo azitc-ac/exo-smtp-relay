@@ -81,18 +81,22 @@ def test_sonderbetrieb_ist_information_fehlender_rueckweg_ist_fehler(seite):
 
 @pytest.mark.parametrize("pfeil", ["", "20px"])                # Ersatzschrift des Systems: Pfeil höher als der Text
 @pytest.mark.parametrize("breite", [360, 1200])
-def test_suche_sperrt_die_knoepfe_und_verschiebt_nichts(seite, breite, pfeil):
+def test_suche_sperrt_die_knoepfe_und_verschiebt_keines_davon(seite, breite, pfeil):
     s = seite("/log", breite)
     if pfeil:
         s.add_style_tag(content=f".btn[data-laeuft]::before, .statuszeile::before {{ font-size: {pfeil} !important; }}")
-    lage = "document.getElementById('logWrap').getBoundingClientRect().top + scrollY"
+    # Die Trefferzeile steht unter allen Bedienelementen der Suche: Suchfeld, Zeitraum und Schnellsuche bleiben stehen.
+    lage = ("[...document.querySelectorAll('#searchBtn, #searchFrom, #qs-details summary, #qs-details button')]"
+            ".map(e => Math.round(e.getBoundingClientRect().top + scrollY))")
     vorher = s.evaluate(lage)
     s.evaluate("() => { document.getElementById('searchInput').value = 'x'; doSearch(); }")
     s.wait_for_selector("#searchStats[data-zustand=laedt]")
     z = s.evaluate("""() => { const k = document.getElementById('searchBtn'), c = getComputedStyle(k);
         return {gesperrt: k.disabled, rand: c.outlineStyle, schnell: [...document.querySelectorAll('#qs-details button')].every(b => b.disabled)}; }""")
     assert z == {"gesperrt": True, "rand": "dashed", "schnell": True}
-    assert abs(s.evaluate(lage) - vorher) <= 1
+    assert s.evaluate(lage) == vorher
+    assert s.evaluate("() => document.getElementById('searchStats').getBoundingClientRect().top"
+                      " >= document.getElementById('qs-details').getBoundingClientRect().bottom")
 
 
 def test_fehlerkasten_nennt_grund_und_naechsten_schritt_einmal(seite):
@@ -106,7 +110,7 @@ def test_fehlerkasten_nennt_grund_und_naechsten_schritt_einmal(seite):
 
 def test_wischhinweis_nur_wenn_die_tabelle_breiter_ist(seite):
     sichtbar = "() => [...document.querySelectorAll('.wisch-hinweis')].map(e => e.offsetHeight > 0)"
-    assert seite("/", 360).evaluate(sichtbar) == [True, True]
+    assert seite("/", 360).evaluate(sichtbar) == [True]
     assert not any(seite("/", 1200).evaluate(sichtbar))
 
 

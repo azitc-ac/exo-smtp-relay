@@ -5,7 +5,7 @@ Gilt für die Docker-Variante des **EXO SMTP Relay**.
 ## Ziel
 
 Das Relay stellt Post an Empfänger **außerhalb deines Tenants** selbst zu: über den mitgelieferten
-Postfix-Container direkt an den Mailserver des Empfängers (Betriebsart „Selbst per MX zustellen“)
+Postfix-Container direkt an den Mailserver des Empfängers (Betriebsart „Direkt an den Mailserver des Empfängers“)
 oder über einen Smarthost. Post an Empfänger deiner eigenen Domänen geht weiter über Exchange Online.
 
 Am Ende weißt du: Der Direktversand läuft, Empfänger bewerten die Post als echt (SPF, DKIM, DMARC),
@@ -47,10 +47,10 @@ im DNS auf die Ausgangsadresse zeigen (A-Eintrag) und zum PTR passen.
 Einstellungen → Direktversand. Oben in der Karte steht die Statuszeile. Sie ist der Ort, an dem du
 immer siehst, ob der Direktversand läuft (siehe den Abschnitt *Was du danach siehst*).
 
-- „Betriebsart“: „Selbst per MX zustellen“ (Regelfall) oder „Über einen Smarthost“, wenn Port 25
+- „Betriebsart“: „Direkt an den Mailserver des Empfängers“ (Regelfall) oder „Über einen Smarthost“, wenn Port 25
   ausgehend gesperrt ist. Für den Smarthost trägst du „Smarthost des Direktversands“, den Port und
   bei Bedarf „Login am Smarthost“ und „Passwort am Smarthost“ ein.
-- „HELO-Name“ ist nur eine Anzeige: der Hostname aus Schritt 1.
+- „Name gegenüber fremden Mailservern (HELO)“ ist nur eine Anzeige: der Hostname aus Schritt 1.
 - „Ausgangsadresse“: die öffentliche IPv4-Adresse, mit der der Postfix ins Internet geht. „Erkennen“
   trägt einen Vorschlag ein. Gespeichert wird erst mit „Speichern“.
 
@@ -86,20 +86,20 @@ Der Schalter allein verändert nichts an Post an Empfänger deines Tenants. Welc
 „Externe Empfänger“ steht standardmäßig auf „Selbst zustellen (Direktversand)“. Mit einer Ausnahme
 nach Empfängerdomäne („Ausnahme speichern“) schickst du einzelne Domänen trotzdem „Über Exchange Online“.
 
-### 7. Ein Gerät mit „Extern erlaubt“ eintragen
+### 7. Ein Gerät mit „Darf extern senden“ eintragen
 
 Jedes Gerät darf zunächst nur an Empfänger im eigenen Tenant senden. Für externe Empfänger braucht
 es zwei Dinge:
 
-1. Die Adresse des Geräts steht unter Relay → Geräte, **mit „Extern erlaubt“**.
-   Neu: „Gerät von Hand hinzufügen“ → „IP-Adresse des Geräts“, „Name/Bemerkung“, „Hinzufügen“.
-   Dann bei dem Gerät „Extern erlaubt“ ankreuzen und „Speichern“.
+1. Die Adresse des Geräts steht unter Geräte, **mit „Darf extern senden“**.
+   Neu: „Gerät von Hand hinzufügen“ → „IP-Adresse des Geräts“, „Name des Geräts“, „Hinzufügen“.
+   Dann bei dem Gerät „Darf extern senden“ ankreuzen und „Speichern“.
 2. Die Adresse liegt in den **erlaubten Netzen** für Port 25 (Einstellungen → Relay → „Erlaubte Netze“).
    Ein neu hinzugefügtes Gerät trägt seine Adresse dort selbst ein. Kontrolliere es trotzdem, und trage ein
    fehlendes Netz von Hand ein („Speichern“). **Leer heißt: niemand darf einliefern.**
 
 Für einen **Testrechner** (der Rechner, von dem du eine Probe-Mail schickst) gilt dasselbe wie für jedes
-andere Gerät: seine IP-Adresse unter Relay → Geräte, mit „Extern erlaubt“, und sein Netz bei „Erlaubte Netze“.
+andere Gerät: seine IP-Adresse unter Geräte, mit „Darf extern senden“, und sein Netz bei „Erlaubte Netze“.
 
 ## Was du danach siehst
 
@@ -139,11 +139,11 @@ im DNS nicht gefunden
 ### Mit der Testmail der Oberfläche (bequemster Weg)
 
 Einstellungen → Direktversand, unten in der Karte „Testmail“ (dieselbe Testmail gibt es unter
-Einstellungen → Rückweg):
+Einstellungen → Zustellung an Exchange):
 
 1. „Absender“: eine Adresse deiner Absenderdomäne.
 2. „Empfänger“: ein Postfach bei einem fremden Anbieter, z. B. ein Gmail-Konto von dir.
-3. „Regeln von Gerät“: ein Gerät, hinter dem „(extern erlaubt)“ steht.
+3. „Regeln von Gerät“: ein Gerät, hinter dem „(darf extern senden)“ steht.
 4. „Testmail senden“.
 
 Danach steht unter der Karte:
@@ -211,7 +211,7 @@ swaks --server relay.example.com:25 --from test@example.com --to du@example.net
 |---|---|---|
 | „Selbst zustellen“ lässt sich nicht einschalten, Hinweis auf den Hostnamen | Kein Hostname gesetzt | Schritt 1 |
 | „Port 25 ausgehend gesperrt oder keine Gegenstelle erreichbar“ | Der Anbieter sperrt Port 25 ausgehend | Anbieter fragen oder Betriebsart „Über einen Smarthost“ |
-| Testmail: `550 5.7.1 Relay nur an Empfänger im eigenen Tenant` | Das gewählte Gerät hat kein „Extern erlaubt“ | Schritt 7 |
+| Testmail: `550 5.7.1 Relay nur an Empfänger im eigenen Tenant` | Das gewählte Gerät hat kein „Darf extern senden“ | Schritt 7 |
 | Einlieferung wird mit 554 abgewiesen, das Gerät steht nicht unter „Abgewiesen“ | Die Adresse liegt nicht in den „Erlaubte Netze“ | Schritt 7, Punkt 2 |
 | Mail kommt im Spam an | PTR passt nicht zum Hostnamen, SPF ohne Ausgangsadresse oder DKIM fehlt | „DNS prüfen“ (Schritt 4), DKIM (Schritt 5), PTR beim Anschlussanbieter |
 | `451 4.4.1 Übergabe an den Direktversand fehlgeschlagen, bitte erneut versuchen` | Postfix-Container nicht erreichbar | `docker compose up -d`; das Gerät wiederholt von selbst, niemand bekommt doppelt |
@@ -230,7 +230,7 @@ Der Direktversand braucht den Hostnamen des Relays
 
 1. Einstellungen → Direktversand: „Selbst zustellen“ abwählen, „Speichern“. Die Post geht danach
    wieder vollständig über Exchange Online.
-2. Ein Testrechner: unter Relay → Geräte entfernen oder „Extern erlaubt“ abwählen.
+2. Ein Testrechner: unter Geräte entfernen oder „Darf extern senden“ abwählen.
 3. Ausnahmen in Mail-Routing mit „Entfernen“ löschen, falls du sie angelegt hast.
 4. SPF, DKIM und DMARC dürfen stehen bleiben. Bei SPF kannst du die Ausgangsadresse wieder entfernen.
 

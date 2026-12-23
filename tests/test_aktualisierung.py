@@ -745,7 +745,7 @@ def test_rueckfall_scheitert_ehrlich_und_wird_nachgeholt(anlage, schluessel, tmp
     befehl = "install.ps1"
     assert s["zustand"] == "fehler" and "Rücknahme UNVOLLSTÄNDIG" in s["text"] and befehl in s["text"], s
     assert "PermissionError" in s["text"] or "zugreifen" in s["text"], s
-    assert f"Fassung {NEU_V}" in s["text"], s
+    assert f"Version {NEU_V}" in s["text"], s
     assert "läuft wieder" not in s["text"]
     assert ut.ruecknahme_offen_pfad(daten).exists()
 

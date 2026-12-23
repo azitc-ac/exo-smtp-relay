@@ -63,9 +63,9 @@ ALTWERTE_NAME = "BASIC_ALTWERTE"
 # Einstellungen der entfallenen Wege (Port 587 mit Basic Authentication, frühere OAuth2-Anmeldung mit Client-Geheimnis).
 _ALTE_SCHLUESSEL = ("SUBMIT_USER", "SUBMIT_PASSWORD", "SUBMIT_CLIENT_ID", "SUBMIT_CLIENT_" + "SECRET")
 
-UMSTELLUNG_TEXT = ("Der Rückweg ist noch nicht umgestellt: „Port 587 mit Basic Authentication“ gibt es nicht mehr, weil "
+UMSTELLUNG_TEXT = ("Die Zustellung an Exchange ist noch nicht umgestellt: „Port 587 mit Basic Authentication“ gibt es nicht mehr, weil "
                    "Microsoft SMTP AUTH mit Basic Authentication abschaltet. Wähle unter Einstellungen → EXO-Anbindung → "
-                   "Rückweg „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an "
+                   "Zustellung an Exchange „Smarthost, Port 25“ oder „Port 587 mit OAuth“. Bis dahin nimmt das Relay keine Post an "
                    "(die Geräte wiederholen sie).")
 
 
@@ -102,7 +102,7 @@ def altstand_sichern() -> str:
     settings_store.update(patch)
     settings_store.sicherung_bereinigen()
     log.warning("Rückweg: Port 587 mit Basic Authentication gibt es nicht mehr — Werte gesichert, Rückweg steht auf "
-                "„umstellung“ (451 an die Geräte, bis unter Einstellungen → EXO-Anbindung → Rückweg umgestellt ist)")
+                "„umstellung“ (451 an die Geräte, bis unter Einstellungen → EXO-Anbindung → Zustellung an Exchange umgestellt ist)")
     return "gesichert"
 
 
@@ -141,8 +141,8 @@ def _oauth_anmeldedaten(absender: str) -> tuple[str, str]:
     client_id = (settings_store.get("OAUTH_CLIENT_ID") or "").strip()
     tenant = (settings_store.get("OAUTH_TENANT") or "").strip()
     if not client_id or not tenant:
-        raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Mandant. "
-                                         "Einstellungen → EXO-Anbindung → Rückweg.")
+        raise oauth_rueckweg.OAuthFehler("Die App-Anmeldung braucht App-ID und Tenant. "
+                                         "Einstellungen → EXO-Anbindung → Zustellung an Exchange.")
     if not absender:
         raise oauth_rueckweg.OAuthFehler("Für die App-Anmeldung braucht Exchange eine Absenderadresse "
                                          "(das Postfach, in dessen Namen gesendet wird).")

@@ -124,11 +124,11 @@ def credential():
     if verfahren() == "secret":
         wert = geheimspeicher.lesen(SECRET_NAME)
         if not wert:
-            raise ValueError("Das Secret der App fehlt. Einstellungen → EXO-Anbindung → Rückweg → „Secret speichern“.")
+            raise ValueError("Das Secret der App fehlt. Einstellungen → EXO-Anbindung → Zustellung an Exchange → „Secret speichern“.")
         return wert
     geladen = _zertifikat_laden()
     if not geladen:
-        raise ValueError("Das Zertifikat der App fehlt. Einstellungen → EXO-Anbindung → Rückweg → „Zertifikat erzeugen“.")
+        raise ValueError("Das Zertifikat der App fehlt. Einstellungen → EXO-Anbindung → Zustellung an Exchange → „Zertifikat erzeugen“.")
     from cryptography.hazmat.primitives import hashes
     pem, cert = geladen
     return {"private_key": pem, "thumbprint": cert.fingerprint(hashes.SHA1()).hex()}

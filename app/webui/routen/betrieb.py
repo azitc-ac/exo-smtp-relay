@@ -43,7 +43,7 @@ async def dashboard(request: Request, user: str = Depends(_require_admin)):
     return templates.TemplateResponse(
         request=request, name="dashboard.html",
         context={"active": "dashboard", "gateway_name": _gateway_name(),
-                 "fenster": list(relay_hosts.FENSTER), "aufbewahrung": mail_audit.aufbewahrung_tage()})
+                 "aufbewahrung": mail_audit.aufbewahrung_tage()})
 
 
 @router.get("/api/dashboard")
@@ -53,21 +53,20 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
     tage = tage if tage in (1, 7, 30, 90) else 30
     if namen:
         relay_hosts.namen_nachtragen()
-    geraete = relay_hosts.liste()
     auswertung = mail_audit.auswertung(tage)
-    for g in geraete:
-        g["statistik"] = auswertung["quellen"].get(g["ip"]) or {
-            "zugestellt": 0, "tls": 0, "klartext": 0, "intern": 0, "extern": 0, "abgelehnt": 0, "fehler": 0}
+    geraete = mail_audit.mit_statistik(relay_hosts.liste(), auswertung)
     adressen = exo_mailboxes.known_addresses()
     modus = smarthost.modus()
     bis = smtp_relay.lernmodus_bis()
     from datetime import datetime, timezone
     import bilanz
     import exo_quelle
+    import gesamtstand
     import proxy_meldung
     import speicher
     return JSONResponse({
         "ok": True,
+        "gesamtstand": await asyncio.to_thread(gesamtstand.stand),
         "speicher": speicher.stand(),
         "bilanz": bilanz.stand_offen(),
         "proxy_zuletzt": proxy_meldung.zuletzt(),
@@ -87,6 +86,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "fenster": list(relay_hosts.FENSTER),
         "abgewiesen": relay_hosts.abgewiesene(),
         "gesamt": auswertung["gesamt"],
+        "zurueckgehalten": mail_audit.zurueckgehalten(tage),
         "heute": mail_audit.zaehler_heute(),
         "adressen": len(adressen),
         "exo": exo_mailboxes.zustand(),

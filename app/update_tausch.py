@@ -228,7 +228,7 @@ def phase_pruefen(wurzel: Path, daten: Path, version: str, paket: str) -> str:
     if vk_neu is None:
         raise up.PaketFehler(f"Unzulässige Version {version!r}")
     if vk_alt is not None and vk_neu <= vk_alt:
-        raise up.PaketFehler(f"{version} ist nicht neuer als die laufende Fassung.")
+        raise up.PaketFehler(f"{version} ist nicht neuer als die laufende Version.")
     # Erst in ein Verzeichnis kopieren, das nur root/SYSTEM beschreibt, und NUR
     # die Kopie prüfen und entpacken: data/update/ kann auch der Dienst selbst
     # beschreiben — zwischen Prüfen und Entpacken dürfte er sonst tauschen.
@@ -762,9 +762,9 @@ def _ablauf(wurzel: Path, daten: Path, stoppen, starten, laeuft, phase=None,
 def _offen_hinweis(wurzel: Path) -> str:
     """Was zu tun ist, wenn die Rücknahme offen blieb (der Tausch läuft nur unter Windows)."""
     befehl = ("Sperre lösen und den Dienst neu starten (Restart-Service ExoSmtpRelay) — die Rücknahme "
-              "wird beim Start nachgeholt — oder windows\\install.ps1 aus dem Paket der vorigen Fassung")
-    return (f"am Platz: Fassung {aktuelle_version(wurzel) or '?'}; {befehl}, oder auf der Seite "
-            "Aktualisierung „Rücknahme nachholen“. Der nächste Dienststart spielt die vorige Fassung "
+              "wird beim Start nachgeholt — oder windows\\install.ps1 aus dem Paket der vorigen Version")
+    return (f"am Platz: Version {aktuelle_version(wurzel) or '?'}; {befehl}, oder auf der Seite "
+            "Aktualisierung „Rücknahme nachholen“. Der nächste Dienststart spielt die vorige Version "
             "zurück — auch wenn die neue inzwischen läuft")
 
 

@@ -149,7 +149,7 @@ def test_einstellungen_und_dashboard_widersprechen_sich_nicht(client, seite):  #
     d = seite("/")
     d.wait_for_selector("#db-warnungen .alert.error")
     text = d.inner_text("#db-warnungen .alert.error")
-    assert "nimmt keine Post an, weil kein Rückweg" in text and "Angenommene Post" not in d.inner_text("#db-warnungen")
+    assert "nimmt keine Post an, weil die Zustellung an Exchange nicht" in text and "Angenommene Post" not in d.inner_text("#db-warnungen")
     settings_store.update({"EXO_SMARTHOST": "firma-at.mail.protection.outlook.com", "SMTP_QUELL_NETZE": []})
     d = seite("/")
     d.wait_for_selector("#db-warnungen .alert.error")
@@ -184,7 +184,7 @@ def test_getippte_aenderungen_bleiben_beim_neuzeichnen(client, seite, monkeypatc
     assert s.input_value(ZEILE + " input[type=text]") == "Drucker Lager" and s.is_checked(ZEILE + " input[type=checkbox]")
     assert s.is_enabled("#geraete-btn") and "noch nicht gespeichert" in s.inner_text("#geraete-result")
     g = relay_hosts.host("10.0.0.5")
-    assert g["kommentar"] == "Drucker 2. OG" and not g["extern"], "„Extern erlaubt“ gilt erst nach „Speichern“"
+    assert g["kommentar"] == "Drucker 2. OG" and not g["extern"], "„Darf extern senden“ gilt erst nach „Speichern“"
     s.click("#geraete-btn")
     s.wait_for_function("document.querySelector('#geraete-result').textContent.includes('✓')")
     s.wait_for_timeout(300)
@@ -255,9 +255,9 @@ def test_gescheitertes_schalten_und_loeschen_steht_am_knopf(client, seite, monke
 # ── Zeitraum und Aufbewahrung ────────────────────────────────────────────────
 
 @pytest.mark.parametrize("tage, texte", [
-    (30, ["heute", "7 Tage", "30 Tage", "90 Tage (nur 30 aufbewahrt)"]),
-    (90, ["heute", "7 Tage", "30 Tage", "90 Tage"]),
-    (5, ["heute", "7 Tage (nur 5 aufbewahrt)", "30 Tage (nur 5 aufbewahrt)", "90 Tage (nur 5 aufbewahrt)"])])
+    (30, ["letzte 24 Stunden", "7 Tage", "30 Tage", "90 Tage (nur 30 aufbewahrt)"]),
+    (90, ["letzte 24 Stunden", "7 Tage", "30 Tage", "90 Tage"]),
+    (5, ["letzte 24 Stunden", "7 Tage (nur 5 aufbewahrt)", "30 Tage (nur 5 aufbewahrt)", "90 Tage (nur 5 aufbewahrt)"])])
 def test_zeitraum_nennt_die_aufbewahrung(client, tage, texte):  # noqa: F811
     import settings_store
     settings_store.update({"LOG_RETENTION_DAYS": tage})

@@ -258,7 +258,7 @@ async def adminrolle_zuweisen(token: str) -> dict:
                     "roleDefinitionId": ROLLE_EXCHANGE_ADMIN, "directoryScopeId": "/"})
     settings_store.update({"RECHTE_HERABGESTUFT": "", "RECHTE_WIRKSAM": {}})
     return _merke(True, "Exchange-Administrator zugewiesen — für Änderungen am Connector. "
-                        "Danach wieder herabstufen.", "admin")
+                        "Danach wieder auf Leserechte zurücksetzen.", "admin")
 
 
 async def adminrolle_entfernen(token: str) -> int:
@@ -281,7 +281,7 @@ async def herabstufen(token: str | None = None) -> dict:
     token = token or admin_token()
     if not token:
         return _merke(False, "Admin-Anmeldung abgelaufen — die App hat weiter "
-                             "Exchange-Administrator. Zum Herabstufen kurz neu anmelden.", "admin")
+                             "Exchange-Administrator. Zum Zurücksetzen auf Leserechte kurz neu anmelden.", "admin")
     gruppe = await asyncio.to_thread(lesegruppe_einrichten)
     if not gruppe["ok"]:
         return _merke(False, gruppe["text"] + " — Admin-Rolle bleibt deshalb bestehen.", "admin")
@@ -293,7 +293,7 @@ async def herabstufen(token: str | None = None) -> dict:
     vergiss_admin_token()
     settings_store.update({"RECHTE_HERABGESTUFT": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                            "RECHTE_WIRKSAM": {}})
-    text = (f"Herabgestuft: Exchange-Administrator in Entra entfernt ({weg} Zuweisung"
+    text = (f"Auf Leserechte zurückgesetzt: Exchange-Administrator in Entra entfernt ({weg} Zuweisung"
             f"{'en' if weg != 1 else ''}), Lesen über „{gruppenname()}“. Exchange übernimmt das "
             "verzögert — bei einer Messung nach gut drei bis gut vier Stunden; eine Frist nennt Microsoft nicht. Der Dienst misst stündlich nach "
             "und zeigt hier, ab wann die Schreibrechte wirklich weg sind.")

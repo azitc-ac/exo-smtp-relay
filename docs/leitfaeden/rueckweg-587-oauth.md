@@ -1,4 +1,4 @@
-# Leitfaden: Rückweg auf Port 587 mit OAuth einrichten und prüfen
+# Leitfaden: Zustellung an Exchange über Port 587 mit OAuth einrichten und prüfen
 
 Gilt für das **EXO SMTP Relay**. Das Relay meldet sich bei `smtp.office365.com` auf Port 587 mit OAuth an
 (SASL XOAUTH2), statt Post über den Smarthost auf Port 25 zu übergeben.
@@ -6,30 +6,30 @@ Gilt für das **EXO SMTP Relay**. Das Relay meldet sich bei `smtp.office365.com`
 ## Ziel
 
 Das Relay übergibt angenommene Post an Exchange Online über Port 587 und meldet sich dabei mit einem OAuth-Token an,
-nicht mit Konto und Kennwort. Am Ende weißt du: Die Anmeldung funktioniert, jede Absenderadresse der Geräte ist
+nicht mit Konto und Passwort. Am Ende weißt du: Die Anmeldung funktioniert, jede Absenderadresse der Geräte ist
 berechtigt, und du kannst alles zurücknehmen.
 
 ## Wann brauche ich das
 
 - Dein Standort hat keinen ausgehenden Port 25, der Smarthost scheidet also aus.
-- Du willst den Rückweg nicht über den Inbound-Connector auf Port 25 führen.
+- Du willst die Post nicht über den Inbound-Connector auf Port 25 übergeben.
 
 Nicht nötig, wenn der Smarthost auf Port 25 läuft. Das ist der Regelfall und braucht kein SMTP AUTH.
 
-Stand der Rückweg bisher auf „Port 587 mit Basic Authentication“: Diesen Weg gibt es nicht mehr. Das Relay hat Konto und
-Kennwort gesichert, stellt nichts mehr zu (die Geräte wiederholen) und zeigt in der Karte „Rückweg“, dass er umzustellen ist.
+Stand die Zustellung an Exchange bisher auf „Port 587 mit Basic Authentication“: Diesen Weg gibt es nicht mehr. Das Relay hat Konto und
+Passwort gesichert, stellt nichts mehr zu (die Geräte wiederholen) und zeigt in der Karte „Zustellung an Exchange“, dass sie umzustellen ist.
 Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“ (dieser Leitfaden).
 
 **Stand der Prüfung:** Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten
-Mandanten. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail.
+Tenant. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail.
 
 ## Voraussetzungen
 
 | Was | Warum | Wo du es prüfst |
 |---|---|---|
-| Eigene App-Registrierung in Entra | Sie stellt die Token aus. Nicht die Exchange-App der Einrichtung: Der Rückweg bekommt eine eigene App mit eigenen Rechten. | Entra Admin Center → App-Registrierungen |
+| Eigene App-Registrierung in Entra | Sie stellt die Token aus. Nicht die Exchange-App der Einrichtung: Die Zustellung bekommt eine eigene App mit eigenen Rechten. | Entra Admin Center → App-Registrierungen |
 | Recht in der App | Anwendungsrecht `SMTP.SendAsApp` unter „Office 365 Exchange Online“, mit Administratorzustimmung. | Entra Admin Center → App → API-Berechtigungen |
-| Zertifikat oder Secret der App | Der Nachweis, mit dem sich das Relay als App anmeldet. | Karte Rückweg, „Nachweis der App“ |
+| Zertifikat oder Secret der App | Der Nachweis, mit dem sich das Relay als App anmeldet. | Karte „Zustellung an Exchange“, „Nachweis der App“ |
 | SMTP AUTH am Postfach | Ohne die Freigabe lehnt Exchange mit 535 ab, auch bei gültigem Token. Die Freigabe wirkt nach bis zu einer Stunde. | „Anmeldung prüfen“ |
 | Dienstprinzipal in Exchange Online | Exchange muss die App kennen, und er braucht Vollzugriff auf jedes Absenderpostfach. | „Absender prüfen“ zeigt die Befehle |
 
@@ -39,11 +39,11 @@ Alle Namen in „Anführungszeichen“ sind Beschriftungen der Oberfläche.
 
 ### 1. Weg wählen
 
-Einstellungen → Rückweg → „Port 587 mit OAuth“. Darunter erscheint der Bereich der Anmeldung mit der Statuszeile oben.
+Einstellungen → Zustellung an Exchange → „Port 587 mit OAuth“. Darunter erscheint der Bereich der Anmeldung mit der Statuszeile oben.
 
 ### 2. App eintragen
 
-Bei „App-ID der OAuth-App“ die Anwendungs-ID der eigenen App eintragen, bei „Mandant“ die Mandanten-ID oder -Domäne, dann
+Bei „App-ID der OAuth-App“ die Anwendungs-ID der eigenen App eintragen, bei „Tenant“ die Tenant-ID oder Domäne, dann
 „Speichern“. Dazu „Objekt-ID der Unternehmens-App“ eintragen, damit „Absender prüfen“ fertige Befehle liefert.
 
 ### 3. Nachweis der App
@@ -54,7 +54,7 @@ Bei „Nachweis der App“ wählst du:
   Der private Teil verlässt das Relay nie.
 - „Secret“: In Entra ein Clientgeheimnis erzeugen, den Wert bei „Secret“ eintragen und „Secret speichern“ wählen. Das Relay zeigt ihn nie wieder.
 
-Die Statuszeile zeigt danach, ob App-ID, Mandant und Nachweis da sind.
+Die Statuszeile zeigt danach, ob App-ID, Tenant und Nachweis da sind.
 
 ### 4. Absender festlegen
 
@@ -73,12 +73,12 @@ Rechte: Führe den Befehl in Exchange Online PowerShell aus und prüfe danach no
 
 ### 7. Testmail
 
-Karte Testmail unter Rückweg. Kommt sie an, funktioniert der ganze Weg.
+Abschnitt „Testmail“ in derselben Karte. Kommt sie an, funktioniert der ganze Weg.
 
 ## Was du danach siehst
 
-Die Statuszeile oben im Bereich zeigt „App-Anmeldung eingerichtet“. Im Dashboard verschwindet das Fehlerband
-„Das Relay nimmt keine Post an, weil kein Rückweg eingerichtet ist“. „Anmeldung prüfen“ meldet die Anmeldung für das eingetragene Postfach.
+Die Statuszeile oben im Bereich zeigt „App-Anmeldung eingerichtet“. In der Übersicht verschwindet das Fehlerband
+„Das Relay nimmt keine Post an, weil die Zustellung an Exchange nicht eingerichtet ist“. „Anmeldung prüfen“ meldet die Anmeldung für das eingetragene Postfach.
 
 ## So prüfst du es
 
@@ -90,7 +90,7 @@ Die Statuszeile oben im Bereich zeigt „App-Anmeldung eingerichtet“. Im Dashb
 
 | Meldung | Ursache | Lösung |
 |---|---|---|
-| SMTP AUTH ist für dieses Postfach oder den Mandanten abgeschaltet | Freigabe fehlt | In Exchange Online `Set-CASMailbox -Identity <Postfach> -SmtpClientAuthenticationDisabled $false`, bis zu eine Stunde warten |
+| SMTP AUTH ist für dieses Postfach oder den Tenant abgeschaltet | Freigabe fehlt | In Exchange Online `Set-CASMailbox -Identity <Postfach> -SmtpClientAuthenticationDisabled $false`, bis zu eine Stunde warten |
 | Das Token ist gültig, aber Exchange lehnt es ab | Freigabe wirkt noch nicht, oder der Dienstprinzipal hat keinen Vollzugriff auf das Postfach | Warten und erneut prüfen; „Absender prüfen“ zeigt den Befehl |
 | Die Zustimmung fehlt | Administratorzustimmung fehlt | In der App unter API-Berechtigungen die Zustimmung erteilen |
 
