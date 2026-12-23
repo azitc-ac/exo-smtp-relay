@@ -103,19 +103,19 @@
   </div>
   <div class="settings-row">
     <label for="pw-alt">Aktuelles Passwort</label>
-    <input type="password" id="pw-alt" style="width:200px" autocomplete="current-password">
+    <input type="password" id="pw-alt" data-enter="pw-aendern-btn" style="width:200px" autocomplete="current-password">
   </div>
   <div class="settings-row">
     <label for="pw-neu">Neues Passwort</label>
-    <input type="password" id="pw-neu" style="width:200px" autocomplete="new-password">
+    <input type="password" id="pw-neu" data-enter="pw-aendern-btn" style="width:200px" autocomplete="new-password">
     <span class="hint">Mindestens 10 Zeichen.</span>
   </div>
   <div class="settings-row">
     <label for="pw-neu2">Wiederholung des neuen Passworts</label>
-    <input type="password" id="pw-neu2" style="width:200px" autocomplete="new-password">
+    <input type="password" id="pw-neu2" data-enter="pw-aendern-btn" style="width:200px" autocomplete="new-password">
   </div>
   <div class="actions">
-    <button class="btn secondary" onclick="passwortAendern(this)">Passwort ändern</button>
+    <button id="pw-aendern-btn" class="btn secondary" onclick="passwortAendern(this)">Passwort ändern</button>
     <span id="pw-result" style="font-size:12px;margin-left:8px"></span>
   </div>
   <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
@@ -223,7 +223,7 @@
       <div id="oauth-secret">
         <div class="settings-row">
           <label for="oauth-secret-eingabe">Secret</label>
-          <input type="password" id="oauth-secret-eingabe" style="width:260px" autocomplete="new-password" placeholder="leer lassen, wenn schon gespeichert">
+          <input type="password" id="oauth-secret-eingabe" data-enter="oauth-secret-btn" style="width:260px" autocomplete="new-password" placeholder="leer lassen, wenn schon gespeichert">
           <span class="hint" id="oauth-secret-hinweis"></span>
         </div>
         <div class="actions">

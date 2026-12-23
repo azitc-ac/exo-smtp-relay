@@ -174,7 +174,7 @@
       </div>
       <div>
         <label for="neu-id-pw" style="display:block;margin:0 0 3px;font-size:12px;color:#555">Passwort</label>
-        <input type="password" id="neu-id-pw" placeholder="mind. 8 Zeichen" autocomplete="new-password" style="width:100%;margin:0;box-sizing:border-box">
+        <input type="password" id="neu-id-pw" data-enter="neu-id-btn" placeholder="mind. 8 Zeichen" autocomplete="new-password" style="width:100%;margin:0;box-sizing:border-box">
         <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
           <button type="button" class="btn secondary btn-sm" onclick="idPwGenerieren()"
                   title="Zufallspasswort erzeugen, anzeigen und in die Zwischenablage kopieren">Generieren</button>
@@ -193,7 +193,7 @@
     <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:12px">
       <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-extern"> auch an externe Empfänger senden</label>
       <label class="checkbox-label" style="margin:0"><input type="checkbox" id="neu-id-tls" checked onchange="idTlsWarnung()"> TLS erforderlich</label>
-      <button class="btn secondary" onclick="identitaetHinzufuegen(this)">Identität anlegen</button>
+      <button id="neu-id-btn" class="btn secondary" onclick="identitaetHinzufuegen(this)">Identität anlegen</button>
     </div>
     <p class="hint" style="margin:8px 0 0">Das Anlegen dauert bis zu einer Minute: Exchange erzeugt das Postfach und gibt es für die OAuth-App frei.</p>
     <div id="neu-id-result" style="display:none;margin-top:10px"></div>

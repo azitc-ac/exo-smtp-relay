@@ -1086,6 +1086,23 @@ function wacheFertig(knopfId, ok, text) {
 
 document.addEventListener('DOMContentLoaded', () => wacheEinrichten(document));
 
+/* Enter in einem Kennwortfeld drückt den Knopf, zu dem es gehört: den aus `data-enter` (Ids, der erste sichtbare gilt),
+ * sonst den Speichern-Knopf, der das Feld überwacht. Ein gesperrter Knopf bleibt gesperrt. */
+function enterKnopf(feld) {
+  const da = k => k && k.getClientRects().length > 0;
+  if (feld.dataset.enter) return feld.dataset.enter.split(',').map(i => document.getElementById(i.trim())).find(da);
+  return [...document.querySelectorAll('button[data-wache], button[data-wache-container]')].find(k => da(k)
+    && ((k.dataset.wache || '').split(',').map(s => s.trim()).includes(feld.id)
+        || (k.dataset.wacheContainer && feld.closest(k.dataset.wacheContainer))));
+}
+document.addEventListener('keydown', e => {
+  const feld = e.target;
+  if (e.key !== 'Enter' || e.isComposing || !feld.matches || !feld.matches('input[type="password"]')
+      || feld.form || feld.hasAttribute('onkeydown')) return;
+  const knopf = enterKnopf(feld);
+  if (knopf && !knopf.disabled) { e.preventDefault(); knopf.click(); }
+});
+
 
 /* Knopf des laufenden Klicks — für Helfer, die selbst keinen Knopf übergeben
  * bekommen (savePartial). Gesetzt in der Capture-Phase, also vor jedem

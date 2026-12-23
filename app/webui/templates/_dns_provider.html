@@ -72,7 +72,7 @@
         {% if f.auswahl %}
         <select id="{{ f.id }}" onchange="dns01AnmeldungZeigen()">{% for a in f.auswahl %}<option {% if s[f.id] == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select>
         {% elif f.geheim %}
-        <input type="password" id="{{ f.id }}" value="{{ s[f.id] }}" style="width:260px" autocomplete="new-password">
+        <input type="password" id="{{ f.id }}" value="{{ s[f.id] }}" data-enter="le-btn" style="width:260px" autocomplete="new-password">
         {% else %}
         <input type="text" id="{{ f.id }}" value="{{ s[f.id] }}" style="width:260px" autocomplete="off">
         {% endif %}
