@@ -52,6 +52,7 @@ REGISTER = {
     "app/dmarc_berichte.py":         {"status": "bewusst_nicht", "grund": "DMARC-Auswertung, Gateway-Funktion"},
     "app/einstellungen_register.py": {"status": "bewusst_nicht", "grund": "Gateway-Einstellungsregister; Relay hat eigenes"},
     "app/ews_onprem.py":             {"status": "bewusst_nicht", "grund": "Hybrid-EWS für Signaturen"},
+    "app/ews_organisation.py":       {"status": "bewusst_nicht", "grund": "Hybrid-EWS für Signaturen, mehrere Exchange-Organisationen"},
     "app/notbetrieb_anmeldung.py":   {"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
     "app/notbetrieb_bereitschaft.py":{"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
     "app/notbetrieb_echtheit.py":    {"status": "bewusst_nicht", "grund": "Notbetrieb gehört nicht zum Relay"},
