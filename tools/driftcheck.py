@@ -27,6 +27,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/smtp_relay.py", "die drei Grenzen des Relays und der Lernmodus"),
     ("app/smtp_grenzen.py", "Obergrenzen am Listener, Steuerzeichen in Adressen"),
     ("app/relay_hosts.py", "Geräteliste, Zähler, Abweisungen"),
+    ("app/preview_marke.py", "Abzeichen „Preview“ und sein Hinweis"),
     ("app/secure_io.py", "Schreiben von Geheimnissen (600/700, atomar)"),
     ("app/os_inventar.py", "Betriebssystem des Docker-Hosts: Inventar gegen erprobten Stand (Anzeige)"),
     ("app/os_referenz/debian12-arm64.json", "Betriebssystem: erprobter Stand Debian 12 arm64"),

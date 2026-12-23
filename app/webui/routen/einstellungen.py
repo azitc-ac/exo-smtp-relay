@@ -644,7 +644,6 @@ def _le_zustand() -> dict:
     import azure_dns_app
     import dns_provider
     import erneuerung
-    from webui.routen import azure_dns
     p = tls_acme_dns.pending() or {}
     z = erneuerung.zustand()
     art, text = erneuerung.anzeige(z)
@@ -654,7 +653,7 @@ def _le_zustand() -> dict:
             "methode": settings_store.get("LE_METHODE") or settings_store.DEFAULTS["LE_METHODE"],
             "provider": settings_store.get("DNS01_PROVIDER") or "",
             "katalog": _katalog(), "katalog_version": dns_provider.__version__,
-            "azure_app": azure_dns_app.zustand(), "azure_fremder_tenant": azure_dns.FREMDER_TENANT,
+            "azure_app": azure_dns_app.zustand(),
             "lauf": settings_store.get("LE_LAUF") or {},
             "lauf_anzeige": le_certbot.lauf_anzeige(settings_store.get("LE_LAUF")),
             "dns01": {k: p.get(k) for k in ("domain", "record_name", "record_value", "staging")}

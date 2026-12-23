@@ -3,7 +3,6 @@
 {% from "_statuszeile.html" import statuszeile %}
 {% block content %}
 {# Kennzeichen für Funktionen im Vorschau-Stand. #}
-{% set vorschau %}<span class="vorschau" title="Vorschau — neue Funktion, die sich in kommenden Versionen noch ändern kann" style="display:inline-block;font-size:10px;font-weight:700;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:middle">PREVIEW</span>{% endset %}
 <style>
 /* Die Tabellen von Mail-Routing und DKIM werden auf Telefonbreite zu Karten: Eine Zeile steht
    untereinander, nichts rollt, kein Spaltenkopf ist angeschnitten. Farben neutral (hell und dunkel). */
@@ -173,7 +172,7 @@
   <div class="settings-row">
     <label>Weg zu Exchange</label>
     <label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px"><input type="radio" name="modus" value="smarthost" id="modus-smarthost" {% if s.EXO_SUBMIT_MODE == 'smarthost' %}checked{% endif %} onchange="modusZeigen()"> Smarthost, Port 25</label>
-    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="oauth" id="modus-oauth" {% if s.EXO_SUBMIT_MODE == 'oauth' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit OAuth{{ vorschau }}</label>
+    <label style="display:inline-flex;gap:6px;align-items:center"><input type="radio" name="modus" value="oauth" id="modus-oauth" {% if s.EXO_SUBMIT_MODE == 'oauth' %}checked{% endif %} onchange="modusZeigen()"> Port 587 mit OAuth{{ preview_marke('port-587-oauth') }}</label>
   </div>
   <div id="teil-smarthost">
     <div class="settings-row">
@@ -198,7 +197,7 @@
       <span class="hint">Eine eigene App-Registrierung, nicht die Exchange-App der Einrichtung.</span>
     </div>
     <div class="settings-row">
-      <label for="OAUTH_TENANT">Tenant</label>
+      <label for="OAUTH_TENANT">Tenant der OAuth-App</label>
       <input type="text" id="OAUTH_TENANT" value="{{ s.OAUTH_TENANT }}" placeholder="z. B. contoso.onmicrosoft.com" style="width:260px" autocomplete="off">
       <span class="hint" id="oauth-tenant-hinweis">Tenant-ID oder Domäne.</span>
     </div>
@@ -436,7 +435,7 @@
 
 <!-- ── Direktversand (nur Docker) ────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="direkt">
-  <h2 style="margin-top:0">Direktversand{{ vorschau }}</h2>
+  <h2 style="margin-top:0">Direktversand{{ preview_marke('direktversand') }}</h2>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Das Relay kann Post an <strong>Empfänger außerhalb deines Tenants</strong> selbst zustellen —
     über den eigenen Postfix direkt an den Mailserver des Empfängers oder über einen Smarthost,
@@ -540,7 +539,7 @@
 <!-- ── Mail-Routing (nur Docker) ─────────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="routing" data-braucht-direktversand{% if not (direkt.docker and direkt.aktiv) %} hidden{% endif %}>
   <details class="karte-zu" data-mit-anker>
-  <summary><h2>Mail-Routing{{ vorschau }}</h2></summary>
+  <summary><h2>Mail-Routing{{ preview_marke('mail-routing') }}</h2></summary>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Welcher Weg Post an <strong>Empfänger außerhalb deines Tenants</strong> nimmt: selbst zugestellt
     (Direktversand oben) oder über Exchange Online. Post an Empfänger deiner eigenen Domänen geht
@@ -595,7 +594,7 @@
 <!-- ── DKIM-Schlüssel (nur Docker) ───────────────────────────────────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="dkim" data-braucht-direktversand{% if not (direkt.docker and direkt.aktiv) %} hidden{% endif %}>
   <details class="karte-zu" data-mit-anker>
-  <summary><h2>DKIM{{ vorschau }}</h2></summary>
+  <summary><h2>DKIM{{ preview_marke('dkim') }}</h2></summary>
   <p style="font-size:13px;color:#555;margin:0 0 12px;max-width:720px">
     Beim Direktversand signiert das Relay jede Mail mit dem Schlüssel der Domäne im
     <code>From:</code>-Kopf. Empfänger prüfen die Signatur gegen den TXT-Eintrag im DNS.
@@ -640,7 +639,7 @@
 <!-- ── Exchange Online als Absender (Smarthost-Modus, nur Docker) ─────────── -->
 <div class="settings-card" style="margin-bottom:20px" id="exo-annahme">
   <details class="karte-zu" id="exo-annahme-details" data-mit-anker>
-    <summary><h2>Exchange Online als Absender (Smarthost-Modus){{ vorschau }}</h2>
+    <summary><h2>Exchange Online als Absender (Smarthost-Modus){{ preview_marke('exchange-als-absender') }}</h2>
       <span class="hint" id="exo-annahme-kurz">{{ 'eingeschaltet' if exo_an.aktiv else 'aus' }}</span></summary>
     <p style="font-size:13px;color:#555;margin:10px 0 12px;max-width:720px">
       Nur nötig, wenn Exchange Online seine ausgehende Post über dieses Relay verschicken soll.

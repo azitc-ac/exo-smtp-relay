@@ -136,51 +136,40 @@ def test_unbekannter_fehler_bleibt_im_wortlaut(ms):
         _anmelden(FREMD)
 
 
-# ── Oberfläche und Routen des Relays: Schalter routen/azure_dns.FREMDER_TENANT ────────────────────────────────
+# ── Oberfläche und Routen des Relays ──────────────────────────────────────────
 
-@pytest.fixture(params=[False, True])
-def schalter(request, ms, client, monkeypatch):  # noqa: F811
-    """Beide Stellungen; ausgeliefert wird False (eigener Test unten)."""
-    from webui.routen import azure_dns
-    monkeypatch.setattr(azure_dns, "FREMDER_TENANT", request.param)
+@pytest.fixture
+def angemeldet(ms, client):  # noqa: F811
     _einloggen(client)
-    return request.param
+    return client
 
 
-def test_ausgeliefert_ist_der_andere_tenant_ausgeschaltet():
-    from webui.routen import azure_dns
-    assert azure_dns.FREMDER_TENANT is False
+def test_seite_zeigt_das_tenant_feld_als_preview(angemeldet):
+    from preview_marke import HINWEIS
+    html = angemeldet.get("/einstellungen").text
+    box = html[html.index('id="azure-tenant-box"'):]
+    kopf, rumpf = box[:box.index("</details>")].split("</summary>")
+    assert "preview-marke" in kopf and HINWEIS in rumpf and 'id="azure-tenant"' in rumpf
 
 
-def test_seite_zeigt_das_tenant_feld_nur_mit_schalter(client, schalter):  # noqa: F811
-    html = client.get("/einstellungen").text
-    assert "azure-einrichten-btn" in html
-    assert ('id="azure-tenant"' in html) is schalter
-    assert f"const AZURE_FREMDER_TENANT = {str(schalter).lower()};" in html
-
-
-def test_anmeldung_mit_tenant_nur_mit_schalter(client, schalter):  # noqa: F811
-    import azure_dns_app
-    r = client.get("/api/tls/azure/anmelden", params={"tenant": FREMD})
-    if schalter:
-        assert r.status_code == 200 and f"/{FREMD}/" in r.json()["auth_url"]
-    else:
-        assert r.status_code == 400 and "auth_url" not in r.json() and azure_dns_app._sitzungen == {}
-    # Ohne Angabe geht es in beiden Stellungen, im Heimat-Tenant.
-    r = client.get("/api/tls/azure/anmelden")
+def test_anmeldung_im_angegebenen_tenant(angemeldet):
+    r = angemeldet.get("/api/tls/azure/anmelden", params={"tenant": FREMD})
+    assert r.status_code == 200 and f"/{FREMD}/" in r.json()["auth_url"]
+    # Ohne Angabe im Heimat-Tenant; Unbrauchbares wird abgelehnt, bevor eine Adresse entsteht.
+    r = angemeldet.get("/api/tls/azure/anmelden", params={"tenant": ""})
     assert r.status_code == 200 and "/organizations/" in r.json()["auth_url"]
+    r = angemeldet.get("/api/tls/azure/anmelden", params={"tenant": "kein tenant/../x"})
+    assert r.status_code == 400 and "auth_url" not in r.json()
 
 
 @pytest.mark.parametrize("zonen, status", [([], 404), ([ANDERE], 200)])
-def test_keine_passende_zone_verweist_nur_mit_schalter_auf_andere_tenants(client, ms, schalter, zonen, status):  # noqa: F811
+def test_keine_passende_zone_verweist_auf_andere_tenants(angemeldet, ms, zonen, status):  # noqa: F811
     ms.heimat_zonen = zonen
-    url = client.get("/api/tls/azure/anmelden").json()["auth_url"]
+    url = angemeldet.get("/api/tls/azure/anmelden").json()["auth_url"]
     state = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["state"][0]
-    r = client.post("/api/tls/azure/einloesen", json={"url": f"http://localhost/?code=C&state={state}"},
-                    headers={"Origin": "http://testserver"})
+    r = angemeldet.post("/api/tls/azure/einloesen", json={"url": f"http://localhost/?code=C&state={state}"},
+                        headers={"Origin": "http://testserver"})
     d = r.json()
-    assert r.status_code == status and ("andere_tenants" in d) is schalter, d
+    assert r.status_code == status and "andere_tenants" in d, d
     if status == 404:
-        assert HEIMAT in d["error"] and d["error"] == d["meldung"]
-        assert ("gib ihn unten an" in d["error"]) is schalter
-        assert ("mit einem Konto des Tenants" in d["error"]) is not schalter
+        assert HEIMAT in d["error"] and "gib ihn unten an" in d["error"]

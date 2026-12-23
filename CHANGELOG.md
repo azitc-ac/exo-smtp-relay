@@ -7,6 +7,8 @@
 - **Geändert: Die Geräte stehen nur noch auf der Seite „Geräte“ (bisher „Relay“), dort mit ihren Zahlen für den gewählten Zeitraum.** Ein Vermerk zeigt, welche seit 90 Tagen nicht genutzt wurden
 - **Geändert: Die Kacheln der Übersicht zählen nur noch Post von Geräten und Logins, nicht mehr die aus Exchange Online (Smarthost-Modus).** Nimmt dein Relay Post aus Exchange Online an, sinken die Zahlen; diese Post steht im Hinweis „Sonderbetrieb“
 - **Geändert: Einstellungen übersichtlicher.** Lastgrenzen, „Exchange Online als Absender“ und „Vorgeschaltete Firewall“ sind eigene Karten unter Erweitert, Mail-Routing und DKIM erscheinen mit dem Direktversand. Für App und Connector siehst du auf einen Blick, ob sie eingerichtet sind
+- **Preview: Azure DNS einrichten geht auch, wenn die Zone in einem anderen Tenant liegt als dein Konto.** Unter Einstellungen → Allgemein → DNS-Provider → Azure DNS gibst du dessen Tenant-ID oder Domäne an. Der Weg ist noch nicht in allen Umgebungen erprobt; prüfe danach, ob das Zertifikat ausgestellt wird
+- **Geändert: Funktionen, die noch nicht überall erprobt sind, tragen einheitlich das Abzeichen „Preview“**
 - **Geändert: Neue Installationen beginnen beim Zertifikat mit DNS-01.** Bestehende behalten ihre Methode
 - **Geändert: „Rückweg“ heißt „Zustellung an Exchange“, „Extern erlaubt“ heißt „Darf extern senden“, „herabstufen“ heißt „auf Leserechte zurücksetzen“.** „Update & Backup“ fasst Aktualisierung und Backup zusammen, alte Adressen gelten weiter
 - **Behoben: „Relay nimmt Post an“ stand auch da, wenn Rückweg, Postfachadressen, erlaubte Netze oder Geräte fehlten.** Einstellungen und Dashboard sagen jetzt übereinstimmend, ob Post angenommen wird und was sonst fehlt

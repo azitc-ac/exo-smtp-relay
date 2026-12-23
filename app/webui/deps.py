@@ -33,6 +33,10 @@ _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 templates = Jinja2Templates(directory=str(_TEMPLATE_DIR))
 templates.env.globals["version"] = config.VERSION
+# Abzeichen „Preview“ — eine Quelle: preview_kennzeichen.py
+import preview_kennzeichen as _preview  # noqa: E402
+templates.env.globals["preview_marke"] = _preview.marke
+templates.env.globals["preview_hinweis"] = _preview.hinweis
 
 
 def ortszeit(wert) -> str:

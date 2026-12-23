@@ -33,12 +33,11 @@ Das Zertifikat der App gilt ein Jahr. Die Anwendung erneuert es **30 Tage vor Ab
 Folgetag. Dafür braucht die App kein weiteres Recht, und du musst nichts im Kalender notieren. Ist das
 Zertifikat einmal abgelaufen, geht es nur noch über eine neue Einrichtung.
 
-**Die Zone liegt in einem anderen Tenant als dein Konto?** Im EXO SMTP Relay meldest du dich mit einem Konto des
-Tenants an, in dem die Zone liegt. Im EXO Signature Gateway kannst du den Tenant angeben: Klappe vor dem Klick
-„Die Zone liegt in einem anderen Tenant als dein Konto“ auf und trage dessen Tenant-ID oder Domäne ein. Ohne die
-Angabe meldet Microsoft dich immer in deinem eigenen Tenant an, und die Zone ist dort nicht zu sehen. Findet das
-Gateway keine passende Zone, klappt es das Feld selbst auf und schlägt die Tenants vor, die Azure zu deinem Konto
-nennt. Für diesen Weg gilt:
+**Die Zone liegt in einem anderen Tenant als dein Konto?** Klappe vor dem Klick „Die Zone liegt in einem anderen
+Tenant als dein Konto“ auf und trage dessen Tenant-ID oder Domäne ein. Ohne die Angabe meldet Microsoft dich immer in
+deinem eigenen Tenant an, und die Zone ist dort nicht zu sehen. Findet sich keine passende Zone, klappt das Feld von
+selbst auf und schlägt die Tenants vor, die Azure zu deinem Konto nennt. Dieser Weg ist als „Preview“ gekennzeichnet:
+Er ist noch nicht in allen Umgebungen erprobt. Es gilt:
 
 - Dein Konto muss in dem Tenant Mitglied oder Gast sein und dort die Rechte unten haben.
 - Bei der ersten Anmeldung fragt Microsoft nach der Zustimmung für „Microsoft Graph Command Line Tools“. Darf

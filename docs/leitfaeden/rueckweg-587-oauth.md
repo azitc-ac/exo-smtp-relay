@@ -43,7 +43,7 @@ Einstellungen → Zustellung an Exchange → „Port 587 mit OAuth“. Darunter 
 
 ### 2. App eintragen
 
-Bei „App-ID der OAuth-App“ die Anwendungs-ID der eigenen App eintragen, bei „Tenant“ die Tenant-ID oder Domäne, dann
+Bei „App-ID der OAuth-App“ die Anwendungs-ID der eigenen App eintragen, bei „Tenant der OAuth-App“ die Tenant-ID oder Domäne, dann
 „Speichern“. Dazu „Objekt-ID der Unternehmens-App“ eintragen, damit „Absender prüfen“ fertige Befehle liefert.
 
 ### 3. Nachweis der App

@@ -203,7 +203,7 @@ def test_oauth_in_drei_schritten_seltenes_zugeklappt(seite):
     assert folge == ["OAUTH_CLIENT_ID", "OAUTH_TENANT", "oauth-zert-btn", "OAUTH_ABSENDER", "OAUTH_USER", "oauth-pruefen-btn", "oauth-absender-btn"]
     s.click("#oauth-erweitert > summary")
     assert all(s.is_visible(k) for k in ("#SUBMIT_HOST", "#SUBMIT_PORT", "#OAUTH_SP_ID"))
-    assert "PREVIEW" in s.locator("label", has=s.locator("#modus-oauth")).inner_text()
+    assert "Preview" in s.locator("label", has=s.locator("#modus-oauth")).inner_text()
 
 
 # ── Neustart nach dem Wiederherstellen ───────────────────────────────────────

@@ -519,8 +519,8 @@ nicht im Backup. Hat deine `docker-compose.yml` die Zeile `- ./schluessel:/app/s
 Dienstes `exo-smtp-relay` noch nicht, trage sie ein und starte neu; bis dahin liegt der Schlüssel notgedrungen neben
 dem Bestand, und die Oberfläche weist darauf hin.
 
-**Direktversand, Mail-Routing und DKIM (nur Docker, Vorschau):** Diese Funktionen sind neu und können sich in kommenden
-Fassungen noch ändern; die Oberfläche kennzeichnet sie mit *PREVIEW*. Prüfe sie vor dem Einsatz mit
+**Direktversand, Mail-Routing und DKIM (nur Docker, Preview):** Diese Funktionen sind neu und können sich in kommenden
+Fassungen noch ändern; die Oberfläche kennzeichnet sie mit *Preview*. Prüfe sie vor dem Einsatz mit
 eigenen Testmails. Ab Werk ist der
 Direktversand aus, und alle Post geht wie bisher über Exchange Online.
 Post an Empfänger außerhalb deines Tenants kann das

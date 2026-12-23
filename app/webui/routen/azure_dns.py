@@ -24,20 +24,6 @@ from webui.deps import log, _require_admin
 
 router = APIRouter()
 
-# Zone in einem anderen Tenant als dem des Kontos: ausgeschaltet. Das gemeinsame Modul azure_dns_app kann es; Oberfläche und
-# Routen des Relays bieten es nur mit True an (Feld „Tenant der DNS-Zone“, Vorschläge, Hinweistexte).
-FREMDER_TENANT = False
-
-
-def _nur_eigener_tenant(antwort: dict) -> dict:
-    """Antwort ohne Vorschläge für andere Tenants. Der Satz des gemeinsamen Moduls verweist auf das Eingabefeld, das es dann
-    nicht gibt."""
-    aus = {k: v for k, v in antwort.items() if k != "andere_tenants"}
-    if "andere_tenants" in antwort and not antwort.get("ok"):
-        aus["meldung"] = (f"Im Tenant {antwort['tenant']} ist keine DNS-Zone sichtbar, auf die du Zugriff hast. Melde dich "
-                          "mit einem Konto des Tenants an, in dem die Zone liegt.")
-    return aus
-
 
 def _fehler(exc: Exception, status: int = 502) -> JSONResponse:
     if isinstance(exc, azure_dns_app.AnmeldungAbgelaufen):
@@ -49,10 +35,7 @@ def _fehler(exc: Exception, status: int = 502) -> JSONResponse:
 
 @router.get("/api/tls/azure/anmelden")
 async def api_azure_anmelden(tenant: str = "", user: str = Depends(_require_admin)):
-    """`tenant`: Tenant der DNS-Zone (ID oder Domäne), nur mit FREMDER_TENANT; leer = Heimat-Tenant des Kontos."""
-    if tenant.strip() and not FREMDER_TENANT:
-        return JSONResponse({"ok": False, "detail": "Die Zone muss im Tenant des Kontos liegen, mit dem du dich anmeldest."},
-                            status_code=400)
+    """`tenant`: Tenant der DNS-Zone (ID oder Domäne), leer = Heimat-Tenant des Kontos."""
     try:
         auth_url = azure_dns_app.anmeldung_starten(tenant=tenant)
     except azure_dns_app.TenantUngueltig as exc:
@@ -69,8 +52,6 @@ async def api_azure_einloesen(request: Request, user: str = Depends(_require_adm
     except Exception as exc:                                  # noqa: BLE001
         log.warning("Azure-DNS-Einrichtung (Anmeldung) durch %s: %s", user, exc)
         return _fehler(exc)
-    if not FREMDER_TENANT:
-        antwort = _nur_eigener_tenant(antwort)
     return JSONResponse(antwort if status < 400 else azure_dns_app.fehlerantwort(antwort), status_code=status)
 
 
