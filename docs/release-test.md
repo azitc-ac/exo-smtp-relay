@@ -187,7 +187,7 @@ Alle Antworten müssen ASCII und lesbar sein (Umlaute umgeschrieben).
 |---|---|
 | Adresse außerhalb der „Erlaubten Netze“ (Einstellungen → Relay; frisch leer) | bei RCPT `554 5.7.1 Netz von <IP> nicht zugelassen - … Einstellungen -> Relay "Erlaubte Netze" eintragen` |
 | Netz erlaubt, Gerät nicht in der Liste (mit oder ohne TLS) | bei RCPT `554 5.7.1 Geraet <IP> nicht freigegeben - … Einrichtung Schritt 5 bzw. Relay -> Geraete eintragen` |
-| Server selbst (127.0.0.1) ohne Testmail-Kennung | ohne TLS `530 Must issue a STARTTLS command first`, mit TLS bei DATA dieselbe 554 |
+| Server selbst (127.0.0.1), nicht in der Geräteliste, ohne Testmail-Kennung | RCPT antwortet `250`, angenommen wird nichts: bei DATA dieselbe 554. Mit Zertifikat und ohne TLS schon vorher `530 Must issue a STARTTLS command first` |
 | freigegeben, keine Adressen bekannt | `451 4.3.2 Relay temporaer nicht verfuegbar` |
 | Absenderdomäne fremd | `550 5.7.1 Absenderdomaene …` |
 | Empfänger außerhalb | `550 5.7.1 Relay nur an Empfaenger …` |
