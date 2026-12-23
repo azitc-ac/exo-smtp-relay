@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{#- Weit: alter und neuer Wert stehen nebeneinander. -#}
+{% block main_klasse %}weit{% endblock %}
+{% block content %}
+<h1>Protokolle</h1>
+<ul class="nav-sub-tabs" aria-label="Protokolle">
+  <li><a href="/log" class="nav-sub-tab">Live-Protokoll</a></li>
+  <li><a href="/log/postfix" class="nav-sub-tab">Postfix-Protokoll</a></li>
+  <li><a href="/log/aenderungen" class="nav-sub-tab active" aria-current="page">Änderungen</a></li>
+</ul>
+
+{% set frist_ort = ("/einstellungen#betrieb", "Einstellungen → Allgemein → Betrieb") %}{% include "_aenderungen.html" %}
+{% endblock %}

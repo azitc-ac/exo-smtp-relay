@@ -6,8 +6,11 @@ import json as _json
 import queue as _queue_mod
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
+import aenderungen_routen
+import aenderungen_web
+import aenderungsprotokoll
 import annahme
 import config
 import exo_mailboxes
@@ -33,6 +36,41 @@ async def health():
     smtp_ok = bool(c and getattr(c, "server", None))
     return JSONResponse({"ok": True, "smtp": smtp_ok, "version": config.VERSION},
                         status_code=200 if smtp_ok else 503)
+
+
+@router.get("/log/aenderungen", response_class=HTMLResponse)
+async def aenderungen_page(request: Request, user: str = Depends(_require_admin)):
+    """Protokolle → Änderungen: wer hat wann was geändert."""
+    return templates.TemplateResponse(request=request, name="aenderungen.html", context={
+        "active": "log", "gateway_name": _gateway_name(),
+        "namen": aenderungen_routen.NAMEN, "felder": aenderungen_routen.FELDER,
+        "tage": int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365),
+        "auswahl": await asyncio.to_thread(aenderungsprotokoll.auswahl)})
+
+
+def _aenderungen_filter(request: Request) -> dict:
+    try:
+        return aenderungen_web.filter_aus(request, settings_store.anzeige_zone())
+    except ValueError:
+        raise HTTPException(400, "Datum ungültig")
+
+
+@router.get("/api/aenderungen")
+async def api_aenderungen(request: Request, vor: int = 0, user: str = Depends(_require_admin)):
+    """Eine Seite; Filter: von, bis, bereich, wer, q."""
+    f = _aenderungen_filter(request)
+    d = await asyncio.to_thread(lambda: aenderungsprotokoll.lesen(vor=vor, **f))
+    for z in d["zeilen"]:
+        z["zeit"] = settings_store.ortszeit(z["ts"], sekunden=True)
+    return {"ok": True, **d}
+
+
+@router.get("/api/aenderungen.csv")
+async def api_aenderungen_csv(request: Request, user: str = Depends(_require_admin)):
+    text = await asyncio.to_thread(aenderungen_web.als_csv, _aenderungen_filter(request),
+                                   lambda ts: settings_store.ortszeit(ts, sekunden=True))
+    return Response(text, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": 'attachment; filename="aenderungen.csv"', "Cache-Control": "no-store"})
 
 
 @router.get("/", response_class=HTMLResponse)

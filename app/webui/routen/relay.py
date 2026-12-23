@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
+import aenderungsprotokoll
 import config
 import exo_mailboxes
 import mail_audit
@@ -68,6 +69,12 @@ async def api_relay_liste(namen: int = 0, tage: int = 30, user: str = Depends(_r
     })
 
 
+def _geraet_fuers_protokoll(ip: str) -> dict | None:
+    """Was ein Mensch am Gerät einstellt, ohne Zähler und Zeitpunkte aus dem Mailfluss."""
+    h = relay_hosts.host(ip)
+    return {k: h.get(k) for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")} if h else None
+
+
 @router.post("/api/relay/geraet")
 async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)):
     daten = await request.json()
@@ -81,9 +88,11 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
                             status_code=400)
     felder = {k: daten[k] for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")
               if k in daten}
-    neu_angelegt = relay_hosts.host(ip) is None
+    vorher = _geraet_fuers_protokoll(ip)
+    neu_angelegt = vorher is None
     if not relay_hosts.speichern(ip, **felder):
         return JSONResponse({"ok": False, "error": NICHT_GESCHRIEBEN}, status_code=500)
+    aenderungsprotokoll.werte("SMTP-Relay", "Gerät", {ip: vorher}, {ip: _geraet_fuers_protokoll(ip)})
     relay_hosts.vergiss_abweisung(ip)
     # Nur ein NEU freigegebenes Gerät nimmt seine Adresse in die erlaubten Netze auf — Kommentar
     # oder Sperre eines bestehenden ändern die Netze nicht (der Betreiber kann sie bewusst enger
@@ -197,6 +206,7 @@ async def api_relay_identitaet(request: Request, user: str = Depends(_require_ad
     import sende_identitaeten
     daten = await request.json()
     id_ = (daten.get("id") or "").strip()
+    vorher = {i["id"]: i for i in sende_identitaeten.liste()}
     try:
         if id_:
             ok = sende_identitaeten.aktualisieren(
@@ -206,6 +216,10 @@ async def api_relay_identitaet(request: Request, user: str = Depends(_require_ad
             if not ok:
                 return JSONResponse({"ok": False, "error": "Identität nicht gefunden."}, status_code=404)
             log.info("Sende-Identität %s durch %s geändert", id_, user)
+            jetzt = {i["id"]: i for i in sende_identitaeten.liste()}
+            aenderungsprotokoll.werte("SMTP-Relay", "Sende-Identität", {id_: vorher.get(id_)}, {id_: jetzt.get(id_)})
+            if daten.get("passwort"):
+                aenderungsprotokoll.merke("SMTP-Relay", "Kennwort der Sende-Identität", id_, alt="x", neu="y", geheim=True)
             return JSONResponse({"ok": True})
         domaene = (daten.get("domaene") or "").strip().lower().lstrip("@")
         if identitaet_postfach.rechte_herabgestuft():

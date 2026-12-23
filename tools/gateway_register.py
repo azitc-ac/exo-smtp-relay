@@ -20,6 +20,7 @@ REGISTER = {
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     "app/arbeiter_pool.py":  {"status": "offen", "grund": "Arbeiterpool für eingelieferte Mails: im Relay nicht enthalten, die Übergabe läuft über den Standard-Executor"},
     # ── portiert (eigene Relay-Fassung) ──
+    "app/aenderungen_routen.py": {"status": "portiert", "ziel": "app/aenderungen_routen.py", "grund": "Änderungsprotokoll: eigene Tabelle, das Relay hat andere Routen"},
     "app/exo_erkennung.py":  {"status": "portiert", "ziel": "app/exo_quelle.py", "grund": "eigene Fassung: Erkennung von Exchange Online an Name und Client-Zertifikat gegen smtp_clientzert_wurzeln.pem"},
     "app/scheduler.py":      {"status": "portiert", "ziel": "app/scheduler.py", "grund": "eigene Fassung mit zwei Takten (Postfachliste, Zertifikat, Aufräumen); Berichte und S/MIME-Lebenszyklus des Gateways gehören nicht ins Relay"},
     "app/domain_routing.py": {"status": "portiert", "ziel": "app/direktweg.py", "grund": "Entscheidung je Empfänger über den gespiegelten routing_kern.py; Relay-Nähte in direktweg.aufteilen, Ziele nur exo und direkt"},

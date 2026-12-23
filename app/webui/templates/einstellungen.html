@@ -136,12 +136,17 @@
     <span class="hint">Für Protokolldateien und das Mail-Protokoll.</span>
   </div>
   <div class="settings-row">
+    <label for="AENDERUNGEN_RETENTION_DAYS">Änderungsprotokoll aufbewahren (Tage)</label>
+    <input type="number" id="AENDERUNGEN_RETENTION_DAYS" value="{{ s.AENDERUNGEN_RETENTION_DAYS }}" min="1" style="width:90px">
+    <span class="hint">Wer wann was geändert hat: <a href="/log/aenderungen">Protokolle → Änderungen</a></span>
+  </div>
+  <div class="settings-row">
     <label for="LOG_TIMEZONE">Zeitzone</label>
     <input type="text" id="LOG_TIMEZONE" value="{{ s.LOG_TIMEZONE }}" style="width:200px">
   </div>
   <div class="actions">
-    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,LOG_TIMEZONE"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
+    <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,AENDERUNGEN_RETENTION_DAYS,LOG_TIMEZONE"
+            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','AENDERUNGEN_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
   </div>
   <h3 style="margin:18px 0 6px;font-size:14px">Speicherplatz</h3>
   {{ statuszeile('speicher-stand', {'ok': 'ok', 'warnung': 'warnung', 'fehler': 'fehler'}.get(speicher.zustand, 'aus'), speicher.text ~ ((' · Postfix-Protokoll ' ~ (speicher.protokoll_bytes // 1048576) ~ ' MB') if speicher.protokoll_bytes >= 1048576 else '')) }}

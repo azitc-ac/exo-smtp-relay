@@ -176,6 +176,9 @@ def _taeglich() -> None:
     import relay_hosts
     mail_audit.prune_old_events(mail_audit.aufbewahrung_tage())
     relay_hosts.aufraeumen()
+    import aenderungsprotokoll
+    import settings_store
+    aenderungsprotokoll.aufraeumen(int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365))
     # Ausgangsadresse des Direktversands nachmessen (nur Anzeige; gespeichert wird nie automatisch).
     import direktweg
     try:

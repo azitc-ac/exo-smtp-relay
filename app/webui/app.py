@@ -13,6 +13,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+import aenderungen_routen
+import aenderungen_web
 import settings_store
 import sitzung
 
@@ -81,6 +83,14 @@ async def _sicherheits_header(request: Request, call_next):
         "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
         "object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
     return response
+
+
+# Änderungsprotokoll: je Anfrage ein Vorgang, nach Erfolg eine Zeile laut aenderungen_routen.py. Steht vor der
+# Herkunftsprüfung, läuft also INNEN: Abgewiesene Anfragen haben nichts geändert.
+@app.middleware("http")
+async def _aenderung_protokollieren(request: Request, call_next):
+    return await aenderungen_web.protokollieren(request, call_next, aenderungen_routen.TABELLE,
+                                                request.client.host if request.client else "")
 
 
 # ── Herkunftsprüfung gegen CSRF ─────────────────────────────────────────────

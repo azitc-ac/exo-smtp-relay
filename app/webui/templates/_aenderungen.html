@@ -1,0 +1,139 @@
+{# Änderungsprotokoll: Filter, Tabelle und Skript. EINE Quelle für mehrere Anwendungen (tools/driftcheck.py).
+   Erwartet: tage, frist_ort (Adresse, Text), auswahl, namen, felder. #}
+<style>
+#ae-tabelle td { vertical-align:top; padding:6px 8px; overflow-wrap:anywhere; }
+#ae-tabelle th { color:#555; text-align:left; padding:6px 8px; }
+[data-theme="dark"] #ae-tabelle th { color:#cbd5e1; }
+@media (max-width:700px) {
+  /* Schmal: je Eintrag ein Block, sonst stünde „Was“ rechts außerhalb des Bildes. */
+  #ae-tabelle { min-width:0 !important; }
+  #ae-tabelle thead, #ae-tabelle colgroup { display:none; }
+  #ae-tabelle tr { display:block; padding:8px 0; }
+  #ae-tabelle td { display:block; padding:2px 0; }
+  #ae-tabelle td:empty { display:none; }
+  #ae-tabelle td[data-kopf]::before { content:attr(data-kopf) ": "; color:#64748b; }
+  #ae-tabelle td[data-kopf] .ae-wert { display:inline; }
+}
+.ae-wert { display:block; max-height:7.5em; overflow:auto; white-space:pre-wrap; }
+.ae-filter { display:flex; gap:10px 14px; flex-wrap:wrap; align-items:flex-end; }
+.ae-filter label { display:block; margin:0 0 4px; }
+.ae-filter > div { min-width:0; }
+.ae-filter select { max-width:260px; }
+.ae-filter .breit { flex:1 1 220px; }
+.ae-filter .breit input { width:100%; box-sizing:border-box; }
+</style>
+
+<div class="settings-card" style="margin-bottom:16px">
+  <h2 style="margin-top:0">Änderungen</h2>
+  <p class="hint" style="margin:0 0 12px">Hier steht, wer wann was geändert hat, mit altem und neuem Wert. Kennwörter,
+    Schlüssel und Zugangsdaten sind verdeckt. Einträge bleiben {{ tage }} Tage (<a href="{{ frist_ort[0] }}">{{ frist_ort[1] }}</a>).</p>
+  <div class="ae-filter">
+    <div class="breit">
+      <label for="ae-text">Suche</label>
+      <input type="text" id="ae-text" placeholder="z. B. Postfach, Einstellung oder Wert" autocomplete="off"
+             autocapitalize="off" autocorrect="off" spellcheck="false"
+             readonly onfocus="this.removeAttribute('readonly')"
+             onkeydown="if(event.key==='Enter') document.getElementById('ae-suchen').click()">
+    </div>
+    <div>
+      <label for="ae-bereich">Bereich</label>
+      <select id="ae-bereich" onchange="aenderungenLaden()"><option value="">Alle</option>
+        {% for b in auswahl.bereiche %}<option>{{ b }}</option>{% endfor %}</select>
+    </div>
+    <div>
+      <label for="ae-wer">Wer</label>
+      <select id="ae-wer" onchange="aenderungenLaden()"><option value="">Alle</option><option value="System">System (automatisch)</option>
+        {% for k in auswahl.konten %}<option value="{{ k or '-' }}">{{ k or 'ohne Anmeldung' }}</option>{% endfor %}</select>
+    </div>
+    <div><label for="ae-von">Von</label><input type="date" id="ae-von" onchange="aenderungenLaden()"></div>
+    <div><label for="ae-bis">Bis</label><input type="date" id="ae-bis" onchange="aenderungenLaden()"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="btn secondary" id="ae-suchen" onclick="knopfAktion(this, '', () => aenderungenLaden())">Suchen</button>
+      <button type="button" class="btn secondary" onclick="knopfAktion(this, '', filterLeeren)">Zurücksetzen</button>
+      <button type="button" class="btn secondary" onclick="alsCsv(this)">Als CSV laden</button>
+    </div>
+  </div>
+  <div id="ae-meldung" class="field-msg" style="margin-top:8px"></div>
+</div>
+
+<div class="settings-card">
+  <span id="ae-laeuft" hidden></span>
+  <p id="ae-hinweis" class="hint" role="status" style="margin:0 0 8px" hidden></p>
+  <div class="tabellen-rollbereich"><table id="ae-tabelle" style="min-width:900px;width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed">
+    <colgroup><col style="width:150px"><col style="width:190px"><col style="width:120px"><col style="width:27%"><col><col></colgroup>
+    <thead><tr style="border-bottom:2px solid #e2e8f0">
+      <th>Zeitpunkt</th><th>Wer</th><th>Bereich</th><th>Was</th><th>Vorher</th><th>Nachher</th>
+    </tr></thead>
+    <tbody id="ae-zeilen"></tbody>
+  </table></div>
+  <div style="margin-top:12px"><button type="button" class="btn secondary" id="ae-mehr" hidden
+       onclick="knopfAktion(this, '', () => aenderungenLaden(true))">Ältere laden</button> <span id="ae-mehr-meldung" class="field-msg"></span></div>
+</div>
+
+<script>
+const AE_NAMEN = {{ namen | tojson }}, AE_FELDER = {{ felder | tojson }};
+let _marke = 0, _lauf = 0;
+
+function _filter() {
+  const qs = new URLSearchParams();
+  for (const [k, id] of [['q', 'ae-text'], ['bereich', 'ae-bereich'], ['wer', 'ae-wer'], ['von', 'ae-von'], ['bis', 'ae-bis']])
+    if (feldWert(id)) qs.set(k, feldWert(id));
+  return qs;
+}
+function filterLeeren() {
+  ['ae-text', 'ae-bereich', 'ae-wer', 'ae-von', 'ae-bis'].forEach(id => { document.getElementById(id).value = ''; });
+  return aenderungenLaden();
+}
+function alsCsv(knopf) {
+  return knopfAktion(knopf, '', async () => {
+    const d = await dateiHerunterladen('/api/aenderungen.csv?' + _filter(), 'aenderungen.csv');
+    if (!d.ok) showMsg('ae-meldung', 'Die Datei lässt sich gerade nicht laden: ' + errText(d), false);
+  });
+}
+
+async function aenderungenLaden(weiter) {
+  const lauf = ++_lauf, qs = _filter(), mehr = document.getElementById('ae-mehr'), zeilen = document.getElementById('ae-zeilen'),
+        hinweis = document.getElementById('ae-hinweis');
+  if (weiter) qs.set('vor', _marke);
+  else { mehr.hidden = true; laeuftZeigen('ae-laeuft', 'Lädt …'); }
+  const d = await getJSON('/api/aenderungen?' + qs);
+  if (lauf !== _lauf) return;
+  laeuftZeigen('ae-laeuft', null);
+  if (!d.ok) {
+    if (weiter) showMsg('ae-mehr-meldung', 'Ältere Einträge lassen sich gerade nicht laden: ' + errText(d), false);
+    else { zeilen.innerHTML = ''; showMsg('ae-meldung', 'Die Einträge lassen sich gerade nicht laden: ' + errText(d), false); }
+    return;
+  }
+  document.getElementById('ae-mehr-meldung').textContent = document.getElementById('ae-meldung').textContent = '';
+  hinweis.hidden = true;
+  if (!weiter) zeilen.innerHTML = '';
+  _marke = d.vor;
+  mehr.hidden = !d.vor;
+  if (!d.zeilen.length && !weiter) {
+    const gefiltert = [..._filter().keys()].length;
+    hinweis.textContent = gefiltert ? 'Kein Eintrag gefunden.' : 'Noch keine Änderungen festgehalten.';
+    hinweis.hidden = false;
+    return;
+  }
+  zeilen.insertAdjacentHTML('beforeend', d.zeilen.map(_zeile).join(''));
+}
+
+function _zeile(z) {
+  const wer = z.wer || 'ohne Anmeldung';
+  const was = z.bereich === 'Einstellungen' ? (AE_NAMEN[z.was] ? esc(AE_NAMEN[z.was]) : '<code>' + esc(z.was) + '</code>') : esc(z.was);
+  const feld = (z.feld || '').split(' › ').filter(Boolean).map(f => AE_FELDER[f] || f).join(' › ');
+  const wo = [AE_FELDER[z.ziel] || z.ziel, feld].filter(Boolean).join(' · ');
+  const wert = (w, leer) => z.geheim ? '<span class="muted">verdeckt</span>'
+    : w == null || w === '' ? '<span class="muted">' + leer + '</span>' : '<span class="ae-wert">' + esc(w) + '</span>';
+  const werte = z.art ? [z.art === 'gesetzt' ? '<span class="muted">nicht gesetzt</span>' : wert(z.alt, 'leer'),
+                         z.art === 'entfernt' ? '<span class="muted">entfernt</span>' : wert(z.neu, 'leer')] : ['', ''];
+  // Alles Fremde ist oben schon durch esc() gegangen.
+  const zelle = (html, attr) => '<td' + (attr || '') + '>' + html + '</td>';
+  const klein = t => t ? '<div class="muted" style="font-size:12px">' + esc(t) + '</div>' : '';
+  return '<tr style="border-bottom:1px solid #f0f0f0">' + zelle(esc(z.zeit), ' style="white-space:nowrap"')
+    + zelle(esc(wer) + klein(z.ip)) + zelle(esc(z.bereich))
+    + zelle(was + (z.anzahl > 1 ? ' <strong>(' + Number(z.anzahl) + ' ×)</strong>' : '') + klein(wo))
+    + zelle(werte[0], ' data-kopf="Vorher"') + zelle(werte[1], ' data-kopf="Nachher"') + '</tr>';
+}
+aenderungenLaden();
+</script>

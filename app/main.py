@@ -660,6 +660,10 @@ def main() -> None:
     except Exception as exc:                                  # noqa: BLE001
         log.error("Dateirechte-Härtung fehlgeschlagen: %s", exc)
 
+    import aenderungsprotokoll
+    aenderungsprotokoll.einrichten(Path(config.DATA_DIR) / "aenderungen.db")
+    aenderungsprotokoll.aufraeumen(int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365))
+
     import mail_audit
     mail_audit.init_db()
     mail_audit.prune_old_events(mail_audit.aufbewahrung_tage())

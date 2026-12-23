@@ -11,6 +11,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+import aenderungsprotokoll
 import settings_store
 import sitzung
 
@@ -74,6 +75,7 @@ async def auth_local(request: Request):
     erwartet = settings_store.get("WEBUI_USERNAME") or "admin"
     if not (secrets.compare_digest(username.encode(), erwartet.encode()) and _check_password(password)):
         login_drossel.fehlversuch(ip)
+        aenderungsprotokoll.buendeln("Zugang", "Anmeldung abgewiesen", ip)
         log.warning("Fehlgeschlagene Anmeldung von %s", ip)
         raise HTTPException(401, "Benutzername oder Passwort falsch")
     login_drossel.erfolg(ip)
@@ -82,6 +84,8 @@ async def auth_local(request: Request):
                        max_age=sitzung.SESSION_TTL, httponly=True, samesite="lax",
                        secure=_cookie_secure(request))
     log.info("Anmeldung: %s von %s", username, ip)
+    aenderungsprotokoll.wer(username, "admin")
+    aenderungsprotokoll.merke("Zugang", "Angemeldet")
     return antwort
 
 

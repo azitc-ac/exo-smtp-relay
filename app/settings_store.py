@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 from threading import RLock
 
+import aenderungsprotokoll
 import config
 import secure_io
 
@@ -30,6 +31,7 @@ DEFAULTS: dict = {
     "GATEWAY_NAME": "EXO SMTP Relay",
     "LOG_LEVEL": "INFO",
     "LOG_RETENTION_DAYS": 30,
+    "AENDERUNGEN_RETENTION_DAYS": 365,   # Änderungsprotokoll (aenderungsprotokoll.py)
     # smtp_grenzen: Obergrenzen am Listener, 0 = keine; Überschreitung wird vorläufig abgelehnt
     "SMTP_MAX_EMPFAENGER": 1000,
     "SMTP_MAX_VERBINDUNGEN": 500,
@@ -203,6 +205,16 @@ _data: dict = {}
 METHODE_OHNE_EINTRAG = "dns01" if sys.platform == "win32" else "http01"
 
 
+def _nicht_im_protokoll(schluessel: str) -> bool:
+    """Laufzeitzustand gehört nicht ins Änderungsprotokoll: Niemand hat ihn eingestellt (einstellungen_register)."""
+    import einstellungen_register as reg
+    e = reg.REGISTER.get(schluessel)
+    return e is not None and e.art == reg.ZUSTAND
+
+
+_protokoll_stand = aenderungsprotokoll.Speicherstand(_nicht_im_protokoll, lambda k: k in SECRET_KEYS)
+
+
 def init(env_seed: dict | None = None) -> None:
     global _data
     with _lock:
@@ -225,6 +237,7 @@ def init(env_seed: dict | None = None) -> None:
         for k in FIXED_KEYS:                                  # fest: immer die Vorgabe,
             merged[k] = DEFAULTS[k]                           # auch gegen eine alte Datei
         _data = merged
+        _protokoll_stand.merken(merged)
         log.info("Einstellungen geladen (Datei vorhanden: %s)", SETTINGS_FILE.exists())
 
 
@@ -366,6 +379,7 @@ def _save() -> None:
         # settings.json enthält Passwörter → 600, Verzeichnis 700, atomar.
         secure_io.write_secret_json(SETTINGS_FILE, to_write)
         log.info("Einstellungen gespeichert: %s", SETTINGS_FILE)
+        _protokoll_stand.gespeichert(to_write)
 
 
 def public_view() -> dict:

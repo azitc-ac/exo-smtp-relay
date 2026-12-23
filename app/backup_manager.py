@@ -98,6 +98,8 @@ _EXCLUDE_DATA_SUBDIRS = {"logs", "le-config", "le-work", "le-logs", "acme-webroo
 # direktversand_uebergeben.json: Gedächtnis des Teilausfalls (24 h) — gehört zur Warteschlange DIESES Systems zu
 # diesem Zeitpunkt; zurückgespielt ließe es eine wiederholte Nachricht fälschlich als schon übergeben aus.
 _EXCLUDE_DATA_FILES = {"settings.bak", "mta/postfix.tail", "mta/status.json", "direktversand_uebergeben.json"}
+# Änderungsprotokoll: Ein eingespieltes Backup ergänzt es, sonst verschwände, was seither geändert wurde.
+PROTOKOLL_DB = "aenderungen.db"
 _EXCLUDE_ENDUNGEN = (".tmp", "-journal", "-wal", "-shm")
 
 # Feste Archivnamen des TLS-Paares → Pfad auf DIESEM System (zur Laufzeit
@@ -330,6 +332,8 @@ _BEREICHE: list[tuple[str, str, str]] = [
      "auth.pfx — Anmeldung der App bei Exchange Online"),
     ("datenbanken", "Mail-Protokoll",
      "mail_audit.db — Einlieferungen, Abweisungen, Zustellfehler"),
+    ("aenderungen", "Änderungsprotokoll",
+     "aenderungen.db — wer wann was geändert hat; fehlende Einträge kommen dazu, vorhandene bleiben"),
     ("sonstiges", "Weitere Betriebsdaten",
      "Postfachliste (letzter Stand) und Ähnliches"),
 ]
@@ -349,6 +353,8 @@ def _bereich_von(rel: str) -> str:
         return "identitaeten"
     if rel.startswith("dkim/"):
         return "dkim"
+    if rel == PROTOKOLL_DB:
+        return "aenderungen"
     if rel.endswith(".db"):
         return "datenbanken"
     return "sonstiges"
@@ -410,6 +416,17 @@ def _ziel(name: str) -> Path | None:
     return secure_io.safe_join(DATA_DIR, rel)
 
 
+def _protokoll_ergaenzen(inhalt: bytes) -> None:
+    import tempfile
+
+    import aenderungsprotokoll
+    with tempfile.TemporaryDirectory() as tmp:
+        quelle = Path(tmp) / PROTOKOLL_DB
+        quelle.write_bytes(inhalt)
+        n = aenderungsprotokoll.einspielen(quelle)
+    log.info("Änderungsprotokoll: %d Einträge aus dem Backup ergänzt", n)
+
+
 def restore_backup(zip_bytes: bytes, auswahl: list[str] | None = None) -> dict:
     """
     Stellt Backup wieder her.
@@ -454,7 +471,13 @@ def restore_backup(zip_bytes: bytes, auswahl: list[str] | None = None) -> dict:
                 # ZWINGEND über secure_io: 600/700 bzw. die ACL von data\ —
                 # eine Wiederherstellung darf die Rechte nicht verschlechtern.
                 inhalt = zf.read(name)
-                if target.suffix == ".db":
+                if target.name == PROTOKOLL_DB:
+                    try:
+                        _protokoll_ergaenzen(inhalt)
+                    except Exception as exc:                  # noqa: BLE001
+                        warnings.append(f"Änderungsprotokoll nicht übernommen: {exc}")
+                        continue
+                elif target.suffix == ".db":
                     try:
                         _db_schreiben(target, inhalt)
                     except sqlite3.DatabaseError as exc:

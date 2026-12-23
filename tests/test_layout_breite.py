@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 VORLAGEN = Path(__file__).resolve().parent.parent / "app" / "webui" / "templates"
-BREITE_SEITEN = ("dashboard.html", "relay.html", "log.html")   # log wie im Gateway
+BREITE_SEITEN = ("dashboard.html", "relay.html", "log.html", "aenderungen.html")   # log wie im Gateway
 
 
 @pytest.mark.parametrize("name", BREITE_SEITEN)
@@ -33,7 +33,10 @@ def test_jede_breite_tabelle_liegt_auf_einer_weiten_seite():
             breiten = [int(b) for b in re.findall(r"<table[^>]*min-width:\s*(\d+)px",
                                                    p.read_text(encoding="utf-8"))]
             if max(breiten) >= 700:
-                assert p.name in BREITE_SEITEN, f"{p.name}: Tabelle {max(breiten)}px, Seite nicht weit"
+                # Ein Teil (_name.html) hat keine eigene Breite: Es zählen die Seiten, die ihn einbinden.
+                seiten = [p.name] if not p.name.startswith("_") else [
+                    q.name for q in VORLAGEN.glob("*.html") if f'include "{p.name}"' in q.read_text(encoding="utf-8")]
+                assert seiten and set(seiten) <= set(BREITE_SEITEN), f"{seiten}: Tabelle {max(breiten)}px, Seite nicht weit"
 
 
 def test_tls_anteil_steht_nicht_im_kachelwert():

@@ -4,6 +4,7 @@
 
 - **Neu: Die Übersicht (bisher „Dashboard“) sagt in der ersten Zeile, ob Post angenommen und zugestellt wird.** „Alles in Ordnung“ steht dort nur, wenn die letzte Zustellung gelungen und keinen Tag alt ist. Hinweise liegen darunter in einem Kasten
 - **Neu: Nach dem Wiederherstellen eines Backups startest du das Relay mit „Jetzt neu starten“ neu.** Den Befehl für die Konsole brauchst du nur noch, wenn das nicht klappt
+- **Neu: Protokolle → Änderungen zeigt, wer wann was geändert hat.** Einstellungen, Geräte und Sende-Identitäten stehen dort mit altem und neuem Wert, dazu Anmeldungen und Aktionen in Microsoft 365. Kennwörter und Schlüssel sind verdeckt. Einträge bleiben 365 Tage, einstellbar unter Einstellungen → Allgemein → Betrieb; ein eingespieltes Backup löscht sie nicht
 - **Geändert: Die Geräte stehen nur noch auf der Seite „Geräte“ (bisher „Relay“), dort mit ihren Zahlen für den gewählten Zeitraum.** Ein Vermerk zeigt, welche seit 90 Tagen nicht genutzt wurden
 - **Geändert: Die Kacheln der Übersicht zählen nur noch Post von Geräten und Logins, nicht mehr die aus Exchange Online (Smarthost-Modus).** Nimmt dein Relay Post aus Exchange Online an, sinken die Zahlen; diese Post steht im Hinweis „Sonderbetrieb“
 - **Geändert: Einstellungen übersichtlicher.** Lastgrenzen, „Exchange Online als Absender“ und „Vorgeschaltete Firewall“ sind eigene Karten unter Erweitert, Mail-Routing und DKIM erscheinen mit dem Direktversand. Für App und Connector siehst du auf einen Blick, ob sie eingerichtet sind

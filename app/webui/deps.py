@@ -19,6 +19,7 @@ from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 
+import aenderungsprotokoll
 import config
 import kennwort_stand
 import settings_store
@@ -334,6 +335,7 @@ def _check_auth(request: Request,
     user = _get_session_user(request)
     if user:
         _vorgabe_kennwort_sperre(request, user)
+        aenderungsprotokoll.wer(user, "admin")
         return user
     if credentials and credentials.username and credentials.password:
         import login_drossel
@@ -345,8 +347,10 @@ def _check_auth(request: Request,
                 and _check_password(credentials.password)):
             login_drossel.erfolg(ip)
             _vorgabe_kennwort_sperre(request, credentials.username)
+            aenderungsprotokoll.wer(credentials.username, "admin")
             return credentials.username
         login_drossel.fehlversuch(ip)
+        aenderungsprotokoll.buendeln("Zugang", "Anmeldung abgewiesen", ip)
         log.warning("Fehlgeschlagene Basic-Anmeldung von %s", ip)
     raise _NotAuthenticated(is_api=ist_api_anfrage(request))
 
