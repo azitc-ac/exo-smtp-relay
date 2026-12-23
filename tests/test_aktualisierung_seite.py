@@ -323,7 +323,7 @@ def _seite_text() -> str:
             ).read_text(encoding="utf-8")
 
 
-# Bestandteile des Gateway-Ablaufs (EXO-Signature-Gateway backup.html) und ihr Gegenstück hier.
+# Bestandteile des Gateway-Ablaufs (EXO-Signature-Gateway, Vorlage der Aktualisierung) und ihr Gegenstück hier.
 GATEWAY_GEGENSTUECKE = {
     "upd-status (Kasten „Update läuft…“ mit Protokoll)": 'id="akt-lauf-log"',
     "upd-modal-title": 'id="akt-dialog-titel"',
@@ -346,7 +346,10 @@ def test_ablauf_wie_im_gateway():
     from conftest import gateway_app
     gw = gateway_app()
     if gw:                                            # die Vorlage gibt es dort wirklich (noch)
-        backup = (gw / "webui" / "templates" / "backup.html").read_text(encoding="utf-8")
+        # ab Gateway 1.17.115 eine Teilvorlage der Seite „Betrieb“, davor backup.html
+        vorlage = next(p for n in ("_betrieb_aktualisierung.html", "backup.html")
+                       if (p := gw / "webui" / "templates" / n).is_file())
+        backup = vorlage.read_text(encoding="utf-8")
         for g in GATEWAY_GEGENSTUECKE:
             name = g.split(" ", 1)[0]
             assert name in backup, f"Gateway hat {name} nicht mehr — Abgleich anpassen"

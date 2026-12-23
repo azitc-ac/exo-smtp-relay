@@ -23,6 +23,9 @@ sys.path.insert(0, str(APP))
 # Mögliche Orte des Vergleichsbaums für die Abgleichstests.
 # Für die Spiegelprüfung.
 GATEWAY_KANDIDATEN = (WURZEL.parent / "app", WURZEL.parent / "EXO-Signature-Gateway" / "app")
+# EXO_GATEWAY_PFAD: fester Stand statt des Nachbarordners, in dem gerade jemand arbeiten kann.
+if os.environ.get("EXO_GATEWAY_PFAD"):
+    GATEWAY_KANDIDATEN = (Path(os.environ["EXO_GATEWAY_PFAD"]) / "app",)
 
 
 def gateway_app() -> Path | None:
