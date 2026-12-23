@@ -123,3 +123,8 @@ def test_eingespieltes_backup_ergaenzt_statt_zu_ersetzen(web, tmp_path, monkeypa
     r = backup_manager.restore_backup(sicherung)
     assert r["ok"] and not any("Änderungsprotokoll" in w for w in r["warnings"])
     assert [z["was"] for z in ap.lesen()["zeilen"]] == ["nach dem Backup", "vor dem Backup"]
+    (daten / "aenderungen.db").unlink()                       # neues System, noch ohne Eintrag
+    monkeypatch.setattr(ap, "_offen_fuer", "")
+    r = backup_manager.restore_backup(sicherung)
+    assert r["ok"] and not any("Änderungsprotokoll" in w for w in r["warnings"])
+    assert [z["was"] for z in ap.lesen()["zeilen"]] == ["vor dem Backup"]
