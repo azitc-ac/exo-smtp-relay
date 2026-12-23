@@ -232,7 +232,9 @@ def ist_vorgelagertes_gateway(ip: str) -> bool:
 
 
 def _eigene_domaenen() -> set[str]:
-    """Domänen, die dem Tenant gehören — aus den bekannten Postfachadressen.
+    """Domänen, die dem Tenant gehören — aus den bekannten Postfachadressen und
+    `exo_mailboxes.weitere_domaenen()`: Liegen alle Postfächer einer Domäne im
+    lokalen Exchange, kommt sie in den Postfachadressen nicht vor.
 
     Zusätzlich `TENANT_DOMAIN`, weil die Adressliste Aliasdomänen führt, die
     Startdomäne `…onmicrosoft.com` aber nicht zwingend als Postfachadresse
@@ -242,10 +244,20 @@ def _eigene_domaenen() -> set[str]:
     import settings_store
     domaenen = {a.rsplit("@", 1)[-1].lower()
                 for a in exo_mailboxes.known_addresses() if "@" in a}
+    domaenen |= exo_mailboxes.weitere_domaenen()
     tenant = (settings_store.get("TENANT_DOMAIN") or "").strip().lower()
     if tenant:
         domaenen.add(tenant)
     return {d for d in domaenen if d}
+
+
+def interne_adressen() -> set[str]:
+    """Adressen, die als internes Ziel gelten: Postfächer in Exchange Online und
+    die im lokalen Exchange. Leer = Postfachliste unbekannt; die lokalen allein
+    zählen dann nicht, sonst gälte jedes Cloud-Postfach als fremd."""
+    import exo_mailboxes
+    bekannt = exo_mailboxes.known_addresses()
+    return bekannt | exo_mailboxes.lokale_adressen() if bekannt else set()
 
 
 def ist_intern(adresse: str, adressen: set[str]) -> bool:
@@ -271,7 +283,6 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
 
     Wird NUR aufgerufen, wenn `ist_relay_quelle()` bereits zugestimmt hat.
     """
-    import exo_mailboxes
     import settings_store
 
     # ⚠️ Die Ausfallrichtung hängt an den ADRESSEN, nicht an den Domänen.
@@ -291,7 +302,7 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
                 "das Relay setzt den SMTP-Smarthost voraus",
                 "451 4.3.2 Relay in dieser Betriebsart nicht möglich")
 
-    adressen = exo_mailboxes.known_addresses()
+    adressen = interne_adressen()
     if not adressen:
         return (False,
                 f"Relay von {ip} abgelehnt — die Postfachliste ist (noch) nicht "
@@ -330,8 +341,8 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
     fremd = [e for e in empfaenger if not ist_intern(e, adressen)]
     if fremd:
         return (False,
-                f"Relay von {ip} abgelehnt — Empfänger ausserhalb des Tenants: "
-                + ", ".join(fremd[:3]),
+                f"Relay von {ip} abgelehnt — Empfänger ausserhalb des Tenants oder "
+                "kein bekanntes Postfach: " + ", ".join(fremd[:3]),
                 "550 5.7.1 Relay nur an Empfänger im eigenen Tenant")
 
     return ERLAUBT

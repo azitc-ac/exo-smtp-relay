@@ -4,7 +4,9 @@ Die Frage entscheidet über beide Relay-Grenzen: Absenderdomäne (aus den
 bekannten Adressen abgeleitet) und „nur interne Ziele" (gegen die Adressen
 geprüft). Quelle ist `Get-EXOMailbox` über das ExchangeOnlineManagement-Modul
 mit Zertifikatsanmeldung — sie ist die einzige, die echte Postfächer samt
-Aliasen verlässlich liefert.
+Aliasen verlässlich liefert. Dazu im selben Lauf die Postfächer im lokalen
+Exchange (`Get-MailUser`) und die akzeptierten Domänen: Liegen alle Postfächer
+einer Domäne lokal, käme sie sonst nicht vor, und ihre Geräte bekämen 550.
 
 DREI BESONDERHEITEN
 -------------------
@@ -40,6 +42,7 @@ import settings_store
 log = logging.getLogger("exo_mailboxes")
 
 AUTH_CERT_PATH = Path(config.DATA_DIR) / "auth.pfx"
+NULL_GUID = "00000000-0000-0000-0000-000000000000"
 CACHE_PATH = Path(config.DATA_DIR) / "mailboxes.json"
 _TTL = 3600
 _lock = threading.RLock()
@@ -50,6 +53,7 @@ _cache: list[dict] = []
 _ABGELAUFEN = float("-inf")
 _cache_ts: float = _ABGELAUFEN
 _letzter_fehler: str = ""
+_domaenen: list[str] = []          # akzeptierte Domänen des Tenants, klein
 
 
 def fehlerkopf(text: str, grenze: int = 400) -> str:
@@ -90,7 +94,8 @@ def _parse_mailboxes(raw_json: str) -> list[dict]:
         log.warning("EXO-Postfachliste: JSON unlesbar: %s", exc)
         return []
     if isinstance(data, dict):
-        data = [data]
+        data = data["mailboxes"] or [] if "mailboxes" in data else [data]
+        data = data if isinstance(data, list) else [data]
     out: list[dict] = []
     for m in data:
         primary = (m.get("primary") or "").strip().lower()
@@ -105,6 +110,15 @@ def _parse_mailboxes(raw_json: str) -> list[dict]:
     return out
 
 
+def _parse_domaenen(raw_json: str) -> list[str]:
+    """Akzeptierte Domänen aus derselben Antwort; leer, wenn sie fehlen."""
+    try:
+        roh = json.loads(raw_json).get("domaenen")
+    except Exception:                                         # noqa: BLE001 — auch die alte Form (Liste)
+        return []
+    return sorted({str(d).strip().lower() for d in (roh if isinstance(roh, list) else [roh]) if d})
+
+
 def _ps_script(app_id: str, org: str) -> str:
     # PS-5.1-tauglich: kein `::new()` mit Flags-Kombination über `-bor` in
     # einem Argument ist nötig; `EphemeralKeySet` gibt es ab .NET 4.7.2 und in
@@ -117,11 +131,21 @@ def _ps_script(app_id: str, org: str) -> str:
         "    [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)",
         f"Connect-ExchangeOnline -AppId '{ps_text.lit(app_id)}' -Certificate $cert -Organization '{ps_text.lit(org)}'"
         " -ShowBanner:$false -ShowProgress:$false | Out-Null",
-        "Get-EXOMailbox -RecipientTypeDetails UserMailbox,SharedMailbox -ResultSize Unlimited"
-        " -Properties EmailAddresses |",
-        "  Select-Object @{n='primary';e={$_.PrimarySmtpAddress}}, DisplayName, RecipientTypeDetails,"
-        " @{n='addresses';e={@($_.EmailAddresses | Where-Object {$_ -clike 'smtp:*' -or $_ -clike 'SMTP:*'})}} |",
-        "  ConvertTo-Json -Depth 4",
+        "$felder = @{n='primary';e={$_.PrimarySmtpAddress}}, 'DisplayName', 'RecipientTypeDetails',"
+        " @{n='addresses';e={@($_.EmailAddresses | Where-Object {$_ -clike 'smtp:*' -or $_ -clike 'SMTP:*'})}}",
+        "$mbx = @(Get-EXOMailbox -RecipientTypeDetails UserMailbox,SharedMailbox -ResultSize Unlimited"
+        " -Properties EmailAddresses | Select-Object $felder)",
+        # Beides ergänzt nur: Scheitert ein Abruf (Rechte), gilt, was die Postfächer hergeben. Postfächer im
+        # lokalen Exchange sind synchronisierte MailUser mit ExchangeGuid; Gäste und externe Benutzer sind es nicht.
+        "try { $mbx += @(Get-MailUser -ResultSize Unlimited | Where-Object {"
+        " \"$($_.RecipientTypeDetails)\" -eq 'MailUser' -and $_.IsDirSynced"
+        f" -and \"$($_.ExchangeGuid)\" -ne '{ps_text.lit(NULL_GUID)}' -and \"$($_.ExchangeGuid)\""
+        " -and \"$($_.PrimarySmtpAddress)\" -notlike '*.teams.ms' } | Select-Object $felder) }"
+        " catch { [Console]::Error.WriteLine(\"Get-MailUser: $_\") }",
+        "$domaenen = @()",
+        "try { $domaenen = @(Get-AcceptedDomain | Where-Object { \"$($_.DomainType)\" -in 'Authoritative','InternalRelay' }"
+        " | ForEach-Object { \"$($_.DomainName)\" }) } catch { [Console]::Error.WriteLine(\"Get-AcceptedDomain: $_\") }",
+        "@{ mailboxes = $mbx; domaenen = $domaenen } | ConvertTo-Json -Depth 5",
         "Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null",
     ])
 
@@ -140,8 +164,9 @@ def abfrage_moeglich() -> tuple[bool, str]:
 
 
 def fetch_mailboxes() -> list[dict]:
-    """EXO JETZT abfragen (blockierend, Sekunden). Leer bei jedem Fehler."""
-    global _letzter_fehler
+    """EXO JETZT abfragen (blockierend, Sekunden). Leer bei jedem Fehler. Die akzeptierten
+    Domänen derselben Antwort landen in `_domaenen`; fehlen sie, bleibt der letzte Stand."""
+    global _letzter_fehler, _domaenen
     ok, grund = abfrage_moeglich()
     if not ok:
         _letzter_fehler = grund
@@ -176,7 +201,10 @@ def fetch_mailboxes() -> list[dict]:
         return []
     out = proc.stdout or ""
     starts = [x for x in (out.find("["), out.find("{")) if x >= 0]
-    liste = _parse_mailboxes(out[min(starts):] if starts else out)
+    out = out[min(starts):] if starts else out
+    liste = _parse_mailboxes(out)
+    if liste:
+        _domaenen = _parse_domaenen(out) or _domaenen
     if liste:
         _letzter_fehler = ""
     else:
@@ -186,13 +214,14 @@ def fetch_mailboxes() -> list[dict]:
 
 def _cache_laden() -> None:
     """Letzten Stand von der Platte — einmal, beim ersten Zugriff."""
-    global _cache, _cache_ts
+    global _cache, _cache_ts, _domaenen
     if _cache or not CACHE_PATH.exists():
         return
     try:
         daten = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(daten, dict) and isinstance(daten.get("mailboxes"), list):
             _cache = daten["mailboxes"]
+            _domaenen = [str(d) for d in daten.get("domaenen") or []]
             # Alt genug, dass der Zeitplaner sofort nachlädt — aber vorhanden.
             _cache_ts = _ABGELAUFEN
             log.info("EXO-Postfachliste: %d Postfächer aus %s geladen", len(_cache), CACHE_PATH)
@@ -202,7 +231,7 @@ def _cache_laden() -> None:
 
 def _cache_schreiben() -> None:
     try:
-        secure_io.write_secret_json(CACHE_PATH, {"mailboxes": _cache, "ts": _letzter_erfolg})
+        secure_io.write_secret_json(CACHE_PATH, {"mailboxes": _cache, "domaenen": _domaenen, "ts": _letzter_erfolg})
     except Exception as exc:                                  # noqa: BLE001
         log.warning("EXO-Postfachliste: Cache nicht geschrieben: %s", exc)
 
@@ -241,6 +270,20 @@ def known_addresses() -> set[str]:
         if "@" in a:
             aus.add(a)
     return aus
+
+
+def weitere_domaenen() -> set[str]:
+    """Eigene Domänen, auch ohne ein einziges Postfach in Exchange Online: die akzeptierten
+    Domänen aus dem Cache. Leer, solange sie nie gelesen wurden."""
+    with _lock:
+        _cache_laden()
+        return set(_domaenen)
+
+
+def lokale_adressen() -> set[str]:
+    """Naht für smtp_relay: Die Postfächer im lokalen Exchange stehen hier schon in
+    `known_addresses()`; zugestellt wird an sie wie an alle über Exchange Online."""
+    return set()
 
 
 def zustand() -> dict:

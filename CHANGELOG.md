@@ -11,6 +11,7 @@
 - **Geändert: Funktionen, die noch nicht überall erprobt sind, tragen einheitlich das Abzeichen „Preview“**
 - **Geändert: Neue Installationen beginnen beim Zertifikat mit DNS-01.** Bestehende behalten ihre Methode
 - **Geändert: „Rückweg“ heißt „Zustellung an Exchange“, „Extern erlaubt“ heißt „Darf extern senden“, „herabstufen“ heißt „auf Leserechte zurücksetzen“.** „Update & Backup“ fasst Aktualisierung und Backup zusammen, alte Adressen gelten weiter
+- **Behoben: Hat eine deiner Domänen kein einziges Postfach in Exchange Online, sondern nur im lokalen Exchange, bekamen ihre Geräte 550, und Post an sie nahm den Weg für externe Empfänger.** Geräte mit „nur intern“ erreichen jetzt auch Postfächer im lokalen Exchange. Einen Eintrag wie `@example.com` unter „Adressen von Hand“ brauchst du dafür nicht mehr
 - **Behoben: „Relay nimmt Post an“ stand auch da, wenn Rückweg, Postfachadressen, erlaubte Netze oder Geräte fehlten.** Einstellungen und Dashboard sagen jetzt übereinstimmend, ob Post angenommen wird und was sonst fehlt
 - **Behoben: Getippte Namen und „Extern erlaubt“ in der Geräteliste gingen bei Hinzufügen, Sperren, Übernehmen und Namen auflösen verloren.** Sie bleiben stehen, bis du speicherst
 - **Behoben: Schritt 4 der Einrichtung erkennt gekaufte Zertifikate einer öffentlichen CA, nicht nur Let's Encrypt.** Fehlen in der Datei Zwischenzertifikate, sagt die Seite das
