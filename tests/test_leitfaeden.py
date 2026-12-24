@@ -163,3 +163,23 @@ def test_testmail_ergebnis_nennt_den_weg(client):  # noqa: F811
     settings_store.update({"TESTMAIL_LAUF": {**lauf, "ziel": "mail.example.com:25", "antwort": "250 Queued"}})
     seite = client.get("/einstellungen").text
     assert "Antwort von Exchange: <code>250 Queued</code>" in seite
+
+
+def test_schritt_6_sagt_nach_der_testmail_was_noch_fehlt(client):  # noqa: F811
+    import settings_store
+    _anmelden(client)
+    lauf = {"zeit": "2026-12-01T12:00:00Z", "ok": True, "von": "a@example.com", "an": "b@example.com", "geraet": "192.0.2.10",
+            "mid": "<1@x>", "ziel": "mail.example.com:25", "antwort": "250 Queued", "fehler": ""}
+    settings_store.update({"SETUP_COMPLETE": False, "TESTMAIL_LAUF": lauf})
+    kopf = client.get("/einrichtung").text.split('id="step-6"')[1].split('class="step-body"')[0]
+    assert "Testmail ok, noch abschließen" in kopf and "Ausstehend" not in kopf
+    settings_store.update({"TESTMAIL_LAUF": {**lauf, "ok": False, "fehler": "550"}})
+    kopf = client.get("/einrichtung").text.split('id="step-6"')[1].split('class="step-body"')[0]
+    assert "Ausstehend" in kopf
+
+
+def test_hinweis_zur_leeren_ip_steht_nur_einmal():
+    from pathlib import Path
+    vorlage = (Path(__file__).parent.parent / "app/webui/templates/einrichtung.html").read_text(encoding="utf-8")
+    felder = vorlage.split("macro connector_felder(")[1].split("endmacro")[0]
+    assert "{% if e.connector_variante != 'zertifikat' %}<span class=\"hint\">Leer lassen nur" in felder

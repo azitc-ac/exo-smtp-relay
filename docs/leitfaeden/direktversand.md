@@ -143,7 +143,7 @@ Einstellungen → Zustellung an Exchange):
 
 1. „Absender“: eine Adresse deiner Absenderdomäne.
 2. „Empfänger“: ein Postfach bei einem fremden Anbieter, z. B. ein Gmail-Konto von dir.
-3. „Regeln von Gerät“: ein Gerät, hinter dem „(darf extern senden)“ steht.
+3. „Senden wie dieses Gerät“: ein Gerät, hinter dem „(darf extern senden)“ steht.
 4. „Testmail senden“.
 
 Danach steht unter der Karte:

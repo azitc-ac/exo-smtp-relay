@@ -210,7 +210,8 @@
     <div class="settings-row">
       <label for="conn-ips">Öffentliche IP(s)</label>
       <input type="text" id="conn-ips" value="{{ (e.connector_lauf.ips or []) | join(', ') }}" data-bisher="{{ (e.connector_lauf.ips or []) | join(', ') }}" placeholder="z. B. 203.0.113.10" style="width:300px">
-      <span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>
+      {# Mit so einem Zertifikat sagt es schon der grüne Kasten darüber (connector_hinweis). #}
+      {% if e.connector_variante != 'zertifikat' %}<span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>{% endif %}
     </div>
     <div class="actions" style="flex-wrap:wrap;gap:8px">
       <button class="btn {{ 'primary' if primaer else 'secondary' }}" onclick="connectorEinrichten(this)">{% if e.connector_created %}Connector aktualisieren{% else %}Connector anlegen{% endif %}</button>
@@ -248,7 +249,7 @@
       <span style="font-size:11px;opacity:.8">({{ (r.lauf.zeit or '') | ortszeit }})</span></div>
     {% endif %}
     <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
-      <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
+      <button class="btn secondary" onclick="exoPruefen(this)">Verbindung zu Exchange prüfen</button>
       <span id="exo-result" style="font-size:12px"></span>
     </div>
     {% else %}
@@ -288,7 +289,7 @@
         <h3 style="margin:0 0 6px">Connector</h3>
     {{ connector_hinweis() }}
         <div class="actions" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
-          <button class="btn secondary" onclick="exoPruefen(this)">Modul und Anmeldung prüfen</button>
+          <button class="btn secondary" onclick="exoPruefen(this)">Verbindung zu Exchange prüfen</button>
           <span id="exo-result" style="font-size:12px"></span>
         </div>
         {{ connector_felder(false) }}
@@ -433,7 +434,7 @@
 <div class="wizard-step {% if e.setup_complete and not e.offene_schritte %}done{% endif %}" id="step-6">
   <div class="step-header">
     <span class="step-badge">6</span><span class="step-title">Abschluss</span>
-    {% if e.setup_complete and not e.offene_schritte %}<span class="step-status done">Erledigt</span>{% elif e.setup_complete %}<span class="step-status pending">Schritt {{ e.offene_schritte|join(', ') }} offen</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
+    {% if e.setup_complete and not e.offene_schritte %}<span class="step-status done">Erledigt</span>{% elif e.setup_complete %}<span class="step-status pending">Schritt {{ e.offene_schritte|join(', ') }} offen</span>{% elif tm.lauf.ok %}<span class="step-status pending">Testmail ok, noch abschließen</span>{% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
     {#- Testmail empfohlen, nicht Pflicht: Sie braucht ein freigegebenes Gerät und die

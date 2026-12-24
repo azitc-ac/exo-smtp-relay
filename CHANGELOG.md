@@ -18,6 +18,7 @@
 - **Behoben: Schritt 4 der Einrichtung erkennt gekaufte Zertifikate einer öffentlichen CA, nicht nur Let's Encrypt.** Fehlen in der Datei Zwischenzertifikate, sagt die Seite das
 - **Behoben: Schalter und Löschen auf der Relay-Seite melden am Ort, ob es geklappt hat.** Ließ sich ein Gerät nicht speichern, stand dort bisher nichts
 - **Behoben: Das Dashboard nennt es, wenn weniger Tage aufbewahrt werden, als der gewählte Zeitraum umfasst**
+- **Geändert: `Senden wie dieses Gerät` heißt bei der Testmail jetzt, was bisher „Regeln von Gerät“ hieß.** Nach einer geglückten Testmail zeigt Schritt 6 der Einrichtung „Testmail ok, noch abschließen“ statt „Ausstehend“. In Schritt 4 steht der Hinweis zur leeren IP nur noch einmal, und der Knopf heißt „Verbindung zu Exchange prüfen“ statt „Modul und Anmeldung prüfen“. Es ist nichts zu tun
 - **Behoben: Hinweise nannten Reiter und Karten, die es so nicht gibt.** Das betrifft auch die SMTP-Antwort an Geräte außerhalb der erlaubten Netze
 - **Behoben: „Connector nachziehen“ löschte die öffentliche IP, wenn das Feld leer war.** Das Feld zeigt jetzt die eingetragene IP, und der Wechsel auf die Erkennung am Zertifikat fragt nach
 - **Behoben: Die Backup-Seite nennt jetzt auch Sende-Identitäten und DKIM-Schlüssel und sagt, was fehlt:** Zertifikat und Secret der OAuth-App für Port 587 trägst du nach dem Wiederherstellen neu ein

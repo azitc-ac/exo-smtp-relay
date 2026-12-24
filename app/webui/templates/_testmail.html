@@ -10,13 +10,13 @@
   {% if l.zeit %}
   {% if l.ok and direkt_weg %}
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
-    an den Direktversand übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
+    an den Direktversand übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (gesendet wie Gerät <code>{{ l.geraet }}</code>).<br>
     Message-ID <code>{{ l.mid }}</code>{% if l.antwort %} · Antwort des eigenen Postfix: <code>{{ l.antwort }}</code>{% endif %}<br>
     Das ist erst die Übernahme durch den eigenen Postfix, nicht die Zustellung. Die steht darunter. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-was-geprüft-wird" target="_blank" rel="noopener">Mehr dazu</a></div>
   <div id="{{ p }}-zustellung" data-testmail-zustellung style="margin-bottom:10px"></div>
   {% elif l.ok %}
   <div class="alert success" id="{{ p }}-ergebnis" style="margin-bottom:10px">✓ Testmail am {{ l.zeit | ortszeit }}
-    an Exchange übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (Regeln von Gerät <code>{{ l.geraet }}</code>).<br>
+    an Exchange übergeben: <code>{{ l.von }}</code> → <code>{{ l.an }}</code> (gesendet wie Gerät <code>{{ l.geraet }}</code>).<br>
     Message-ID <code>{{ l.mid }}</code>{% if l.antwort %} · Antwort von Exchange: <code>{{ l.antwort }}</code>{% endif %}<br>
     Nachverfolgen: Exchange Admin Center → Nachrichtenfluss → Nachrichtenablaufverfolgung, nach der Message-ID suchen.</div>
   {% else %}
@@ -37,10 +37,11 @@
     <input type="email" id="{{ p }}-an" value="{{ tm.an }}" placeholder="z. B. chefin@example.com" style="width:260px" autocomplete="off">
   </div>
   <div class="settings-row">
-    <label for="{{ p }}-geraet">Regeln von Gerät</label>
+    <label for="{{ p }}-geraet">Senden wie dieses Gerät</label>
     <select id="{{ p }}-geraet">
       {% for g in tm.geraete %}<option value="{{ g.ip }}" {% if g.ip == l.geraet %}selected{% endif %}>{{ g.ip }}{% if g.kommentar %} — {{ g.kommentar }}{% endif %}{% if g.extern %} (darf extern senden){% endif %}</option>{% endfor %}
     </select>
+    <span class="hint">Für die Testmail gilt dasselbe wie für Post von diesem Gerät, etwa ob es extern senden darf.</span>
   </div>
   <div class="actions">
     <button class="btn secondary" id="{{ p }}-btn" onclick="testmailSenden(this, '{{ p }}')">Testmail senden</button>
