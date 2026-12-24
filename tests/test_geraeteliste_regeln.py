@@ -138,3 +138,17 @@ def test_einstellungen_lehnen_unsinn_ab(client, werte, geht):  # noqa: F811
     r = client.post("/api/einstellungen", json=werte)
     assert (r.status_code == 200) is geht, r.text
     assert geht or r.json()["error"]
+
+
+def test_smarthost_test_sagt_was_los_ist(relay, monkeypatch):  # noqa: F811
+    import socket
+    import settings_store
+    import smarthost
+    settings_store.update({"EXO_SMARTHOST": "gibt-es-nicht.example", "TRANSPORT_MODUS": "smarthost"})
+    monkeypatch.setattr(smarthost, "modus", lambda: "smarthost")
+
+    def verbinden(*a, **k):
+        raise socket.gaierror(8, "nodename nor servname provided")
+    monkeypatch.setattr(smarthost, "verbinden", verbinden)
+    d = smarthost.verbindungstest()
+    assert d["ok"] is False and "Der Server gibt-es-nicht.example wurde nicht gefunden" in d["text"] and "nodename" in d["text"]

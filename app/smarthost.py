@@ -247,7 +247,7 @@ def _send_smarthost(mail_from: str, rcpt_tos: list[str], content: bytes) -> tupl
     host = (settings_store.get("EXO_SMARTHOST") or "").strip()
     port = int(settings_store.get("EXO_PORT") or 25)
     if not host:
-        raise RuntimeError("EXO_SMARTHOST ist nicht konfiguriert")
+        raise RuntimeError("Es ist noch keine Smarthost-Adresse eingetragen. Das geht unter Einstellungen → EXO-Anbindung → Zustellung an Exchange")
     with verbinden(host, port, 30) as smtp:
         smtp.ehlo()
         smtp.starttls(context=_client_tls_context())
@@ -320,4 +320,5 @@ def verbindungstest(absender: str = "") -> dict:
             code, antwort = smtp.ehlo()
         return {"ok": True, "text": f"{host}:{port} — STARTTLS erfolgreich ({code} {antwort.decode(errors='replace').splitlines()[0] if antwort else ''})"}
     except Exception as exc:                                  # noqa: BLE001
-        return {"ok": False, "text": f"{type(exc).__name__}: {exc}"}
+        import netzfehler
+        return {"ok": False, "text": netzfehler.text(exc, f"Der Server {settings_store.get('EXO_SMARTHOST') or ''}".strip())}

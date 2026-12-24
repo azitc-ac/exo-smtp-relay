@@ -28,6 +28,7 @@
 - **Geändert: Der `Lernmodus` nimmt nur noch gültige Bereiche bis zur Größe /8 und 1 bis 120 Minuten an.** Bisher startete er auch mit unlesbaren Angaben und öffnete auf Wunsch jedes Netz
 - **Geändert: Die Antwort an ein abgewiesenes Gerät nennt den Grund: gesperrt, Relay ausgeschaltet oder nicht eingetragen.** Eine zu große Mail (über 32 MB) steht jetzt im Mail-Protokoll
 - **Geändert: `Smarthost-Adresse`, Port und Adressen von Hand werden beim Speichern geprüft**
+- **Geändert: „Smarthost testen“ sagt in Worten, was los ist: Name nicht gefunden, keine Antwort, Verbindung abgelehnt.** Es ist nichts zu tun
 - **Behoben: Ein abgelaufenes TLS-Zertifikat ließ sich hochladen und ersetzte das gültige.** Es wird jetzt abgelehnt
 - **Behoben: Enter löst in allen Kennwortfeldern den Knopf daneben aus**
 - **Behoben: Lehnt das Relay beim Speichern einen Wert ab, bleibt der Grund neben dem Knopf stehen.** Es ist nichts zu tun

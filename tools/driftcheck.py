@@ -40,6 +40,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/smtp_rauschen.py", "abgebrochene Fremdverbindungen leiser"),
     ("app/mail_trace.py", "Trace-ID je Nachricht"),
     ("app/runtime_state.py", "prozessweiter Laufzeitzustand"),
+    ("app/netzfehler.py", "Netzfehler in Worten"),
     ("app/login_drossel.py", "Backoff nach Fehlversuchen"),
     ("app/acme_client.py", "ACME-v2-Client (Let's Encrypt für das TLS-Zertifikat)"),
     ("app/tls_stand.py", "welches TLS-Zertifikat die Oberfläche bedient, Neustart nötig?"),
