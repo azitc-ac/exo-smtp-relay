@@ -55,7 +55,7 @@
     <div class="settings-row"><label for="pw-neu">Neues Passwort</label><input type="password" id="pw-neu" data-enter="pw-setzen-btn" style="width:200px" autocomplete="new-password"><span class="hint">Mindestens 10 Zeichen.</span></div>
     <div class="settings-row"><label for="pw-neu2">Wiederholung des neuen Passworts</label><input type="password" id="pw-neu2" data-enter="pw-setzen-btn" style="width:200px" autocomplete="new-password"></div>
     <div class="actions"><button id="pw-setzen-btn" class="btn primary" onclick="passwortSetzen(this)">Passwort setzen</button><span id="pw-result" style="font-size:12px;margin-left:8px"></span></div>
-    <p class="hint" style="margin:10px 0 0">Umzug eines bestehenden Relays? Erst hier ein Passwort setzen, dann unter <strong>Update &amp; Backup</strong> das Backup des alten Relays einspielen.</p>
+    <p class="hint" style="margin:10px 0 0">Umzug eines bestehenden Relays? Erst hier ein Passwort setzen, dann unter <a href="/backup#backup-wiederherstellen">Backup</a> das Backup des alten Relays einspielen.</p>
     <p class="hint" style="margin:6px 0 0">Passwort vergessen? Auf dem Server in <code>data/settings.json</code> die Zeile mit <code>ADMIN_PASSWORD_HASH</code> löschen und den Dienst neu starten — danach gilt wieder das Startpasswort, und die Oberfläche verlangt ein neues.</p>
     {% endif %}
   </div>
@@ -70,7 +70,7 @@
     {% if e.hostname and e.dns.ok and zert_da %}<span class="step-status done">{{ e.hostname }}</span>{% elif e.hostname and e.dns.ok %}<span class="step-status pending" title="{{ e.hostname }}">Zertifikat fehlt</span>{% elif e.hostname %}<span class="step-status pending">DNS-Eintrag fehlt</span>{% else %}<span class="step-status pending">Nicht konfiguriert</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">Der Name, unter dem Geräte und dein Browser das Relay erreichen (z. B. <code>relay.example.com</code>). <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#name-des-relays-und-dns" target="_blank" rel="noopener">Mehr dazu</a></p>
+    <p class="hint" style="margin:0 0 10px">Der Name, unter dem Geräte und dein Browser das Relay erreichen (z. B. <code>relay.example.com</code>). <strong>Vorher im internen DNS anlegen:</strong> ein Eintrag auf die Adresse dieses Servers. Für Let's Encrypt muss er in deiner öffentlichen Domäne liegen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#name-des-relays-und-dns" target="_blank" rel="noopener">Mehr dazu</a></p>
     <div class="settings-row">
       <label for="hostname">Hostname</label>
       <input type="text" id="hostname" value="{{ e.hostname }}" placeholder="z. B. relay.example.com" style="width:280px" autocapitalize="off" spellcheck="false">
@@ -103,10 +103,10 @@
         <span class="conn-badge conn-ok" id="le-empfohlen">Empfohlen</span></p>
       {#- EIN Satz zum DNS-Bedarf, wörtlich auch in der README, damit sich Oberfläche und README nicht
           widersprechen. -#}
-      <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domain liegen (z. B. <code>relay.example.com</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
+      <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domäne liegen (z. B. <code>relay.example.com</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
       {% if not e.name_oeffentlich %}
       <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px"><code>{{ e.hostname }}</code> ist ein interner
-        Name. Lege den Namen des Relays in deiner öffentlichen Domain an (oben unter Hostname), dann geht dieser Weg.</p>
+        Name. Lege den Namen des Relays in deiner öffentlichen Domäne an (oben unter Hostname), dann geht dieser Weg.</p>
       {% endif %}
       {% if le_ok %}
       {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
@@ -147,7 +147,7 @@
       {% if e.auth_cert.vorhanden %}Auth-Zertifikat hochgeladen, Thumbprint <code>{{ e.auth_cert.thumbprint }}</code>.{% endif %}
     </div>
     <details style="margin-top:12px">
-      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ Erneut anmelden — legt App und Auth-Zertifikat neu an und gibt der App wieder Exchange-Administrator (danach erneut auf Leserechte zurücksetzen)</summary>
+      <summary style="cursor:pointer;font-size:13px;color:#64748b">↩ App neu anlegen, nur wenn sie gelöscht oder das Auth-Zertifikat abgelaufen ist (danach in Schritt 4 wieder auf Leserechte zurücksetzen)</summary>
       <div style="margin-top:12px" id="login-block-retry">
         {{ zustimmung_hinweis() }}
         <div class="actions"><button class="btn secondary" onclick="anmelden(this, 'paste-retry')">Jetzt anmelden →</button>
@@ -161,7 +161,7 @@
     </details>
     {% else %}
     <div id="login-block">
-      <p style="font-size:13px;margin:0 0 10px">Melde dich einmal als Entra-Administrator an. Das Relay richtet App, Zertifikat und Rechte selbst ein.</p>
+      <p style="font-size:13px;margin:0 0 10px">Melde dich einmal mit einem Konto an, das <strong>Globaler Administrator</strong> ist (bei PIM vorher aktivieren). Das Relay richtet App, Zertifikat und Rechte selbst ein.</p>
       <details id="login-rechte" style="margin:0 0 12px">
         <summary style="cursor:pointer;font-size:13px">Welche Rechte fragt Microsoft ab?</summary>
         <div class="hint" data-clamp="nie" style="margin:8px 0 0">Microsoft fragt <strong>für dich als Administrator</strong> nach diesen Rechten. Das Relay nutzt sie nur für die Einrichtung und hält das Token nur im Arbeitsspeicher:
@@ -170,7 +170,7 @@
           </ul>
           <p style="margin:4px 0 0" id="login-standardrechte">Dazu zeigt Microsoft drei Standardeinträge:
             {% for t in e.login_standard %}„{{ t }}“{{ ', ' if not loop.last else '' }}{% endfor %}. Das Relay nutzt sie nicht. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#rechte-bei-der-anmeldung" target="_blank" rel="noopener">Mehr dazu</a></p></div>
-        <p class="hint" data-clamp="nie" style="margin:6px 0 0">Die App des Relays selbst bekommt nur <code>Exchange.ManageAsApp</code> und, bis der Connector in Schritt 4 steht, die Rolle Exchange-Administrator. Dieser Login läuft über Microsofts Graph-CLI-App; spätere Logins laufen über die Login-App des Relays.</p>
+        <p class="hint" data-clamp="nie" style="margin:6px 0 0">Die App des Relays selbst bekommt nur <code>Exchange.ManageAsApp</code> und, bis der Connector in Schritt 4 steht, die Rolle Exchange-Administrator. Im Dialog steht „Microsoft Graph Command Line Tools“: Diese App von Microsoft nutzt das Relay nur für die erste Anmeldung.</p>
       </details>
       <div class="actions"><button class="btn primary" onclick="anmelden(this, 'paste')">Jetzt anmelden →</button>
         <a href="#" class="paste-notweg" style="font-size:12px;margin-left:10px" onclick="pasteZeigen('paste');return false;">Fenster zeigt eine Fehlerseite? Adresse hier einfügen</a></div>
@@ -192,7 +192,7 @@
 <div class="wizard-step {% if e.connector_created %}done{% endif %}" id="step-4">
   <div class="step-header">
     <span class="step-badge">4</span><span class="step-title">Inbound-Connector in Exchange Online</span>
-    {% if e.connector_created %}<span class="step-status done">Eingerichtet</span>{% elif e.azure_app_created %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status waiting">Nach Schritt 3</span>{% endif %}
+    {% if e.connector_created and e.rechte.eigene_app and not e.rechte.herabgestuft %}<span class="step-status pending">Rechte zurücksetzen</span>{% elif e.connector_created %}<span class="step-status done">Erledigt</span>{% elif e.azure_app_created %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status waiting">Nach Schritt 3</span>{% endif %}
   </div>
   <div class="step-body">
     <p class="hint" style="margin:0 0 10px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Den legt das Relay selbst an, per Klick unten — du tippst nichts. Er erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen, siehe <a href="#le-block">Schritt 2</a>) oder <strong>an der öffentlichen IP</strong>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></p>
@@ -381,7 +381,7 @@
     {% if e.geraete %}<span class="step-status done">{{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}</span>{% else %}<span class="step-status pending">Noch keines</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den <strong>Lernmodus</strong>: Jedes Gerät, das im eingestellten Zeitraum (höchstens zwei Stunden) gültig einliefert, wird eingetragen. Einstellen auf: Server <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>, keine Anmeldung. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lernmodus" target="_blank" rel="noopener">Mehr dazu</a></p>
+    <p class="hint" style="margin:0 0 10px">Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den <strong>Lernmodus</strong>: Wer im eingestellten Zeitraum (höchstens zwei Stunden) intern eine Mail schickt, wird eingetragen. Am Gerät einstellen: Server <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>, keine Anmeldung, STARTTLS wenn möglich. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lernmodus" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.
@@ -391,7 +391,7 @@
         eingetragene Geräte als Liste unten. -#}
     {% if e.geraete_liste %}
     <div id="geraete-liste" style="margin:0 0 12px;font-size:13px">Eingetragen:
-      <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · darf extern senden{% endif %}</li>{% endfor %}</ul>
+      <ul style="margin:4px 0 0 18px">{% for g in e.geraete_liste %}<li><code>{{ g.ip }}</code>{% if g.name %} — {{ g.name }}{% endif %}{% if g.extern %} · darf an externe Empfänger senden{% endif %}</li>{% endfor %}</ul>
       {% if e.geraete > e.geraete_liste|length %}<span class="hint">… und {{ e.geraete - e.geraete_liste|length }} weitere unter <a href="/relay">Geräte</a>.</span>{% endif %}
     </div>
     {% endif %}
@@ -408,7 +408,7 @@
       <button class="btn primary" onclick="lernStarten(this)">Lernmodus starten</button>
     </div>
     <div id="lern-result" style="display:none;margin-top:10px"></div>
-    <p class="hint" id="quell-netze-hinweis" style="margin-top:10px">Erlaubte Netze für Port 25:
+    <p class="hint" id="quell-netze-hinweis" style="margin-top:10px">Erlaubte Netze für Port {{ e.smtp_port }}:
       {% if e.quell_netze %}<code>{{ e.quell_netze|join(', ') }}</code>{% else %}<strong>noch keine — niemand darf einliefern</strong>{% endif %}.
       Der Lernbereich und von Hand eingetragene Geräte kommen automatisch dazu; ändern unter
       <a href="/einstellungen#relay">Einstellungen → Allgemein → Relay</a>.</p>
@@ -417,7 +417,7 @@
       <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
         <div>
           <label for="neu-ip" style="display:block;font-size:12px;color:#555;margin-bottom:3px">IP-Adresse des Geräts</label>
-          <input type="text" id="neu-ip" placeholder="z. B. 203.0.113.7" style="width:150px" oninput="meldungWeg('neu-result')">
+          <input type="text" id="neu-ip" placeholder="z. B. 192.0.2.7" style="width:150px" oninput="meldungWeg('neu-result')">
         </div>
         <div style="flex:1;min-width:200px">
           <label for="neu-kommentar" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Name des Geräts</label>
@@ -442,7 +442,7 @@
         einigen Minuten — ein Abschluss, der daran hängt, scheiterte an fremder Verzögerung. -#}
     <h3 style="margin:0 0 6px">Testmail <span class="hint" style="display:inline;font-weight:400">empfohlen</span></h3>
     {% include "_testmail.html" %}
-    <p class="hint" style="margin:14px 0 10px">Danach öffnet die Startseite die Übersicht. Alles Weitere — Zustellung an Exchange, Zertifikate, Adressen — findest du unter Einstellungen.</p>
+    <p class="hint" style="margin:14px 0 10px">Nach dem Abschluss zeigt die Startseite die Übersicht statt dieser Einrichtung. Alles Weitere — Zustellung an Exchange, Zertifikate, Adressen — findest du unter Einstellungen.</p>
     <div class="actions">
       <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete and not e.offene_schritte %}disabled{% endif %}>Einrichtung abschließen</button>
       <span id="abschluss-result" style="font-size:12px;margin-left:8px"></span>

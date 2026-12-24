@@ -785,3 +785,16 @@ def test_jeder_fortsetzen_knopf_ist_markiert():
     text = (Path(__file__).resolve().parent.parent / "app/webui/templates/einrichtung.html").read_text(encoding="utf-8")
     knoepfe = re.findall(r'<div class="actions"[^>]*>\s*<button[^>]*onclick="einfuegen\(', text)
     assert len(knoepfe) == 3 and all("data-fortsetzen-knopf" in k for k in knoepfe), knoepfe
+
+
+@pytest.mark.parametrize("name, soll", [("connector_admin_angemeldet", "Rechte zurücksetzen"), ("connector_admin_ohne_anmeldung", "Rechte zurücksetzen"),
+                                        ("herabgestuft", "Erledigt"), ("fremde_app", "Erledigt"), ("app_angelegt", "Ausstehend")])
+def test_schritt_4_ist_erst_mit_leserechten_erledigt(client, monkeypatch, name, soll):  # noqa: F811
+    import rechte
+    import settings_store
+    werte, token, _ = ZUSTAENDE[name]
+    _anmelden(client)
+    settings_store.update(werte)
+    monkeypatch.setattr(rechte, "admin_token", lambda: "tok" if token else None)
+    kopf = client.get("/einrichtung").text.split('<span class="step-badge">4</span>')[1].split("</div>")[0]
+    assert f">{soll}</span>" in kopf

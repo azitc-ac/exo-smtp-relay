@@ -64,7 +64,7 @@ Eintrag auf die Adresse dieses Servers an, der Name wird beim Speichern geprüft
 Relay nur bei Let's Encrypt über HTTP-01 angesprochen, alle anderen Verbindungen baut es selbst nach
 außen auf.
 
-Der Name muss in deiner öffentlichen Domain liegen. Über DNS-01 genügt die öffentliche DNS-Zone für den
+Der Name muss in deiner öffentlichen Domäne liegen. Über DNS-01 genügt die öffentliche DNS-Zone für den
 TXT-Record, ein öffentlicher A-Record ist nicht nötig. Nur HTTP-01 braucht einen öffentlichen A-Record
 und Port 80 von außen.
 
@@ -256,6 +256,9 @@ welche gab. Mit „Gesehen“ am Hinweis nimmst du ihn weg, ohne 30 Tage zu wart
 `data/bilanz_gesehen.json`, wie viele Ereignisse je Tag schon gezählt waren, und zeigt den Hinweis erst wieder,
 wenn neue dazukommen (dann nur die neuen). Die Zähler selbst und die Hinweise zu Speicher, Zertifikat,
 Zustellung an Exchange und „Sonderbetrieb“ bleiben davon unberührt.
+
+Der Bericht über nicht zustellbare Post ist für Mitarbeiter verständlich gehalten: Im Betreff steht „Nicht angekommen:“ und der Betreff
+der Mail, darunter je Empfänger der Grund in Worten und was zu tun ist. Fehlercode und Text des Mailservers stehen am Ende für die IT.
 
 ## Exchange Online als Absender (Smarthost-Modus)
 

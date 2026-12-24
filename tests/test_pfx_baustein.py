@@ -274,7 +274,7 @@ def test_jedes_feld_hat_eine_beschriftung(client, pfad):  # noqa: F811
     assert not p.ohne_beschriftung(), p.ohne_beschriftung()
 
 
-DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domain liegen (z. B. relay.example.com). Über DNS-01 genügt die "
+DNS_BEDARF = ("Der Name muss in deiner öffentlichen Domäne liegen (z. B. relay.example.com). Über DNS-01 genügt die "
               "öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht "
               "einen öffentlichen A-Record und Port 80 von außen.")
 

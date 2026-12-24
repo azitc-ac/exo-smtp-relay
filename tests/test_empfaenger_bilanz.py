@@ -234,7 +234,35 @@ def test_bericht_kommt_bei_einem_strengen_server_an(kopf):
     m = email.message_from_bytes(da[0])
     assert m.get_content_type() == "multipart/report" and [t.get_content_type() for t in m.get_payload()] == [
         "text/plain", "message/delivery-status", "text/rfc822-headers"]
-    assert EXT_A in m.get_payload()[1].as_string() and "nicht zugestellt" in m.get_payload()[0].get_payload(decode=True).decode()
+    assert EXT_A in m.get_payload()[1].as_string() and "NICHT angekommen" in m.get_payload()[0].get_payload(decode=True).decode()
+
+
+@pytest.mark.parametrize("kopf, betreff", [
+    (b"Subject: Rechnung 7", "Rechnung 7"), (b"Subject: =?utf-8?B?UHLDvGZ1bmc=?=", "Prüfung"), (b"X: y", "ohne Betreff"),
+    ("Subject: Prüfung".encode("latin-1"), "Pr?fung"), (b"Subject: lang\r\n  gefaltet", "lang gefaltet"), (b"Subject: =?kaputt?B?@@?=", "")])
+def test_bericht_ist_fuer_mitarbeiter_lesbar(kopf, betreff):
+    import ablehnung
+    import email
+    import email.policy
+    bericht = ablehnung.ndr_bauen(ABSENDER, {EXT_A: (550, "5.1.1 User unknown"), "b@x.example": (552, "5.2.2 full")}, kopf + b"\r\n\r\nText")
+    kopfteil = bericht.split(b"\r\n\r\n", 1)[0]
+    assert kopfteil.isascii()
+    m = email.message_from_bytes(bericht, policy=email.policy.default)
+    text = m.get_payload()[0].get_content()
+    assert m["Subject"].startswith("Nicht angekommen: ") and betreff in (m["Subject"] + text)
+    oben, unten = text.split("Für die IT:")
+    assert "Diese Adresse gibt es dort nicht." in oben and "Das Postfach ist voll." in oben and "5.1.1" not in oben and "5.1.1" in unten
+    assert "übrigen" not in text, "über die anderen Empfänger weiß der Bericht nichts"
+
+
+@pytest.mark.parametrize("antwort", ["5.1.1 a\rb", "5.1.1 a\r\nX-Fremd: 1", "5.1.1 a\n\tb", "5.1.1 a\x00b\x0bc"])
+def test_mehrzeilige_antwort_des_servers_bleibt_eine_zeile(antwort):
+    import ablehnung
+    import email
+    m = email.message_from_bytes(ablehnung.ndr_bauen(ABSENDER, {EXT_A: (550, antwort)}, b"Subject: x\r\n\r\n"))
+    je_empfaenger = m.get_payload()[1].get_payload()[1]
+    assert je_empfaenger["Diagnostic-Code"].startswith("smtp; 550 5.1.1 a") and je_empfaenger["X-Fremd"] is None
+    assert je_empfaenger["Status"] == "5.1.1" and m["X-Fremd"] is None
 
 
 def test_gescheiterter_bericht_zaehlt_eigens(lage):

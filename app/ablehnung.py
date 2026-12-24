@@ -9,6 +9,7 @@ ein Bericht an eine fremde Adresse wäre Backscatter).
 from __future__ import annotations
 
 import email
+import email.header
 import email.policy
 import email.utils
 import logging
@@ -51,20 +52,53 @@ def ndr_zulaessig(absender: str, inhalt: bytes) -> tuple[bool, str]:
     return True, ""
 
 
+def in_worten(code: int, text: str) -> str:
+    """Was die Ablehnung für den Absender heißt. Der genaue Text steht darunter für die IT."""
+    m = re.search(r"\b5\.(\d+)\.(\d+)", text or "")
+    k = (m.group(1), m.group(2)) if m else ("", "")
+    if k in (("1", "0"), ("1", "1"), ("1", "6"), ("1", "10"), ("4", "1")) or "user unknown" in (text or "").lower():
+        return "Diese Adresse gibt es dort nicht."
+    if k == ("2", "2"):
+        return "Das Postfach ist voll."
+    if k in (("2", "3"), ("3", "4")):
+        return "Die Mail ist zu groß."
+    if k == ("2", "1"):
+        return "Das Postfach nimmt keine Mails an."
+    if k[0] == "7":
+        return "Der Mailserver dort lässt diese Mail nicht zu."
+    return "Der Mailserver dort hat die Mail abgelehnt."
+
+
+def _betreff(inhalt: bytes) -> str:
+    """Betreff der Originalmail, lesbar und einzeilig. Rohe Umlaute alter Geräte werden zu „?“."""
+    try:
+        roh = email.message_from_bytes(inhalt[:65536]).get("Subject") or ""
+        text = str(email.header.make_header(email.header.decode_header(str(roh))))
+    except Exception:                                               # noqa: BLE001 — unlesbarer Betreff, der Bericht geht trotzdem
+        return ""
+    return " ".join(text.replace("\ufffd", "?").split())[:150]
+
+
 def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "relay") -> bytes:
     """Der Bericht: Text für Menschen, `message/delivery-status`, Kopf der Originalmail."""
     domain = absender.rsplit("@", 1)[-1]
     kopf_teil = inhalt.split(b"\r\n\r\n", 1)[0].split(b"\n\n", 1)[0]
     msg = MIMEMultipart("report", report_type="delivery-status")
-    msg["From"] = f"Mail Delivery System <MAILER-DAEMON@{domain}>"
+    betreff = _betreff(inhalt)
+    msg["From"] = f"Mail-Relay <MAILER-DAEMON@{domain}>"
     msg["To"] = absender
-    msg["Subject"] = "Undelivered Mail Returned to Sender"
+    msg["Subject"] = email.header.Header("Nicht angekommen: " + (betreff or "Mail ohne Betreff"), "utf-8").encode()
     msg["Auto-Submitted"] = "auto-replied"
     msg["Date"] = email.utils.formatdate(localtime=False, usegmt=True)
     msg["Message-ID"] = email.utils.make_msgid(domain=domain)
-    zeilen = "\n".join(f"  {a}: {c} {t}" for a, (c, t) in abgelehnt.items())
-    msg.attach(MIMEText("Die Nachricht konnte an folgende Empfänger nicht zugestellt werden "
-                        "(sie wurde an alle übrigen Empfänger zugestellt):\n\n" + zeilen + "\n", "plain", "utf-8"))
+    # Ob die übrigen sie schon haben, steht hier nicht: Sind welche nur vorläufig abgelehnt, versucht es das Gerät noch.
+    msg.attach(MIMEText(
+        f"Deine Mail „{betreff or 'ohne Betreff'}“ ist bei diesen Empfängern NICHT angekommen:\n\n"
+        + "\n".join(f"  - {a}: {in_worten(c, t)}" for a, (c, t) in abgelehnt.items())
+        + "\n\nAlle anderen Empfänger betrifft das nicht.\n\n"
+        "Das kannst du tun: Prüfe die Adresse auf Tippfehler und sende die Mail noch einmal. Stimmt die Adresse, gib diese "
+        "Meldung an deine IT weiter.\n\n\nFür die IT:\n"
+        + "\n".join(f"  {a}: {c} {' '.join(str(t).split())[:300]}" for a, (c, t) in abgelehnt.items()) + "\n", "plain", "utf-8"))
     status = Message()
     status.add_header("Reporting-MTA", f"dns; {hostname}")
     teile = [status.as_string()]
@@ -73,7 +107,8 @@ def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "re
         e.add_header("Final-Recipient", f"rfc822; {a}")
         e.add_header("Action", "failed")
         e.add_header("Status", _status(c, t))
-        e.add_header("Diagnostic-Code", f"smtp; {c} {t}"[:300].replace("\n", " "))
+        # Der Text kommt vom fremden Server: auf eine Zeile bringen, auch einzelne CR und andere Steuerzeichen.
+        e.add_header("Diagnostic-Code", "smtp; " + " ".join(re.sub(r"[\x00-\x20\x7f]+", " ", f"{c} {t}").split())[:290])
         teile.append(e.as_string())
     ds = Message()
     ds.set_type("message/delivery-status")

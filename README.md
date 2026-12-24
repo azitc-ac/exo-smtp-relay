@@ -10,13 +10,52 @@ Er ist die Auskopplung des SMTP-Relays aus dem
 dieselben Regeln, dieselbe Geräteliste, derselbe Lernmodus — ohne Signaturen,
 S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64) oder als **Windows-Dienst**.
 
-**Womit das Relay ausserhalb deines Netzes spricht:**
+## Schnellstart: vom Download bis zum ersten Gerät
 
-- **Exchange Online per SMTP** — die Zustellung (Port 25 oder 587).
+**Bevor du anfängst:**
+
+| Was | Wozu |
+|---|---|
+| Ein Server im eigenen Netz: Windows mit PowerShell 5.1 oder Linux mit Docker (Compose ab 2.24) | darauf läuft das Relay |
+| Ein Konto, das *Globaler Administrator* ist (bei PIM vorher aktivieren) | einmal für den Entra-Login |
+| Ein Name für das Relay in deiner öffentlichen Domäne, im internen DNS auf den Server eingetragen | TLS-Zertifikat und Connector |
+| Ausgehend TCP 25 zu `*.mail.protection.outlook.com` und TCP 443, dazu DNS (Port 53) | Zustellung, Einrichtung, Zertifikat |
+| Eingehend TCP 25 von deinen Geräten zum Server, auch über Firewalls zwischen den Netzen | Annahme |
+
+Ob Port 25 nach außen offen ist, zeigt auf dem Server `Test-NetConnection <tenant>.mail.protection.outlook.com -Port 25`
+(Linux: `nc -vz <tenant>.mail.protection.outlook.com 25`). Ist er zu, nimm [Port 587 mit OAuth](docs/leitfaeden/rueckweg-587-oauth.md).
+
+**Dann:**
+
+1. Installieren: [Windows-Dienst](#windows-dienst) oder [Docker](#docker-linux-raspberry-pi).
+2. Weboberfläche öffnen: `http://<server>:8443`, Anmeldung `admin` / `admin`.
+3. Der [Einrichtung](#einrichtung--wenige-klicks) folgen, sechs Schritte.
+4. [Das Gerät einstellen](#das-gerät-einstellen) und eine Testmail auslösen.
+
+Alles Weitere in diesem README brauchst du für das erste Gerät nicht.
+
+### Das Gerät einstellen
+
+| Am Gerät | Wert |
+|---|---|
+| Postausgangsserver (SMTP) | Name des Relays oder seine IP-Adresse |
+| Port | 25 |
+| Anmeldung | keine |
+| Verschlüsselung | STARTTLS, wenn das Gerät es kann |
+| Absender | eine Adresse deiner eigenen Domäne, z. B. `scanner@example.com`; das Postfach muss es nicht geben |
+| Empfänger | ein Postfach deines Tenants; externe Empfänger erst, wenn du dem Gerät „Darf extern senden“ erlaubst |
+
+Lehnt das Relay ab, steht der Grund unter *Geräte → Abgewiesen* und im Mail-Protokoll.
+
+---
+
+**Womit das Relay außerhalb deines Netzes spricht:**
+
+- **Exchange Online per SMTP** — die Zustellung (TCP 25 oder 587).
 - **Exchange Online per PowerShell** (Modul ExchangeOnlineManagement, Anmeldung mit dem
   Auth-Zertifikat der App) — im Betrieb stündlich für die Postfachliste und, nach dem
   Herabstufen, für die Messung der Rechte der App, bis das Herabstufen wirkt.
-- **Microsoft Entra / Graph** — die Anmeldung als Entra-Administrator gibt es nur im
+- **Microsoft Entra / Graph** — die Anmeldung als Globaler Administrator gibt es nur im
   Einrichtungsassistenten (Schritt 3) und wenn du die Rechte der App später kurz
   zurückholst. Im Betrieb ruft das Relay Graph nur auf, um den Schlüssel seiner eigenen
   App einmal im Jahr zu erneuern (siehe [Rechte der App](#rechte-der-app--so-wenig-wie-nötig)).
@@ -24,6 +63,9 @@ S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64) od
   ([HTTP-01 oder DNS-01](#lets-encrypt-http-01-und-dns-01)); bei DNS-01 mit Provider
   zusätzlich dessen DNS-API (IONOS, Azure DNS).
 - **GitHub** — nur für die Prüfung auf neue Fassungen und deren Download.
+
+Bis auf SMTP läuft das alles über HTTPS (TCP 443). DNS-01 fragt zusätzlich die Nameserver deiner Zone direkt (Port 53),
+HTTP-01 braucht während der Ausstellung TCP 80 von außen.
 
 Die Weboberfläche selbst hat ein eigenes Konto mit Passwort; eine Anmeldung mit
 Microsoft-Konto gibt es dort nicht.
@@ -45,19 +87,22 @@ Drucker / Scanner / Anwendung
 Ein Relay, das zu viel durchlässt, fällt nicht auf den Dienst zurück, sondern
 auf deinen Ruf. Deshalb gelten drei Grenzen, inhaltsgleich mit dem Gateway:
 
-1. **Gerät** — nur Adressen aus deiner Geräteliste dürfen einliefern. Ein Netz
-   ist keine Freigabe; es sagt nur, woraus der Lernmodus lernen darf.
+1. **Gerät** — nur Adressen aus deiner Geräteliste dürfen einliefern. Davor steht ein Filter, die
+   **Erlaubten Netze** (*Einstellungen → Allgemein → Relay*): Aus anderen Netzen nimmt das Relay nichts an
+   (`554`), leer heißt niemand. Der Bereich des Lernmodus und von Hand eingetragene Geräte kommen von selbst
+   dazu. Ein erlaubtes Netz allein gibt noch kein Gerät frei.
 2. **Absender** — nur Domänen, die deinem Tenant gehören. Ein übernommener
    Drucker kann nicht als fremde Firma versenden.
 3. **Ziel** — Vorgabe: nur Empfänger in deinem Tenant, je Gerät umstellbar.
    Geprüft wird gegen die *Adressen*, nicht gegen die Domäne: eine unbekannte
    Adresse deiner eigenen Domäne ergäbe einen Unzustellbarkeitsbericht nach
-   aussen.
+   außen.
 
 **Lernmodus:** Kennst du nicht alle Geräte, gib einen Bereich (`192.0.2.0/24`
 oder `198.51.100.10-198.51.100.20`) für höchstens zwei Stunden frei. Jedes Gerät,
-das darin etwas Zulässiges einliefert, landet in deiner Liste. Ausserhalb des
-Zeitfensters lässt der Bereich nichts durch.
+das darin eine Mail mit einem Absender deiner Domäne an ein Postfach deines Tenants schickt,
+landet in deiner Liste, zunächst nur für interne Empfänger. Außerhalb des Zeitfensters kommt
+kein neues Gerät dazu; der Bereich bleibt unter den Erlaubten Netzen stehen.
 
 **Ausfallrichtung:** Kennt der Dienst die Postfachadressen deines Tenants nicht,
 weist er jede Einlieferung mit `451` ab — nicht durch. Scheitert die Übergabe an
@@ -88,7 +133,7 @@ Der Relay kann die angenommene Post auf zwei Wegen an Exchange Online übergeben
 
 **smarthost (Vorgabe)** — Port 25 + TLS-Zertifikat
   - Der Inbound-Connector erkennt dein Relay am TLS-Zertifikat
-  - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → TLS-Zertifikat, siehe
+  - Zertifikat: öffentliche CA — kostenlos über **Let's Encrypt** (Einstellungen → Allgemein → TLS-Zertifikat, siehe
     [Let's Encrypt](#lets-encrypt-http-01-und-dns-01): HTTP-01 mit certbot, Linux/Docker; DNS-01
     über die DNS-API von IONOS oder Azure DNS mit automatischer Erneuerung oder von Hand, auch unter Windows)
     bzw. als PFX importiert — **oder** IP-basiert (feste Adresse nötig). Ein neues Zertifikat nutzt
@@ -133,7 +178,7 @@ Umgebungen mit mehreren Tenants, etwa Tochterfirmen, Migrationen oder Test-Tenan
 
 Ohne App-Registrierung geht es auch: Trag die Postfachadressen von Hand unter
 *Einstellungen → EXO-Anbindung → Adressquelle* ein. Ihre Domänen gelten dann als deine eigenen.
-Betreibst du das grosse Gateway, kannst du dessen `auth.pfx` und App-ID
+Betreibst du das große Gateway, kannst du dessen `auth.pfx` und App-ID
 übernehmen.
 
 ---
@@ -141,7 +186,8 @@ Betreibst du das grosse Gateway, kannst du dessen `auth.pfx` und App-ID
 ### Rechte der App — so wenig wie nötig
 
 Die App braucht *Exchange-Administrator* nur, um den Inbound-Connector anzulegen.
-Gleich danach stuft der Assistent sie herab: Sie kommt in eine Exchange-Rollengruppe
+Gleich danach stuft der Assistent sie herab, wenn deine Anmeldung aus Schritt 3 noch gilt; sonst zeigt Schritt 4
+den Knopf „Anmelden und auf Leserechte zurücksetzen“. Sie kommt in eine Exchange-Rollengruppe
 *„EXO SMTP Relay - nur lesen“* (*View-Only Recipients* + *View-Only Configuration*; mit eigenem
 Anzeigenamen aus *Einstellungen → Relay* steht dieser vorn), und
 die Entra-Rolle wird entfernt. Das ist eine zusätzliche Absicherung: Die App meldet
@@ -172,7 +218,7 @@ erneuert (Graph `addKey`/`removeKey` — dafür braucht die App kein zusätzlich
 Recht). Der alte Schlüssel wird im nächsten stündlichen Lauf ausgetragen, nicht
 sofort: Entra kennt den neuen in den ersten Minuten noch nicht überall, und das
 Austragen muss mit ihm belegt werden. Gelingt es einen Tag lang nicht, steht das
-unter *Einrichtung → Schlüssel der App*.
+unter *Einrichtung → Schritt 4 → Auth-Zertifikat der App*.
 Ist er doch einmal abgelaufen, genügt eine neue Anmeldung im Assistenten.
 
 Das gilt nur für eine App, die der Assistent selbst angelegt hat. Nutzt das
@@ -214,9 +260,9 @@ mit dem sich jemand bei Microsoft 365 anmelden könnte.
 Alle Fassungen findest du auf der Release-Seite
 **<https://github.com/azitc-ac/exo-smtp-relay/releases>**.
 
-- **Stabile Fassung** — Tag ohne Zusatz, z. B. `v0.2.56`. GitHub zeigt sie mit dem
+- **Stabile Fassung** — Tag ohne Zusatz, z. B. `v0.7.0`. GitHub zeigt sie mit dem
   Etikett **Latest**, auch rechts in der Seitenleiste des Repositorys.
-- **Vorabversion** — Tag mit `-beta`, z. B. `v0.2.76-beta`, auf der Release-Seite als
+- **Vorabversion** — Tag mit `-beta`, z. B. `v0.7.1-beta.1`, auf der Release-Seite als
   **Pre-release** markiert. Das ist der neueste Stand, aber noch nicht als stabil
   freigegeben. GitHub zeigt Vorabversionen **nie** als „Latest“: Steht in der Seitenleiste
   eine ältere Nummer als oben auf der Release-Seite, ist das kein Fehler — die neueren
@@ -232,19 +278,27 @@ Jedes Release enthält:
 | `exo-smtp-relay-<version>-windows.zip` | Windows-Dienst |
 | `exo-smtp-relay-<version>-windows-offline.zip` | Windows-Dienst auf einem Server ohne Internet |
 | `SHA256SUMS`, `SHA256SUMS.sig` | Prüfsummen aller Pakete und ihre Signatur |
+| `docker-compose.yml`, `COMPOSE-DIGEST`, `COMPOSE-DIGEST.sig` | Compose-Datei dieser Fassung, für das Docker-Update per Knopf |
+| `IMAGE-DIGESTS`, `IMAGE-DIGESTS.sig` | Prüfsummen der Docker-Abbilder und ihre Signatur |
 
 Für Docker gibt es das Abbild `ghcr.io/azitc-ac/exo-smtp-relay` (siehe unten); es steht nicht
 in `SHA256SUMS`.
 
 ### Windows-Dienst
 
+Öffne auf dem Server PowerShell **als Administrator** und leg einen Ordner an. Alle Schritte laufen in diesem Fenster:
+
+```powershell
+mkdir C:\Install\relay; cd C:\Install\relay
+```
+
 1. **Herunterladen.** Lade von der
    [Release-Seite](https://github.com/azitc-ac/exo-smtp-relay/releases) die Datei
-   `exo-smtp-relay-<version>-windows.zip` und `SHA256SUMS` in denselben Ordner — oder direkt auf
-   dem Server, ohne Browser, in PowerShell:
+   `exo-smtp-relay-<version>-windows.zip` und `SHA256SUMS` in diesen Ordner — oder ohne Browser
+   in PowerShell:
 
    ```powershell
-   $V = '<version>'      # z. B. 0.2.78-beta
+   $V = '<version>'      # z. B. 0.7.0
    $B = "https://github.com/azitc-ac/exo-smtp-relay/releases/download/v$V"
    $ProgressPreference = 'SilentlyContinue'   # sonst lädt PowerShell 5.1 sehr langsam
    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 'Tls12'
@@ -262,7 +316,7 @@ in `SHA256SUMS`.
    ```
 
    Der erste Wert muss mit der Zeichenfolge vor `exo-smtp-relay-<version>-windows.zip` in
-   `SHA256SUMS` übereinstimmen (Gross-/Kleinschreibung spielt keine Rolle). Weicht er ab,
+   `SHA256SUMS` übereinstimmen (Groß-/Kleinschreibung spielt keine Rolle). Weicht er ab,
    installiere nicht und lade neu.
 3. **Internet-Markierung entfernen — vor dem Entpacken:**
 
@@ -281,7 +335,7 @@ in `SHA256SUMS`.
    cd .\exo-smtp-relay-<version>
    ```
 
-5. **Installieren.** Öffne PowerShell **als Administrator**, wechsle in diesen Ordner und starte:
+5. **Installieren.** Im selben Fenster:
 
    ```powershell
    .\windows\install.ps1
@@ -317,7 +371,7 @@ Das Skript:
 - Legt eine Python venv an und installiert die Abhängigkeiten **nur mit Prüfsummen** (`pip --require-hashes --only-binary :all:` aus `requirements.lock`; keine pip-Selbstaktualisierung aus dem Netz)
 - Registriert den Dienst **ExoSmtpRelay** mit Autostart
 - Legt einen Startmenü-Eintrag **EXO SMTP Relay** an, der die Weboberfläche öffnet (`http://localhost:8443`, mit Zertifikat `https://<Hostname>:8443` — der Dienst führt ihn bei jedem Start nach; anderer Port: `.\windows\install.ps1 -WebPort <Port>`, der Installer warnt, wenn er belegt ist). Ein erneuter Aufruf (Upgrade) ohne `-WebPort` behält den bisherigen Port; eigene Einträge in der Dienst-Umgebung (Registry, z. B. `WEBUI_PASSWORD`) bleiben erhalten
-- Öffnet die Firewall für Port 25 (eingehend von Geräten) und den Web-Port, in allen Netzwerkprofilen
+- Öffnet die Windows-Firewall eingehend für Port 25 (Geräte), Port 587 (Sende-Identitäten, ab Werk ausgeschaltet) und den Web-Port, in allen Netzwerkprofilen
 - Bietet die Installation des PowerShell-Moduls **ExchangeOnlineManagement** an (optional, aber für den Einrichtungsassistenten nötig): Fassung 3.10.1 als nupkg von der fest eingetragenen PowerShell-Gallery-Adresse, geprüft auf SHA256 und die Microsoft-Signatur jeder Skriptdatei — kein `Install-Module`
 
 Der Installer läuft unter **Windows PowerShell 5.1** und PowerShell 7. Für Skripte und Fernausführung gibt es `-Unattended` (keine Rückfragen; fehlendes Python und Modul werden dann installiert, siehe Tabelle).
@@ -369,7 +423,7 @@ in `data/`, und dieser Ordner wird in die Docker-Installation kopiert. Zwischen 
 können Geräte keine Mail einliefern; plane dafür ein kurzes Zeitfenster ein.
 
 1. **Docker-Installation vorbereiten**, ohne sie zu starten: das Abbild von `ghcr.io` verwenden, wie
-   unter [Docker](#docker-linux-raspberry-pi) beschrieben (Ordner aus dem Release holen, die beiden
+   unter [Docker](#docker-linux-raspberry-pi) beschrieben (den Ordner mit `git clone --branch v<version> …` holen, dann die beiden
    Zeilen `RELAY_IMAGE=…` und `MTA_IMAGE=…` in die Datei `.env` neben `docker-compose.yml`).
 2. **Den alten Dienst anhalten.** Er gibt Port 25 und den Webport frei:
 
@@ -409,6 +463,9 @@ Neu unter Docker: der Direktversand über einen eigenen Postfix.
 Für Docker gibt es keine Datei zum Prüfen: Entweder baust du das Abbild aus dem Quellcode eines
 Release-Tags, oder du nimmst das fertige Abbild von `ghcr.io` (amd64 und arm64).
 
+Auf dem Rechner brauchst du Docker mit Compose ab 2.24, `git` und `ss` (Paket iproute2), für das Update per Knopf dazu
+`python3` und `openssl` ab 3.
+
 **Selbst bauen** aus einem bestimmten Release (`<version>` wie auf der Release-Seite):
 
 ```bash
@@ -426,8 +483,8 @@ git fetch --tags && git checkout v<version>
 docker compose up -d --build
 ```
 
-**Ports schon belegt** (Port 25 oder 8443 nutzt auf dem Rechner schon ein anderer Dienst): Lege
-neben `docker-compose.yml` eine `docker-compose.override.yml` an. Sie bleibt beim Aktualisieren
+**Ports schon belegt** (Port 25, 80, 587 oder 8443 nutzt auf dem Rechner schon ein anderer Dienst): `linux/docker-installieren.sh`
+erkennt das und schreibt die Datei selbst. Von Hand: Lege neben `docker-compose.yml` eine `docker-compose.override.yml` an. Sie bleibt beim Aktualisieren
 unberührt. `!override` ersetzt die Liste, statt sie zu ergänzen (Docker Compose ab 2.24):
 
 ```yaml
@@ -436,6 +493,8 @@ services:
     ports: !override
       - "2525:25"     # Geräte liefern dann an Port 2525
       - "8450:8080"   # Weboberfläche unter http://<host>:8450
+      - "587:587"     # nur für Sende-Identitäten, sonst weglassen
+      - "80:80"       # nur für Let's Encrypt über HTTP-01, sonst weglassen
 ```
 
 Beim Wechsel auf HTTPS bleibt die Oberfläche auf dem Port, über den du sie aufrufst.
@@ -450,8 +509,9 @@ bleibt die Datei, und die Seite „Aktualisierung“ weist darauf hin.
 Die Basisdatei veröffentlicht auch Port 587 (Sende-Identitäten, ab Werk ausgeschaltet). Belegt auf dem Host schon ein anderer
 Dienst diesen Port, setze die Ports in der Override-Datei mit `!override` ohne `587:587`, sonst startet das Relay nicht.
 
-**Fertiges Abbild** von `ghcr.io` (amd64 und arm64) statt Selbstbau: `docker-compose.yml` bleibt,
-wie sie ist. Neben ihr in die Datei `.env` schreiben (Kanal `stable` oder `beta`):
+**Fertiges Abbild** von `ghcr.io` (amd64 und arm64) statt Selbstbau. Den Ordner mit `docker-compose.yml` und den Skripten
+holst du auch hier mit `git clone --branch v<version> https://github.com/azitc-ac/exo-smtp-relay.git`; gebaut wird dann
+nichts. Neben `docker-compose.yml` in die Datei `.env` schreiben (Kanal `stable` oder `beta`):
 
 ```bash
 RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:stable
@@ -579,7 +639,7 @@ sichtbarem Zustand:
    dann gilt wieder `admin` / `admin`, und die Oberfläche verlangt ein neues Passwort.
 2. **Hostname** — der Name des Relays; vorher im **internen DNS** auf die Adresse des Servers
    eintragen, der Assistent prüft das. Danach das TLS-Zertifikat:
-   - **Empfohlen: Let's Encrypt.** Der Name muss in deiner öffentlichen Domain liegen (z. B. `relay.example.com`).
+   - **Empfohlen: Let's Encrypt.** Der Name muss in deiner öffentlichen Domäne liegen (z. B. `relay.example.com`).
      Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht
      nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.
      Exchange Online erkennt das Relay dann am Zertifikat — ohne feste öffentliche IP — und Browser
@@ -597,7 +657,7 @@ sichtbarem Zustand:
    solange einen Hinweis), und der Browser wechselt auf `https://<Hostname>:<Port>`. Dort meldest du dich
    einmal neu an — die Anmeldung gilt nur für die bisherige Adresse. Die alte `http://`-Adresse am selben
    Port leitet danach dorthin weiter.
-3. **Entra-Login** — melde dich einmal als Entra-Administrator an. Microsoft fragt beim ersten
+3. **Entra-Login** — melde dich einmal mit einem Konto an, das Globaler Administrator ist. Microsoft fragt beim ersten
    Mal für dich nach `Application.ReadWrite.All`, `AppRoleAssignment.ReadWrite.All`,
    `Directory.Read.All` und `RoleManagement.ReadWrite.Directory`; der Assistent zeigt vor dem
    Klick, wozu jedes dient. Das Token bleibt befristet im Arbeitsspeicher. Im
@@ -610,10 +670,11 @@ sichtbarem Zustand:
    Dienst seine kleine Login-App (Public Client) oder legt sie an.
 4. **Inbound-Connector** — Zertifikat- oder IP-Variante. Den Connector legt der Assistent selbst an,
    per Klick (intern über PowerShell); du tippst nichts.
-5. **Geräte** — starte den Lernmodus und löse an jedem Gerät einen Testversand
-   aus, oder trag die Geräte von Hand ein.
+5. **Geräte** — [stell das Gerät ein](#das-gerät-einstellen), starte den Lernmodus und löse an jedem Gerät eine
+   Testmail aus, oder trag die Geräte von Hand ein.
 6. **Abschluss** — eine **Testmail** prüft den ganzen Weg bis Exchange Online. Sie wird mit den Regeln
-   eines freigegebenen Geräts geprüft. Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die
+   eines freigegebenen Geräts geprüft. Ein frisch angelegter Connector greift in Exchange oft erst nach einigen
+   Minuten: Scheitert die erste Testmail, warte kurz und sende noch einmal. Noch kein echtes Gerät? Dann trag in Schritt 5 von Hand die
    Adresse `192.0.2.10` ein (für Beispiele reserviert, kein Gerät sendet von dort) und lösch den
    Eintrag nach dem Test wieder. Danach führt dich die Startseite zur Übersicht.
 
@@ -625,7 +686,7 @@ App-Registrierung mit Adressen von Hand.
 
 ## Let's Encrypt (HTTP-01 und DNS-01)
 
-*Einstellungen → TLS-Zertifikat → Let's Encrypt.* Die **Methode** (`LE_METHODE`) gilt für
+*Einstellungen → Allgemein → TLS-Zertifikat → Let's Encrypt.* Die **Methode** (`LE_METHODE`) gilt für
 Ausstellen UND automatische Erneuerung (`LE_AUTO_RENEW`, `LE_RENEW_DAYS` Tage vor Ablauf):
 
 - **HTTP-01** (`http01`, Vorgabe unter Linux): certbot, Port 80 nur während des Laufs offen.
@@ -707,7 +768,7 @@ Seiten: **Übersicht**, **Geräte**, **Einrichtung**, **Einstellungen**, **Updat
 
 - **Update & Backup → Aktualisierung**: prüft über die GitHub-Releases-API, ob im gewählten
   Kanal (`stable` oder `beta`, Einstellung `UPDATE_KANAL`) eine neuere Fassung
-  erschienen ist — von Hand oder planmässig (`UPDATE_PRUEF_STUNDEN`, Vorgabe
+  erschienen ist — von Hand oder planmäßig (`UPDATE_PRUEF_STUNDEN`, Vorgabe
   24; 0 = nie). Eine neue Fassung steht als Band auf jeder Seite. Eingespielt
   wird nur auf Knopfdruck und nur mit gültiger Signatur:
   - **Windows-Dienst**: Der Dienst-Wrapper lädt nichts selbst, sondern nimmt

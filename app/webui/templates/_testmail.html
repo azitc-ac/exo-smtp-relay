@@ -26,7 +26,7 @@
   {% endif %}
   {% endif %}
   {% if not tm.geraete %}
-  <p class="hint" style="margin:0" id="{{ p }}-ohne-geraet">Erst ein Gerät freigeben (<a href="/relay">Geräte</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft. Noch kein Gerät? Trag in Schritt 5 von Hand <code>192.0.2.10</code> ein (Beispieladresse); danach kannst du ihn löschen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-ohne-gerät" target="_blank" rel="noopener">Mehr dazu</a></p>
+  <p class="hint" style="margin:0" id="{{ p }}-ohne-geraet">Erst ein Gerät freigeben (<a href="/relay">Geräte</a> oder Einrichtung, Schritt 5): Die Testmail wird mit dessen Regeln geprüft. Noch kein Gerät? Trag in Schritt 5 von Hand <code>192.0.2.10</code> ein (Beispieladresse); danach kannst du den Eintrag wieder löschen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#testmail-ohne-gerät" target="_blank" rel="noopener">Mehr dazu</a></p>
   {% else %}
   <div class="settings-row">
     <label for="{{ p }}-von">Absender</label>

@@ -173,7 +173,7 @@ def test_getippte_aenderungen_bleiben_beim_neuzeichnen(client, seite, monkeypatc
     s.evaluate("document.querySelector('#geraete-body').dataset.alt = '1'; document.querySelector('%s').dataset.alt = '1'" % ZEILE)
     if aktion == "hinzufuegen":
         s.fill("#neu-ip", "10.0.0.7")
-        s.click('button:text("Hinzufügen")')
+        s.click('button:text("Gerät eintragen")')
     elif aktion == "sperren":
         s.click('#geraete-body tr[data-relay-ip="10.0.0.6"] button:text("Sperren")')
     elif aktion == "uebernehmen":

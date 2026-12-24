@@ -197,7 +197,7 @@ def messen() -> dict:
     if schreib:
         m = {"stufe": "admin", "text": f"Schreibrechte vorhanden ({schreib})."}
     elif lesen:
-        m = {"stufe": "lesen", "text": "Postfachliste lesbar, keine Schreib-Cmdlets."}
+        m = {"stufe": "lesen", "text": "Nur noch Leserechte: Die App liest die Postfachliste und kann in Exchange nichts ändern."}
     else:
         m = {"stufe": "keine", "text": "Angemeldet, aber die Postfachliste ist nicht lesbar."}
     _messung_merken(m)

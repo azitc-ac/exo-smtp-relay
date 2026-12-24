@@ -206,7 +206,7 @@
       <strong>Zustellfehler</strong>
       <span>{{ _zustellfehler }} Einlieferung{{ '' if _zustellfehler == 1 else 'en' }} konnte{{ '' if _zustellfehler == 1 else 'n' }}
         seit der letzten erfolgreichen Zustellung nicht an Exchange Online weitergegeben werden.
-        Die Geräte erhielten 451 und versuchen es selbst erneut. Bleibt es dabei, prüfe die Zustellung an Exchange.</span>
+        Verloren ist nichts: Die Geräte sollen es später noch einmal versuchen (SMTP 451). Bleibt es dabei, prüfe die Zustellung an Exchange.</span>
       <a href="/einstellungen#rueckweg" style="color:#991b1b;font-weight:700;margin-left:auto">Zur Zustellung an Exchange</a>
     </div>
     {% endif %}

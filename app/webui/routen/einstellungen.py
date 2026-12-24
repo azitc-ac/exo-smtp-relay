@@ -130,7 +130,7 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     except ValueError as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     if "LE_METHODE" in uebernommen and uebernommen["LE_METHODE"] not in ("http01", "dns01"):
-        return JSONResponse({"ok": False, "error": "Methode muss http01 oder dns01 sein."}, status_code=400)
+        return JSONResponse({"ok": False, "error": "Bitte als Methode HTTP-01 oder DNS-01 wählen."}, status_code=400)
     if "DNS01_PROVIDER" in uebernommen:
         import dns_provider
         if (uebernommen["DNS01_PROVIDER"] or "") not in ("", *dns_provider.PROVIDER):
@@ -695,7 +695,7 @@ async def api_letsencrypt(request: Request, user: str = Depends(_require_admin))
     """HTTP-01 über certbot — derselbe Weg wie die automatische Erneuerung."""
     domain, email = _le_angaben(await request.json())
     if not domain or not email:
-        return JSONResponse({"ok": False, "error": "Domain und E-Mail sind erforderlich."},
+        return JSONResponse({"ok": False, "error": "Domäne und E-Mail sind erforderlich."},
                             status_code=400)
     try:
         namen = tls_acme_dns.namen_aus(domain)
@@ -719,7 +719,7 @@ async def api_dns01_start(request: Request, user: str = Depends(_require_admin))
     daten = await request.json()
     domain, email = _le_angaben(daten)
     if not domain:
-        return JSONResponse({"ok": False, "error": "Domain fehlt."}, status_code=400)
+        return JSONResponse({"ok": False, "error": "Domäne fehlt."}, status_code=400)
     try:
         namen = tls_acme_dns.namen_aus(domain)
     except ValueError as exc:
@@ -804,7 +804,7 @@ async def api_dns01_auto(request: Request, user: str = Depends(_require_admin)):
     except ValueError as exc:
         return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     if not namen:
-        return JSONResponse({"ok": False, "error": "Domain fehlt."}, status_code=400)
+        return JSONResponse({"ok": False, "error": "Domäne fehlt."}, status_code=400)
     provider = settings_store.get("DNS01_PROVIDER") or ""
     if not provider:
         return JSONResponse({"ok": False, "error": "Kein DNS-Provider gewählt und gespeichert."}, status_code=400)
