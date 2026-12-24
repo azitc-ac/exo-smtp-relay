@@ -20,8 +20,8 @@ Stand die Zustellung an Exchange bisher auf „Port 587 mit Basic Authentication
 Passwort gesichert, stellt nichts mehr zu (die Geräte wiederholen) und zeigt in der Karte „Zustellung an Exchange“, dass sie umzustellen ist.
 Wähle „Smarthost, Port 25“ oder „Port 587 mit OAuth“ (dieser Leitfaden).
 
-**Stand der Prüfung:** Die Anmeldung ist bisher nur gegen Testserver geprüft, nicht gegen einen echten
-Tenant. Prüfe sie vor dem Betrieb mit „Anmeldung prüfen“ und einer Testmail.
+**Stand der Prüfung:** Anmeldung mit Zertifikat und Zustellung sind am 18. und 19.12.2026 gegen Exchange Online erprobt. Prüfe sie
+vor dem Betrieb trotzdem mit „Anmeldung prüfen“ und einer Testmail: Rechte und SMTP AUTH sind je Tenant verschieden.
 
 ## Voraussetzungen
 

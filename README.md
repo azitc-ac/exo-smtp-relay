@@ -33,7 +33,7 @@ Drucker / Scanner / Anwendung
         │  SMTP :25 (STARTTLS angeboten, für Geräte nicht Pflicht)
         ▼
   EXO SMTP Relay  ──  Gerät in der Liste?  Absenderdomäne eigen?  Ziel zulässig?
-        │  SMTP :25 + STARTTLS  (oder :587 mit Konto)
+        │  SMTP :25 + STARTTLS  (oder :587 mit OAuth)
         ▼
   Exchange Online  ──  Inbound-Connector  ──  Zustellung
 ```
