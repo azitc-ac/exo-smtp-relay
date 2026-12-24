@@ -88,6 +88,9 @@ def test_suche_sperrt_die_knoepfe_und_verschiebt_keines_davon(seite, breite, pfe
     # Die Trefferzeile steht unter allen Bedienelementen der Suche: Suchfeld, Zeitraum und Schnellsuche bleiben stehen.
     lage = ("[...document.querySelectorAll('#searchBtn, #searchFrom, #qs-details summary, #qs-details button')]"
             ".map(e => Math.round(e.getBoundingClientRect().top + scrollY))")
+    # Ausgangslage erst messen, wenn die Seite steht: Nachgeladenes darüber verschöbe sie sonst um einige Pixel.
+    s.wait_for_load_state("networkidle")
+    s.wait_for_function("() => { const j = JSON.stringify(%s), f = window.__lage === j; window.__lage = j; return f; }" % lage, polling=150)
     vorher = s.evaluate(lage)
     s.evaluate("() => { document.getElementById('searchInput').value = 'x'; doSearch(); }")
     s.wait_for_selector("#searchStats[data-zustand=laedt]")
