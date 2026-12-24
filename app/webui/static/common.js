@@ -1162,8 +1162,12 @@ async function _savePartial(payload, resultElId, ort) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(payload),
     });
-    melde(resp.ok ? 'fertig' : 'fehler', resp.ok ? '✓ gespeichert' : '✗ nicht gespeichert');
-    return resp.ok;
+    if (resp.ok) { melde('fertig', '✓ gespeichert'); return true; }
+    // Den Grund nennt der Server (abgelehnter Wert, fehlendes Recht). Ohne lesbare Antwort bleibt es beim kurzen Text.
+    const d = await resp.json().catch(() => ({}));
+    const grund = d && (d.error || d.message || d.detail);
+    melde('fehler', '✗ nicht gespeichert' + (typeof grund === 'string' && grund ? ': ' + grund : ''));
+    return false;
   } catch (e) {
     melde('fehler', '✗ Netzwerkfehler' + ursache(e, ort || 'savePartial'));
     return false;
