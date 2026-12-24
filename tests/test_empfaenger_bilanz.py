@@ -203,6 +203,51 @@ def test_bericht_nennt_den_statuscode_des_servers(lage):
     assert ablehnung._status(0, "") == "5.0.0"
 
 
+@pytest.mark.parametrize("kopf", [
+    b"Subject: Rechnung\r\n", "Subject: Prüfung\r\n".encode(), "Subject: Prüfung\r\n".encode("latin-1"),
+    b"X-Lang: " + b"a" * 5000 + b"\r\n", b"Subject: ohne CR\nX-A: 1\n"], ids=["ASCII", "UTF-8", "Latin-1", "lang", "nur LF"])
+def test_bericht_kommt_bei_einem_strengen_server_an(kopf):
+    """Mit bloßem LF ist der Bericht eine überlange Zeile (500), mit rohen Umlauten ließ er sich gar nicht bauen."""
+    import smtplib
+    from aiosmtpd.controller import Controller
+    import ablehnung
+    da = []
+
+    class Strenge:
+        async def handle_DATA(self, server, session, envelope):
+            da.append(envelope.content)
+            return "250 OK"
+    c = Controller(Strenge(), hostname="127.0.0.1", port=0)
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        c.port = s.getsockname()[1]
+    c.start()
+    try:
+        bericht = ablehnung.ndr_bauen(ABSENDER, {EXT_A: (550, "5.1.1 not found")}, b"From: " + ABSENDER.encode() + b"\r\n" + kopf + b"\r\nText")
+        with smtplib.SMTP("127.0.0.1", c.port, timeout=10) as smtp:
+            smtp.sendmail("", [ABSENDER], bericht)
+    finally:
+        c.stop()
+    assert len(da) == 1 and b"\n" not in da[0].replace(b"\r\n", b"")
+    import email
+    m = email.message_from_bytes(da[0])
+    assert m.get_content_type() == "multipart/report" and [t.get_content_type() for t in m.get_payload()] == [
+        "text/plain", "message/delivery-status", "text/rfc822-headers"]
+    assert EXT_A in m.get_payload()[1].as_string() and "nicht zugestellt" in m.get_payload()[0].get_payload(decode=True).decode()
+
+
+def test_gescheiterter_bericht_zaehlt_eigens(lage):
+    import ablehnung
+    import bilanz
+
+    def senden(*_a):
+        raise RuntimeError("500 Line too long")
+    assert ablehnung.behandeln(ABSENDER, {EXT_A: (550, "5.1.1")}, b"Subject: x\r\n\r\n", senden) == "fehler"
+    st = bilanz.stand()
+    assert st["ndr_gescheitert"] == 1 and st["ndr_unterdrueckt"] == 0 and st["ndr"] == 0
+
+
 def test_kein_bericht_bei_leerem_absender_und_fremder_domaene(lage):
     lage.regeln = {EXT_A: F5}
     import ablehnung

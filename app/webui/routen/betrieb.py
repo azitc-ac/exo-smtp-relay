@@ -146,7 +146,7 @@ QUITTIERBAR = {
     "ueberlast": ("ueberlast",),
     "zeit_nach_data": ("zeit_nach_data",),
     "wiederholungen": ("wiederholungen",),
-    "abgewiesen": ("abgewiesen", "ndr", "ndr_unterdrueckt"),
+    "abgewiesen": ("abgewiesen", "ndr", "ndr_unterdrueckt", "ndr_gescheitert"),
 }
 
 

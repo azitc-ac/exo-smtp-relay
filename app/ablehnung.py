@@ -9,6 +9,7 @@ ein Bericht an eine fremde Adresse wäre Backscatter).
 from __future__ import annotations
 
 import email
+import email.policy
 import email.utils
 import logging
 import re
@@ -80,9 +81,12 @@ def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "re
     msg.attach(ds)
     orig = Message()
     orig.set_type("text/rfc822-headers")
-    orig.set_payload(kopf_teil.decode("utf-8", "replace") + "\n")
+    # Alte Geräte schreiben Umlaute roh in den Betreff. Im Bericht steht dafür „?“: Kopfzeilen sind ASCII.
+    kopf = kopf_teil.decode("ascii", "replace").replace("\ufffd", "?")
+    orig.set_payload("\n".join(z[:900] for z in kopf.splitlines()) + "\n")
     msg.attach(orig)
-    return msg.as_bytes()
+    # CRLF: Mit bloßem LF ist der Bericht für den empfangenden Server EINE überlange Zeile.
+    return msg.as_bytes(policy=email.policy.SMTP)
 
 
 def _status(code: int, text: str) -> str:
@@ -114,7 +118,7 @@ def behandeln(absender: str, abgelehnt: dict, inhalt: bytes, senden, quelle: str
         senden(ndr_bauen(absender, abgelehnt, inhalt), absender)
     except Exception as exc:                                        # noqa: BLE001
         log.error("Bericht über abgewiesene Empfänger an %s fehlgeschlagen: %s", absender, exc)
-        bilanz.zaehlen("ndr_unterdrueckt")
+        bilanz.zaehlen("ndr_gescheitert")
         return "fehler"
     bilanz.zaehlen("ndr")
     return "ndr"

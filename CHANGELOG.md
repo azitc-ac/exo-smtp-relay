@@ -22,6 +22,7 @@
 - **Behoben: Hinweise nannten Reiter und Karten, die es so nicht gibt.** Das betrifft auch die SMTP-Antwort an Geräte außerhalb der erlaubten Netze
 - **Behoben: „Connector nachziehen“ löschte die öffentliche IP, wenn das Feld leer war.** Das Feld zeigt jetzt die eingetragene IP, und der Wechsel auf die Erkennung am Zertifikat fragt nach
 - **Behoben: Die Backup-Seite nennt jetzt auch Sende-Identitäten und DKIM-Schlüssel und sagt, was fehlt:** Zertifikat und Secret der OAuth-App für Port 587 trägst du nach dem Wiederherstellen neu ein
+- **Behoben: Lehnt Exchange nur einen Teil der Empfänger ab, konnte der `Unzustellbarkeitsbericht` an den Absender scheitern.** Das geschah bei Servern, die Zeilenenden streng prüfen, und immer, wenn eine Kopfzeile der Mail rohe Umlaute enthielt. Die übrigen Empfänger bekamen die Mail, der Absender erfuhr nichts. Scheitert ein Bericht, sagt es jetzt die Übersicht. Es ist nichts zu tun
 - **Behoben: Enter löst in allen Kennwortfeldern den Knopf daneben aus**
 - **Behoben: Lehnt das Relay beim Speichern einen Wert ab, bleibt der Grund neben dem Knopf stehen.** Es ist nichts zu tun
 - **Behoben: Speichern-Knöpfe sind nach dem Speichern wieder gesperrt, bis du etwas änderst.** Bei einigen blieb der Zustand bisher offen
