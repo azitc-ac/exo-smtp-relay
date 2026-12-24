@@ -50,6 +50,7 @@ if [ "$1" != "--schnell" ]; then
     "$PY" -m pytest tests -q -p no:cacheprovider -n 4 -rs > "$LOG/pytest.log" 2>&1
     code=$?
     tail -5 "$LOG/pytest.log"
+    grep -E "^(FAILED|ERROR|E  )" "$LOG/pytest.log" | cut -c1-300 | head -40      # das Protokoll ist danach weg
     if [ "$code" -eq 0 ]; then ergebnis="$ergebnis\nOK     Tests"; else rot=1; ergebnis="$ergebnis\nROT    Tests (Exit $code)"; fi
     if grep -E "SKIPPED.*(test_aktualisierung_seite|test_layout_breite|test_mobil_alle_seiten|test_kaestchen_zeile|test_spinnercheck|test_doppelte_skriptnamen|test_integritaet|test_dkim_oberflaeche)" "$LOG/pytest.log"; then
         rot=1; ergebnis="$ergebnis\nROT    Tests übersprungen, die laufen müssen (Browser/node/DKIM)"
