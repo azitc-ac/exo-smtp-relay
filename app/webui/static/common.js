@@ -910,7 +910,9 @@ function speicherWache(knopf, felder, options) {
     },
     fehlgeschlagen(text) {
       hinweis.dataset.zustand = 'fehler';
-      hinweis.textContent = text || '✗ nicht gespeichert';
+      // Steht der Grund des Servers schon da (savePartial schreibt in denselben Hinweis), bleibt er stehen.
+      const grund = hinweis.textContent.startsWith('✗ nicht gespeichert: ') ? hinweis.textContent : '';
+      hinweis.textContent = text || grund || '✗ nicht gespeichert';
       btn.disabled = false;
       _speicherLeisteZeichnen();
     },
