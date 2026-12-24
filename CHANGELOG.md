@@ -29,7 +29,7 @@
 - **Geändert: Die Antwort an ein abgewiesenes Gerät nennt den Grund: gesperrt, Relay ausgeschaltet oder nicht eingetragen.** Eine zu große Mail (über 32 MB) steht jetzt im Mail-Protokoll
 - **Geändert: `Smarthost-Adresse`, Port und Adressen von Hand werden beim Speichern geprüft**
 - **Geändert: Der Bericht über nicht zustellbare Post ist für Mitarbeiter verständlich.** Er nennt den Betreff der Mail, sagt in Worten, was los ist („Diese Adresse gibt es dort nicht.“) und was zu tun ist. Der Fehlercode steht darunter für die IT. Bisher stand dort „an alle übrigen zugestellt“, auch wenn das Gerät es bei anderen Empfängern noch versuchte
-- **Geändert: Schritt 4 der Einrichtung bleibt offen, bis die App auf Leserechte zurückgesetzt ist.** Bisher stand dort schon vorher „Eingerichtet“. Schritt 3 nennt die nötige Rolle: Globaler Administrator
+- **Geändert: Schritt 4 der Einrichtung bleibt offen, bis die App auf Leserechte zurückgesetzt ist.** Bisher stand dort schon vorher „Eingerichtet“. Auch der Abschluss zeigt so lange „Schritt 4 offen“. Schritt 3 nennt die nötige Rolle: Globaler Administrator. **Zu tun:** Sieh in der Einrichtung nach, ob bei Schritt 4 „Rechte zurücksetzen“ steht, und klick dann auf den Knopf dort
 - **Geändert: „Smarthost testen“ sagt in Worten, was los ist: Name nicht gefunden, keine Antwort, Verbindung abgelehnt.** Es ist nichts zu tun
 - **Behoben: Ein abgelaufenes TLS-Zertifikat ließ sich hochladen und ersetzte das gültige.** Es wird jetzt abgelehnt
 - **Behoben: Enter löst in allen Kennwortfeldern den Knopf daneben aus**

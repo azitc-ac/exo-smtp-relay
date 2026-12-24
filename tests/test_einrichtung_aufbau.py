@@ -798,3 +798,10 @@ def test_schritt_4_ist_erst_mit_leserechten_erledigt(client, monkeypatch, name, 
     monkeypatch.setattr(rechte, "admin_token", lambda: "tok" if token else None)
     kopf = client.get("/einrichtung").text.split('<span class="step-badge">4</span>')[1].split("</div>")[0]
     assert f">{soll}</span>" in kopf
+
+
+@pytest.mark.parametrize("rechte, offen", [({"eigene_app": True, "herabgestuft": ""}, True), ({"eigene_app": True, "herabgestuft": "2026-12-01"}, False),
+                                           ({"eigene_app": False}, False), ({}, False)])
+def test_abschluss_wartet_auf_die_leserechte(rechte, offen):
+    from webui.routen import einrichtung
+    assert (4 in einrichtung.offene_schritte({"connector_created": True, "rechte": rechte})) is offen

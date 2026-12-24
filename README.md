@@ -18,7 +18,7 @@ S/MIME und Hub-Anbindung. Du betreibst ihn als Docker-Container (amd64/arm64) od
 |---|---|
 | Ein Server im eigenen Netz: Windows mit PowerShell 5.1 oder Linux mit Docker (Compose ab 2.24) | darauf läuft das Relay |
 | Ein Konto, das *Globaler Administrator* ist (bei PIM vorher aktivieren) | einmal für den Entra-Login |
-| Ein Name für das Relay in deiner öffentlichen Domäne, im internen DNS auf den Server eingetragen | TLS-Zertifikat und Connector |
+| Ein Name für das Relay in deiner öffentlichen Domäne, im internen DNS auf den Server eingetragen, dazu Zugriff auf die öffentliche DNS-Zone für einen TXT-Eintrag (API von IONOS oder Azure DNS, sonst von Hand alle 60 bis 90 Tage) | TLS-Zertifikat und Connector |
 | Ausgehend TCP 25 zu `*.mail.protection.outlook.com` und TCP 443, dazu DNS (Port 53) | Zustellung, Einrichtung, Zertifikat |
 | Eingehend TCP 25 von deinen Geräten zum Server, auch über Firewalls zwischen den Netzen | Annahme |
 
@@ -38,8 +38,8 @@ Alles Weitere in diesem README brauchst du für das erste Gerät nicht.
 
 | Am Gerät | Wert |
 |---|---|
-| Postausgangsserver (SMTP) | Name des Relays oder seine IP-Adresse |
-| Port | 25 |
+| Postausgangsserver (SMTP) | Name des Relays, wie er im Zertifikat steht, z. B. `relay.example.com`; die IP-Adresse nur, wenn das Gerät das Zertifikat nicht prüft |
+| Port | 25, oder der Ausweichport, den du bei der Installation gewählt hast |
 | Anmeldung | keine |
 | Verschlüsselung | STARTTLS, wenn das Gerät es kann |
 | Absender | eine Adresse deiner eigenen Domäne, z. B. `scanner@example.com`; das Postfach muss es nicht geben |
@@ -125,7 +125,7 @@ unter *Geräte* „Darf extern senden“ oder richte zwei Meldungen ein.
 |---|---|---|
 | **Inbound-Connector** (OnPremises) | Exchange nimmt Post vom Relay für beliebige Absender deiner Domänen an | ja |
 | **App-Registrierung** mit `Exchange.ManageAsApp` + Zertifikat — *Exchange-Administrator* nur zum Anlegen des Connectors, danach **nur Lesen** | Postfachliste abrufen, Connector anlegen | empfohlen |
-| Ausgehend **Port 25** zum Smarthost `<tenant>.mail.protection.outlook.com` (oder Port 587) | Zustellung an Exchange | ja |
+| Ausgehend **Port 25** zum Smarthost (oder Port 587). Das ist der MX-Name einer deiner Domänen, z. B. `contoso-com.mail.protection.outlook.com`; der Assistent trägt ihn ein | Zustellung an Exchange | ja |
 
 ### Zustellung an Exchange: smarthost oder submit
 
@@ -518,7 +518,7 @@ RELAY_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay:stable
 MTA_IMAGE=ghcr.io/azitc-ac/exo-smtp-relay-mta:stable
 ```
 
-dann `docker compose pull && docker compose up -d`. Von Hand aktualisieren geht danach genauso
+dann `linux/docker-installieren.sh`: Es prüft die Ports und fragt bei Belegung nach Ausweichports. Von Hand geht es mit `docker compose pull && docker compose up -d`. Von Hand aktualisieren geht danach genauso
 (`docker compose pull && docker compose up -d`); bequemer per Knopf, siehe unten.
 
 #### Umstieg vom Selbstbau auf das fertige Abbild
@@ -689,9 +689,9 @@ App-Registrierung mit Adressen von Hand.
 *Einstellungen → Allgemein → TLS-Zertifikat → Let's Encrypt.* Die **Methode** (`LE_METHODE`) gilt für
 Ausstellen UND automatische Erneuerung (`LE_AUTO_RENEW`, `LE_RENEW_DAYS` Tage vor Ablauf):
 
-- **HTTP-01** (`http01`, Vorgabe unter Linux): certbot, Port 80 nur während des Laufs offen.
+- **HTTP-01** (`http01`): certbot, Port 80 nur während des Laufs offen.
   Nur ein Name, keine Wildcards. Unter Windows gibt es certbot nicht.
-- **DNS-01** (`dns01`, Vorgabe unter Windows): Let's Encrypt prüft einen TXT-Record
+- **DNS-01** (`dns01`, Vorgabe bei neuen Installationen; ältere unter Linux behalten HTTP-01): Let's Encrypt prüft einen TXT-Record
   `_acme-challenge.<name>`. Kein offener Port nötig.
   - **Mit DNS-Provider** (`DNS01_PROVIDER`): Das Relay legt den TXT-Record über die API an,
     wartet, bis er auf **jedem autoritativen Nameserver** steht (höchstens `DNS01_WARTEN_S`

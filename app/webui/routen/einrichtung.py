@@ -58,11 +58,13 @@ def offene_schritte(z: dict) -> list[int]:
     folgt aus den Schritten davor, nicht aus dem Merker „abgeschlossen“ allein."""
     tls = z.get("tls") or {}
     dns = z.get("dns") or {}
+    r = z.get("rechte") or {}
     erledigt = {
         1: bool(z.get("password_ok")),
         2: bool(z.get("hostname") and dns.get("ok") and tls.get("vorhanden") and not tls.get("fehler")),
         3: bool(z.get("azure_app_created")),
-        4: bool(z.get("connector_created")),
+        # Die eigene App bleibt sonst Exchange-Administrator, während der Abschluss „Erledigt“ sagt.
+        4: bool(z.get("connector_created")) and not (r.get("eigene_app") and not r.get("herabgestuft")),
         5: bool(z.get("geraete")),
     }
     return [n for n in sorted(erledigt) if not erledigt[n]]

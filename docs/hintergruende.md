@@ -131,7 +131,7 @@ Geräte stellst du ein auf den Namen des Relays, den SMTP-Port, keine Anmeldung 
 Gelernte Geräte dürfen nur an interne Empfänger senden. „Darf extern senden“ setzt du je Gerät unter Geräte,
 beim Lernmodus auch gleich für alle neuen Geräte.
 
-## Zulässige Netze
+## Erlaubte Netze
 
 Nur aus diesen Netzen darf überhaupt jemand an Port 25 einliefern, zusätzlich muss das Gerät in der
 Geräteliste stehen. Leer heißt: niemand. Üblich ist das eigene LAN, etwa `192.0.2.0/24`. Mehrere Netze
