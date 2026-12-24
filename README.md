@@ -61,8 +61,16 @@ Zeitfensters lässt der Bereich nichts durch.
 
 **Ausfallrichtung:** Kennt der Dienst die Postfachadressen deines Tenants nicht,
 weist er jede Einlieferung mit `451` ab — nicht durch. Scheitert die Übergabe an
-Exchange, antwortet er ebenfalls mit `451`; das Gerät versucht es erneut, und
-du verlierst nichts.
+Exchange, antwortet er ebenfalls mit `451`. Das Relay hat dann nichts angenommen
+und nichts gespeichert: Ob die Mail später ankommt, hängt davon ab, ob das Gerät
+es erneut versucht. Server und Fachanwendungen tun das, manche Drucker nicht.
+
+**Größe:** Eine Mail darf höchstens 32 MB groß sein, das sind rund 24 MB Anhang.
+Größere lehnt das Relay mit `552` ab; sie stehen im Mail-Protokoll.
+
+**Mehrere Empfänger:** Ist ein Empfänger für das Gerät nicht erlaubt, lehnt das
+Relay die ganze Mail ab. Soll ein Gerät intern und extern melden, erlaube ihm
+unter *Geräte* „Darf extern senden“ oder richte zwei Meldungen ein.
 
 ---
 
@@ -124,7 +132,7 @@ Umgebungen mit mehreren Tenants, etwa Tochterfirmen, Migrationen oder Test-Tenan
   `InboundConnectorData`, welcher Connector gegriffen hat.
 
 Ohne App-Registrierung geht es auch: Trag die Postfachadressen von Hand unter
-*Einstellungen → Adressquelle* ein. Ihre Domänen gelten dann als deine eigenen.
+*Einstellungen → EXO-Anbindung → Adressquelle* ein. Ihre Domänen gelten dann als deine eigenen.
 Betreibst du das grosse Gateway, kannst du dessen `auth.pfx` und App-ID
 übernehmen.
 
@@ -176,12 +184,15 @@ Schreibrechte.
 
 Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
 
-1. **Adressen von Hand** (*Einstellungen → Adressquelle*), *Stündlich abrufen*
+1. **Smarthost eintragen** (*Einstellungen → EXO-Anbindung → Smarthost-Adresse*):
+   der MX-Name deiner Domäne, etwa `contoso-com.mail.protection.outlook.com`.
+   Ohne ihn stellt das Relay nichts zu.
+2. **Adressen von Hand** (*Einstellungen → EXO-Anbindung → Adressquelle*), *Stündlich abrufen*
    aus. Eine Zeile `@example.com` je Domäne genügt: Jede Adresse dieser Domäne
    gilt dann als internes Ziel. Gröber als die abgefragte Liste — auch
    Adressen, die es nicht gibt, gelten als intern; Exchange weist sie selbst ab.
    Willst du es genau, trägst du stattdessen die einzelnen Adressen ein.
-2. **Connector selbst anlegen**, als Administrator in einer eigenen
+3. **Connector selbst anlegen**, als Administrator in einer eigenen
    PowerShell-Sitzung (Zertifikatsvariante; bei fester IP statt
    `-RequireTls`/`-TlsSenderCertificateName` die Option `-SenderIPAddresses`):
 
@@ -191,7 +202,7 @@ Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
        -SenderDomains @("*") -RequireTls $true `
        -TlsSenderCertificateName "relay.example.com" -Enabled $true
    ```
-3. Im Assistenten Schritt 3 und 4 überspringen.
+4. Im Assistenten Schritt 3 und 4 überspringen.
 
 Auf dem Server liegt dann nur das TLS-Zertifikat des Relays — kein Schlüssel,
 mit dem sich jemand bei Microsoft 365 anmelden könnte.

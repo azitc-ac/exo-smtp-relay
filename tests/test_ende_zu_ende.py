@@ -102,7 +102,7 @@ def test_unbekanntes_geraet_wird_bei_rcpt_mit_grund_abgewiesen(dienst, monkeypat
     assert set(e.value.recipients) == {"chefin@firma.at", "lager@firma.at"}
     code, text = e.value.recipients["chefin@firma.at"]
     assert code == 554, (code, text)
-    assert b"127.0.0.1 nicht freigegeben" in text and b"Schritt 5" in text, text
+    assert b"127.0.0.1 nicht freigegeben" in text and b"unter Geraete" in text, text
     assert dienst["senke"].post == []
     abgewiesen = dienst["relay_hosts"].abgewiesene()
     assert [(a["ip"], a["absender"], a["anzahl"]) for a in abgewiesen] == [("127.0.0.1", "drucker@firma.at", 1)]

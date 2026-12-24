@@ -346,9 +346,13 @@ async function geraeteSpeichern() {
   // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
   await knopfAktion(klickKnopf(), '', async () => {
     for (const tr of zeilen) {
-      const felder = tr.querySelectorAll('input');
-      const r = await postJSON('/api/relay/geraet', { ip: tr.dataset.relayIp,
-        kommentar: felder[0] ? felder[0].value : undefined, extern: felder[1] ? felder[1].checked : undefined });
+      const [name, extern] = tr.querySelectorAll('input');
+      // Nur Geändertes: Ein zweites, älteres Fenster schriebe sonst die Werte zurück, die es beim Laden sah.
+      const neu = {};
+      if (name.value !== name.defaultValue) neu.kommentar = name.value;
+      if (extern.checked !== extern.defaultChecked) neu.extern = extern.checked;
+      if (!Object.keys(neu).length) continue;
+      const r = await postJSON('/api/relay/geraet', Object.assign({ ip: tr.dataset.relayIp, bestehend: true }, neu));
       if (!r.ok) { fehler = r.error || 'Fehler beim Speichern'; break; }
     }
   });
@@ -356,7 +360,7 @@ async function geraeteSpeichern() {
   if (!fehler) laden(false);
 }
 async function sperreUmschalten(ip, sperren, btn) {
-  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, gesperrt: sperren }));
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, gesperrt: sperren, bestehend: true }));
   if (!r.ok) { meldeAmOrt(btn, 'Nicht gespeichert: ' + errText(r), false); return; }
   laden(false);
 }
@@ -372,7 +376,7 @@ async function geraetHinzufuegen(btn) {
   const kommentar = (document.getElementById('neu-kommentar').value || '').trim();
   const box = document.getElementById('neu-result');
   if (!ip) { showAlert(box, 'error', 'Ohne Adresse geht es nicht.'); return; }
-  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, kommentar: kommentar }));
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: ip, kommentar: kommentar, neu: true }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler beim Speichern.')); return; }
   hideAlert(box);
   document.getElementById('neu-ip').value = ''; document.getElementById('neu-kommentar').value = '';
@@ -396,13 +400,11 @@ async function lernStarten(btn) {
   const bereiche = (document.getElementById('lern-bereiche').value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
   if (!bereiche.length) { showAlert(box, 'error', 'Bereich erforderlich — bitte angeben.'); return; }
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: true, bereiche: bereiche,
-    minuten: parseInt(document.getElementById('lern-minuten').value, 10) || 15,
+    minuten: document.getElementById('lern-minuten').value,
     extern_vorgabe: document.getElementById('lern-extern').checked }));
   if (!r.ok) { showAlert(box, 'error', esc(r.error || 'Fehler.')); return; }
-  if (r.verstanden < r.eingetragen) {
-    showAlert(box, 'warn', (r.eingetragen - r.verstanden) + ' von ' + r.eingetragen + ' Angaben sind weder ein Netz noch eine Spanne und bleiben wirkungslos. Erwartet wird <code>192.0.2.0/24</code> oder <code>198.51.100.10-198.51.100.20</code>.');
-  } else { hideAlert(box); }
-  setTimeout(function () { location.reload(); }, r.verstanden < r.eingetragen ? 4000 : 800);
+  hideAlert(box);
+  setTimeout(function () { location.reload(); }, 800);
 }
 async function lernStoppen(btn) {
   await knopfAktion(btn, '', () => postJSON('/api/relay/lernmodus', { start: false }), {gesperrtLassen: true});

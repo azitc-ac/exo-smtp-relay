@@ -90,6 +90,12 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
               if k in daten}
     vorher = _geraet_fuers_protokoll(ip)
     neu_angelegt = vorher is None
+    if daten.get("neu") and not neu_angelegt:
+        name = str((relay_hosts.host(ip) or {}).get("kommentar") or "").strip()
+        return JSONResponse({"ok": False, "error": f"{ip} steht schon in der Liste" + (f" („{name}“)." if name else ".")},
+                            status_code=409)
+    if daten.get("bestehend") and neu_angelegt:
+        return JSONResponse({"ok": False, "error": f"{ip} steht nicht mehr in der Liste. Lade die Seite neu."}, status_code=409)
     if not relay_hosts.speichern(ip, **felder):
         return JSONResponse({"ok": False, "error": NICHT_GESCHRIEBEN}, status_code=500)
     aenderungsprotokoll.werte("SMTP-Relay", "Gerät", {ip: vorher}, {ip: _geraet_fuers_protokoll(ip)})
@@ -125,18 +131,27 @@ async def api_relay_lernmodus(request: Request, user: str = Depends(_require_adm
     if not bereiche:
         return JSONResponse({"ok": False, "error": "Bereich erforderlich — bitte ein Netz "
                                                    "oder eine Spanne angeben."}, status_code=400)
-    minuten = daten.get("minuten") or smtp_relay.STANDARD_LERNDAUER_MIN
+    import smtp_acl
+    for b in bereiche:
+        netze = [ipaddress.ip_network(n) for n in smtp_acl._als_netze(b)]
+        if not netze:
+            return JSONResponse({"ok": False, "error": f"„{b}“ ist weder ein Netz noch eine Spanne. Erwartet wird zum "
+                                 "Beispiel 192.0.2.0/24 oder 198.51.100.10-198.51.100.20."}, status_code=400)
+        if any(n.prefixlen < (8 if n.version == 4 else 32) for n in netze):
+            return JSONResponse({"ok": False, "error": f"„{b}“ ist zu groß. Gib nur die Netze an, in denen deine Geräte "
+                                 "stehen, höchstens so groß wie /8."}, status_code=400)
     try:
-        minuten = int(minuten)
+        minuten = int(daten.get("minuten", smtp_relay.STANDARD_LERNDAUER_MIN))
     except (TypeError, ValueError):
-        minuten = smtp_relay.STANDARD_LERNDAUER_MIN
-    minuten = max(1, min(minuten, smtp_relay.MAX_LERNDAUER_MIN))
+        minuten = 0
+    if not 1 <= minuten <= smtp_relay.MAX_LERNDAUER_MIN:
+        return JSONResponse({"ok": False, "error": f"Minuten: eine Zahl von 1 bis {smtp_relay.MAX_LERNDAUER_MIN}."},
+                            status_code=400)
     settings_store.update({
         "SMTP_RELAY_LERN_NETZE": bereiche,
         "SMTP_RELAY_EXTERN_VORGABE": bool(daten.get("extern_vorgabe")),
         "SMTP_RELAY_LERN_BIS": (datetime.now(timezone.utc) + timedelta(minutes=minuten)).isoformat(),
     })
-    import smtp_acl
     netze_neu = smtp_acl.ergaenzen(bereiche)                  # sonst läuft der Lernmodus am Vorfilter auf
     zustand = _zustand()
     verstanden = len(smtp_relay._lernbereiche())

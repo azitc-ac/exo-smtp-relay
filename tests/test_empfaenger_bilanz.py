@@ -217,7 +217,7 @@ def test_bericht_kommt_bei_einem_strengen_server_an(kopf):
         async def handle_DATA(self, server, session, envelope):
             da.append(envelope.content)
             return "250 OK"
-    c = Controller(Strenge(), hostname="127.0.0.1", port=0)
+    c = Controller(Strenge(), hostname="127.0.0.1", port=0, server_hostname="mx.firma.example")
     import socket
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

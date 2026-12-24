@@ -102,6 +102,18 @@ def vorschlag() -> str:
         return ""
 
 
+_PRIVAT = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7", "fe80::/10")]
+
+
+def privat(ip: str) -> bool:
+    """Adresse aus einem Hausnetz? Eigene Liste: Python zählt auch Beispiel- und Sondernetze zu den privaten."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(a.version == n.version and a in n for n in _PRIVAT)
+
+
 def abweisung(ip: str) -> str:
     return (f"554 5.7.1 Netz von {ip or '?'} nicht zugelassen — in der Oberfläche des Relays "
             "unter Einstellungen → Allgemein → Relay „Erlaubte Netze“ eintragen")

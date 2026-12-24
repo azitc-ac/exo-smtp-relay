@@ -70,8 +70,12 @@ def abweisung_geraet(ip: str) -> str:
     """Die Antwort an ein nicht freigegebenes Gerät — mit Adresse und Weg zur Freigabe.
     Ein bloßes „554 5.7.1 Access denied“ oder (ohne STARTTLS) „Must issue a STARTTLS command
     first“ ließe den Betreiber den Fehler am Zertifikat suchen."""
+    if not settings_store.get("SMTP_RELAY_ENABLED"):
+        return "554 5.7.1 Das Relay ist ausgeschaltet — in der Oberfläche unter Einstellungen einschalten"
+    if (relay_hosts.host(ip) or {}).get("gesperrt"):
+        return f"554 5.7.1 Gerät {ip} ist gesperrt — in der Oberfläche des Relays unter Geräte entsperren"
     return (f"554 5.7.1 Gerät {ip or '?'} nicht freigegeben — in der Oberfläche des Relays "
-            "unter Einrichtung Schritt 5 bzw. Relay → Geräte eintragen")
+            "unter Geräte eintragen")
 
 
 def _ohne_doppelte(adressen) -> list[str]:
@@ -126,11 +130,14 @@ class RelayHandler:
             envelope.rcpt_options.extend(rcpt_options)
             return "250 OK"
         if not smtp_acl.erlaubt(peer_ip):
-            # Vorfilter vor der Geräteliste (Netze der Geräte, im Zweifel nein). NICHT in die
-            # Abweisungsliste: Scanner aus dem Internet sollen sie nicht füllen.
+            # Vorfilter vor der Geräteliste (Netze der Geräte, im Zweifel nein). In die Abweisungsliste kommen nur
+            # private Adressen: ein vergessenes Gerät im Haus. Scanner aus dem Internet sollen sie nicht füllen.
             if not getattr(session, "netz_abweisung_gemerkt", False):
                 session.netz_abweisung_gemerkt = True
                 log.info("SMTP: %s abgewiesen — Netz nicht zugelassen", peer_ip or "?")
+                if smtp_acl.privat(peer_ip) and settings_store.get("SMTP_RELAY_ENABLED"):
+                    relay_hosts.merke_abweisung(peer_ip, envelope.mail_from or "", [address],
+                                                "Netz nicht unter „Erlaubte Netze“ eingetragen")
             return smtp_acl.abweisung(peer_ip)
         if peer_ip and peer_ip not in testmail.eigene_quellen() and not smtp_relay.ist_relay_quelle(peer_ip):
             if not getattr(session, "relay_abweisung_gemerkt", False):

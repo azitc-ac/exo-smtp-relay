@@ -161,6 +161,21 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         # Nur über /api/routing/*: dort Prüfung der Ziele und der eigenen Domänen.
         return JSONResponse({"ok": False, "error": "Mail-Routing bitte im eigenen Abschnitt einstellen ("
                              + ", ".join(routing) + ")"}, status_code=400)
+    import re
+    if (uebernommen.get("EXO_SMARTHOST") or "").strip():
+        host = uebernommen["EXO_SMARTHOST"] = uebernommen["EXO_SMARTHOST"].strip()
+        if not re.fullmatch(r"(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*", host):
+            return JSONResponse({"ok": False, "error": "Smarthost-Adresse: nur der Name ohne http:// und ohne Leerzeichen, zum "
+                                 "Beispiel contoso-com.mail.protection.outlook.com"}, status_code=400)
+    for k, name in (("EXO_PORT", "Port"), ("SUBMIT_PORT", "Port")):
+        if k in uebernommen and str(uebernommen[k]).strip() not in {str(n) for n in range(1, 65536)}:
+            return JSONResponse({"ok": False, "error": f"{name}: eine Zahl von 1 bis 65535."}, status_code=400)
+    if isinstance(uebernommen.get("ADRESSEN_ZUSAETZLICH"), list):
+        falsch = [a for a in uebernommen["ADRESSEN_ZUSAETZLICH"] if str(a).strip()
+                  and not re.fullmatch(r"[^@\s,;<>]*@[^@\s,;<>]+\.[^@\s,;<>.]+", str(a).strip())]
+        if falsch:
+            return JSONResponse({"ok": False, "error": f"Keine Adresse: {str(falsch[0])[:80]}. Erwartet wird name@example.com oder "
+                                 "@example.com für die ganze Domäne."}, status_code=400)
     if "SMTP_QUELL_NETZE" in uebernommen:
         import smtp_acl
         try:

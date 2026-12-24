@@ -104,9 +104,9 @@ def _rcpt(ip):
     return antwort, u.rcpt_tos
 
 
-def _abgewiesen(ip):
+def _abgewiesen(ip, grund="nicht freigegeben"):
     antwort, angenommen = _rcpt(ip)
-    return antwort.startswith("554 5.7.1") and "nicht freigegeben" in antwort and angenommen == []
+    return antwort.startswith("554 5.7.1") and grund in antwort and angenommen == []
 
 
 def test_eingetragenes_geraet_darf_ohne_starttls(listener):
@@ -133,13 +133,13 @@ def test_gesperrtes_geraet_wird_abgewiesen(listener):
     """Eine Sperre wirkt sofort, auch ohne STARTTLS-Pflicht."""
     _, _, relay_hosts = listener
     relay_hosts.speichern("10.1.5.7", gesperrt=True)
-    assert _abgewiesen("10.1.5.7")
+    assert _abgewiesen("10.1.5.7", "ist gesperrt")
 
 
 def test_abgeschaltetes_relay_weist_auch_eingetragene_ab(listener):
     _, werte, _ = listener
     werte["SMTP_RELAY_ENABLED"] = False
-    assert _abgewiesen("10.1.5.7")
+    assert _abgewiesen("10.1.5.7", "ausgeschaltet")
 
 
 def test_eigene_adresse_behaelt_die_pflicht(listener):

@@ -118,6 +118,9 @@ def install_pfx(pfx_bytes: bytes, password: str, expected_host: str = "",
     if cert.issuer == cert.subject:
         raise ValueError("Das Zertifikat ist selbstsigniert. Das Relay nimmt nur Zertifikate einer CA "
                          "(auch einer internen CA) oder von Let's Encrypt.")
+    ende = cert.not_valid_after_utc
+    if ende < _dt.datetime.now(_dt.timezone.utc):
+        raise ValueError(f"Das Zertifikat ist am {ende.strftime('%d.%m.%Y')} abgelaufen. Das bisherige bleibt in Betrieb.")
     namen = cert_hostnames(cert)
     warnung = ""
     if expected_host and not host_matches(expected_host, namen):

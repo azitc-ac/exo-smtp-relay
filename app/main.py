@@ -229,6 +229,7 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
                 await self.push(syntaxerr)
                 return
             elif self.data_size_limit and int(size) > self.data_size_limit:
+                self._zu_gross_merken(address, int(size))
                 await self.push('552 Error: message size exceeds fixed maximum message size')
                 return
         if params:
@@ -241,6 +242,22 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
             status = '250 OK'
         log.info('%r sender: %s', self.session.peer, address)
         await self.push(status)
+
+    def _zu_gross_merken(self, absender: str, groesse: int) -> None:
+        """Eine angekündigte zu große Mail ins Mail-Protokoll: Sonst fehlt der Scan, und nichts sagt warum. Nur für
+        eingetragene Geräte, sonst füllten Fremde das Protokoll."""
+        ip = (self.session.peer or ("",))[0]
+        try:
+            import mail_audit
+            import smtp_relay
+            if not smtp_relay.ist_relay_quelle(ip):
+                return
+            mb = 1024 * 1024
+            mail_audit.log_event(sender=absender or "", recipients=[], subject="", message_id="", action="relay_abgelehnt",
+                                 size_bytes=groesse, processing_ms=0, quelle=ip,
+                                 error=f"Mail zu groß: {groesse / mb:.0f} MB, höchstens {self.data_size_limit / mb:.0f} MB")
+        except Exception as exc:                              # noqa: BLE001
+            log.warning("Zu große Mail von %s nicht protokolliert: %s", ip, exc)
 
 
 class _OhneAuthTlsHinweis(logging.Filter):

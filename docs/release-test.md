@@ -186,7 +186,7 @@ Alle Antworten müssen ASCII und lesbar sein (Umlaute umgeschrieben).
 | Lage | Erwartet |
 |---|---|
 | Adresse außerhalb der „Erlaubten Netze“ (Einstellungen → Allgemein → Relay; frisch leer) | bei RCPT `554 5.7.1 Netz von <IP> nicht zugelassen - … Einstellungen -> Allgemein -> Relay "Erlaubte Netze" eintragen` |
-| Netz erlaubt, Gerät nicht in der Liste (mit oder ohne TLS) | bei RCPT `554 5.7.1 Geraet <IP> nicht freigegeben - … Einrichtung Schritt 5 bzw. Relay -> Geraete eintragen` |
+| Netz erlaubt, Gerät nicht in der Liste (mit oder ohne TLS) | bei RCPT `554 5.7.1 Geraet <IP> nicht freigegeben - … unter Geraete eintragen` |
 | Server selbst (127.0.0.1), nicht in der Geräteliste, ohne Testmail-Kennung | RCPT antwortet `250`, angenommen wird nichts: bei DATA dieselbe 554. Mit Zertifikat und ohne TLS schon vorher `530 Must issue a STARTTLS command first` |
 | freigegeben, keine Adressen bekannt | `451 4.3.2 Relay temporaer nicht verfuegbar` |
 | Absenderdomäne fremd | `550 5.7.1 Absenderdomaene …` |
@@ -194,7 +194,7 @@ Alle Antworten müssen ASCII und lesbar sein (Umlaute umgeschrieben).
 | zulässig, kein Smarthost | `451 4.4.1 Zustellung an Exchange Online fehlgeschlagen …` |
 
 Gerät unter *Relay* aus den Abweisungen übernehmen, Adressen von Hand
-(`@example.org`) unter *Einstellungen → Adressquelle*.
+(`@example.org`) unter *Einstellungen → EXO-Anbindung → Adressquelle*.
 ```bash
 swaks --server <host> --port 25 --from druck@example.org --to a@example.org
 ```

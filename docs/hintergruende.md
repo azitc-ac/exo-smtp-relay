@@ -7,7 +7,7 @@ gehört zu einem „Mehr dazu“-Link in der Oberfläche (geprüft in `tests/tes
 
 Die Testmail nimmt denselben Weg wie ein Gerät: Annahme, Prüfung mit den Regeln des gewählten Geräts,
 dann Zustellung. Empfänger deines Tenants erreicht sie über Exchange Online, externe Empfänger über den
-Direktversand, sobald er läuft (Einstellungen → Direktversand). Kommt sie an, funktioniert der ganze Weg.
+Direktversand, sobald er läuft (Einstellungen → Erweitert → Direktversand). Kommt sie an, funktioniert der ganze Weg.
 
 Nach dem Senden steht dort nur, dass der eigene Postfix die Mail übernommen hat. Das ist noch nicht die
 Zustellung. Die Zustellung steht darunter und in der Liste „Letzte Zustellungen“ (Einstellungen →
@@ -16,7 +16,7 @@ Direktversand). Den Mailkopf der angekommenen Mail prüfst du selbst.
 ## Testmail ohne Gerät
 
 Die Testmail wird mit den Regeln eines freigegebenen Geräts geprüft. Gibt es noch kein echtes Gerät,
-trägst du in Schritt 5 der Einrichtung (oder unter Relay) von Hand eine Beispieladresse ein, etwa
+trägst du in Schritt 5 der Einrichtung (oder unter Geräte) von Hand eine Beispieladresse ein, etwa
 `192.0.2.10`. Dieser Bereich ist für Beispiele reserviert, kein Gerät sendet von dort. Die Testmail
 schickt das Relay selbst; der Eintrag liefert nur die Regeln. Nach dem Test kannst du ihn löschen.
 
@@ -136,7 +136,7 @@ beim Lernmodus auch gleich für alle neuen Geräte.
 Nur aus diesen Netzen darf überhaupt jemand an Port 25 einliefern, zusätzlich muss das Gerät in der
 Geräteliste stehen. Leer heißt: niemand. Üblich ist das eigene LAN, etwa `192.0.2.0/24`. Mehrere Netze
 trennst du mit Komma oder Leerzeichen (kein Semikolon), eine einzelne Adresse gilt als ein Gerät. Andere
-Adressen werden mit 554 abgewiesen, ohne in der Liste der abgewiesenen Geräte zu erscheinen.
+Adressen werden mit 554 abgewiesen. In der Liste der abgewiesenen Geräte erscheinen davon nur solche aus privaten Netzen, nicht Zugriffe aus dem Internet.
 
 ## PROXY-Protokoll
 
