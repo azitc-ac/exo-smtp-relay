@@ -46,7 +46,8 @@ async def relay_page(request: Request, user: str = Depends(_require_admin)):
     """SMTP-Relay-Verwaltungsseite: Geräte, Lernmodus, Abweisungen."""
     return templates.TemplateResponse(
         request=request, name="relay.html",
-        context={"active": "relay", "aufbewahrung": mail_audit.aufbewahrung_tage()},
+        context={"active": "relay", "aufbewahrung": mail_audit.aufbewahrung_tage(),
+                 "hostname": settings_store.get("PUBLIC_HOSTNAME") or "", "smtp_port": config.SMTP_PORT},
     )
 
 

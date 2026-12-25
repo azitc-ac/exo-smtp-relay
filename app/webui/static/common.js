@@ -848,7 +848,7 @@ function speicherWache(knopf, felder, options) {
   // `beobachter.disconnect()` vor der Änderung und `observe()` danach:
   // Mutationen, die aus dem Zeichnen selbst stammen, kommen damit gar nicht
   // erst in die Warteschlange.
-  let beobachter = null;
+  let beobachter = null, fehlerStand = null;
   const BEOBACHTET = {childList: true, subtree: true,
                       attributes: true, characterData: true};
 
@@ -857,6 +857,9 @@ function speicherWache(knopf, felder, options) {
     try {
       const jetzt = standJetzt();
       const offen = jetzt !== stand;
+      // Liegt der Knopf im beobachteten Bereich, löst schon die Fehlermeldung ein Zeichnen aus. Sie bleibt stehen, bis
+      // jemand etwas ändert.
+      if (hinweis.dataset.zustand === 'fehler' && jetzt === fehlerStand) return;
       btn.disabled = !offen;
       _speicherLeisteZeichnen();
       if (offen) {
@@ -910,6 +913,7 @@ function speicherWache(knopf, felder, options) {
     },
     fehlgeschlagen(text) {
       hinweis.dataset.zustand = 'fehler';
+      fehlerStand = standJetzt();
       // Steht der Grund des Servers schon da (savePartial schreibt in denselben Hinweis), bleibt er stehen.
       const grund = hinweis.textContent.startsWith('✗ nicht gespeichert: ') ? hinweis.textContent : '';
       hinweis.textContent = text || grund || '✗ nicht gespeichert';

@@ -314,6 +314,20 @@ def _coerce(key: str, value):
     return value
 
 
+FRIST_BIS = 3650
+
+
+def frist_tage(schluessel: str) -> int:
+    """Aufbewahrung in Tagen, immer von 1 bis FRIST_BIS; Unbrauchbares gilt als nicht gesetzt. Eine negative Frist legte die
+    Grenze in die Zukunft, dann wäre alles „zu alt“. Der Wert kann auch aus einem Backup oder einer älteren Fassung stammen,
+    deshalb zählt die Prüfung beim Speichern allein nicht."""
+    try:
+        tage = int(str(get(schluessel)).strip())
+    except ValueError:
+        tage = 0
+    return min(tage, FRIST_BIS) if tage >= 1 else DEFAULTS[schluessel]
+
+
 def nur_bekannte(daten: dict) -> tuple[dict, list[str]]:
     """(übernommen, verworfen) — Unbekanntes und Festes wird nicht still geschluckt."""
     if not isinstance(daten, dict):

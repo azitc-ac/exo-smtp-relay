@@ -658,7 +658,7 @@ class _ProactorRauschen(logging.Filter):
 def main() -> None:
     logging.getLogger("asyncio").addFilter(_ProactorRauschen())
     settings_store.init(config._ENV_SEEDS)
-    log_manager.setup(retention_days=int(settings_store.get("LOG_RETENTION_DAYS") or 30),
+    log_manager.setup(retention_days=settings_store.frist_tage("LOG_RETENTION_DAYS"),
                       tz_name=settings_store.get("LOG_TIMEZONE") or "UTC")
     log_manager.stufe_anwenden()
     import mail_trace
@@ -679,7 +679,7 @@ def main() -> None:
 
     import aenderungsprotokoll
     aenderungsprotokoll.einrichten(Path(config.DATA_DIR) / "aenderungen.db")
-    aenderungsprotokoll.aufraeumen(int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365))
+    aenderungsprotokoll.aufraeumen(settings_store.frist_tage("AENDERUNGEN_RETENTION_DAYS"))
 
     import mail_audit
     mail_audit.init_db()

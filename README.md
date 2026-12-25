@@ -45,7 +45,23 @@ Alles Weitere in diesem README brauchst du für das erste Gerät nicht.
 | Absender | eine Adresse deiner eigenen Domäne, z. B. `scanner@example.com`; das Postfach muss es nicht geben |
 | Empfänger | ein Postfach deines Tenants; externe Empfänger erst, wenn du dem Gerät „Darf extern senden“ erlaubst |
 
-Lehnt das Relay ab, steht der Grund unter *Geräte → Abgewiesen* und im Mail-Protokoll.
+Lehnt das Relay ab, steht der Grund unter *Geräte → Abgewiesen* und in der Übersicht.
+
+### Vom Exchange-Empfangsconnector umsteigen
+
+1. Relay einrichten, wie oben. Der bisherige Exchange läuft weiter, beide stören sich nicht.
+2. Sammle die Geräte: Notiere die erlaubten Adressen deines Empfangsconnectors (`Get-ReceiveConnector | fl Name,RemoteIPRanges`)
+   und trag sie unter *Geräte* ein, oder starte den Lernmodus und löse an jedem Gerät eine Mail aus.
+3. Stell ein einzelnes Gerät auf den Namen des Relays um und prüfe die Übersicht. Danach folgen die anderen, Gerät für Gerät.
+   Wer an externe Empfänger schreibt, braucht „Darf extern senden“.
+4. Schalte den alten Empfangsconnector erst ab, wenn dort nichts mehr ankommt. Zurück geht es bis dahin jederzeit: am Gerät
+   wieder den alten Server eintragen.
+
+### Täglich ein Blick genügt
+
+Die erste Zeile der *Übersicht* sagt, ob Post angenommen und zugestellt wird. Steht darunter ein Hinweis auf abgewiesene Geräte,
+sieh unter *Geräte → Abgewiesen* nach dem Grund. Berichte über unzustellbare Mails gehen an die Absenderadresse des Geräts:
+Gibt es dazu kein Postfach, liest sie niemand. Nimm für wichtige Geräte eine Adresse, die jemand liest.
 
 ---
 
@@ -91,8 +107,8 @@ auf deinen Ruf. Deshalb gelten drei Grenzen, inhaltsgleich mit dem Gateway:
    **Erlaubten Netze** (*Einstellungen → Allgemein → Relay*): Aus anderen Netzen nimmt das Relay nichts an
    (`554`), leer heißt niemand. Der Bereich des Lernmodus und von Hand eingetragene Geräte kommen von selbst
    dazu. Ein erlaubtes Netz allein gibt noch kein Gerät frei.
-2. **Absender** — nur Domänen, die deinem Tenant gehören. Ein übernommener
-   Drucker kann nicht als fremde Firma versenden.
+2. **Absender** — nur Domänen, die deinem Tenant gehören. Geprüft wird die Absenderadresse der Einlieferung
+   (`MAIL FROM`), nicht die Zeile „Von“ in der Mail selbst.
 3. **Ziel** — Vorgabe: nur Empfänger in deinem Tenant, je Gerät umstellbar.
    Geprüft wird gegen die *Adressen*, nicht gegen die Domäne: eine unbekannte
    Adresse deiner eigenen Domäne ergäbe einen Unzustellbarkeitsbericht nach
@@ -111,7 +127,7 @@ und nichts gespeichert: Ob die Mail später ankommt, hängt davon ab, ob das Ger
 es erneut versucht. Server und Fachanwendungen tun das, manche Drucker nicht.
 
 **Größe:** Eine Mail darf höchstens 32 MB groß sein, das sind rund 24 MB Anhang.
-Größere lehnt das Relay mit `552` ab; sie stehen im Mail-Protokoll.
+Größere lehnt das Relay mit `552` ab; sie stehen in der Übersicht.
 
 **Mehrere Empfänger:** Ist ein Empfänger für das Gerät nicht erlaubt, lehnt das
 Relay die ganze Mail ab. Soll ein Gerät intern und extern melden, erlaube ihm
@@ -404,7 +420,7 @@ eine feste `._pth`-Datei, der Dienst läuft aber in einer venv über `pythonserv
 Die Installation behält `offline\wheels` und `inhalt.json` (nicht Installer und Modul). Daran
 erkennt der Updater sie: Er lädt beim Einspielen das **Offline-Paket** statt des normalen und
 installiert dessen Wheels ohne PyPI — Lebenszeichen, Rückfall und `data\` wie gehabt. Die
-Oberfläche zeigt unter *Aktualisierung → Installationsart*, welches Paket geladen wird. Wechsel in
+Oberfläche zeigt unter *Update & Backup → Betriebsart*, welches Paket geladen wird. Wechsel in
 die andere Richtung: `install.ps1` aus dem normalen Paket entfernt `offline\` wieder.
 
 **Bleibt online:** Exchange Online selbst (Postfachabfrage, Connector, Anmeldung) — ein Dienst von

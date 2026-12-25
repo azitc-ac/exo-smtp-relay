@@ -302,7 +302,7 @@ def mit_statistik(geraete: list[dict], ausgewertet: dict) -> list[dict]:
 def aufbewahrung_tage() -> int:
     """So viele Tage bleibt das Mail-Protokoll („Aufbewahrung (Tage)“) — weiter zurück reicht auch keine Auswertung."""
     import settings_store
-    return int(settings_store.get("LOG_RETENTION_DAYS") or 90)
+    return settings_store.frist_tage("LOG_RETENTION_DAYS")
 
 
 def prune_old_events(retention_days: int = 90) -> int:

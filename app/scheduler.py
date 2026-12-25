@@ -178,7 +178,7 @@ def _taeglich() -> None:
     relay_hosts.aufraeumen()
     import aenderungsprotokoll
     import settings_store
-    aenderungsprotokoll.aufraeumen(int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365))
+    aenderungsprotokoll.aufraeumen(settings_store.frist_tage("AENDERUNGEN_RETENTION_DAYS"))
     # Ausgangsadresse des Direktversands nachmessen (nur Anzeige; gespeichert wird nie automatisch).
     import direktweg
     try:

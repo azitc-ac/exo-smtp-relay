@@ -392,7 +392,8 @@ class RelayHandler:
                 direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit)
             log.warning("Zustellung fehlgeschlagen (%s) von %s an %s: %s", weg, sender,
                         ", ".join(recipients[:3]), exc)
-            _audit("relay_fehler", subject=subject, mid=mid, error=str(exc)[:300], extern=extern)
+            import netzfehler
+            _audit("relay_fehler", subject=subject, mid=mid, error=netzfehler.text(exc)[:300], extern=extern)
             if test:
                 testmail.merken(test, False, fehler=f"{weg}: {exc}"[:400])
             # 4xx: Das Gerät soll es erneut versuchen. Die Post ist NICHT (ganz)

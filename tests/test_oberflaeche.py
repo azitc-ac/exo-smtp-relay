@@ -169,8 +169,10 @@ def test_geheimnisse_werden_maskiert_und_maske_nicht_zurueckgeschrieben(client):
 def test_adressen_von_hand_zaehlen(client):
     import exo_mailboxes
     _anmelden(client)
-    r = client.post("/api/einstellungen", json={"ADRESSEN_ZUSAETZLICH": "a@firma.at, B@Firma.at\nkein-at"})
+    r = client.post("/api/einstellungen", json={"ADRESSEN_ZUSAETZLICH": "a@firma.at, B@Firma.at\n"})
     assert r.status_code == 200
+    r = client.post("/api/einstellungen", json={"ADRESSEN_ZUSAETZLICH": "a@firma.at, kein-at"})
+    assert r.status_code == 400 and "kein-at" in r.json()["error"], "nicht still annehmen und dann übergehen"
     assert exo_mailboxes.known_addresses() == {"a@firma.at", "b@firma.at"}
 
 

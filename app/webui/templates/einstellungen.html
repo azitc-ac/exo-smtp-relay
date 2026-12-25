@@ -1258,6 +1258,9 @@ function dkimKopieren(btn, text) {
 }
 document.addEventListener('DOMContentLoaded', dkimLaden);
 async function testen(btn, url, ergebnisId) {
+  // Geprüft wird der gespeicherte Stand. Ein grünes Ergebnis neben einem ungespeicherten Wert gälte für den falschen.
+  const sichern = btn.parentElement.querySelector('button[data-wache]');
+  if (sichern && !sichern.disabled) { showMsg(ergebnisId, 'Speichere zuerst: Geprüft wird, was gespeichert ist, nicht was im Feld steht.', false); return; }
   const r = await knopfAktion(btn, 'läuft …', () => postJSON(url, {}));
   showMsg(ergebnisId, r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);
 }

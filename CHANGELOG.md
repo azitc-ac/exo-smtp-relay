@@ -38,6 +38,11 @@
 - **Behoben: Der Link im Band „Lernmodus läuft“ führte auf das Dashboard statt auf die Seite Relay**
 
 **Zu tun:** Es ist nichts zu tun. Hast du mit 0.7.0 oder früher „Connector anlegen / nachziehen“ mit leerem IP-Feld gedrückt und erkennt Exchange dein Relay an der IP, prüfe unter Einstellungen → EXO-Anbindung → Connector, ob die IP noch eingetragen ist.
+- **Behoben: Unter „Betrieb“ ließen sich eine negative Aufbewahrung und eine erfundene Zeitzone speichern, unter „Adressen von Hand“ Text, der keine Adresse ist.** Bei einer negativen Aufbewahrung leerte der tägliche Aufräumlauf die Liste der Mails. Die Seite nennt jetzt den Fehler und speichert nichts, und ein schon gespeicherter unbrauchbarer Wert gilt als Vorgabe (30 Tage). Es ist nichts zu tun
+- **Behoben: „Smarthost testen“ prüfte die gespeicherte Adresse, auch wenn im Feld schon eine andere stand.** Jetzt bittet der Knopf, zuerst zu speichern. Es ist nichts zu tun
+- **Behoben: Scheiterte die Übergabe an Exchange, stand in der Übersicht, die Post sei angenommen und nichts verloren.** Tatsächlich weist das Relay sie vorläufig ab (`451`), und nicht jeder Drucker sendet erneut. Das steht jetzt so da, die Ursache in Worten. Es ist nichts zu tun
+- **Geändert: Löst der Name des Relays noch nicht auf, nennt Schritt 2 der Einrichtung den Weg für ein vorhandenes Zertifikat.** Es ist nichts zu tun
+- **Neu: Die Übersicht nennt bei jeder Einlieferung den Namen des Geräts, und die Seite „Geräte“ sagt, was am Gerät einzustellen ist.** Schritt 3 der Einrichtung zählt auf, was ohne Microsoft-Anmeldung von Hand nötig ist. Es ist nichts zu tun
 
 ## 0.7.0 — 2026-12-23 — Stable: Update-Dienst prüft Updates selbst auf dem Host, Obergrenzen am SMTP-Eingang, Betriebssystem im Blick
 

@@ -48,8 +48,8 @@ def test_gut_nur_mit_belegter_zustellung(lage):
 @pytest.mark.parametrize("aendern, kennung, zustand, text", [
     (lambda w: w.update(letzte=None), "nie", "aus", "Zugestellt wurde noch nichts"),
     (lambda w: w.update(letzte={"ts": _iso(days=3), "action": "relay"}), "ruhig", "aus", "Seit über 24 Stunden kam keine Mail"),
-    (lambda w: w.update(letzte={"ts": _iso(minutes=5), "action": "relay_fehler"}), "fehler", "fehler", "nicht zugestellt"),
-    (lambda w: w.update(letzte={"ts": _iso(days=3), "action": "relay_fehler"}), "fehler", "fehler", "nicht zugestellt"),
+    (lambda w: w.update(letzte={"ts": _iso(minutes=5), "action": "relay_fehler"}), "fehler", "fehler", "vorläufig abgewiesen"),
+    (lambda w: w.update(letzte={"ts": _iso(days=3), "action": "relay_fehler"}), "fehler", "fehler", "vorläufig abgewiesen"),
     (lambda w: w.update(letzte={"ts": _iso(minutes=5), "action": "relay_zurueckgehalten"}), "zurueckgehalten", "warnung", "vorläufig abgelehnt"),
     (lambda w: w.update(bereit=True, status={"erreichbar": False, "bericht": None}), "postfix_weg", "fehler", "nicht erreichbar"),
     (lambda w: w.update(bereit=True, status={"erreichbar": True, "bericht": None}), "postfix_stumm", "warnung", "keinen aktuellen Stand"),

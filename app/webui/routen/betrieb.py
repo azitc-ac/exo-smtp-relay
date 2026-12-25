@@ -44,7 +44,7 @@ async def aenderungen_page(request: Request, user: str = Depends(_require_admin)
     return templates.TemplateResponse(request=request, name="aenderungen.html", context={
         "active": "log", "gateway_name": _gateway_name(),
         "namen": aenderungen_routen.NAMEN, "felder": aenderungen_routen.FELDER,
-        "tage": int(settings_store.get("AENDERUNGEN_RETENTION_DAYS") or 365),
+        "tage": settings_store.frist_tage("AENDERUNGEN_RETENTION_DAYS"),
         "auswahl": await asyncio.to_thread(aenderungsprotokoll.auswahl)})
 
 
@@ -82,6 +82,13 @@ async def dashboard(request: Request, user: str = Depends(_require_admin)):
         request=request, name="dashboard.html",
         context={"active": "dashboard", "gateway_name": _gateway_name(),
                  "aufbewahrung": mail_audit.aufbewahrung_tage()})
+
+
+def _mit_namen(ereignisse: list[dict]) -> list[dict]:
+    """Zu jeder Adresse der Name aus der Geräteliste, damit man in der Übersicht das Gerät erkennt."""
+    import relay_hosts
+    namen = {g["ip"]: g.get("kommentar") or "" for g in relay_hosts.liste()}
+    return [{**e, "geraet": namen.get(e.get("quelle") or "", "")} for e in ereignisse]
 
 
 @router.get("/api/dashboard")
@@ -133,7 +140,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},
         "tls": tls_cert.info(),
-        "ereignisse": mail_audit.query_events(limit=25),
+        "ereignisse": _mit_namen(mail_audit.query_events(limit=25)),
         "smtp_port": config.SMTP_PORT,
     })
 

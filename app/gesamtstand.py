@@ -78,8 +78,8 @@ def stand() -> dict:
                         f"Zu „{a['quelle_text']}“" if a["quelle_text"] else "")
     letzte = mail_audit.letzte_uebergabe()
     if letzte and letzte["action"] == "relay_fehler":
-        return _antwort("fehler", "fehler", f"Post wird angenommen, aber nicht zugestellt: Die letzte Übergabe ({_wann(letzte['ts'])}) "
-                        "ist gescheitert.", "/einstellungen#rueckweg", "Zur Zustellung an Exchange")
+        return _antwort("fehler", "fehler", f"Post wird vorläufig abgewiesen: Die letzte Übergabe an Exchange ({_wann(letzte['ts'])}) ist "
+                        "gescheitert, das Gerät soll es später noch einmal versuchen.", "/einstellungen#rueckweg", "Zur Zustellung an Exchange")
     if letzte and letzte["action"] == "relay_zurueckgehalten":
         return _antwort("zurueckgehalten", "warnung", f"Post wird angenommen, die letzte Mail ({_wann(letzte['ts'])}) aber nicht an alle "
                         "zugestellt: Ein Ziel hat sie vorläufig abgelehnt, das Gerät wiederholt.", "/log", "Zu den Protokollen")

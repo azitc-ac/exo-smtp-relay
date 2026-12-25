@@ -86,6 +86,15 @@
     <span id="geraete-result" style="font-size:12px;margin-left:8px"></span>
   </div>
 
+  <details id="am-geraet" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Was stelle ich am Gerät ein?</summary>
+    <ul style="margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.7">
+      <li>Postausgangsserver: {% if hostname %}<code>{{ hostname }}</code>{% else %}die Adresse dieses Servers{% endif %}, Port <code>{{ smtp_port }}</code></li>
+      <li>Anmeldung: keine. Verschlüsselung: STARTTLS, wenn das Gerät es kann</li>
+      <li>Absender: eine Adresse deiner eigenen Domäne, etwa <code>scanner@example.com</code>. Das Postfach muss es nicht geben</li>
+      <li>Empfänger: Postfächer deines Tenants, andere erst mit „Darf extern senden“</li>
+    </ul>
+  </details>
+
   <div style="border-top:1px solid #e2e8f0;margin-top:16px;padding-top:14px">
     <p class="hint" style="margin:0 0 6px">Gerät von Hand hinzufügen:</p>
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -365,7 +374,7 @@ async function sperreUmschalten(ip, sperren, btn) {
   laden(false);
 }
 async function geraetLoeschen(ip, btn) {
-  if (!confirm('Gerät ' + ip + ' entfernen? Es darf danach nicht mehr einliefern, und seine Zähler gehen verloren.')) return;
+  if (!confirm('Gerät ' + ip + ' entfernen? Es darf danach nicht mehr einliefern. Name und Einstellungen gehen verloren, seine bisherigen Mails bleiben im Protokoll.')) return;
   // Gesperrt lassen: laden() zeichnet die Zeile ohnehin neu.
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet/loeschen', { ip: ip }), {gesperrtLassen: true});
   if (!r.ok) { meldeAmOrt(btn, 'Nicht gelöscht: ' + errText(r), false); return; }

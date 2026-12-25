@@ -170,7 +170,20 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
     for k, name in (("EXO_PORT", "Port"), ("SUBMIT_PORT", "Port")):
         if k in uebernommen and str(uebernommen[k]).strip() not in {str(n) for n in range(1, 65536)}:
             return JSONResponse({"ok": False, "error": f"{name}: eine Zahl von 1 bis 65535."}, status_code=400)
-    if isinstance(uebernommen.get("ADRESSEN_ZUSAETZLICH"), list):
+    for k, name in (("LOG_RETENTION_DAYS", "Aufbewahrung"), ("AENDERUNGEN_RETENTION_DAYS", "Änderungsprotokoll aufbewahren")):
+        if k in uebernommen and str(uebernommen[k]).strip() not in {str(n) for n in range(1, settings_store.FRIST_BIS + 1)}:
+            return JSONResponse({"ok": False, "error": f"{name}: eine Zahl von 1 bis {settings_store.FRIST_BIS} Tagen."}, status_code=400)
+    if "LOG_TIMEZONE" in uebernommen:
+        import zoneinfo
+        zone = uebernommen["LOG_TIMEZONE"] = str(uebernommen["LOG_TIMEZONE"] or "").strip()
+        try:
+            zoneinfo.ZoneInfo(zone)
+        except Exception:                                     # noqa: BLE001 (leer, unbekannt, Pfad, Ordner)
+            return JSONResponse({"ok": False, "error": f"Unbekannte Zeitzone: {zone[:60] or 'leer'}. Zum Beispiel Europe/Berlin."},
+                                status_code=400)
+    if "ADRESSEN_ZUSAETZLICH" in uebernommen:
+        # Die Seite schickt Text, die Schnittstelle nimmt auch eine Liste: dieselbe Umwandlung wie beim Speichern, dann prüfen.
+        uebernommen["ADRESSEN_ZUSAETZLICH"] = settings_store._coerce("ADRESSEN_ZUSAETZLICH", uebernommen["ADRESSEN_ZUSAETZLICH"])
         falsch = [a for a in uebernommen["ADRESSEN_ZUSAETZLICH"] if str(a).strip()
                   and not re.fullmatch(r"[^@\s,;<>]*@[^@\s,;<>]+\.[^@\s,;<>.]+", str(a).strip())]
         if falsch:

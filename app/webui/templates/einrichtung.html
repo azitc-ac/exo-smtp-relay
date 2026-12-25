@@ -88,6 +88,7 @@
       {% if e.tls.oeffentlich == false %}<br>Keine öffentliche CA: Geräte brauchen die CA „{{ e.tls.aussteller_name or e.tls.aussteller }}“. Fingerabdruck (SHA-256): <code class="fingerabdruck">{{ e.tls.fingerabdruck }}</code>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#zertifikat-von-einer-nicht-öffentlichen-ca" target="_blank" rel="noopener">Mehr dazu</a>{% endif %}</p>
     {% else %}
     <p class="hint" style="margin-top:8px" id="tls-ohne"><span data-tls-status>Noch kein TLS-Zertifikat. Das Zertifikat gehört zur Einrichtung: Ohne bleibt Port 587 zu, Geräte liefern ohne Verschlüsselung ein und die Weboberfläche läuft über HTTP.</span></p>
+    {% if not (e.hostname and e.dns.ok) %}<p class="hint" id="zert-ohne-name">Ausstellen kannst du es hier, sobald der Name auflöst. Ein vorhandenes Zertifikat (PFX) lädst du schon jetzt hoch: <a href="/einstellungen#tls">Einstellungen</a>.</p>{% endif %}
     {% endif %}
 
     {% if e.hostname and e.dns.ok %}
@@ -184,7 +185,7 @@
       </div>
     </div>
     {% endif %}
-    <p class="hint" style="margin-top:12px">Ohne Entra-Login: App-ID, Tenant und Zertifikat unter <a href="/einstellungen#app-von-hand">Einstellungen</a> von Hand — oder ganz ohne App-Registrierung mit <a href="/einstellungen#adressen">Adressen von Hand</a>.</p>
+    <p class="hint" style="margin-top:12px">Ohne Entra-Login richtest du drei Dinge selbst ein: den Smarthost deines Tenants unter <a href="/einstellungen#rueckweg">Zustellung an Exchange</a>, den <a href="/einstellungen#connector">Connector</a> und die <a href="/einstellungen#adressen">Adressen von Hand</a>. Schritt 3 und 4 bleiben dann offen, das Relay arbeitet trotzdem. Hast du schon eine App, trag sie <a href="/einstellungen#app-von-hand">hier</a> ein.</p>
   </div>
 </div>
 
