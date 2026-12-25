@@ -88,8 +88,21 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
         kommt statt der Ablehnung ein generisches „500 Error: (UnicodeEncodeError)“.
         Bytes (mehrzeilige Antworten als Einzelzeilen) laufen unverändert durch."""
         if isinstance(status, str):
+            self._abbruch_merken(status)
             status = smtp_ascii(status)
         await super().push(status)
+
+    def _abbruch_merken(self, status: str) -> None:
+        """aiosmtpd lehnt nach DATA selbst ab, der Handler erfährt davon nichts: zu viele Daten ohne vorher angekündigte
+        Größe, überlange Zeile."""
+        if status.startswith("552 Error: Too much mail data"):
+            grund = f"Mail zu groß: über {self.data_size_limit / (1024 * 1024):.0f} MB"
+        elif status.startswith("500 Line too long"):
+            grund = f"Eine Zeile der Mail ist länger als {self.line_length_limit} Zeichen. Das Gerät oder Programm muss sie umbrechen"
+        else:
+            return
+        u = self.envelope
+        self._ablehnung_merken(getattr(u, "mail_from", None) or "", list(getattr(u, "rcpt_tos", None) or []), 0, grund)
 
     def connection_made(self, transport) -> None:
         """PROXY-Protokoll (smtp_proxy.py): Kommt die Verbindung
@@ -244,7 +257,11 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
         await self.push(status)
 
     def _zu_gross_merken(self, absender: str, groesse: int) -> None:
-        """Eine angekündigte zu große Mail ins Mail-Protokoll: Sonst fehlt der Scan, und nichts sagt warum. Nur für
+        mb = 1024 * 1024
+        self._ablehnung_merken(absender, [], groesse, f"Mail zu groß: {groesse / mb:.0f} MB, höchstens {self.data_size_limit / mb:.0f} MB")
+
+    def _ablehnung_merken(self, absender: str, empfaenger: list[str], groesse: int, grund: str) -> None:
+        """Eine Ablehnung ohne Handler ins Mail-Protokoll: Sonst fehlt der Scan, und nichts sagt warum. Nur für
         eingetragene Geräte, sonst füllten Fremde das Protokoll."""
         ip = (self.session.peer or ("",))[0]
         try:
@@ -252,12 +269,12 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
             import smtp_relay
             if not smtp_relay.ist_relay_quelle(ip):
                 return
-            mb = 1024 * 1024
-            mail_audit.log_event(sender=absender or "", recipients=[], subject="", message_id="", action="relay_abgelehnt",
+            log.warning("SMTP-Relay: Mail von %s abgelehnt: %s", ip, grund)
+            mail_audit.log_event(sender=absender or "", recipients=empfaenger, subject="", message_id="", action="relay_abgelehnt",
                                  size_bytes=groesse, processing_ms=0, quelle=ip,
-                                 error=f"Mail zu groß: {groesse / mb:.0f} MB, höchstens {self.data_size_limit / mb:.0f} MB")
+                                 error=grund, tls=bool(getattr(self.session, "ssl", None)))
         except Exception as exc:                              # noqa: BLE001
-            log.warning("Zu große Mail von %s nicht protokolliert: %s", ip, exc)
+            log.warning("Ablehnung für %s nicht protokolliert: %s", ip, exc)
 
 
 class _OhneAuthTlsHinweis(logging.Filter):

@@ -130,6 +130,45 @@ def test_zu_grosse_mail_steht_im_protokoll(relay, monkeypatch, bekannt):  # noqa
     assert [(d["quelle"], d["error"]) for d in da] == ([(IP, "Mail zu groß: 45 MB, höchstens 32 MB")] if bekannt else [])
 
 
+@pytest.mark.parametrize("inhalt, antwort, grund", [
+    (b"x" * 70 + b"\r\n", 552, "Mail zu groß"), (b"x" * 5000 + b"\r\n", 500, "länger als")])
+def test_ablehnung_waehrend_der_daten_steht_im_protokoll(relay, monkeypatch, inhalt, antwort, grund):  # noqa: F811
+    """Ohne SIZE merkt der Server die Größe erst beim Lesen und antwortet am Handler vorbei. Über echtes SMTP."""
+    import smtplib
+    import socket
+
+    import mail_audit
+    import main
+    import relay_hosts
+    from aiosmtpd.controller import Controller
+    relay_hosts.speichern("127.0.0.1")
+    da = []
+    monkeypatch.setattr(mail_audit, "log_event", lambda **k: da.append(k))
+    with socket.socket() as frei:
+        frei.bind(("127.0.0.1", 0))
+        port = frei.getsockname()[1]
+
+    class _C(Controller):
+        def factory(self):
+            return main._LenientSMTP(self.handler, data_size_limit=20000, hostname="relay")
+
+    class _H:
+        async def handle_DATA(self, server, session, envelope):
+            return "250 OK"
+    c = _C(_H(), hostname="127.0.0.1", port=port)
+    c.start()
+    try:
+        with smtplib.SMTP("127.0.0.1", port, timeout=10) as s:
+            s.ehlo()
+            s.docmd("MAIL FROM:<scan@firma.at>")
+            s.docmd("RCPT TO:<anna@firma.at>")
+            assert s.data(b"Subject: x\r\n\r\n" + inhalt * (400 if antwort == 552 else 1))[0] == antwort
+            assert not s.docmd("NOOP")[0] == 500
+    finally:
+        c.stop()
+    assert len(da) == 1 and grund in da[0]["error"] and da[0]["recipients"] == ["anna@firma.at"] and da[0]["action"] == "relay_abgelehnt"
+
+
 @pytest.mark.parametrize("werte, geht", [
     ({"EXO_SMARTHOST": " contoso-com.mail.protection.outlook.com "}, True), ({"EXO_SMARTHOST": ""}, True), ({"EXO_SMARTHOST": "10.0.0.5"}, True),
     ({"EXO_SMARTHOST": "http://bla bla"}, False), ({"EXO_PORT": 25}, True), ({"EXO_PORT": "99999"}, False), ({"EXO_PORT": ""}, False),

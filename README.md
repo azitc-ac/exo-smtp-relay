@@ -58,6 +58,16 @@ abgewiesene Geräte weist sie unter „Hinweise“ hin.
 4. Schalte den alten Empfangsconnector erst ab, wenn dort nichts mehr ankommt. Zurück geht es bis dahin jederzeit: am Gerät
    wieder den alten Server eintragen.
 
+### Vom IIS-SMTP-Dienst umsteigen
+
+Läuft der alte Dienst auf demselben Server, belegt er Port 25:
+
+1. Notiere die Adressen, die senden dürfen (IIS 6.0-Manager, Eigenschaften des virtuellen SMTP-Servers, Zugriffsregeln für die Weitergabe).
+2. Warte, bis der Ordner `C:\inetpub\mailroot\Queue` leer ist. Halte dann den Dienst an und schalte den Autostart ab:
+   `Stop-Service SMTPSVC; Set-Service SMTPSVC -StartupType Disabled`
+3. Installiere das Relay und trag die Adressen unter *Geräte* ein. Die Geräte behalten Server und Port.
+4. Zurück: das Relay anhalten (`Stop-Service ExoSmtpRelay`) und den alten Dienst wieder starten.
+
 ### Täglich ein Blick genügt
 
 Die erste Zeile der *Übersicht* sagt, ob Post angenommen und zugestellt wird. Steht darunter ein Hinweis auf abgewiesene Geräte,
@@ -380,7 +390,7 @@ Schritt 2 der Einrichtung).
 | `-InstallDir <Pfad>` | Zielverzeichnis, Vorgabe `C:\ProgramData\exo-smtp-relay` |
 | `-PythonExe <Pfad>` | ein bestimmtes `python.exe` (3.11 bis 3.13) statt der Suche |
 | `-SkipFirewall` | keine Firewall-Regeln anlegen |
-| `-SmtpPort`, `-SubmissionPort` | Ports für die Einlieferung (Vorgabe 25 und 587; bei einem Upgrade bleiben die bisherigen). Der Installer prüft vorab alle Ports samt Web-Port und nennt den belegenden Prozess; bei Belegung fragt er nach einem Ausweichport (Geräte erreichen das Relay dann nur über eine vorgeschaltete Weiche oder einen Proxy). Mit `-Unattended` bricht er stattdessen ab. Der Ausweichport gilt in Dienst-Umgebung und Firewall-Regel |
+| `-SmtpPort`, `-SubmissionPort` | Ports für die Einlieferung (Vorgabe 25 und 587; bei einem Upgrade bleiben die bisherigen). Der Installer prüft vorab alle Ports samt Web-Port und nennt den belegenden Prozess; bei Belegung fragt er nach einem Ausweichport (trag ihn am Gerät ein; Geräte, die nur Port 25 können, brauchen eine vorgeschaltete Weiche). Mit `-Unattended` bricht er stattdessen ab. Der Ausweichport gilt in Dienst-Umgebung und Firewall-Regel |
 | `-SkipExoModule` | ExchangeOnlineManagement nicht installieren oder prüfen |
 | `-Unattended` | keine Rückfragen (für Skripte und Fernausführung): Fehlt Python 3.11–3.13 oder das Modul ExchangeOnlineManagement, lädt und installiert der Installer beides **ohne Nachfrage** (geprüft wie unten beschrieben). Ohne Modul: zusätzlich `-SkipExoModule` |
 
@@ -431,7 +441,7 @@ Microsoft, ohne den das Relay nicht zustellt. Und der Updater holt das Release v
 ohne Netz aktualisierst du, indem du `install.ps1` aus dem neuen Offline-Paket ausführst.
 
 **Hinweis:** Ist Port 25 bereits belegt (IIS-SMTP, Virenscanner, anderer Mail-Relay), nennt dir
-der Installer den Prozess. Der Dienst startet erst, wenn der Port frei ist.
+der Installer den Prozess und fragt nach einem Ausweichport. Ohne Eingabe bricht er ab.
 
 ### Umstieg von systemd auf Docker
 

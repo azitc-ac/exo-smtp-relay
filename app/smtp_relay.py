@@ -314,8 +314,12 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
     absender = (absender or "").strip().lower()
     domain = absender.rsplit("@", 1)[-1] if "@" in absender else ""
     if domain not in bekannt:
+        if not domain:
+            return (False,
+                    f"Relay von {ip} abgelehnt — am Gerät ist keine vollständige Absenderadresse eingetragen",
+                    "550 5.7.1 Absenderadresse fehlt oder ist unvollständig, am Gerät eintragen")
         return (False,
-                f"Relay von {ip} abgelehnt — Absenderdomäne {domain or '(leer)'} "
+                f"Relay von {ip} abgelehnt — Absenderdomäne {domain} "
                 "gehört nicht zu diesem Tenant",
                 "550 5.7.1 Absenderdomäne für das Relay nicht zulässig")
 
