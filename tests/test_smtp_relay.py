@@ -231,6 +231,17 @@ def test_abgewiesenes_geraet_wird_nicht_gelernt(anlage):
         "abgewiesene Absender dürfen die Geräteliste nicht füllen")
 
 
+def test_abgelehntes_ziel_wird_nicht_gelernt(anlage):
+    """Gelernt wird nur, wer etwas Zulässiges einliefert. Eine Mail nach außen ohne Freigabe ist es nicht."""
+    import relay_hosts
+    anlage["SMTP_RELAY_LERN_NETZE"] = ["10.1.5.0/24"]
+    anlage["SMTP_RELAY_LERN_BIS"] = _lernfenster()
+    erlaubt, _, _ = smtp_relay.pruefe("scanner@firma.at", ["kunde@extern.example"], "10.1.5.56")
+    assert not erlaubt and relay_hosts.host("10.1.5.56") is None
+    erlaubt, grund, _ = smtp_relay.pruefe("scanner@firma.at", ["chefin@firma.at"], "10.1.5.56")
+    assert erlaubt and relay_hosts.host("10.1.5.56")["extern"] == 0, grund
+
+
 def test_lernen_folgt_der_vorgabe_fuer_externe_ziele(anlage):
     import relay_hosts
     anlage["SMTP_RELAY_LERN_NETZE"] = ["10.1.5.0/24"]

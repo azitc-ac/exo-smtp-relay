@@ -124,6 +124,7 @@ async function speichern(knopfId, ids) {
   const r = await knopfAktion(knopfId, '', () => postJSON('/api/einstellungen', daten));
   wacheFertig(knopfId, r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
   if (r.ok) erneuerungAktualisieren();
+  return r;
 }
 // Statuskasten „Wird … automatisch erneuert“ / „NICHT automatisch“ gleich nach dem Speichern neu —
 // sonst bleibt er grün, obwohl gerade Provider „keiner“ gespeichert wurde.

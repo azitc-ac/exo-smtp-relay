@@ -3,6 +3,7 @@
 {% block main_klasse %}weit{% endblock %}
 {% from "_statuszeile.html" import statuszeile %}
 {% block content %}
+<style>#ereignis-body [data-state="err"] { color: #991b1b; font-weight: 600; } [data-theme="dark"] #ereignis-body [data-state="err"] { color: #fca5a5; }</style>
 <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px">
   <h1 style="margin:0">Übersicht</h1>
   <label class="hint" for="db-tage" style="margin-left:auto">Zeitraum</label>

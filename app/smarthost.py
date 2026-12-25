@@ -284,7 +284,13 @@ def send(mail_from: str, rcpt_tos: list[str], content: bytes) -> dict:
             ziel, antwort, abgelehnt = _send_submit(mail_from, rcpt_tos, content)
         else:
             ziel, antwort, abgelehnt = _send_smarthost(mail_from, rcpt_tos, content)
-        log.info("Zustellung OK: from=%s to=%s via %s — %s", mail_from, rcpt_tos, ziel, antwort)
+        weg_ist = {a.lower() for a in abgelehnt or {}}
+        an = [r for r in rcpt_tos if r.lower() not in weg_ist]
+        if an:
+            log.info("Zustellung OK: from=%s to=%s via %s — %s", mail_from, an, ziel, antwort)
+        if weg_ist:
+            log.warning("Nicht zugestellt: from=%s, %s hat abgelehnt: %s", mail_from, ziel,
+                        "; ".join(f"{a} → {c} {t}" for a, (c, t) in abgelehnt.items())[:500])
         return {"ziel": ziel, "antwort": antwort, "abgelehnt": abgelehnt}
     except Exception as exc:
         log.error("Zustellung fehlgeschlagen: from=%s to=%s: %s", mail_from, rcpt_tos, exc)

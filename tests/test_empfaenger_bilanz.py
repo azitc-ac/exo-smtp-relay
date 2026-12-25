@@ -530,3 +530,30 @@ def test_zustellfehler_steht_im_protokoll(lage, monkeypatch, caplog):
     with caplog.at_level(logging.WARNING):
         assert lage.lauf([EXO_A], inhalt=b"Subject: S\r\nMessage-ID: <80@x>\r\n\r\nx\r\n").startswith("451")
     assert any("Zustellung fehlgeschlagen" in m and "Connection refused" in m for m in caplog.messages), caplog.messages
+
+
+@pytest.mark.parametrize("weg_ist, ok, nicht", [([], True, False), ([EXO_A], True, True), ([EXO_A, EXO_B], False, True)])
+def test_protokoll_sagt_nur_fuer_angenommene_zustellung_ok(lage, caplog, weg_ist, ok, nicht):
+    caplog.set_level("INFO")
+    lage.regeln = {r: F5 for r in weg_ist}
+    lage.lauf([EXO_A, EXO_B])
+    gut = [m for m in caplog.messages if m.startswith("Zustellung OK") and "from=" + ABSENDER in m]
+    schlecht = [m for m in caplog.messages if m.startswith("Nicht zugestellt") and "from=" + ABSENDER in m]
+    assert bool(gut) is ok and bool(schlecht) is nicht, caplog.messages
+    assert not any(r in m for r in weg_ist for m in gut) and all(r in schlecht[0] and "550" in schlecht[0] for r in weg_ist)
+
+
+def test_ausgeschaltetes_relay_heisst_im_protokoll_auch_so(lage, einstellungen, caplog):
+    einstellungen["SMTP_RELAY_ENABLED"] = False
+    assert "ausgeschaltet" in lage.lauf([EXO_A])
+    assert any("das Relay ist ausgeschaltet" in m for m in caplog.messages) and "Geräteliste" not in caplog.text
+
+
+def test_abgelehnte_testmail_erscheint_nirgends_als_echte_mail(lage, monkeypatch):
+    import testmail
+    monkeypatch.setattr(testmail, "einloesen", lambda raw, ip: {"geraet": "192.0.2.30", "von": ABSENDER, "an": EXO_A})
+    monkeypatch.setattr(testmail, "merken", lambda *a, **kw: None)
+    lage.regeln = {EXO_A: F5}
+    assert lage.lauf([EXO_A], inhalt="Subject: =?utf-8?b?UHLDvGZ1bmc=?=\r\nMessage-ID: <1@x>\r\n\r\nx\r\n".encode()).startswith("550")
+    assert lage.audit and all(a["quelle"].startswith("Testmail") for a in lage.audit), lage.audit
+    assert {a["subject"] for a in lage.audit} == {"Prüfung"}

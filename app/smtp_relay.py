@@ -322,15 +322,17 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
     # Erst hier wird gelernt, nicht in `ist_relay_quelle()`: Ein Gerät soll in
     # die Liste kommen, wenn es etwas Zulässiges einliefert — nicht schon, weil
     # es eine Verbindung aufgebaut hat. Ein Portscan im Lernnetz füllte sonst
-    # die Tabelle mit Adressen, die nie eine Mail geschickt haben.
+    # die Tabelle mit Adressen, die nie eine Mail geschickt haben. Dazu gehört
+    # auch das Ziel: Wird die Mail unten abgelehnt, wird nichts eingetragen.
     import relay_hosts
     eintrag = relay_hosts.host(ip)
-    if eintrag is None:
-        extern_vorgabe = bool(settings_store.get("SMTP_RELAY_EXTERN_VORGABE"))
-        relay_hosts.lerne(ip, extern=extern_vorgabe)
-        eintrag = {"extern": 1 if extern_vorgabe else 0}
+    neu = eintrag is None
+    if neu:
+        eintrag = {"extern": 1 if settings_store.get("SMTP_RELAY_EXTERN_VORGABE") else 0}
 
     if eintrag.get("extern"):
+        if neu:
+            relay_hosts.lerne(ip, extern=True)
         return ERLAUBT
 
     # Nur interne Ziele: gegen die bekannten ADRESSEN prüfen, nicht gegen die
@@ -345,4 +347,6 @@ def pruefe(absender: str, empfaenger: list[str], ip: str) -> tuple[bool, str, st
                 "kein bekanntes Postfach: " + ", ".join(fremd[:3]),
                 "550 5.7.1 Relay nur an Empfänger im eigenen Tenant")
 
+    if neu:
+        relay_hosts.lerne(ip, extern=False)
     return ERLAUBT

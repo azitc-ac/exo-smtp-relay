@@ -9,7 +9,7 @@ Die Testmail nimmt denselben Weg wie ein Gerät: Annahme, Prüfung mit den Regel
 dann Zustellung. Empfänger deines Tenants erreicht sie über Exchange Online, externe Empfänger über den
 Direktversand, sobald er läuft (Einstellungen → Erweitert → Direktversand). Kommt sie an, funktioniert der ganze Weg.
 
-Nach dem Senden steht dort nur, dass der eigene Postfix die Mail übernommen hat. Das ist noch nicht die
+Beim Direktversand steht nach dem Senden dort nur, dass der eigene Postfix die Mail übernommen hat. Das ist noch nicht die
 Zustellung. Die Zustellung steht darunter und in der Liste „Letzte Zustellungen“ (Einstellungen →
 Direktversand). Den Mailkopf der angekommenen Mail prüfst du selbst.
 
@@ -30,8 +30,8 @@ dem Knopf „Rücknahme nachholen“.
 ## Backup: Geheimnisse im Archiv
 
 Das Archiv enthält alle Geheimnisse des Relays: den privaten Schlüssel des TLS-Zertifikats, den
-privaten Schlüssel des Auth-Zertifikats für Exchange Online, die Zugangsdaten der Zustellung an Exchange und des
-DNS-Providers sowie den Hash des Anmeldepassworts. Ohne Passwort liegen sie im Klartext im ZIP. Ein
+privaten Schlüssel des Auth-Zertifikats für Exchange Online, die Zugangsdaten des DNS-Providers sowie den Hash des
+Anmeldepassworts. Nicht dabei sind Zertifikat und Secret der OAuth-App für Port 587: Trag sie nach dem Wiederherstellen neu ein. Ohne Passwort liegen sie im Klartext im ZIP. Ein
 unverschlüsseltes Archiv bewahrst du so sicher auf wie die Schlüssel selbst, also nicht in einem
 geteilten Ordner oder Postfach.
 

@@ -43,6 +43,10 @@
 - **Behoben: Scheiterte die Übergabe an Exchange, stand in der Übersicht, die Post sei angenommen und nichts verloren.** Tatsächlich weist das Relay sie vorläufig ab (`451`), und nicht jeder Drucker sendet erneut. Das steht jetzt so da, die Ursache in Worten. Es ist nichts zu tun
 - **Geändert: Löst der Name des Relays noch nicht auf, nennt Schritt 2 der Einrichtung den Weg für ein vorhandenes Zertifikat.** Es ist nichts zu tun
 - **Neu: Die Übersicht nennt bei jeder Einlieferung den Namen des Geräts, und die Seite „Geräte“ sagt, was am Gerät einzustellen ist.** Schritt 3 der Einrichtung zählt auf, was ohne Microsoft-Anmeldung von Hand nötig ist. Es ist nichts zu tun
+- **Behoben: Der Lernmodus trug auch Geräte ein, deren Mail abgelehnt wurde, etwa weil sie nach außen ging.** Eingetragen wird jetzt nur, wessen Mail zulässig war. Es ist nichts zu tun
+- **Behoben: Im Protokoll stand „Zustellung OK“ auch für Empfänger, die Exchange abgelehnt hat.** Abgelehnte stehen jetzt in einer eigenen Zeile mit dem Grund. Am Bericht an den Absender ändert sich nichts. Es ist nichts zu tun
+- **Behoben: War das Relay ausgeschaltet, nannte das Protokoll das Gerät „nicht in der Geräteliste“.** Eine abgelehnte Testmail erschien in der Übersicht zusätzlich wie eine echte Mail. Es ist nichts zu tun
+- **Geändert: In der Übersicht sind abgelehnte und gescheiterte Mails rot.** Die Anmeldeseite sagt, was bei vergessenem Passwort zu tun ist. Es ist nichts zu tun
 
 ## 0.7.0 — 2026-12-23 — Stable: Update-Dienst prüft Updates selbst auf dem Host, Obergrenzen am SMTP-Eingang, Betriebssystem im Blick
 

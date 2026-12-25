@@ -264,7 +264,9 @@ Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
        -SenderDomains @("*") -RequireTls $true `
        -TlsSenderCertificateName "relay.example.com" -Enabled $true
    ```
-4. Im Assistenten Schritt 3 und 4 überspringen.
+4. **TLS-Zertifikat einrichten**, in Schritt 2 des Assistenten oder als PFX unter *Einstellungen*. Ohne lässt sich die Einrichtung nicht
+   abschließen.
+5. Im Assistenten Schritt 3 und 4 überspringen. Sie bleiben als offen stehen, das Relay arbeitet trotzdem.
 
 Auf dem Server liegt dann nur das TLS-Zertifikat des Relays — kein Schlüssel,
 mit dem sich jemand bei Microsoft 365 anmelden könnte.

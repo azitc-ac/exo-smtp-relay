@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 
 def audit(absender: str, abgelehnt: dict, inhalt: bytes, quelle: str = "") -> None:
     kopf = email.message_from_bytes(inhalt[:65536])
-    betreff = str(kopf.get("Subject") or "")[:200]
+    betreff = _betreff(inhalt)
     mid = str(kopf.get("Message-ID") or "").strip()
     for adresse, (code, text) in abgelehnt.items():
         try:

@@ -630,7 +630,7 @@ async function lernStarten(btn) {
 }
 async function geraetHinzufuegen(btn) {
   const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() }));
-  showMsg('neu-result', r.ok ? ('eingetragen' + ((r.netze_ergaenzt || []).length ? ' — erlaubte Netze ergänzt: ' + r.netze_ergaenzt.join(', ') : '')) : (r.error || 'Fehler'), !!r.ok);
+  showMsg('neu-result', r.ok ? ('eingetragen' + ((r.netze_ergaenzt || []).length ? ' — erlaubte Netze ergänzt: ' + r.netze_ergaenzt.join(', ') : '')) : errText(r), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }
 async function abschliessen(btn) {

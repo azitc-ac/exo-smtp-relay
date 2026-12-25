@@ -66,6 +66,10 @@ def _received_header(peer_ip: str, tls: bool) -> bytes:
     return zeile.encode("ascii", errors="replace")
 
 
+def _abweisung_grund() -> str:
+    return "nicht in der Geräteliste" if settings_store.get("SMTP_RELAY_ENABLED") else "das Relay ist ausgeschaltet"
+
+
 def abweisung_geraet(ip: str) -> str:
     """Die Antwort an ein nicht freigegebenes Gerät — mit Adresse und Weg zur Freigabe.
     Ein bloßes „554 5.7.1 Access denied“ oder (ohne STARTTLS) „Must issue a STARTTLS command
@@ -142,7 +146,7 @@ class RelayHandler:
         if peer_ip and peer_ip not in testmail.eigene_quellen() and not smtp_relay.ist_relay_quelle(peer_ip):
             if not getattr(session, "relay_abweisung_gemerkt", False):
                 session.relay_abweisung_gemerkt = True
-                log.warning("SMTP: %s abgewiesen — nicht in der Geräteliste", peer_ip)
+                log.warning("SMTP: %s abgewiesen — %s", peer_ip, _abweisung_grund())
                 if settings_store.get("SMTP_RELAY_ENABLED"):
                     relay_hosts.merke_abweisung(peer_ip, envelope.mail_from or "", [address],
                                                 "nicht in der Geräteliste")
@@ -187,6 +191,11 @@ class RelayHandler:
         import exo_quelle
         exo = exo_quelle.quelle_exo(session)               # Post aus Exchange Online (Zertifikat, Einstellung)
         ident = _identitaet(session) if not exo else None   # angemeldete Einlieferung auf 587
+        test = None
+
+        def quelle() -> str:
+            return ("exo" if exo else f"587:{ident['login']}" if ident
+                    else mail_audit.testmail_quelle(test["geraet"]) if test else peer_ip)
 
         def _audit(action: str, *, subject: str = "", mid: str = "", error: str | None = None,
                    extern: bool = False) -> None:
@@ -194,7 +203,7 @@ class RelayHandler:
                 mail_audit.log_event(sender=sender, recipients=recipients, subject=subject,
                                      message_id=mid, action=action, size_bytes=len(raw),
                                      processing_ms=int((time.monotonic() - t0) * 1000),
-                                     error=error, quelle=("exo" if exo else f"587:{ident['login']}" if ident else mail_audit.testmail_quelle(test['geraet']) if test else peer_ip),
+                                     error=error, quelle=quelle(),
                                      tls=tls, extern=extern)
             except Exception as exc:                          # noqa: BLE001
                 log.warning("mail_audit: %s nicht protokolliert: %s", action, exc)
@@ -205,7 +214,7 @@ class RelayHandler:
         test = testmail.einloesen(raw, peer_ip) if peer_ip and not exo and not ident else None
         aus_relay_netz = exo or bool(ident) or bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
         if not aus_relay_netz:
-            log.warning("SMTP: %s abgewiesen — nicht in der Geräteliste", peer_ip or "?")
+            log.warning("SMTP: %s abgewiesen — %s", peer_ip or "?", _abweisung_grund())
             # Nur bei eingeschaltetem Relay merken: Sonst sammelte die Liste
             # jeden Scanner, der je bis DATA kam, und das eine neue Gerät
             # wäre darin nicht mehr zu finden.
@@ -410,7 +419,7 @@ class RelayHandler:
             # Empfänger (zugestellt oder endgültig abgewiesen) werden gemerkt und nicht noch einmal bedient.
             direktweg.uebergeben_merken(schluessel, fertige())
             if fest:
-                await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
+                await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, quelle())
             _audit("relay_zurueckgehalten", subject=subject, mid=mid, extern=extern,
                    error="; ".join(f"{r} → {c} {t}" for r, (c, t) in vorlaeufig.items())[:300])
             if test:
@@ -419,7 +428,7 @@ class RelayHandler:
         if fest and not any(bil.ergebnis(r) == bilanz.ZUGESTELLT for r in eindeutig):
             # Niemand hat die Post bekommen, jeder Empfänger endgültig abgelehnt: Antwort im Dialog
             # statt eines Berichts; das Gerät erfährt es sofort.
-            ablehnung.audit(sender, fest, inhalt, quelle=peer_ip)
+            ablehnung.audit(sender, fest, inhalt, quelle=quelle())
             bilanz.zaehlen("abgewiesen", len(fest))
             direktweg.uebergeben_vergessen(schluessel)
             _audit("relay_abgelehnt", subject=subject, mid=mid, extern=extern,
@@ -429,7 +438,7 @@ class RelayHandler:
             return ende("550 5.1.1 Alle Empfänger wurden abgelehnt: " + ", ".join(sorted(fest))[:200])
         direktweg.uebergeben_abschliessen(schluessel)
         if fest:
-            await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, peer_ip)
+            await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, quelle())
 
         if exo:
             bilanz.zaehlen("exo_angenommen")

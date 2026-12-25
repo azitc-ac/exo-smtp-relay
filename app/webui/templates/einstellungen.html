@@ -371,7 +371,7 @@
   </div>
   <div class="actions">
     <button class="btn secondary" id="adressen-btn" data-wache="EXO_ABFRAGE_AN,ADRESSEN_ZUSAETZLICH"
-            onclick="speichern('adressen-btn', ['EXO_ABFRAGE_AN','ADRESSEN_ZUSAETZLICH'])">Speichern</button>
+            onclick="adressenSpeichern()">Speichern</button>
     <span id="adressen-result" style="font-size:12px;margin-left:8px"></span>
   </div>
 </div>
@@ -1263,6 +1263,11 @@ async function testen(btn, url, ergebnisId) {
   if (sichern && !sichern.disabled) { showMsg(ergebnisId, 'Speichere zuerst: Geprüft wird, was gespeichert ist, nicht was im Feld steht.', false); return; }
   const r = await knopfAktion(btn, 'läuft …', () => postJSON(url, {}));
   showMsg(ergebnisId, r.text || r.error || (r.ok ? 'OK' : 'Fehler'), !!r.ok);
+}
+// Statuszeile und Zahl der Adressen kommen vom Server.
+async function adressenSpeichern() {
+  const r = await speichern('adressen-btn', ['EXO_ABFRAGE_AN','ADRESSEN_ZUSAETZLICH']);
+  if (r.ok) setTimeout(function () { location.reload(); }, 900);
 }
 async function abfragen(btn) {
   const r = await knopfAktion(btn, 'fragt ab …', () => postJSON('/api/exo/abfragen', {}));
