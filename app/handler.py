@@ -465,7 +465,7 @@ class RelayHandler:
             _audit("relay_abgelehnt", subject=subject, mid=mid, extern=extern,
                    error="; ".join(f"{r} → {c} {t}" for r, (c, t) in fest.items())[:300])
             if test:
-                testmail.merken(test, False, fehler="Alle Empfänger abgelehnt: " + ", ".join(fest))
+                testmail.merken(test, False, fehler=("Alle Empfänger abgelehnt: " + "; ".join(f"{r} → {c} {t}" for r, (c, t) in fest.items()))[:400])
             return ende("550 5.1.1 Alle Empfänger wurden abgelehnt: " + ", ".join(sorted(fest))[:200])
         direktweg.uebergeben_abschliessen(schluessel, erkennbar=erkennbar)
         if fest:

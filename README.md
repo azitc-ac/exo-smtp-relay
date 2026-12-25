@@ -40,7 +40,7 @@ Alles Weitere in diesem README brauchst du für das erste Gerät nicht.
 |---|---|
 | Postausgangsserver (SMTP) | Name des Relays, wie er im Zertifikat steht, z. B. `relay.example.com`; die IP-Adresse nur, wenn das Gerät das Zertifikat nicht prüft |
 | Port | 25, oder der Ausweichport, den du bei der Installation gewählt hast |
-| Anmeldung | keine |
+| Anmeldung | keine; ist am Gerät noch ein Benutzer mit Kennwort eingetragen, schalte die Anmeldung aus |
 | Verschlüsselung | STARTTLS, wenn das Gerät es kann |
 | Absender | eine Adresse deiner eigenen Domäne, z. B. `scanner@example.com`; das Postfach muss es nicht geben |
 | Empfänger | ein Postfach deines Tenants; externe Empfänger erst, wenn du dem Gerät „Darf extern senden“ erlaubst |

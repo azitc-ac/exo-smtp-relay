@@ -191,3 +191,45 @@ def test_smarthost_test_sagt_was_los_ist(relay, monkeypatch):  # noqa: F811
     monkeypatch.setattr(smarthost, "verbinden", verbinden)
     d = smarthost.verbindungstest()
     assert d["ok"] is False and "Der Server gibt-es-nicht.example wurde nicht gefunden" in d["text"] and "nodename" in d["text"]
+
+
+@pytest.mark.parametrize("mit_login", [False, True])
+def test_anmeldung_nur_dort_angeboten_wo_es_sie_gibt(relay, monkeypatch, mit_login):  # noqa: F811
+    """Port 25 kennt keine Anmeldung. Gerät mit gespeichertem Kennwort: kein „535“, sondern Klartext und eine Zeile im Protokoll."""
+    import smtplib
+    import socket
+
+    import mail_audit
+    import main
+    import relay_hosts
+    from aiosmtpd.controller import Controller
+    from aiosmtpd.smtp import AuthResult
+    relay_hosts.speichern("127.0.0.1")
+    da = []
+    monkeypatch.setattr(mail_audit, "log_event", lambda **k: da.append(k))
+    with socket.socket() as frei:
+        frei.bind(("127.0.0.1", 0))
+        port = frei.getsockname()[1]
+    zusatz = dict(auth_required=True, authenticator=lambda *a: AuthResult(success=True)) if mit_login else {}
+
+    class _C(Controller):
+        def factory(self):
+            return main._LenientSMTP(self.handler, hostname="relay", auth_require_tls=False, **zusatz)
+
+    class _H:
+        async def handle_DATA(self, server, session, envelope):
+            return "250 OK"
+    c = _C(_H(), hostname="127.0.0.1", port=port)
+    c.start()
+    try:
+        with smtplib.SMTP("127.0.0.1", port, timeout=10) as s:
+            s.ehlo()
+            assert s.has_extn("auth") is mit_login and s.has_extn("size")
+            code, text = s.docmd("AUTH", "PLAIN AGEAYg==")
+            assert (code == 235) is mit_login
+            if not mit_login:
+                assert code == 503 and b"ausschalten" in text
+                assert s.sendmail("scan@firma.at", ["anna@firma.at"], "Subject: x\r\n\r\nx") == {}, "danach geht es ohne Anmeldung weiter"
+    finally:
+        c.stop()
+    assert len(da) == (0 if mit_login else 1) and all("Kennwort" in d["error"] for d in da)

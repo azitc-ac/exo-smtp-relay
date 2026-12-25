@@ -121,7 +121,7 @@ function zeichneWarnungen(r) {
   if (an.kennung === 'netze' || an.kennung === 'geraete_netz') w.push({fehler: '<strong>' + esc(an.text) + '.</strong> <a href="/einstellungen#quell-netze">Einstellungen → Allgemein → Relay</a>.'});
   if (!r.tls.vorhanden) w.push('<strong>Kein TLS-Zertifikat.</strong> Der Listener bietet kein STARTTLS an und Port 587 (Anmeldung mit Login) bleibt zu. <a href="/einrichtung#step-2">Zertifikat einrichten</a> (Einrichtung, Schritt 2).');
   // Verwaltung (Lernmodus, Abweisungen) liegt auf /relay — hier nur der Hinweis.
-  if ((r.abgewiesen || []).length) w.push('<strong>' + mz(r.abgewiesen.length, 'Gerät', 'Geräte') + ' abgewiesen.</strong> Meist ein noch nicht eingetragenes Gerät — übernehmen unter <a href="/relay">Geräte</a>.');
+  if ((r.abgewiesen || []).length) w.push('<strong>' + mz(r.abgewiesen.length, 'Gerät', 'Geräte') + ' abgewiesen.</strong> Den Grund zeigt <a href="/relay">Geräte → Abgewiesen</a>. Ein neues Gerät übernimmst du dort mit einem Klick.');
   // Sonderbetrieb sichtbar halten: Exchange Online darf über dieses Relay senden.
   const ea = r.exo_annahme || {};
   if (ea.aktiv) w.push({info: '<strong>Sonderbetrieb: Exchange Online als Absender</strong> (Smarthost-Modus) ist eingeschaltet — ' + mz(ea.angenommen, 'Mail', 'Mails') + ' angenommen, ' + (ea.abgewiesen || 0) + ' abgewiesen (letzte 30 Tage). <a href="/einstellungen#exo-annahme">Einstellungen → Erweitert → Exchange Online als Absender (Smarthost-Modus)</a>'});

@@ -88,9 +88,21 @@ class _LenientSMTP(SmtpGrenzen, _BaseSMTP):
         kommt statt der Ablehnung ein generisches „500 Error: (UnicodeEncodeError)“.
         Bytes (mehrzeilige Antworten als Einzelzeilen) laufen unverändert durch."""
         if isinstance(status, str):
+            if status.startswith("250-AUTH ") and not self._auth_required:
+                return                                        # Port 25 kennt keine Anmeldung: nicht anbieten, was immer scheitert
             self._abbruch_merken(status)
             status = smtp_ascii(status)
         await super().push(status)
+
+    async def smtp_AUTH(self, arg) -> None:
+        """Port 25 lässt Geräte an ihrer Adresse zu, nicht mit Kennwort. aiosmtpd antwortete dort jedem Gerät mit gespeicherten
+        Zugangsdaten „535“, als wäre das Kennwort falsch, und nirgends stand etwas."""
+        if self._auth_required:
+            await super().smtp_AUTH(arg)
+            return
+        self._ablehnung_merken("", [], 0, "Das Gerät will sich mit Benutzer und Kennwort anmelden. An diesem Port gibt es keine "
+                                          "Anmeldung: Schalte sie am Gerät aus")
+        await self.push("503 5.5.1 Hier gibt es keine Anmeldung, bitte am Gerät ausschalten")
 
     def _abbruch_merken(self, status: str) -> None:
         """aiosmtpd lehnt nach DATA selbst ab, der Handler erfährt davon nichts: zu viele Daten ohne vorher angekündigte
