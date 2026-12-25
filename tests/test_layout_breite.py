@@ -98,7 +98,7 @@ _MESSUNG = """() => ({
 
 
 def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, thema: str | None = None,
-            hoehe: int = 900):
+            hoehe: int = 900, vorab: str = ""):
     sync_api = pytest.importorskip("playwright.sync_api")
     from fastapi.testclient import TestClient
     from webui.app import app
@@ -123,6 +123,8 @@ def _messen(pfad: str, breite: int, warte_js: str, messung: str = _MESSUNG, them
                 pytest.skip(f"Chromium fehlt: {exc}")
             seite = b.new_page(viewport={"width": breite, "height": hoehe}, device_scale_factor=1.5)
             seite.route("https://testserver/**", weiter)
+            if vorab:                                 # Skript vor allem anderen auf der Seite
+                seite.add_init_script(vorab)
             seite.goto("https://testserver" + pfad)
             seite.wait_for_function(warte_js)
             if thema:
@@ -269,6 +271,19 @@ def _ankerziele():
     return sorted(ziele)
 
 
+# Merkt bei jedem Sprung, ob die Seite dabei schon am unteren Ende stand. Danach wächst sie noch: Rund 100 ms
+# nach dem Laden kürzt common.js lange Hinweise und setzt „mehr“ darunter. Ob der Browser die Rolllage dabei
+# nachführt (scroll anchoring), hängt vom Zeitpunkt ab. Am Ende ist dann „nicht am Ende“, ohne dass falsch
+# gesprungen wurde.
+_SPRUNG_MERKEN = """(() => {
+  const merken = () => { window.__sprungAmEnde =
+    scrollY >= document.documentElement.scrollHeight - innerHeight - 2; };
+  const zu = window.scrollTo, rein = Element.prototype.scrollIntoView;
+  window.scrollTo = function (...a) { zu.apply(window, a); merken(); };
+  Element.prototype.scrollIntoView = function (...a) { rein.apply(this, a); merken(); };
+})()"""
+
+
 _ANKER_LAGE = """z => new Promise(fertig => setTimeout(() => {
   const nav = document.querySelector('nav').getBoundingClientRect().bottom;
   const el = document.getElementById(z);
@@ -276,12 +291,21 @@ _ANKER_LAGE = """z => new Promise(fertig => setTimeout(() => {
   const karte = el.closest('.wizard-step, .settings-card, .card') || el;
   fertig({nav, karte: karte.getBoundingClientRect().top, ziel: el.getBoundingClientRect().top,
           hoehe: innerHeight, y: scrollY,
-          ende: scrollY >= document.documentElement.scrollHeight - innerHeight - 16});
+          ende: scrollY >= document.documentElement.scrollHeight - innerHeight - 16
+                || (window.__sprungAmEnde === true && el.getBoundingClientRect().top + 80 <= innerHeight)});
 }, 600))"""
 
 
-@pytest.mark.parametrize("breite", [1280, 393])
-def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
+# Schaltet das Nachführen der Rolllage ab: So liegt die letzte Karte der Seite, wenn der Browser es auslässt.
+# Nur für sie — bei Karten weiter oben verschiebt das Kürzen auch die Lage zur Kopfleiste.
+_OHNE_NACHFUEHREN = """document.addEventListener('DOMContentLoaded', () => {
+  const s = document.createElement('style'); s.textContent = '* {overflow-anchor: none !important}';
+  document.head.append(s); }, {capture: true})"""
+
+
+@pytest.mark.parametrize("breite, vorab", [(1280, ""), (393, ""), (393, _OHNE_NACHFUEHREN)],
+                         ids=["1280", "393", "393-ohne-nachfuehren"])
+def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite, vorab):
     """Nach einem Ankersprung (etwa /einrichtung#step-1 nach der Anmeldung oder /einstellungen#tls)
     darf die Überschrift nicht unter der festen Kopfleiste liegen. Lösung und Prüfung wie im
     Gateway (test_ui_browser.py test_ankersprung_zeigt_die_karte_ab_ihrem_kopf). Über die ganze
@@ -289,11 +313,17 @@ def test_ankersprung_zeigt_die_karte_ab_ihrem_kopf(breite):
     import settings_store
     settings_store.update({"PUBLIC_HOSTNAME": "relay.firma.at", "LE_METHODE": "dns01", "DNS01_PROVIDER": "ionos"})
     ziele = _ankerziele()
+    if vorab:
+        ziele = [z for z in ziele if z == ("/einstellungen", "proxy-details")]
+        lage = _messen("/einstellungen#proxy-details", breite, "document.readyState === 'complete'",
+                       "() => (" + _ANKER_LAGE + ")('proxy-details')", vorab=_SPRUNG_MERKEN + ";" + vorab)
+        assert ziele and lage["ende"] and lage["ziel"] >= lage["nav"], (ziele, lage)
+        return
     assert ("/einrichtung", "step-1") in ziele and ("/einstellungen", "tls") in ziele, ziele
     gemessen, falsch = [], []
     for seite, anker in ziele:
         lage = _messen(f"{seite}#{anker}", breite, "document.readyState === 'complete'",
-                       "() => (" + _ANKER_LAGE + ")(" + repr(anker) + ")")
+                       "() => (" + _ANKER_LAGE + ")(" + repr(anker) + ")", vorab=_SPRUNG_MERKEN)
         if lage is None:          # manche Ziele gibt es nur in bestimmten Zuständen (#le-block)
             continue
         gemessen.append((seite, anker))
