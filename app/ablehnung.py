@@ -69,11 +69,26 @@ def in_worten(code: int, text: str) -> str:
     return "Der Mailserver dort hat die Mail abgelehnt."
 
 
+_RAT = {
+    "Diese Adresse gibt es dort nicht.": "Prüfe die Adresse auf Tippfehler und sende die Mail noch einmal, nur an diese Adresse. Stimmt die Adresse, gib "
+                                         "diese Meldung an deine IT weiter.",
+    "Das Postfach ist voll.": "Versuch es später noch einmal oder erreiche die Person auf anderem Weg.",
+    "Die Mail ist zu groß.": "Schick die Anhänge kleiner oder auf mehrere Mails verteilt.",
+}
+
+
+def rat(abgelehnt: dict) -> list[str]:
+    """Was der Absender tun kann, je Grund ein Satz, bei mehreren Gründen mit dem Grund davor."""
+    gruende = list(dict.fromkeys(in_worten(c, t) for c, t in abgelehnt.values()))
+    saetze = [(g, _RAT.get(g, "Gib diese Meldung an deine IT weiter.")) for g in gruende]
+    return [s for _g, s in saetze] if len(saetze) == 1 else [f"{g} {s}" for g, s in saetze]
+
+
 def _betreff(inhalt: bytes) -> str:
-    """Betreff der Originalmail, lesbar und einzeilig. Rohe Umlaute alter Geräte werden zu „?“."""
+    """Betreff der Originalmail, lesbar und einzeilig, auch bei rohen Umlauten alter Geräte."""
     try:
-        roh = email.message_from_bytes(inhalt[:65536]).get("Subject") or ""
-        text = str(email.header.make_header(email.header.decode_header(str(roh))))
+        import handler
+        text = handler.betreff_lesbar(email.message_from_bytes(inhalt[:65536]))
     except Exception:                                               # noqa: BLE001 — unlesbarer Betreff, der Bericht geht trotzdem
         return ""
     return " ".join(text.replace("\ufffd", "?").split())[:150]
@@ -95,9 +110,8 @@ def ndr_bauen(absender: str, abgelehnt: dict, inhalt: bytes, hostname: str = "re
     msg.attach(MIMEText(
         f"Deine Mail „{betreff or 'ohne Betreff'}“ ist bei diesen Empfängern NICHT angekommen:\n\n"
         + "\n".join(f"  - {a}: {in_worten(c, t)}" for a, (c, t) in abgelehnt.items())
-        + "\n\nAlle anderen Empfänger betrifft das nicht.\n\n"
-        "Das kannst du tun: Prüfe die Adresse auf Tippfehler und sende die Mail noch einmal. Stimmt die Adresse, gib diese "
-        "Meldung an deine IT weiter.\n\n\nFür die IT:\n"
+        + "\n\nDiese Meldung gilt nur für die oben genannten Empfänger.\n\nDas kannst du tun: " + "\n".join(rat(abgelehnt))
+        + "\n\n\nFür die IT:\n"
         + "\n".join(f"  {a}: {c} {' '.join(str(t).split())[:300]}" for a, (c, t) in abgelehnt.items()) + "\n", "plain", "utf-8"))
     status = Message()
     status.add_header("Reporting-MTA", f"dns; {hostname}")
@@ -150,7 +164,9 @@ def behandeln(absender: str, abgelehnt: dict, inhalt: bytes, senden, quelle: str
         bilanz.zaehlen("ndr_unterdrueckt")
         return "unterdrueckt"
     try:
-        senden(ndr_bauen(absender, abgelehnt, inhalt), absender)
+        import settings_store
+        name = str(settings_store.get("PUBLIC_HOSTNAME") or "").strip() or "relay"
+        senden(ndr_bauen(absender, abgelehnt, inhalt, name), absender)
     except Exception as exc:                                        # noqa: BLE001
         log.error("Bericht über abgewiesene Empfänger an %s fehlgeschlagen: %s", absender, exc)
         bilanz.zaehlen("ndr_gescheitert")

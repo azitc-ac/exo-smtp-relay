@@ -102,3 +102,10 @@ def test_einrichtung_ueberschreibt_kein_vorhandenes_geraet(seite):  # noqa: F811
       return geraetHinzufuegen(document.getElementById('neu-kommentar').closest('.wizard-step').querySelector('[onclick^="geraetHinzufuegen"]')); }""")
     assert "Warenwirtschaft" in s.text_content("#neu-result")
     assert relay_hosts.host("192.0.2.10")["kommentar"] == "Warenwirtschaft"
+
+
+@pytest.mark.parametrize("ip", ["0.0.0.0", "::", "224.0.0.1", "255.255.255.255", "bloedsinn"])
+def test_nur_adressen_einzelner_geraete(client, ip):  # noqa: F811
+    import relay_hosts
+    r = client.post("/api/relay/geraet", json={"ip": ip, "neu": True}, headers={"origin": "https://testserver"})
+    assert r.status_code == 400 and "gültige IP-Adresse" in r.json()["error"] and relay_hosts.host(ip) is None

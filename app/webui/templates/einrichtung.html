@@ -35,7 +35,7 @@
 </div>
 {% elif e.setup_complete %}
 <div class="alert warn" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" id="abschluss-offen">
-  <span>Die Einrichtung ist als abgeschlossen markiert, aber {% if e.offene_schritte|length == 1 %}Schritt {{ e.offene_schritte[0] }} ist{% else %}die Schritte {{ e.offene_schritte|join(', ') }} sind{% endif %} noch offen.</span>
+  <span>Die Einrichtung ist als abgeschlossen markiert, aber {% if e.offene_schritte|length == 1 %}Schritt {{ e.offene_schritte[0] }} ist{% else %}die Schritte {{ e.offene_schritte|join(', ') }} sind{% endif %} noch offen.{#- Ohne eigene App (Schritt 3 offen). Ist sie da, ist ein offener Schritt 4 nie „in Ordnung“: Rechte zurücksetzen. -#}{% if 3 in e.offene_schritte %} Hast du App und Connector von Hand eingerichtet (siehe Schritt 3), ist das so in Ordnung.{% endif %}</span>
 </div>
 {% endif %}
 
@@ -107,7 +107,7 @@
       <p class="hint" id="le-dns-bedarf" data-clamp="nie" style="margin:0 0 8px">Der Name muss in deiner öffentlichen Domäne liegen (z. B. <code>relay.example.com</code>). Über DNS-01 genügt die öffentliche DNS-Zone für den TXT-Record, ein öffentlicher A-Record ist nicht nötig; nur HTTP-01 braucht einen öffentlichen A-Record und Port 80 von außen.</p>
       {% if not e.name_oeffentlich %}
       <p class="hint" id="le-nicht-moeglich" style="margin:0 0 8px"><code>{{ e.hostname }}</code> ist ein interner
-        Name. Lege den Namen des Relays in deiner öffentlichen Domäne an (oben unter Hostname), dann geht dieser Weg.</p>
+        Name. Trag oben unter Hostname einen Namen aus deiner öffentlichen Domäne ein (z. B. <code>relay.example.com</code>) und leg ihn im internen DNS auf diesen Server an. Dann geht dieser Weg.</p>
       {% endif %}
       {% if le_ok %}
       {#- Erneuerung aus erneuerung.zustand — derselben Entscheidung wie der Zeitplaner. -#}
@@ -209,8 +209,9 @@
     {% set rechte_unten = herab_offen %}
     {% macro connector_felder(primaer) -%}
     <div class="settings-row">
-      <label for="conn-ips">Öffentliche IP(s)</label>
+      <label for="conn-ips">Öffentliche IP, mit der das Relay ins Internet geht</label>
       <input type="text" id="conn-ips" value="{{ (e.connector_lauf.ips or []) | join(', ') }}" data-bisher="{{ (e.connector_lauf.ips or []) | join(', ') }}" placeholder="z. B. 203.0.113.10" style="width:300px">
+      <span class="hint">Die NAT-Adresse deiner Firewall, nicht die IP des Servers oder der Geräte. Mehrere mit Komma.</span>
       {# Mit so einem Zertifikat sagt es schon der grüne Kasten darüber (connector_hinweis). #}
       {% if e.connector_variante != 'zertifikat' %}<span class="hint">Leer lassen nur mit einem Zertifikat einer öffentlichen CA für <code>{{ e.hostname }}</code> — dann erkennt Exchange das Relay am Namen.</span>{% endif %}
     </div>
@@ -382,7 +383,7 @@
     {% if e.geraete %}<span class="step-status done">{{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}</span>{% else %}<span class="step-status pending">Noch keines</span>{% endif %}
   </div>
   <div class="step-body">
-    <p class="hint" style="margin:0 0 10px">Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den <strong>Lernmodus</strong>: Wer im eingestellten Zeitraum (höchstens zwei Stunden) intern eine Mail schickt, wird eingetragen. Am Gerät einstellen: Server <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>, keine Anmeldung, STARTTLS wenn möglich. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lernmodus" target="_blank" rel="noopener">Mehr dazu</a></p>
+    <p class="hint" style="margin:0 0 10px">Nur eingetragene Geräte dürfen einliefern. Kennst du nicht alle, starte den <strong>Lernmodus</strong>: Wer im eingestellten Zeitraum (höchstens zwei Stunden) an ein Postfach deines Tenants sendet, wird eingetragen. Am Gerät einstellen: Server <code>{{ e.hostname or '<IP dieses Dienstes>' }}</code>, Port <code>{{ e.smtp_port }}</code>, keine Anmeldung, STARTTLS wenn möglich. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#lernmodus" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if e.lern_rest_min %}
     <div class="alert success" id="lern-ergebnis" style="margin-bottom:10px">✓ Lernmodus läuft noch {{ e.lern_rest_min }} Minute{{ '' if e.lern_rest_min == 1 else 'n' }}
       für <code>{{ e.lern_netze|join(', ') }}</code> — eingetragen: {{ e.geraete }} Gerät{{ '' if e.geraete == 1 else 'e' }}.
@@ -399,7 +400,7 @@
     <div class="feldzeile" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:240px">
         <label for="lern-bereiche" style="display:block;font-size:12px;color:#555;margin-bottom:3px">Bereich</label>
-        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.0.2.0/24" oninput="meldungWeg('lern-result')"
+        <input type="text" id="lern-bereiche" style="width:100%" placeholder="z. B. 192.0.2.0/24 oder 192.0.2.10-192.0.2.20" oninput="meldungWeg('lern-result')"
                value="{{ e.netz_vorschlag }}">
       </div>
       <div>

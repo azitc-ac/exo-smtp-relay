@@ -83,9 +83,11 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
     if not ip:
         return JSONResponse({"ok": False, "error": "Keine Adresse angegeben."}, status_code=400)
     try:
-        ipaddress.ip_address(ip)
+        adresse = ipaddress.ip_address(ip)
+        if adresse.is_unspecified or adresse.is_multicast or str(adresse) == "255.255.255.255":
+            raise ValueError("kein einzelnes Gerät")
     except ValueError:
-        return JSONResponse({"ok": False, "error": f"„{ip}“ ist keine gültige IP-Adresse."},
+        return JSONResponse({"ok": False, "error": f"„{ip}“ ist keine gültige IP-Adresse eines Geräts."},
                             status_code=400)
     felder = {k: daten[k] for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")
               if k in daten}

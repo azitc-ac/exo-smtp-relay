@@ -45,7 +45,8 @@ Alles Weitere in diesem README brauchst du für das erste Gerät nicht.
 | Absender | eine Adresse deiner eigenen Domäne, z. B. `scanner@example.com`; das Postfach muss es nicht geben |
 | Empfänger | ein Postfach deines Tenants; externe Empfänger erst, wenn du dem Gerät „Darf extern senden“ erlaubst |
 
-Lehnt das Relay ab, steht der Grund unter *Geräte → Abgewiesen* und in der Übersicht.
+Lehnt das Relay ab, steht der Grund unter *Geräte → Abgewiesen*. Die Übersicht zeigt Mails freigegebener Geräte; auf
+abgewiesene Geräte weist sie unter „Hinweise“ hin.
 
 ### Vom Exchange-Empfangsconnector umsteigen
 

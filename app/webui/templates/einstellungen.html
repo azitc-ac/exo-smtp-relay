@@ -60,7 +60,7 @@
             onclick="quellNetzeSpeichern()">Speichern</button>
     <span id="quell-netze-result" style="font-size:12px;margin-left:8px"></span>
   </div>
-  <p class="hint" style="margin:0 0 4px">Nur aus diesen Netzen darf jemand an Port 25 einliefern, und das Gerät muss in der Geräteliste stehen. <strong>Leer = niemand.</strong> Mehrere Netze trennst du mit Komma oder Leerzeichen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#erlaubte-netze" target="_blank" rel="noopener">Mehr dazu</a></p>
+  <p class="hint" style="margin:0 0 4px">Nur aus diesen Netzen darf jemand an Port {{ smtp_port }} einliefern, und das Gerät muss in der Geräteliste stehen. <strong>Leer = niemand.</strong> Mehrere Netze trennst du mit Komma oder Leerzeichen. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#erlaubte-netze" target="_blank" rel="noopener">Mehr dazu</a></p>
 </div>
 
 <!-- ── TLS ───────────────────────────────────────────────────────────────── -->
@@ -810,7 +810,7 @@ async function oauthStatus() {
   if (!r.ok) return;
   const z = (r.app || {}).zertifikat || {};
   document.getElementById('oauth-zert-info').textContent = z.vorhanden
-    ? 'Fingerabdruck ' + z.thumbprint + ', gültig bis ' + ortszeitJs(z.not_after) : 'noch keines';
+    ? 'Thumbprint ' + z.thumbprint + ', gültig bis ' + ortszeitJs(z.not_after) : 'noch keines';
   document.getElementById('oauth-zert-cer').style.display = z.vorhanden ? '' : 'none';
   document.getElementById('oauth-secret-hinweis').textContent = (r.app || {}).secret ? 'Ein Secret ist gespeichert.' : 'Noch keines gespeichert.';
   document.getElementById('oauth-schluessel-hinweis').style.display = r.schluessel_ort === 'im-datenordner' ? '' : 'none';

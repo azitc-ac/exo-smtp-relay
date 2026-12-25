@@ -38,6 +38,22 @@ import testmail
 log = logging.getLogger(__name__)
 
 
+def betreff_lesbar(msg) -> str:
+    """Betreff als Text, immer `str`. Alte Kopierer schreiben Umlaute roh in die Kopfzeile: Python liefert dafür ein
+    Header-Objekt statt Text, das sich nicht kürzen lässt. Roh gilt erst UTF-8, sonst Latin-1."""
+    try:
+        roh = next((v for k, v in msg.raw_items() if k.lower() == "subject"), "")
+        if isinstance(roh, str) and any("\udc80" <= z <= "\udcff" for z in roh):
+            b = roh.encode("utf-8", "surrogateescape")
+            try:
+                roh = b.decode("utf-8")
+            except UnicodeDecodeError:
+                roh = b.decode("latin-1")
+        return " ".join(str(_decode_subject(str(roh))).split())
+    except Exception:                                         # noqa: BLE001 — ein Betreff ist nie ein Grund, Post abzulehnen
+        return ""
+
+
 def _decode_subject(raw: str) -> str:
     try:
         teile = email.header.decode_header(raw or "")
@@ -173,6 +189,18 @@ class RelayHandler:
             return "451 4.3.2 Diese Nachricht wird gerade bearbeitet, bitte später erneut versuchen"
         try:
             return await self._handle_data(server, session, envelope)
+        except Exception as exc:                              # noqa: BLE001
+            # Ein Fehler im Relay selbst: aiosmtpd antwortete „500“, das Gerät gäbe auf, und die Übersicht zeigte nichts.
+            # Was schon übergeben ist, ist vermerkt und geht bei der Wiederholung nicht noch einmal hinaus.
+            log.exception("Interner Fehler bei der Bearbeitung einer Nachricht")
+            try:
+                mail_audit.log_event(sender=sender, recipients=_ohne_doppelte(envelope.rcpt_tos or []), subject="", message_id="",
+                                     action="relay_fehler", size_bytes=len(envelope.content or b""),
+                                     error=f"Interner Fehler im Relay ({type(exc).__name__}), Einzelheiten unter Protokolle",
+                                     quelle=(session.peer or ("",))[0])
+            except Exception as exc2:                         # noqa: BLE001
+                log.warning("mail_audit: interner Fehler nicht protokolliert: %s", exc2)
+            return "451 4.3.0 Interner Fehler im Relay, bitte erneut versuchen"
         finally:
             arbeiter_pool.freigeben(schluessel)
 
@@ -278,7 +306,7 @@ class RelayHandler:
         subject, mid = "", ""
         try:
             msg = email.message_from_bytes(raw)
-            subject = _decode_subject(msg.get("Subject", ""))
+            subject = betreff_lesbar(msg)
             mid = (msg.get("Message-ID") or "").strip()
         except Exception:                                     # noqa: BLE001
             pass

@@ -239,7 +239,7 @@ def test_bericht_kommt_bei_einem_strengen_server_an(kopf):
 
 @pytest.mark.parametrize("kopf, betreff", [
     (b"Subject: Rechnung 7", "Rechnung 7"), (b"Subject: =?utf-8?B?UHLDvGZ1bmc=?=", "Prüfung"), (b"X: y", "ohne Betreff"),
-    ("Subject: Prüfung".encode("latin-1"), "Pr?fung"), (b"Subject: lang\r\n  gefaltet", "lang gefaltet"), (b"Subject: =?kaputt?B?@@?=", "")])
+    ("Subject: Prüfung".encode("latin-1"), "Prüfung"), (b"Subject: lang\r\n  gefaltet", "lang gefaltet"), (b"Subject: =?kaputt?B?@@?=", "")])
 def test_bericht_ist_fuer_mitarbeiter_lesbar(kopf, betreff):
     import ablehnung
     import email
@@ -585,3 +585,40 @@ def test_gesperrtes_geraet_nennt_die_sperre(lage, caplog):
     relay_hosts.speichern("192.0.2.30", gesperrt=True)
     assert "gesperrt" in lage.lauf([EXO_A])
     assert "gesperrt" in relay_hosts.abgewiesene()[0]["grund"] and "nicht in der Geräteliste" not in caplog.text
+
+
+@pytest.mark.parametrize("fehler, drin, nicht", [
+    ({EXT_A: (550, "5.1.1 User unknown")}, ["Tippfehler"], ["kleiner"]),
+    ({EXT_A: (552, "5.2.2 Mailbox full")}, ["später noch einmal"], ["Tippfehler"]),
+    ({EXT_A: (552, "5.3.4 Message too big")}, ["kleiner"], ["Tippfehler"]),
+    ({EXT_A: (550, "5.7.1 Denied")}, ["an deine IT weiter"], ["Tippfehler"]),
+    ({EXT_A: (552, "5.2.2 voll"), EXT_B: (550, "5.1.1 unknown")}, ["Das Postfach ist voll. Versuch", "Diese Adresse gibt es dort nicht. Prüfe"], [])])
+def test_bericht_raet_passend_zum_grund(fehler, drin, nicht):
+    import email
+
+    import ablehnung
+    m = email.message_from_bytes(ablehnung.ndr_bauen(ABSENDER, fehler, b"Subject: Scan\r\n\r\nx", "relay.example.com"))
+    text = m.get_payload()[0].get_payload(decode=True).decode("utf-8")
+    rat = text[text.index("Das kannst du tun"):text.index("Für die IT")]
+    assert all(d in rat for d in drin) and not any(n in rat for n in nicht), rat
+    assert "Alle anderen" not in text and "relay.example.com" in m.as_string()
+
+
+@pytest.mark.parametrize("roh, lesbar", [
+    ("Rechnung Müller".encode("latin-1"), "Rechnung Müller"), ("Rechnung Müller €".encode("utf-8"), "Rechnung Müller €"),
+    (b"=?utf-8?b?UHLDvGZ1bmc=?=", "Prüfung"), (b"=?kaputt?x?=\xff", None), (b"", ""), (b"\xfc" * 3000, None)])
+def test_roher_betreff_ist_kein_grund_zur_ablehnung(lage, roh, lesbar):
+    inhalt = b"Subject: " + roh + b"\r\nMessage-ID: <1@x>\r\n\r\nAnbei.\r\n"
+    assert lage.lauf([EXO_A], inhalt=inhalt).startswith("250")
+    assert len(lage.angenommen) == 1 and lage.inhalte[0][2].endswith(inhalt), "unverändert weitergereicht"
+    betreff = lage.audit[-1]["subject"]
+    assert isinstance(betreff, str) and (lesbar is None or betreff == lesbar)
+    betreff.encode("utf-8")                                  # keine Ersatzzeichen, an denen SQLite scheitert
+
+
+def test_interner_fehler_ist_sichtbar_und_das_geraet_wiederholt(lage, monkeypatch):
+    import handler
+    monkeypatch.setattr(handler, "_received_header", lambda ip, tls: 1 / 0)
+    assert lage.lauf([EXO_A]).startswith("451")
+    assert not lage.angenommen and lage.audit[-1]["action"] == "relay_fehler" and "ZeroDivisionError" in lage.audit[-1]["error"]
+    monkeypatch.undo()
