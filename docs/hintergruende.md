@@ -301,7 +301,9 @@ bis zu 10 Minuten. Ist die Zahl erreicht, antwortet das Relay der nächsten Nach
 Gerät wiederholt später, und die Übersicht zählt diese Fälle. Dieselbe Nachricht bearbeitet das Relay nie zweimal
 gleichzeitig: Wiederholt das Gerät sie, während die erste Übergabe noch läuft, bekommt es ebenfalls „451 4.3.2“. Ist
 die erste Übergabe fertig, bleibt sie noch eine Stunde als übergeben vermerkt; eine Wiederholung in dieser Zeit
-bekommt 250, ohne dass die Nachricht noch einmal übergeben wird.
+bekommt 250, ohne dass die Nachricht noch einmal übergeben wird; die Übersicht nennt sie „Wiederholung derselben Mail“.
+Das gilt nur für Mails mit `Message-ID` oder `Date`. Schickt ein Gerät beides nicht, stellt das Relay jede Mail zu, auch wenn sie
+der vorigen gleicht. Bricht so ein Gerät eine Übergabe ab und wiederholt sie, kann die Mail doppelt ankommen.
 
 ## Postfix-Protokolle werden gepackt
 

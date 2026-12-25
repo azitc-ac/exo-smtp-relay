@@ -276,7 +276,7 @@ def handler_lage(lage, monkeypatch, tmp_path):
     class _U:
         def __init__(self, empf):
             self.mail_from, self.rcpt_tos = "scanner@firma.at", list(empf)
-            self.content = b"Subject: Scan\r\n\r\nAnbei.\r\n"
+            self.content = b"Subject: Scan\r\nMessage-ID: <1@kopierer>\r\n\r\nAnbei.\r\n"
 
     def lauf(empf):
         return asyncio.run(handler.RelayHandler().handle_DATA(None, _S(), _U(empf)))

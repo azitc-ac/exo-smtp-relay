@@ -629,7 +629,7 @@ async function lernStarten(btn) {
       + ((r.netze_ergaenzt || []).length ? ' Erlaubte Netze ergänzt: <code>' + esc(r.netze_ergaenzt.join(', ')) + '</code>.' : ''));
 }
 async function geraetHinzufuegen(btn) {
-  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim() }));
+  const r = await knopfAktion(btn, '', () => postJSON('/api/relay/geraet', { ip: document.getElementById('neu-ip').value.trim(), kommentar: document.getElementById('neu-kommentar').value.trim(), neu: true }));
   showMsg('neu-result', r.ok ? ('eingetragen' + ((r.netze_ergaenzt || []).length ? ' — erlaubte Netze ergänzt: ' + r.netze_ergaenzt.join(', ') : '')) : errText(r), !!r.ok);
   if (r.ok) setTimeout(function () { location.reload(); }, 800);
 }

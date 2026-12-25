@@ -557,3 +557,31 @@ def test_abgelehnte_testmail_erscheint_nirgends_als_echte_mail(lage, monkeypatch
     assert lage.lauf([EXO_A], inhalt="Subject: =?utf-8?b?UHLDvGZ1bmc=?=\r\nMessage-ID: <1@x>\r\n\r\nx\r\n".encode()).startswith("550")
     assert lage.audit and all(a["quelle"].startswith("Testmail") for a in lage.audit), lage.audit
     assert {a["subject"] for a in lage.audit} == {"Prüfung"}
+
+
+@pytest.mark.parametrize("kopf, angekommen", [
+    ("", 3), ("Date:\r\n", 3), ("Date: Fri, 25 Dec 2026 01:00:00 +0100\r\n", 1), ("message-id: <a@b>\r\n", 1)])
+def test_gleiche_meldung_ohne_kennung_geht_nicht_verloren(lage, kopf, angekommen):
+    """Ein Alarmmelder ohne Date und Message-ID schickt jedes Mal denselben Inhalt. „250“ ohne Zustellung wäre Mailverlust."""
+    inhalt = ("Subject: ALARM\r\n" + kopf + "\r\nDate: im Text zaehlt nicht\r\n").encode()
+    assert [lage.lauf([EXO_A], inhalt=inhalt)[:3] for _ in range(3)] == ["250"] * 3
+    assert len(lage.angenommen) == angekommen
+    texte = [a.get("error") for a in lage.audit if a["action"] == "relay"]
+    assert len([t for t in texte if t and "Wiederholung" in t]) == 3 - angekommen, texte
+
+
+def test_teilausfall_ohne_kennung_nicht_doppelt_und_danach_wieder_neu(lage):
+    inhalt = b"Subject: ALARM\r\n\r\nx\r\n"
+    lage.regeln = {EXO_B: V4}
+    assert lage.lauf([EXO_A, EXO_B], inhalt=inhalt).startswith("451")
+    lage.regeln = {}
+    assert lage.lauf([EXO_A, EXO_B], inhalt=inhalt).startswith("250")
+    assert sorted(r for r, _ in lage.angenommen) == sorted([EXO_A, EXO_B]), "die Wiederholung geht nur an den, der fehlte"
+    assert lage.lauf([EXO_A, EXO_B], inhalt=inhalt).startswith("250") and len(lage.angenommen) == 4, "die nächste Meldung ist neu"
+
+
+def test_gesperrtes_geraet_nennt_die_sperre(lage, caplog):
+    import relay_hosts
+    relay_hosts.speichern("192.0.2.30", gesperrt=True)
+    assert "gesperrt" in lage.lauf([EXO_A])
+    assert "gesperrt" in relay_hosts.abgewiesene()[0]["grund"] and "nicht in der Geräteliste" not in caplog.text

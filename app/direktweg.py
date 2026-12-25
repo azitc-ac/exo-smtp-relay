@@ -240,6 +240,17 @@ def nachricht_schluessel(mail_from: str, rcpt_tos: list[str], raw: bytes) -> str
     return h.hexdigest()
 
 
+def wiedererkennbar(raw: bytes) -> bool:
+    """Trägt die Nachricht `Message-ID` oder `Date`? Nur dann heißt „gleicher Inhalt“ auch „dieselbe Nachricht“. Ein einfacher
+    Alarmmelder schickt beides nicht: Seine zweite Meldung ist von einer Wiederholung nicht zu unterscheiden."""
+    from email.parser import BytesHeaderParser
+    try:
+        kopf = BytesHeaderParser().parsebytes(raw.replace(b"\r\n", b"\n").split(b"\n\n", 1)[0] + b"\n\n")
+        return any(str(kopf.get(k) or "").strip() for k in ("Message-ID", "Date"))
+    except Exception:                                         # noqa: BLE001 — im Zweifel zustellen
+        return False
+
+
 # Wiederholungen: Das Gerät wiederholt bei 451 selbst. Das Relay verwirft nichts, warnt aber, wenn dieselbe
 # Nachricht oft wiederkommt (Zähler je Nachricht, nur im Arbeitsspeicher: ein Neustart beginnt neu).
 WIEDERHOLUNG_WARNUNG = 20
@@ -279,10 +290,11 @@ def schon_uebergeben(schluessel: str) -> frozenset[str]:
         return g.get(schluessel, (0.0, frozenset()))[1]
 
 
-def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | None = None) -> None:
+def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | None = None, *, erkennbar: bool = True) -> None:
     """Empfänger als übergeben merken. Mit `vermutlich` (Zeit) dagegen nur den Fall vermerken: Die Übergabe an
     Exchange blieb nach dem Datenende ohne Antwort. Die Empfänger gelten NICHT als übergeben, eine Wiederholung
-    geht wieder an Exchange (kein Mailverlust); der Vermerk dient Protokoll und Zähler."""
+    geht wieder an Exchange (kein Mailverlust); der Vermerk dient Protokoll und Zähler.
+    Ist die Nachricht nicht `wiedererkennbar`, gilt der Vermerk nur eine Stunde statt 24."""
     with _uebergeben_lock:
         g = _uebergeben_laden()
         if len(g) >= UEBERGEBEN_MAX and schluessel not in g:
@@ -290,7 +302,8 @@ def uebergeben_merken(schluessel: str, empfaenger: list[str], vermutlich: str | 
             del g[gestrichen]
             _vermutlich.pop(gestrichen, None)
         alt = g.get(schluessel, (0.0, frozenset()))[1]
-        g[schluessel] = (time.time(), alt if vermutlich else alt | frozenset(empfaenger))
+        ab = time.time() - (0 if erkennbar else UEBERGEBEN_HALTEN_S - ABGESCHLOSSEN_HALTEN_S)
+        g[schluessel] = (ab, alt if vermutlich else alt | frozenset(empfaenger))
         if vermutlich:
             _vermutlich.setdefault(schluessel, {}).update({e: vermutlich for e in empfaenger})
         _uebergeben_sichern()
@@ -303,10 +316,15 @@ def vermutlich_uebergeben(schluessel: str) -> dict[str, str]:
         return dict(_vermutlich.get(schluessel, {}))
 
 
-def uebergeben_abschliessen(schluessel: str) -> None:
+def uebergeben_abschliessen(schluessel: str, *, erkennbar: bool = True) -> None:
     """Die Nachricht ist zugestellt und quittiert. Der Vermerk bleibt noch eine Stunde: Lief die Übergabe länger als das
     Zeitlimit des Geräts, wiederholt es danach; diese Wiederholung bekommt 250, ohne dass die Nachricht noch einmal
-    übergeben wird. Danach gilt dieselbe Nachricht wieder als neu."""
+    übergeben wird. Danach gilt dieselbe Nachricht wieder als neu.
+    Ohne `Message-ID` und `Date` (nicht `wiedererkennbar`) endet der Vermerk sofort: Die nächste gleiche Mail kann eine neue
+    Meldung sein, und eine seltene doppelte Zustellung wiegt weniger als ein verlorener Alarm."""
+    if not erkennbar:
+        uebergeben_vergessen(schluessel)
+        return
     with _uebergeben_lock:
         g = _uebergeben_laden()
         _vermutlich.pop(schluessel, None)

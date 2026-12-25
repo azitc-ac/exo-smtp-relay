@@ -66,8 +66,10 @@ def _received_header(peer_ip: str, tls: bool) -> bytes:
     return zeile.encode("ascii", errors="replace")
 
 
-def _abweisung_grund() -> str:
-    return "nicht in der Geräteliste" if settings_store.get("SMTP_RELAY_ENABLED") else "das Relay ist ausgeschaltet"
+def _abweisung_grund(ip: str) -> str:
+    if not settings_store.get("SMTP_RELAY_ENABLED"):
+        return "das Relay ist ausgeschaltet"
+    return "das Gerät ist gesperrt" if (relay_hosts.host(ip) or {}).get("gesperrt") else "nicht in der Geräteliste"
 
 
 def abweisung_geraet(ip: str) -> str:
@@ -146,10 +148,10 @@ class RelayHandler:
         if peer_ip and peer_ip not in testmail.eigene_quellen() and not smtp_relay.ist_relay_quelle(peer_ip):
             if not getattr(session, "relay_abweisung_gemerkt", False):
                 session.relay_abweisung_gemerkt = True
-                log.warning("SMTP: %s abgewiesen — %s", peer_ip, _abweisung_grund())
+                log.warning("SMTP: %s abgewiesen — %s", peer_ip, _abweisung_grund(peer_ip))
                 if settings_store.get("SMTP_RELAY_ENABLED"):
                     relay_hosts.merke_abweisung(peer_ip, envelope.mail_from or "", [address],
-                                                "nicht in der Geräteliste")
+                                                _abweisung_grund(peer_ip))
             return abweisung_geraet(peer_ip)
         envelope.rcpt_tos.append(address)
         envelope.rcpt_options.extend(rcpt_options)
@@ -214,12 +216,12 @@ class RelayHandler:
         test = testmail.einloesen(raw, peer_ip) if peer_ip and not exo and not ident else None
         aus_relay_netz = exo or bool(ident) or bool(test) or (smtp_relay.ist_relay_quelle(peer_ip) if peer_ip else False)
         if not aus_relay_netz:
-            log.warning("SMTP: %s abgewiesen — %s", peer_ip or "?", _abweisung_grund())
+            log.warning("SMTP: %s abgewiesen — %s", peer_ip or "?", _abweisung_grund(peer_ip))
             # Nur bei eingeschaltetem Relay merken: Sonst sammelte die Liste
             # jeden Scanner, der je bis DATA kam, und das eine neue Gerät
             # wäre darin nicht mehr zu finden.
             if peer_ip and settings_store.get("SMTP_RELAY_ENABLED"):
-                relay_hosts.merke_abweisung(peer_ip, sender, recipients, "nicht in der Geräteliste")
+                relay_hosts.merke_abweisung(peer_ip, sender, recipients, _abweisung_grund(peer_ip))
             return abweisung_geraet(peer_ip)
 
         # ── 2. Absender und Ziel ─────────────────────────────────────────────
@@ -324,6 +326,7 @@ class RelayHandler:
             return antwort
 
         schluessel = direktweg.nachricht_schluessel(sender, recipients, raw)
+        erkennbar = direktweg.wiedererkennbar(raw)
         # Mailschleife: Post, die dieses Relay schon einmal Richtung Exchange Online verlassen hat (Stempel
         # beim Übergeben, exo_quelle.py), kommt nicht noch einmal hinein.
         if exo_quelle.ist_schleife(raw, aus_exo=bool(exo)):
@@ -384,7 +387,7 @@ class RelayHandler:
                 teile.append(z)
                 auswerten(direkt, z)
                 direktweg.uebergeben_merken(schluessel, [r for r in direkt
-                                                         if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN])
+                                                         if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN], erkennbar=erkennbar)
             weg = "Rückweg zu Exchange"
             if ueber_exo:
                 z = await arbeiter_pool.ausfuehren(smarthost.send, sender, ueber_exo,
@@ -394,11 +397,11 @@ class RelayHandler:
                 # Sofort merken, nicht erst nach der Quittung ans Gerät: Wird das Relay dazwischen beendet,
                 # wiederholt das Gerät und die Nachricht geht nicht noch einmal an Exchange Online.
                 direktweg.uebergeben_merken(schluessel, [r for r in ueber_exo
-                                                         if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN])
+                                                         if bil.ergebnis(r) != bilanz.ZURUECKGEHALTEN], erkennbar=erkennbar)
         except Exception as exc:                              # noqa: BLE001
             if isinstance(exc, smarthost.ZeitueberschreitungNachDaten):
                 # Das Gerät bekommt 451 und wiederholt; die Wiederholung geht wieder an Exchange, der Fall wird nur vermerkt.
-                direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit)
+                direktweg.uebergeben_merken(schluessel, list(ueber_exo), vermutlich=exc.zeit, erkennbar=erkennbar)
             log.warning("Zustellung fehlgeschlagen (%s) von %s an %s: %s", weg, sender,
                         ", ".join(recipients[:3]), exc)
             import netzfehler
@@ -417,7 +420,7 @@ class RelayHandler:
         if vorlaeufig:
             # Einige nahmen die Ziele nicht an, vorläufig: Das Gerät wiederholt, die schon fertigen
             # Empfänger (zugestellt oder endgültig abgewiesen) werden gemerkt und nicht noch einmal bedient.
-            direktweg.uebergeben_merken(schluessel, fertige())
+            direktweg.uebergeben_merken(schluessel, fertige(), erkennbar=erkennbar)
             if fest:
                 await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, quelle())
             _audit("relay_zurueckgehalten", subject=subject, mid=mid, extern=extern,
@@ -436,7 +439,7 @@ class RelayHandler:
             if test:
                 testmail.merken(test, False, fehler="Alle Empfänger abgelehnt: " + ", ".join(fest))
             return ende("550 5.1.1 Alle Empfänger wurden abgelehnt: " + ", ".join(sorted(fest))[:200])
-        direktweg.uebergeben_abschliessen(schluessel)
+        direktweg.uebergeben_abschliessen(schluessel, erkennbar=erkennbar)
         if fest:
             await asyncio.to_thread(self._ablehnung_melden, sender, fest, inhalt, quelle())
 
@@ -449,7 +452,8 @@ class RelayHandler:
             testmail.merken(test, True, antwort=zustellung.get("antwort", ""), ziel=zustellung.get("ziel", ""))
         else:
             relay_hosts.merke_zustellung(peer_ip, tls=tls)
-        _audit("relay", subject=subject, mid=mid, extern=extern)
+        _audit("relay", subject=subject, mid=mid, extern=extern,
+               error=None if offen else "Wiederholung derselben Mail: schon zugestellt, nicht noch einmal übergeben")
         log.info("SMTP-Relay: %s → %s (von %s)", sender, ", ".join(recipients[:3]), peer_ip)
         return ende("250 OK")
 

@@ -39,7 +39,7 @@ Alle Namen in „Anführungszeichen“ sind Beschriftungen der Oberfläche.
 
 ### 1. Weg wählen
 
-Einstellungen → Zustellung an Exchange → „Port 587 mit OAuth“. Darunter erscheint der Bereich der Anmeldung mit der Statuszeile oben.
+Einstellungen → EXO-Anbindung → Zustellung an Exchange → „Port 587 mit OAuth“. Darunter erscheint der Bereich der Anmeldung mit der Statuszeile oben.
 
 ### 2. App eintragen
 

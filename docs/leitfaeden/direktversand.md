@@ -24,7 +24,7 @@ Direktversand aus („Direktversand ist aus“ ist der Normalzustand).
 | Was | Warum | Wo du es prüfst |
 |---|---|---|
 | Docker-Variante, beide Container laufen | Der Direktversand braucht den Postfix-Container `exo-smtp-relay-mta`. | `docker ps` zeigt `exo-smtp-relay` und `exo-smtp-relay-mta` mit `Up`. |
-| **Hostname** des Relays | Er ist der HELO-Name, mit dem sich Postfix bei Empfängern meldet. Ohne ihn ist der Direktversand gesperrt. | Einstellungen → Relay → „Hostname“ |
+| **Hostname** des Relays | Er ist der HELO-Name, mit dem sich Postfix bei Empfängern meldet. Ohne ihn ist der Direktversand gesperrt. | Einstellungen → Allgemein → Relay → „Hostname“ |
 | **Port 25 ausgehend** offen | Empfänger nehmen Post nur auf Port 25 an. Viele Cloud-Anbieter und manche Internetanschlüsse sperren ihn. | „Port 25 prüfen“ (Schritt 3) |
 | **PTR** (Reverse-DNS) der Ausgangsadresse | Er sollte auf den Hostnamen zeigen, und der Hostname auf dieselbe Adresse. Große Anbieter bewerten sonst als Spam. Setzen kann ihn nur der Anbieter des Anschlusses. | „DNS prüfen“ (Schritt 4) |
 | **SPF** der Absenderdomäne | Die Ausgangsadresse muss im SPF-Eintrag stehen. | „DNS prüfen“ (Schritt 4) |
@@ -39,12 +39,12 @@ Alle Namen in „Anführungszeichen“ sind Beschriftungen der Oberfläche.
 
 ### 1. Hostname setzen
 
-Einstellungen → Relay → „Hostname“, z. B. `relay.example.com`, dann „Speichern“. Der Name muss
+Einstellungen → Allgemein → Relay → „Hostname“, z. B. `relay.example.com`, dann „Speichern“. Der Name muss
 im DNS auf die Ausgangsadresse zeigen (A-Eintrag) und zum PTR passen.
 
 ### 2. Direktversand öffnen
 
-Einstellungen → Direktversand. Oben in der Karte steht die Statuszeile. Sie ist der Ort, an dem du
+Einstellungen → Erweitert → Direktversand. Oben in der Karte steht die Statuszeile. Sie ist der Ort, an dem du
 immer siehst, ob der Direktversand läuft (siehe den Abschnitt *Was du danach siehst*).
 
 - „Betriebsart“: „Direkt an den Mailserver des Empfängers“ (Regelfall) oder „Über einen Smarthost“, wenn Port 25
@@ -77,7 +77,7 @@ Ohne Schlüssel geht Post dieser Domäne unsigniert hinaus.
 
 ### 6. Selbst zustellen einschalten
 
-Einstellungen → Direktversand: „Selbst zustellen“ ankreuzen, dann „Speichern“.
+Einstellungen → Erweitert → Direktversand: „Selbst zustellen“ ankreuzen, dann „Speichern“.
 
 **Was „Selbst zustellen“ bedeutet:** Das Relay übergibt Post an externe Empfänger nicht mehr an
 Exchange Online, sondern an den eigenen Postfix, der sie direkt beim Mailserver des Empfängers abliefert.
@@ -94,7 +94,7 @@ es zwei Dinge:
 1. Die Adresse des Geräts steht unter Geräte, **mit „Darf extern senden“**.
    Neu: „Gerät von Hand hinzufügen“ → „IP-Adresse des Geräts“, „Name des Geräts“, „Hinzufügen“.
    Dann bei dem Gerät „Darf extern senden“ ankreuzen und „Speichern“.
-2. Die Adresse liegt in den **erlaubten Netzen** für Port 25 (Einstellungen → Relay → „Erlaubte Netze“).
+2. Die Adresse liegt in den **erlaubten Netzen** für Port 25 (Einstellungen → Allgemein → Relay → „Erlaubte Netze“).
    Ein neu hinzugefügtes Gerät trägt seine Adresse dort selbst ein. Kontrolliere es trotzdem, und trage ein
    fehlendes Netz von Hand ein („Speichern“). **Leer heißt: niemand darf einliefern.**
 
@@ -138,7 +138,7 @@ im DNS nicht gefunden
 
 ### Mit der Testmail der Oberfläche (bequemster Weg)
 
-Einstellungen → Direktversand, unten in der Karte „Testmail“ (dieselbe Testmail gibt es unter
+Einstellungen → Erweitert → Direktversand, unten in der Karte „Testmail“ (dieselbe Testmail gibt es unter
 Einstellungen → Zustellung an Exchange):
 
 1. „Absender“: eine Adresse deiner Absenderdomäne.
@@ -228,7 +228,7 @@ Der Direktversand braucht den Hostnamen des Relays
 
 ## Rückbau
 
-1. Einstellungen → Direktversand: „Selbst zustellen“ abwählen, „Speichern“. Die Post geht danach
+1. Einstellungen → Erweitert → Direktversand: „Selbst zustellen“ abwählen, „Speichern“. Die Post geht danach
    wieder vollständig über Exchange Online.
 2. Ein Testrechner: unter Geräte entfernen oder „Darf extern senden“ abwählen.
 3. Ausnahmen in Mail-Routing mit „Entfernen“ löschen, falls du sie angelegt hast.

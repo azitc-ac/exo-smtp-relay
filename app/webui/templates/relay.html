@@ -443,10 +443,10 @@ async function submissionUmschalten(cb) {
 }
 
 function zeigeSubmissionHinweis(an, port) {
-  const h = document.getElementById('submission-hinweis');
+  const h = document.getElementById('submission-hinweis'), name = {{ hostname|tojson }} || location.hostname;
   if (!an) { h.style.display = 'none'; return; }
-  h.innerHTML = 'Am Gerät als Postausgangsserver <code>' + esc(location.hostname) + ':' + esc(port)
-    + '</code> mit STARTTLS eintragen, dazu das Login der Identität. Wer kein TLS kann, braucht bei seiner Identität den Haken „TLS erforderlich“ abgewählt.';
+  h.innerHTML = 'Am Gerät als Postausgangsserver <code>' + esc(name) + ':' + esc(port)
+    + '</code> mit STARTTLS eintragen, dazu das Login der Identität. Hast du das erste Zertifikat gerade erst eingerichtet, öffnet der Port nach dem Neustart des Relays. Wer kein TLS kann, braucht bei seiner Identität den Haken „TLS erforderlich“ abgewählt.';
   h.style.display = '';
 }
 

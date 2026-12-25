@@ -45,10 +45,11 @@ def test_protokoll_zeigt_die_adresse_einmal(uebergaben):
 
 
 def test_wiederholung_in_anderer_schreibweise_bekommt_250_ohne_neue_uebergabe(uebergaben):
-    assert _lauf("10.1.5.30", empfaenger=("Chefin@firma.at", A)).startswith("250")
+    kopf = b"Message-ID: <1@drucker>\r\n"             # erst damit ist es dieselbe Mail (direktweg.wiedererkennbar)
+    assert _lauf("10.1.5.30", empfaenger=("Chefin@firma.at", A), kopf=kopf).startswith("250")
     assert len(uebergaben) == 1
-    assert _lauf("10.1.5.30", empfaenger=(A, "Chefin@firma.at")).startswith("250")      # umgekehrt, wie ein Gerät es wiederholt
-    assert _lauf("10.1.5.30", empfaenger=("CHEFIN@firma.at",)).startswith("250")
+    assert _lauf("10.1.5.30", empfaenger=(A, "Chefin@firma.at"), kopf=kopf).startswith("250")      # umgekehrt, wie ein Gerät es wiederholt
+    assert _lauf("10.1.5.30", empfaenger=("CHEFIN@firma.at",), kopf=kopf).startswith("250")
     assert len(uebergaben) == 1, f"die Wiederholung darf nicht noch einmal übergeben: {uebergaben}"
     assert not _offen().get("doppelt"), _offen()
 

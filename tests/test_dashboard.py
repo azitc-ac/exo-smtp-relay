@@ -37,10 +37,12 @@ class _Umschlag:
         self.content = b"Subject: x\r\n\r\ny"
 
 
-def _lauf(ip, empfaenger=("chefin@firma.at",), absender="drucker@firma.at", tls=True):
+def _lauf(ip, empfaenger=("chefin@firma.at",), absender="drucker@firma.at", tls=True, kopf=b""):
     import handler
+    u = _Umschlag(absender, empfaenger)
+    u.content = kopf + u.content
     return asyncio.run(handler.RelayHandler().handle_DATA(
-        None, _Sitzung(ip, {"cipher": ("x",)} if tls else None), _Umschlag(absender, empfaenger)))
+        None, _Sitzung(ip, {"cipher": ("x",)} if tls else None), u))
 
 
 def test_auswertung_je_geraet(anlage):

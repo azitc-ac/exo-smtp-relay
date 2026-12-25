@@ -92,3 +92,13 @@ def test_geraeteseite_sagt_was_am_geraet_einzustellen_ist(client):  # noqa: F811
     text = client.get("/relay").text
     i = text.index('id="am-geraet"')
     assert "STARTTLS" in text[i:i + 1200] and "Anmeldung: keine" in text[i:i + 1200]
+
+
+def test_einrichtung_ueberschreibt_kein_vorhandenes_geraet(seite):  # noqa: F811
+    import relay_hosts
+    relay_hosts.speichern("192.0.2.10", kommentar="Warenwirtschaft", extern=True)
+    s = seite("/einrichtung")
+    s.evaluate("""() => { document.getElementById('neu-ip').value = '192.0.2.10'; document.getElementById('neu-kommentar').value = 'Kopierer';
+      return geraetHinzufuegen(document.getElementById('neu-kommentar').closest('.wizard-step').querySelector('[onclick^="geraetHinzufuegen"]')); }""")
+    assert "Warenwirtschaft" in s.text_content("#neu-result")
+    assert relay_hosts.host("192.0.2.10")["kommentar"] == "Warenwirtschaft"

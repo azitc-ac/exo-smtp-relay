@@ -205,7 +205,7 @@ Die App braucht *Exchange-Administrator* nur, um den Inbound-Connector anzulegen
 Gleich danach stuft der Assistent sie herab, wenn deine Anmeldung aus Schritt 3 noch gilt; sonst zeigt Schritt 4
 den Knopf „Anmelden und auf Leserechte zurücksetzen“. Sie kommt in eine Exchange-Rollengruppe
 *„EXO SMTP Relay - nur lesen“* (*View-Only Recipients* + *View-Only Configuration*; mit eigenem
-Anzeigenamen aus *Einstellungen → Relay* steht dieser vorn), und
+Anzeigenamen aus *Einstellungen → Allgemein → Relay* steht dieser vorn), und
 die Entra-Rolle wird entfernt. Das ist eine zusätzliche Absicherung: Die App meldet
 sich mit dem Auth-Zertifikat des Servers an, dessen privater Schlüssel geschützt auf dem
 Server liegt (lesbar nur für den Dienst und lokale Administratoren). Nach dem Herabstufen

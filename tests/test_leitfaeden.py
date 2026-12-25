@@ -71,7 +71,12 @@ def pruefe(text: str, quellen: str | None = None, kopf: set[str] | None = None) 
             if _norm(teil).strip() not in quellen:
                 fehler.append(f"Beschriftung nicht in der Oberfläche: „{teil}“")
 
-    for m in re.finditer(r"\b(?:Einstellungen|Relay|Einrichtung) → ([^→„“`,.:()\n]+)", fach):
+    # „Einstellungen → Reiter → Karte“: Der Reiter darf davor stehen, geprüft wird die Karte.
+    reiter = re.findall(r'role="tab" data-reiter="[^"]+"[^>]*>([^<]+)</a>',
+                        (WURZEL / "app/webui/templates/einstellungen.html").read_text(encoding="utf-8"))
+    assert reiter, "Reiter der Einstellungen nicht gefunden"
+    for m in re.finditer(r"\b(?:Einstellungen|Relay|Einrichtung) → (?:(?:" + "|".join(map(re.escape, reiter))
+                         + r") → )?([^→„“`,.:()\n]+)", fach):
         karte = m.group(1).strip()
         if not any(karte == k or karte.startswith(k + " ") for k in kopf):
             fehler.append(f"Karte ohne Überschrift: {karte}")
@@ -109,7 +114,7 @@ def test_gegenprobe_jede_art_abweichung_wird_gefunden():
     assert pruefe(text, quellen, kopf) == []
     mutationen = {
         "Beschriftung": ("„Port 25 prüfen“", "„Port 25 testen“"),
-        "Pfad": ("Einstellungen → Direktversand. Oben", "Einstellungen → Versandkarte. Oben"),
+        "Pfad": ("Einstellungen → Erweitert → Direktversand. Oben", "Einstellungen → Versandkarte. Oben"),
         "Statuszeile": ("Direktversand läuft ·", "Direktversand arbeitet ·"),
         "Meldung": ("Relay nur an Empfänger im eigenen Tenant\n", "Relay nur an Empfänger im Tenant\n"),
         "Abschnitt": ("\n## Rückbau\n", "\n## Zurück\n"),
