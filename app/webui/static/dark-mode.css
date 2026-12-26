@@ -697,6 +697,8 @@ tr td[data-relay-tls="ja"]    { color: #15803d; }
 [data-theme="dark"] .step-status[data-zustand="ok"] { background: #14532d; color: #86efac; }
 
 [data-theme="dark"] .erweitert-schalter label { color: #94a3b8; }
+[data-theme="dark"] .abweichend-knopf { color: #7dd3fc; }
+[data-theme="dark"] .abweichend-marke { background: #1e2a44; color: #93c5fd; }
 
 /* Statuszeile (style.css, statusZeigen in common.js) */
 [data-theme="dark"] .statuszeile { background: #1a1d29; border-color: #2a2d3e; border-left-color: #64748b; color: #cbd5e1; }
