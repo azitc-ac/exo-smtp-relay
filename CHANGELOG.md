@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.1 — 2026-12-26 — Hinweise zum Betriebssystem sagen, was zu tun ist
+
+- **Seite Aktualisierung:** „Neustart des Hosts nötig“ sagt jetzt, dass die Updates schon installiert sind und erst nach dem Neustart wirken, welche Pakete betroffen sind und seit wann der Neustart aussteht. Bei ausgeschalteten Sicherheitsupdates und voller Platte steht dabei, was zu tun ist
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.8.0 — 2026-12-25 — Stable: Übersicht sagt, ob alles läuft; Protokoll der Änderungen; keine verlorenen Mails bei Geräten ohne Date und Message-ID
 
 Diese Fassung enthält alles seit 0.7.0. Eine Aktualisierung ist empfohlen, zeitnah bei Geräten, die keine `Message-ID` mitschicken, etwa Alarmmeldern: Dort konnte eine zweite gleiche Mail verloren gehen.

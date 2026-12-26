@@ -203,6 +203,9 @@ def test_neustart_nur_wenn_noetig_mit_paketen():
     z = oi.zusatz_hinweise(_mit_zusatz(neustart={"noetig": True, "pakete": ["linux-image-6.1.0-54"]}), HEUTE)
     t = [x for x in z if x["text"].startswith("Neustart")]
     assert t and t[0]["ebene"] == "warn" and "linux-image-6.1.0-54" in t[0]["text"]
+    assert "bereits installiert" in t[0]["text"] and "seit" not in t[0]["text"], "älterer Dienst: kein Datum erfinden"
+    mit = oi.zusatz_hinweise(_mit_zusatz(neustart={"noetig": True, "pakete": [], "seit": "2026-12-24"}), HEUTE)
+    assert any("seit 24.12.2026" in x["text"] for x in mit)
     assert not [x for x in oi.zusatz_hinweise(_mit_zusatz(neustart={"noetig": False, "pakete": []}), HEUTE)
                 if x["text"].startswith("Neustart")]
 
@@ -216,6 +219,10 @@ def test_neustart_nur_wenn_noetig_mit_paketen():
 def test_automatische_sicherheitsupdates(a, erwartet):
     z = [x for x in oi.zusatz_hinweise(_mit_zusatz(auto_updates=a), HEUTE) if x["text"].startswith("Automatische")][0]
     assert z["ebene"] == erwartet[0] and erwartet[1] in z["text"]
+    # Je fehlendem Teil genau sein Befehl, sonst keiner.
+    for fehlt, befehl in ((not a["installiert"], "apt install unattended-upgrades"), (not a["periodic"], "dpkg-reconfigure"),
+                          (not a["timer"], "systemctl enable --now")):
+        assert (befehl in z["text"]) is fehlt, z["text"]
 
 
 @pytest.mark.parametrize("vid,arch,heute,ebene,teil", [
@@ -244,7 +251,8 @@ def test_unbekannte_fassung_ergibt_keine_zeile():
 @pytest.mark.parametrize("pct,ebene", [(10, "info"), (84.9, "info"), (85, "warn"), (94.9, "warn"), (95, "error"), (100, "error")])
 def test_platte_schwellen(pct, ebene):
     z = oi.zusatz_hinweise(_mit_zusatz(platte=[{"name": "data", "prozent": pct}]), HEUTE)
-    assert [x for x in z if x["text"].startswith("Platte")][0]["ebene"] == ebene
+    zeile = [x for x in z if x["text"].startswith("Platte")][0]
+    assert zeile["ebene"] == ebene and ("vergrößere" in zeile["text"]) is (ebene != "info"), "ab der Warnung steht da, was zu tun ist"
 
 
 def test_alter_dienst_ohne_zusatz_ergibt_keine_erfundenen_zeilen():
@@ -288,7 +296,7 @@ def test_skript_liefert_zusatz(tmp_path, monkeypatch):
     (tmp_path / "rb.pkgs").write_text("linux-image-6.1\nlibc6\nlinux-image-6.1\n")
     assert m.main(["x", str(tmp_path)]) == 0
     z = oi.inventar_lesen(tmp_path)["zusatz"]
-    assert z["neustart"] == {"noetig": True, "pakete": ["libc6", "linux-image-6.1"]}
+    assert z["neustart"] == {"noetig": True, "pakete": ["libc6", "linux-image-6.1"], "seit": time.strftime("%Y-%m-%d")}
     assert z["auto_updates"] == {"installiert": True, "timer": True, "periodic": True}
     assert {p["name"] for p in z["platte"]} == {"data", "docker"} and all(0 <= p["prozent"] <= 100 for p in z["platte"])
 
@@ -331,5 +339,6 @@ def test_seite_zeigt_warnungen_als_eigene_zeile(client, docker_anlage):  # noqa:
     (docker_anlage / oi.INVENTAR_DATEI).write_text(json.dumps(inv))
     html = client.get("/aktualisierung").text
     assert 'class="alert error"' in html and "Platte (Datenordner): 97 % voll." in html
-    assert 'class="alert warn"' in html and "Neustart des Hosts nötig (wegen linux-image-6.1)" in html
+    assert 'class="alert warn"' in html and "Neustart des Hosts nötig. Updates" in html and "bereits installiert" in html
+    assert "Betroffen: linux-image-6.1." in html
     assert "Automatische Sicherheitsupdates: an." in html           # Hinweis ohne Handlungsbedarf bei den Einzelheiten

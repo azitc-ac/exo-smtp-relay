@@ -64,6 +64,42 @@ def unterstuetzung(os_: dict, arch: str, heute: date) -> dict | None:
                                        "vorgesehen – es gibt keine Sicherheitsupdates mehr; Umstieg auf Debian 13 nötig."}
 
 
+def _neustart_text(pakete: list[str], seit) -> str:
+    """Debian legt /run/reboot-required an, NACHDEM ein Paket aktualisiert wurde: installiert ist es also schon."""
+    text = "Neustart des Hosts nötig. Updates des Betriebssystems sind bereits installiert, wirken aber erst danach."
+    if pakete:
+        text += f" Betroffen: {', '.join(pakete)}."
+    try:
+        text += f" Der Neustart steht seit {_datum(date.fromisoformat(seit))} aus."
+    except (TypeError, ValueError):                 # älterer Dienst nennt kein Datum
+        pass
+    return text
+
+
+def _auto_updates_text(a: dict) -> str:
+    """Nur die Schritte, die hier fehlen (Debian-Wiki „PeriodicUpdates“)."""
+    befehle = []
+    if not a.get("installiert"):
+        grund = "unattended-upgrades ist nicht installiert"
+        befehle.append("sudo apt install unattended-upgrades")
+    else:
+        grund = "unattended-upgrades ist installiert, aber nicht aktiv"
+    if not a.get("periodic"):
+        befehle.append("sudo dpkg-reconfigure unattended-upgrades")
+    if not a.get("timer"):
+        befehle.append("sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer")
+    return (f"Automatische Sicherheitsupdates: aus ({grund}). Der Host bekommt sie nur, wenn du sie selbst einspielst. "
+            f"Einschalten auf dem Host: {' && '.join(befehle)}"
+            + (" (die Frage nach automatischen Updates mit Ja beantworten)" if not a.get("periodic") else "") + ".")
+
+
+PLATTE_RAT = {
+    "data": "Verkürze in den Einstellungen die Aufbewahrung der Protokolle oder vergrößere die Platte.",
+    "docker": "Nicht mehr benutzte Docker-Abbilder entfernt auf dem Host: sudo docker image prune -a. Reicht das nicht, "
+              "vergrößere die Platte.",
+}
+
+
 def zusatz_hinweise(inv: dict, heute: date | None = None) -> list[dict]:
     """Zeilen {"ebene": info|warn|error, "text"} zu Neustart, Sicherheitsupdates, Debian-Fassung und Platte.
     Fehlende Angaben (alter Dienst) ergeben keine Zeile — nie eine erfundene."""
@@ -73,14 +109,11 @@ def zusatz_hinweise(inv: dict, heute: date | None = None) -> list[dict]:
     n = z.get("neustart")
     if isinstance(n, dict) and n.get("noetig"):
         pk = [p for p in n.get("pakete", []) if isinstance(p, str)][:8]
-        zeilen.append({"ebene": "warn", "text": "Neustart des Hosts nötig" + (f" (wegen {', '.join(pk)})" if pk else "") + "."})
+        zeilen.append({"ebene": "warn", "text": _neustart_text(pk, n.get("seit"))})
     a = z.get("auto_updates")
     if isinstance(a, dict):
-        if not a.get("installiert"):
-            zeilen.append({"ebene": "warn", "text": "Automatische Sicherheitsupdates: aus (unattended-upgrades ist nicht installiert)."})
-        elif not (a.get("timer") and a.get("periodic")):
-            zeilen.append({"ebene": "warn", "text": "Automatische Sicherheitsupdates: aus (unattended-upgrades ist installiert, "
-                                                     "aber nicht aktiv)."})
+        if not (a.get("installiert") and a.get("timer") and a.get("periodic")):
+            zeilen.append({"ebene": "warn", "text": _auto_updates_text(a)})
         else:
             zeilen.append({"ebene": "info", "text": "Automatische Sicherheitsupdates: an."})
     u = unterstuetzung(inv.get("os") or {}, str(inv.get("arch", "")), heute)
@@ -92,7 +125,8 @@ def zusatz_hinweise(inv: dict, heute: date | None = None) -> list[dict]:
         pct = float(p["prozent"])
         ebene = "error" if pct >= FEHLER_PROZENT else "warn" if pct >= WARN_PROZENT else "info"
         wo = {"data": "Datenordner", "docker": "Docker-Ordner"}.get(p.get("name"), str(p.get("name")))
-        zeilen.append({"ebene": ebene, "text": f"Platte ({wo}): {pct:.0f} % voll."})
+        rat = f" {PLATTE_RAT[p['name']]}" if ebene != "info" and p.get("name") in PLATTE_RAT else ""
+        zeilen.append({"ebene": ebene, "text": f"Platte ({wo}): {pct:.0f} % voll." + rat})
     return zeilen
 
 

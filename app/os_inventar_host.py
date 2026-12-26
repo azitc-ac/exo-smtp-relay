@@ -63,14 +63,18 @@ def _prozent(pfad: str):
 
 def _neustart() -> dict:
     noetig = os.path.exists(NEUSTART_DATEI)
-    pakete = []
+    pakete, seit = [], ""
     if noetig:
+        try:
+            seit = time.strftime("%Y-%m-%d", time.localtime(os.stat(NEUSTART_DATEI).st_mtime))
+        except OSError:
+            pass
         try:
             with open(NEUSTART_PAKETE, encoding="utf-8") as f:
                 pakete = sorted({z.strip() for z in f if z.strip()})[:20]
         except OSError:
             pass
-    return {"noetig": noetig, "pakete": pakete}
+    return {"noetig": noetig, "pakete": pakete, "seit": seit}
 
 
 def zusatz(pakete: dict, daten: str) -> dict:
