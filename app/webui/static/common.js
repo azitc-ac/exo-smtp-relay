@@ -886,12 +886,12 @@ function speicherWache(knopf, felder, options) {
       beobachter = new MutationObserver(zeichnen);
       beobachter.observe(behaelter, BEOBACHTET);
     }
-  } else {
-    els.forEach(el => {
-      el.addEventListener('input', zeichnen);
-      el.addEventListener('change', zeichnen);
-    });
   }
+  // Auch neben einem Bereich: Ein Einzelfeld liegt meist außerhalb, seine Ereignisse kommen dort nie an.
+  els.forEach(el => {
+    el.addEventListener('input', zeichnen);
+    el.addEventListener('change', zeichnen);
+  });
   zeichnen();
   _speicherKnoepfe.push(btn);
 
