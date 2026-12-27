@@ -1,8 +1,11 @@
 # Changelog — EXO SMTP Relay
 
-## 0.8.1-beta.1 — 2026-12-26 — Störungen per Mail, klarere Hinweise zum Betriebssystem
+## 0.8.1-beta.1 — 2026-12-26 — Störungen per Mail, Einrichtung ohne Microsoft-Anmeldung, Suche in der Übersicht
 
 - **Neu: Störungen per Mail melden.** Einstellungen → Allgemein → „Störungen per Mail melden“: Das Relay schreibt dir, wenn die Zustellung an Exchange gestört ist, Postfachadressen fehlen, das Relay länger als eine Stunde ausgeschaltet ist, das TLS-Zertifikat abläuft oder der Speicher knapp wird, und noch einmal, wenn es behoben ist. Trag dort einen zweiten Mailserver außerhalb deines Tenants ein, sonst kommt die Meldung bei einer gestörten Zustellung nicht an. Ab Werk ist die Meldung aus
+- **Neu: Einrichtung ohne Microsoft-Anmeldung bis zum Ende.** In Schritt 3 wählst du „Ohne Anmeldung von Hand einrichten“, trägst Smarthost und Domänen ein und bekommst in Schritt 4 den Befehl für den Connector fertig zum Kopieren. Bisher blieben beide Schritte offen, und den Smarthost musstest du unter Einstellungen suchen
+- **Neu: Die Übersicht ist schon vor dem Abschluss der Einrichtung erreichbar.** So siehst du beim ersten Gerät, was ankommt. Fehlt zum Abschließen noch das TLS-Zertifikat, steht das jetzt vorher in Schritt 6
+- **Neu: Einlieferungen in der Übersicht durchsuchen.** Such nach Gerät, Absender, Empfänger oder Betreff, zeig nur Fehler, und blättere mit „Ältere anzeigen“ weiter. Bisher standen dort nur die letzten 25 Mails
 - **Seite Aktualisierung:** „Neustart des Hosts nötig“ sagt jetzt, dass die Updates schon installiert sind und erst nach dem Neustart wirken, welche Pakete betroffen sind und seit wann der Neustart aussteht. Bei ausgeschalteten Sicherheitsupdates und voller Platte steht dabei, was zu tun ist
 
 **Zu tun:** Es ist nichts zu tun.

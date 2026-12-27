@@ -2,6 +2,7 @@
 Schalter und Auswahl speichern sofort, Karten des Direktversands, Port 587 mit OAuth, Neustart nach dem Wiederherstellen."""
 import json
 import re
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -55,7 +56,7 @@ def seite(client, monkeypatch):  # noqa: F811
 def _stand(**anders):
     return {"ok": True, "gesamtstand": {"kennung": "gut", "zustand": "ok", "gut": True, "href": "", "link": "",
                                         "text": "Post wird angenommen und zugestellt, letzte Zustellung 09:12."},
-            "gesamt": {"zugestellt": 3}, "geraete": [{}], "abgewiesen": [], "ereignisse": [], "annahme": {"nimmt_an": True},
+            "gesamt": {"zugestellt": 3}, "geraete": [{}], "abgewiesen": [], "annahme": {"nimmt_an": True},
             "rueckweg": {"konfiguriert": True}, "tls": {"vorhanden": True}, "speicher": {"zustand": "ok", "text": "viel"},
             "bilanz": {}, "exo_annahme": {}, "exo": {}, **anders}
 
@@ -96,7 +97,8 @@ def test_hinweise_in_einem_kasten_und_stoerung_mit_einem_verweis(seite):
 def test_zurueckgehaltene_und_schleifen_stehen_im_kasten_und_lesbar_in_der_tabelle(seite):
     ereignisse = [{"ts": "2020-01-01T09:00:00Z", "action": a, "recipients": []}
                   for a in ("relay_zurueckgehalten", "schleife_abgewiesen", "bilanz_verletzt", "empfaenger_abgewiesen")]
-    s = seite("/", {"/api/dashboard": _stand(zurueckgehalten=1, bilanz={"schleife": 1}, ereignisse=ereignisse)})
+    s = seite("/", {"/api/dashboard": _stand(zurueckgehalten=1, bilanz={"schleife": 1}),
+                    "/api/einlieferungen": {"ok": True, "zeilen": ereignisse, "weitere": False}})
     s.wait_for_selector("#db-hinweise:not([hidden])")
     s.click("#db-hinweise-zahl")
     text = s.inner_text("#db-warnungen")
@@ -108,6 +110,34 @@ def test_kasten_ist_offen_wenn_keine_post_angenommen_wird(seite):
     s = seite("/", {"/api/dashboard": _stand(rueckweg={"konfiguriert": False}, annahme={"nimmt_an": False, "kennung": "rueckweg"})})
     s.wait_for_selector("#db-warnungen .alert.error")
     assert s.is_visible("#db-warnungen") and "1 Hinweis" == s.inner_text("#db-hinweise-zahl")
+
+
+def test_suche_filter_und_blaettern(seite):
+    def zeile(n, betreff):
+        return {"id": n, "ts": "2026-12-27T09:00:00Z", "action": "relay", "recipients": ["lager@example.com"], "subject": betreff}
+
+    def antwort(req):
+        q = parse_qs(urlparse(req.url).query)
+        if q.get("q"):
+            return {"ok": True, "zeilen": [zeile(5, "Treffer")] if q["q"] == ["4711 & Co"] else [], "weitere": False}
+        if q.get("fehler"):
+            return {"ok": True, "zeilen": [zeile(3, "Fehlerzeile")], "weitere": False}
+        return {"ok": True, "zeilen": [zeile(2, "ganz alt")] if q.get("vor") == ["9"] else [zeile(9, "neu")], "weitere": "vor" not in q}
+    s = seite("/", {"/api/dashboard": _stand(), "/api/einlieferungen": antwort})
+    s.wait_for_selector("#ereignis-mehr:not([hidden])")
+    s.click("#ereignis-mehr")
+    s.wait_for_selector("text=ganz alt")
+    assert s.locator("#ereignis-body tr").count() == 2 and s.is_hidden("#ereignis-mehr")
+    s.evaluate("laden()")                                     # der 30-Sekunden-Takt klappt die Liste nicht wieder zu
+    s.wait_for_timeout(300)
+    assert s.locator("#ereignis-body tr").count() == 2
+    s.fill("#ereignis-suche", "4711 & Co")
+    s.wait_for_selector("text=Treffer")
+    s.fill("#ereignis-suche", "gibtesnicht")
+    s.wait_for_selector("text=Nichts gefunden im gewählten Zeitraum.")
+    s.fill("#ereignis-suche", "")
+    s.check("#ereignis-fehler", force=True)
+    s.wait_for_selector("text=Fehlerzeile")
 
 
 # ── Geräte ───────────────────────────────────────────────────────────────────

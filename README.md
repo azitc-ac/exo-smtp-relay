@@ -255,17 +255,17 @@ Schreibrechte.
 
 ### Betrieb ganz ohne App-Registrierung
 
-Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
+Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will, wählt im Assistenten in Schritt 3 **„Ohne Anmeldung von Hand
+einrichten“**. Der Assistent führt dann durch diese Punkte und zeigt den Befehl für den Connector fertig zum Kopieren:
 
-1. **Smarthost eintragen** (*Einstellungen → EXO-Anbindung → Smarthost-Adresse*):
+1. **Smarthost eintragen** (Schritt 3, später *Einstellungen → EXO-Anbindung → Smarthost-Adresse*):
    der MX-Name deiner Domäne, etwa `contoso-com.mail.protection.outlook.com`.
    Ohne ihn stellt das Relay nichts zu.
-2. **Adressen von Hand** (*Einstellungen → EXO-Anbindung → Adressquelle*), *Stündlich abrufen*
-   aus. Eine Zeile `@example.com` je Domäne genügt: Jede Adresse dieser Domäne
+2. **Adressen von Hand** (Schritt 3, später *Einstellungen → EXO-Anbindung → Adressquelle*). Eine Zeile `@example.com` je Domäne genügt: Jede Adresse dieser Domäne
    gilt dann als internes Ziel. Gröber als die abgefragte Liste — auch
    Adressen, die es nicht gibt, gelten als intern; Exchange weist sie selbst ab.
    Willst du es genau, trägst du stattdessen die einzelnen Adressen ein.
-3. **Connector selbst anlegen**, als Administrator in einer eigenen
+3. **Connector selbst anlegen** (Schritt 4), als Administrator in einer eigenen
    PowerShell-Sitzung (Zertifikatsvariante; bei fester IP statt
    `-RequireTls`/`-TlsSenderCertificateName` die Option `-SenderIPAddresses`):
 
@@ -277,7 +277,8 @@ Wer keinen Schlüssel mit Tenant-Rechten auf dem Server haben will:
    ```
 4. **TLS-Zertifikat einrichten**, in Schritt 2 des Assistenten oder als PFX unter *Einstellungen*. Ohne lässt sich die Einrichtung nicht
    abschließen.
-5. Im Assistenten Schritt 3 und 4 überspringen. Sie bleiben als offen stehen, das Relay arbeitet trotzdem.
+5. **Bestätigen**, dass der Connector steht (Haken in Schritt 4). Prüfen kann das Relay ihn ohne App nicht, das macht die Testmail in
+   Schritt 6.
 
 Auf dem Server liegt dann nur das TLS-Zertifikat des Relays — kein Schlüssel,
 mit dem sich jemand bei Microsoft 365 anmelden könnte.

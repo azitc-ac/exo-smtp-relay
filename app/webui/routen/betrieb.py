@@ -74,21 +74,36 @@ async def api_aenderungen_csv(request: Request, user: str = Depends(_require_adm
 
 
 @router.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, user: str = Depends(_require_admin)):
-    # Bis der Assistent abgeschlossen ist, führt der Weg dorthin.
+async def startseite(request: Request, user: str = Depends(_require_admin)):
+    # Bis der Assistent abgeschlossen ist, führt der Weg dorthin. Der Menüpunkt „Übersicht“ geht trotzdem (/uebersicht):
+    # Gerade beim ersten Gerät will man sehen, was ankommt.
     if not settings_store.get("SETUP_COMPLETE"):
         return RedirectResponse("/einrichtung", status_code=302)
+    return await dashboard(request, user)
+
+
+@router.get("/uebersicht", response_class=HTMLResponse)
+async def dashboard(request: Request, user: str = Depends(_require_admin)):
     return templates.TemplateResponse(
         request=request, name="dashboard.html",
         context={"active": "dashboard", "gateway_name": _gateway_name(),
+                 "einrichtung_offen": not settings_store.get("SETUP_COMPLETE"),
                  "aufbewahrung": mail_audit.aufbewahrung_tage()})
 
 
-def _mit_namen(ereignisse: list[dict]) -> list[dict]:
-    """Zu jeder Adresse der Name aus der Geräteliste, damit man in der Übersicht das Gerät erkennt."""
-    import relay_hosts
-    namen = {g["ip"]: g.get("kommentar") or "" for g in relay_hosts.liste()}
-    return [{**e, "geraet": namen.get(e.get("quelle") or "", "")} for e in ereignisse]
+@router.get("/api/einlieferungen")
+async def api_einlieferungen(q: str = "", fehler: int = 0, tage: int = 30, vor: int = 0, user: str = Depends(_require_admin)):
+    """Tabelle „Letzte Einlieferungen“: Suche, „nur Fehler“ und Weiterblättern. Der Name aus der Geräteliste gehört dazu,
+    damit man das Gerät erkennt und danach suchen kann."""
+    tage = tage if tage in (1, 7, 30, 90) else 30
+
+    def lesen() -> dict:
+        namen = {g["ip"]: g.get("kommentar") or "" for g in relay_hosts.liste()}
+        return mail_audit.suchen(q[:200], nur_fehler=bool(fehler), tage=tage, vor=max(0, vor), geraete=namen)
+    d = await asyncio.to_thread(lesen)
+    if d.get("fehler"):
+        return JSONResponse({"ok": False, "error": "Das Mail-Protokoll ist gerade nicht lesbar."}, status_code=500)
+    return JSONResponse({"ok": True, **d})
 
 
 @router.get("/api/dashboard")
@@ -140,7 +155,6 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
                      "ziel": settings_store.get("EXO_SMARTHOST") if modus == "smarthost"
                      else settings_store.get("SUBMIT_HOST")},
         "tls": tls_cert.info(),
-        "ereignisse": _mit_namen(mail_audit.query_events(limit=25)),
         "smtp_port": config.SMTP_PORT,
     })
 

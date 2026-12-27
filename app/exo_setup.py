@@ -254,6 +254,15 @@ def connector_ips() -> list[str]:
     return [str(i) for i in (lauf.get("ips") or [])] if isinstance(lauf, dict) else []
 
 
+def connector_befehl(hostname: str, am_zertifikat: bool) -> str:
+    """Befehl für alle, die den Connector selbst anlegen: dieselben Angaben wie setup_relay_connector.ps1, eine Zeile zum
+    Kopieren. Bei der Erkennung an der IP steht `{IPS}` für die Adressen, die die Seite einsetzt."""
+    kopf = f"New-InboundConnector -Name {ps_text.quoted(connector_name())} -ConnectorType OnPremises -SenderDomains @('*')"
+    if am_zertifikat:
+        return f"{kopf} -RequireTls $true -TlsSenderCertificateName {ps_text.quoted(hostname.strip())} -Enabled $true"
+    return f"{kopf} -SenderIPAddresses {{IPS}} -RequireTls $false -Enabled $true"
+
+
 def connector_pruefen() -> dict:
     ok, grund = _voraussetzungen()
     if not ok:

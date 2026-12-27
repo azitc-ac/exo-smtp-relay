@@ -29,6 +29,7 @@ ROUTEN: dict[str, R | str] = {
     "POST /api/testmail": R(BETRIEB, "Testmail gesendet", ("von", "an")),
     "POST /api/tls/neustart": R(BETRIEB, "Neustart angestoßen"),
     "POST /api/setup/hostname": EINSTELLUNGEN,
+    "POST /api/setup/von-hand": EINSTELLUNGEN,
     "POST /api/setup/mark-complete": R(BETRIEB, "Einrichtung abgeschlossen"),
     "POST /api/setup/reopen": R(BETRIEB, "Einrichtung wieder geöffnet"),
     "POST /api/setup/dns-pruefen": _PRUEFUNG,
@@ -97,6 +98,7 @@ NAMEN = {
     "STOERUNG_USER": "Störungsmeldung: Login", "STOERUNG_PW": "Störungsmeldung: Passwort",
     "STOERUNG_ABSENDER": "Störungsmeldung: Absender",
     "SMTP_QUELL_NETZE": "Erlaubte Netze", "SMTP_RELAY_LERN_BIS": "Lernmodus bis", "SETUP_COMPLETE": "Einrichtung abgeschlossen",
+    "EINRICHTUNG_VON_HAND": "Einrichtung ohne Microsoft-Anmeldung", "CONNECTOR_VON_HAND": "Connector selbst angelegt",
 }
 FELDER = {
     "dns": "Name", "kommentar": "Kommentar", "ansprechpartner": "Ansprechpartner", "extern": "Darf extern senden",

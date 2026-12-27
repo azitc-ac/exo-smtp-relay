@@ -32,6 +32,7 @@ import rechte
 import relay_hosts
 import settings_store
 import setup_wizard
+import smarthost
 import smtp_relay
 import testmail
 import tls_cert
@@ -59,12 +60,15 @@ def offene_schritte(z: dict) -> list[int]:
     tls = z.get("tls") or {}
     dns = z.get("dns") or {}
     r = z.get("rechte") or {}
+    hand = bool(z.get("von_hand"))
     erledigt = {
         1: bool(z.get("password_ok")),
         2: bool(z.get("hostname") and dns.get("ok") and tls.get("vorhanden") and not tls.get("fehler")),
-        3: bool(z.get("azure_app_created")),
+        3: bool(z.get("azure_app_created")) or (hand and bool(z.get("rueckweg_da") and z.get("adressen_da"))),
         # Die eigene App bleibt sonst Exchange-Administrator, während der Abschluss „Erledigt“ sagt.
-        4: bool(z.get("connector_created")) and not (r.get("eigene_app") and not r.get("herabgestuft")),
+        # Von Hand: Das Relay kann den Connector ohne App nicht sehen, es zählt die Angabe des Betreibers.
+        4: (hand and bool(z.get("connector_von_hand") or z.get("ohne_connector")))
+        or (bool(z.get("connector_created")) and not (r.get("eigene_app") and not r.get("herabgestuft"))),
         5: bool(z.get("geraete")),
     }
     return [n for n in sorted(erledigt) if not erledigt[n]]
@@ -114,6 +118,13 @@ def zustand() -> dict:
         "webui_port": config.WEBUI_PORT,
         "smtp_port": config.SMTP_PORT,
     }
+    # Ohne Microsoft-Anmeldung. Gibt es eine App des Assistenten, gilt der normale Weg.
+    z["von_hand"] = bool(s.get("EINRICHTUNG_VON_HAND")) and not z["azure_app_created"]
+    z["rueckweg_da"] = not smarthost.fehlt()
+    z["adressen_da"] = bool(exo_mailboxes.known_addresses())
+    z["ohne_connector"] = smarthost.modus() == "oauth"
+    z["connector_von_hand"] = bool(s.get("CONNECTOR_VON_HAND"))
+    z["connector_befehl"] = exo_setup.connector_befehl(z["hostname"], z["connector_variante"] == "zertifikat") if z["hostname"] else ""
     z["offene_schritte"] = offene_schritte(z)
     return z
 
@@ -170,6 +181,22 @@ async def api_setup_dns_pruefen(user: str = Depends(_require_admin)):
     if not hostname:
         return JSONResponse({"ok": False, "error": "Erst einen Hostnamen eintragen."}, status_code=400)
     return JSONResponse({"ok": True, "dns": await asyncio.to_thread(dns_pruefung.pruefen, hostname, frisch=True)})
+
+
+# ── Schritt 3 und 4 ohne Microsoft-Anmeldung ─────────────────────────────────
+
+@router.post("/api/setup/von-hand")
+async def api_setup_von_hand(request: Request, user: str = Depends(_require_admin)):
+    """`an`: Weg ohne Microsoft-Anmeldung wählen oder verlassen. `connector`: „Ich habe den Connector angelegt“."""
+    daten = await request.json()
+    neu = {}
+    if isinstance(daten, dict):
+        neu = {ziel: daten[k] for k, ziel in (("an", "EINRICHTUNG_VON_HAND"), ("connector", "CONNECTOR_VON_HAND"))
+               if isinstance(daten.get(k), bool)}
+    if not neu:
+        return JSONResponse({"ok": False, "error": "Keine gültige Angabe."}, status_code=400)
+    settings_store.update(neu)
+    return JSONResponse({"ok": True})
 
 
 # ── Schritt 3: Entra-Login ───────────────────────────────────────────────────

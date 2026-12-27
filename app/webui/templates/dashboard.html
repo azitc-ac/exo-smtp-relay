@@ -7,7 +7,7 @@
 <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px">
   <h1 style="margin:0">Übersicht</h1>
   <label class="hint" for="db-tage" style="margin-left:auto">Zeitraum</label>
-  <select id="db-tage" onchange="laden()" style="font-size:13px">
+  <select id="db-tage" onchange="EREIGNISSE.geblaettert = false; laden()" style="font-size:13px">
     <option value="1">letzte 24 Stunden</option>
     {#- Die Zahlen kommen aus dem Mail-Protokoll: Was die Aufbewahrung gelöscht hat, zählt auch kein längerer Zeitraum. #}
     {%- for t in (7, 30, 90) %}
@@ -15,6 +15,9 @@
     {%- endfor %}
   </select>
 </div>
+{% if einrichtung_offen %}
+<div class="alert info" id="db-einrichtung-offen" style="margin:0 0 10px">Die Einrichtung ist noch nicht abgeschlossen. <a href="/einrichtung">Zur Einrichtung</a></div>
+{% endif %}
 {#- Gesamtzeile (gesamtstand.py): „Alles in Ordnung“ nur mit belegter Zustellung und ohne offene Hinweise. -#}
 {{ statuszeile('db-gesamt-stand', 'laedt', 'Zustand wird abgefragt …', versteckt=false) }}
 <div id="db-speicher" style="margin-top:8px" hidden></div>
@@ -40,12 +43,18 @@
     <h2 style="margin:0">Letzte Einlieferungen</h2>
     <a href="/log" class="hint" style="margin-left:auto">Live-Protokoll</a>
   </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px">
+    <input type="search" id="ereignis-suche" placeholder="Gerät, Absender, Empfänger, Betreff" aria-label="Einlieferungen durchsuchen"
+           style="flex:1;min-width:200px;max-width:420px" autocomplete="off" oninput="ereignisSuche()">
+    <label class="checkbox-label" style="font-size:13px"><input type="checkbox" id="ereignis-fehler" onchange="ereignisseLaden(false)"> nur Fehler</label>
+  </div>
   <div class="tabellen-rollbereich" style="margin-top:10px">
     <table class="config-table" style="min-width:820px">
       <thead><tr><th>Zeit</th><th>Gerät</th><th>Absender</th><th>An</th><th>Betreff</th><th>TLS</th><th>Ergebnis</th></tr></thead>
       <tbody id="ereignis-body"><tr><td colspan="7" style="color:#888">Wird geladen …</td></tr></tbody>
     </table>
   </div>
+  <div class="actions" style="margin-top:8px"><button class="btn secondary btn-sm" id="ereignis-mehr" onclick="ereignisseMehr(this)" hidden>Ältere anzeigen</button></div>
 </div>
 
 <script src="/static/relay_kacheln.js?v={{ version }}"></script>
@@ -64,7 +73,7 @@ async function laden() {
   zeichneKarten(r);
   zeichneSpeicher(r.speicher);
   zeichneGesamt(r.gesamtstand, zeichneWarnungen(r));
-  zeichneEreignisse(r.ereignisse);
+  if (!EREIGNISSE.geblaettert) await ereignisseLaden(false);   // wer weitergeblättert hat, behält seine Liste
 }
 
 function zeichneSpeicher(s) {
@@ -146,9 +155,33 @@ function zeichneWarnungen(r) {
   return w.filter(function (t) { return !t.info; }).length;
 }
 
-function zeichneEreignisse(liste) {
+// Der Zeitraum oben gilt auch hier. LAUF: Nur die Antwort auf die jüngste Eingabe zählt, eine langsame ältere überschreibt sie nicht.
+const EREIGNISSE = {zeilen: [], geblaettert: false, lauf: 0, warten: null};
+function ereignisSuche() {
+  clearTimeout(EREIGNISSE.warten);
+  EREIGNISSE.warten = setTimeout(function () { ereignisseLaden(false); }, 300);
+}
+async function ereignisseLaden(weiter) {
+  const lauf = ++EREIGNISSE.lauf, q = document.getElementById('ereignis-suche').value.trim(), fehler = document.getElementById('ereignis-fehler').checked;
+  const letzte = EREIGNISSE.zeilen[EREIGNISSE.zeilen.length - 1];
+  const r = await getJSON('/api/einlieferungen?tage=' + document.getElementById('db-tage').value + '&q=' + encodeURIComponent(q)
+    + (fehler ? '&fehler=1' : '') + (weiter && letzte ? '&vor=' + letzte.id : ''));
+  if (lauf !== EREIGNISSE.lauf) return;
+  const knopf = document.getElementById('ereignis-mehr');
+  if (!r.ok) {
+    if (!weiter) { EREIGNISSE.zeilen = []; zeichneEreignisse([], 'Nicht abrufbar: ' + (r.error || 'unbekannter Fehler')); knopf.hidden = true; }
+    return;
+  }
+  EREIGNISSE.zeilen = weiter ? EREIGNISSE.zeilen.concat(r.zeilen) : r.zeilen;
+  EREIGNISSE.geblaettert = !!weiter;
+  knopf.hidden = !r.weitere;
+  zeichneEreignisse(EREIGNISSE.zeilen, q || fehler ? 'Nichts gefunden im gewählten Zeitraum.' : 'Keine Einlieferung im gewählten Zeitraum.');
+}
+async function ereignisseMehr(knopf) { await knopfAktion(knopf, '', () => ereignisseLaden(true)); }
+
+function zeichneEreignisse(liste, leer) {
   const tb = document.getElementById('ereignis-body');
-  if (!(liste || []).length) { tb.innerHTML = '<tr><td colspan="7" style="color:#888">Noch keine Einlieferung.</td></tr>'; return; }
+  if (!liste.length) { tb.innerHTML = '<tr><td colspan="7" style="color:#888">' + esc(leer) + '</td></tr>'; return; }
   const label = {relay: 'angenommen', relay_abgelehnt: 'abgelehnt', relay_fehler: 'Zustellfehler', relay_zurueckgehalten: 'vorläufig zurückgehalten',
     schleife_abgewiesen: 'Mailschleife, abgewiesen', bilanz_verletzt: 'unvollständig, wird wiederholt', empfaenger_abgewiesen: 'Empfänger abgelehnt'};
   tb.innerHTML = liste.map(function (ev) {

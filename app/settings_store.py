@@ -53,6 +53,9 @@ DEFAULTS: dict = {
     "PUBLIC_HOSTNAME": "",          # Hostname, unter dem Exchange den Dienst erreicht
     "SETUP_COMPLETE": False,        # Assistent abgeschlossen — vorher leitet "/" dorthin
 
+    "EINRICHTUNG_VON_HAND": False,  # Schritt 3 und 4 ohne Microsoft-Anmeldung: Smarthost, Adressen, Connector von Hand
+    "CONNECTOR_VON_HAND": False,    # Angabe des Betreibers: Den Connector hat er selbst angelegt (das Relay kann es nicht prüfen)
+
     # ── Einrichtung über Entra (Assistent) ───────────────────────────────────
     "BOOTSTRAP_CLIENT_ID": "",      # eigene Login-App (Public Client) für den Assistenten
     "BOOTSTRAP_REDIRECT_URIS": [],  # dort registrierte Rückadressen (nach erstem Login bekannt)

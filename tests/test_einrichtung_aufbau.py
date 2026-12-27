@@ -227,6 +227,9 @@ BLEIBEND = {
     "dns01Verwerfen": ['id="dns01-start"'],
     "speichern": ['value="{{ s.LE_EMAIL }}"'],
     "testmailSenden": ['id="{{ p }}-ergebnis"'],
+    "handWeg": ['id="hand-block"'],
+    "handSpeichern": ['id="hand-smarthost" value="{{ e.smarthost }}"'],
+    "handConnector": ["Von dir angelegt"],
     "azureEinrichten": ["statuszeile('azure-app-status'", "le.azure_app.text"],
 }
 OHNE_BLEIBEND = {
@@ -239,6 +242,7 @@ OHNE_BLEIBEND = {
     "dns01AnmeldungZeigen": "schaltet nur die Anzeige um (onchange)",
     "azureAnmelden": "öffnet nur das Anmeldefenster; der Zustand ändert sich erst beim Einrichten",
     "azureEinloesen": "zeigt nur die Zonenauswahl; der Zustand ändert sich erst beim Einrichten",
+    "handBefehlKopieren": "kopiert nur den Befehl",
     "azurePasteZeigen": "blendet nur das Einfügefeld ein (Notweg)",
 }
 
@@ -490,10 +494,10 @@ def test_schritt3_ohne_fremde_login_app_und_ohne_localhost_link(client, monkeypa
     seite = client.get("/einrichtung").text
     for was, muster in _VERBOTEN_SCHRITT3.items():
         assert not muster.search(seite), f"{name}: {was} ist wieder da"
-    # Der Notweg und der Hinweis „Ohne Entra-Login … von Hand“ bleiben.
+    # Der Notweg bleibt; den Weg ohne Anmeldung gibt es, solange keine App angelegt ist.
     schritt3 = seite.split('id="step-3"', 1)[1].split('id="step-4"', 1)[0]
     assert "Fenster zeigt eine Fehlerseite? Adresse hier einfügen" in schritt3
-    assert "Ohne Entra-Login" in schritt3
+    assert ('id="hand-waehlen"' in schritt3) == (not werte.get("AZURE_APP_CREATED"))
 
 
 def test_endpunkt_fuer_fremde_login_app_ist_weg(client):  # noqa: F811

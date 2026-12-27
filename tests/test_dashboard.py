@@ -85,6 +85,7 @@ def test_dashboard_api_verbindet_geraete_und_statistik(anlage, monkeypatch, tmp_
     try:
         c = TestClient(app, base_url="https://testserver")
         r = c.get("/api/dashboard?tage=7").json()
+        zeile = c.get("/api/einlieferungen?tage=7").json()["zeilen"][0]
     finally:
         app.dependency_overrides.clear()
     assert r["ok"] and r["tage"] == 7
@@ -92,4 +93,4 @@ def test_dashboard_api_verbindet_geraete_und_statistik(anlage, monkeypatch, tmp_
     assert kopierer["statistik"]["klartext"] == 1
     assert kopierer["tls"] == "nein"
     assert r["gesamt"]["zugestellt"] == 1
-    assert r["ereignisse"][0]["tls"] == 0 and r["ereignisse"][0]["extern"] == 0
+    assert zeile["tls"] == 0 and zeile["extern"] == 0 and zeile["geraet"] == "Kopierer"

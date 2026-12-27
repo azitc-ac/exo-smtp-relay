@@ -80,6 +80,8 @@ def _connector_stand() -> dict:
     if not settings_store.get("EXO_CONNECTOR_CREATED"):
         if smarthost.modus() == "oauth":
             return {"zustand": "aus", "text": "Kein Connector angelegt. Für „Port 587 mit OAuth“ ist keiner nötig."}
+        if settings_store.get("CONNECTOR_VON_HAND"):
+            return {"zustand": "ok", "text": "Von dir selbst angelegt, laut deiner Angabe in der Einrichtung. Das Relay kann das nicht prüfen."}
         return {"zustand": "warnung", "text": "Noch kein Connector angelegt."}
     lauf = settings_store.get("EXO_CONNECTOR_LAUF") or {}
     text = "Connector angelegt" + (" am " + ortszeit(lauf["zeit"]) if lauf.get("zeit") else "")

@@ -30,12 +30,12 @@
 
 {% if e.setup_complete and not e.offene_schritte %}
 <div class="alert success" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-  <span>Die Einrichtung ist abgeschlossen. Zur <a href="/">Übersicht</a>.</span>
+  <span>Die Einrichtung ist abgeschlossen. Zur <a href="/uebersicht">Übersicht</a>.</span>
   <button class="btn secondary btn-sm" style="margin-left:auto" onclick="knopfAktion(klickKnopf(), '', function(){return postJSON('/api/setup/reopen',{});}, {gesperrtLassen: true}).then(function(){location.reload();})">Erneut durchgehen</button>
 </div>
 {% elif e.setup_complete %}
 <div class="alert warn" style="margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap" id="abschluss-offen">
-  <span>Die Einrichtung ist als abgeschlossen markiert, aber {% if e.offene_schritte|length == 1 %}Schritt {{ e.offene_schritte[0] }} ist{% else %}die Schritte {{ e.offene_schritte|join(', ') }} sind{% endif %} noch offen.{#- Ohne eigene App (Schritt 3 offen). Ist sie da, ist ein offener Schritt 4 nie „in Ordnung“: Rechte zurücksetzen. -#}{% if 3 in e.offene_schritte %} Hast du App und Connector von Hand eingerichtet (siehe Schritt 3), ist das so in Ordnung.{% endif %}</span>
+  <span>Die Einrichtung ist als abgeschlossen markiert, aber {% if e.offene_schritte|length == 1 %}Schritt {{ e.offene_schritte[0] }} ist{% else %}die Schritte {{ e.offene_schritte|join(', ') }} sind{% endif %} noch offen.{#- Ohne eigene App (Schritt 3 offen). Ist sie da, ist ein offener Schritt 4 nie „in Ordnung“: Rechte zurücksetzen. -#}{% if 3 in e.offene_schritte %} Hast du App und Connector selbst eingerichtet, ist das so in Ordnung.{% endif %}</span>
 </div>
 {% endif %}
 
@@ -134,10 +134,10 @@
 </div>
 
 <!-- ── 3 Entra-Login ─────────────────────────────────────────────────────── -->
-<div class="wizard-step {% if e.azure_app_created %}done{% endif %}" id="step-3">
+<div class="wizard-step {% if 3 not in e.offene_schritte %}done{% endif %}" id="step-3">
   <div class="step-header">
-    <span class="step-badge">3</span><span class="step-title">Entra-Login — App-Registrierung automatisch</span>
-    {% if e.azure_app_created %}<span class="step-status done">Erledigt</span>
+    <span class="step-badge">3</span><span class="step-title">{% if e.von_hand %}Verbindung zu Microsoft 365 von Hand{% else %}Entra-Login — App-Registrierung automatisch{% endif %}</span>
+    {% if 3 not in e.offene_schritte %}<span class="step-status done">Erledigt</span>
     {% else %}<span class="step-status pending">Ausstehend</span>{% endif %}
   </div>
   <div class="step-body">
@@ -160,6 +160,29 @@
         </div>
       </div>
     </details>
+    {% elif e.von_hand %}
+    <div id="hand-block">
+      <p style="font-size:13px;margin:0 0 10px;max-width:720px">Auf diesem Server liegt dann kein Schlüssel, mit dem sich jemand bei Microsoft 365 anmelden könnte. Dafür pflegst du diese Angaben selbst.</p>
+      {% if e.ohne_connector %}
+      <p style="font-size:13px;margin:0 0 10px">Zustellung: Port 587 mit OAuth, eingestellt unter <a href="/einstellungen#rueckweg">Zustellung an Exchange</a>.</p>
+      {% else %}
+      <div class="settings-row">
+        <label for="hand-smarthost">Smarthost deines Tenants</label>
+        <input type="text" id="hand-smarthost" value="{{ e.smarthost }}" placeholder="z. B. contoso-com.mail.protection.outlook.com" style="width:360px" autocapitalize="off" spellcheck="false" autocomplete="off">
+        <span class="hint">Er steht im Microsoft 365 Admin Center unter Einstellungen → Domänen → deine Domäne → DNS-Einträge, als Ziel des MX-Eintrags.</span>
+      </div>
+      {% endif %}
+      <div class="settings-row">
+        <label for="hand-adressen">Deine Maildomänen oder einzelne Adressen</label>
+        <textarea id="hand-adressen" rows="3" style="width:100%;max-width:520px" placeholder="z. B. @example.com">{{ (s.ADRESSEN_ZUSAETZLICH or [])|join(', ') }}</textarea>
+        <span class="hint">Eine Zeile <code>@example.com</code> je Domäne genügt, dann gilt jede Adresse dieser Domäne als intern. Willst du es genauer, trag die Postfächer einzeln ein.</span>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="hand-btn" data-wache-label="Verbindung von Hand" data-wache="{% if not e.ohne_connector %}hand-smarthost,{% endif %}hand-adressen" onclick="handSpeichern()">Speichern</button>
+        <button class="btn secondary" onclick="handWeg(this, false)">Doch mit Microsoft anmelden</button>
+      </div>
+      <div id="hand-result" style="font-size:13px;margin-top:8px"></div>
+    </div>
     {% else %}
     <div id="login-block">
       <p style="font-size:13px;margin:0 0 10px">Melde dich einmal mit einem Konto an, das <strong>Globaler Administrator</strong> ist (bei PIM vorher aktivieren). Das Relay richtet App, Zertifikat und Rechte selbst ein.</p>
@@ -185,17 +208,50 @@
       </div>
     </div>
     {% endif %}
-    <p class="hint" style="margin-top:12px">Ohne Entra-Login richtest du drei Dinge selbst ein: den Smarthost deines Tenants unter <a href="/einstellungen#rueckweg">Zustellung an Exchange</a>, den <a href="/einstellungen#connector">Connector</a> und die <a href="/einstellungen#adressen">Adressen von Hand</a>. Schritt 3 und 4 bleiben dann offen, das Relay arbeitet trotzdem. Hast du schon eine App, trag sie <a href="/einstellungen#app-von-hand">hier</a> ein.</p>
+    {% if not e.azure_app_created and not e.von_hand %}
+    <div data-alternative style="margin-top:14px">
+      <p class="hint" style="margin:0 0 6px">Oder ohne Anmeldung: Du trägst den Smarthost und deine Domänen ein und legst den Connector mit einem fertigen Befehl selbst an.</p>
+      <div class="actions"><button class="btn secondary" id="hand-waehlen" onclick="handWeg(this, true)">Ohne Anmeldung von Hand einrichten</button> <span id="hand-weg-result" style="font-size:12px"></span></div>
+    </div>
+    <p class="hint" style="margin-top:12px">Hast du schon eine App, trag sie <a href="/einstellungen#app-von-hand">hier</a> ein.</p>
+    {% endif %}
   </div>
 </div>
 
 <!-- ── 4 Connector ───────────────────────────────────────────────────────── -->
-<div class="wizard-step {% if e.connector_created %}done{% endif %}" id="step-4">
+<div class="wizard-step {% if e.connector_created or (e.von_hand and 4 not in e.offene_schritte) %}done{% endif %}" id="step-4">
   <div class="step-header">
     <span class="step-badge">4</span><span class="step-title">Inbound-Connector in Exchange Online</span>
-    {% if e.connector_created and e.rechte.eigene_app and not e.rechte.herabgestuft %}<span class="step-status pending">Rechte zurücksetzen</span>{% elif e.connector_created %}<span class="step-status done">Erledigt</span>{% elif e.azure_app_created %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status waiting">Nach Schritt 3</span>{% endif %}
+    {% if e.von_hand %}{% if 4 in e.offene_schritte %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status done">{{ 'Nicht nötig' if e.ohne_connector else 'Von dir angelegt' }}</span>{% endif %}{% elif e.connector_created and e.rechte.eigene_app and not e.rechte.herabgestuft %}<span class="step-status pending">Rechte zurücksetzen</span>{% elif e.connector_created %}<span class="step-status done">Erledigt</span>{% elif e.azure_app_created %}<span class="step-status pending">Ausstehend</span>{% else %}<span class="step-status waiting">Nach Schritt 3</span>{% endif %}
   </div>
   <div class="step-body">
+    {% if e.von_hand %}
+    {% if e.ohne_connector %}
+    <p style="font-size:13px;margin:0">Bei „Port 587 mit OAuth“ ist kein Connector nötig.</p>
+    {% elif not e.hostname %}
+    <div class="alert info" style="margin-bottom:0">Erst in Schritt 2 den Hostnamen eintragen, er steht im Befehl.</div>
+    {% else %}
+    <p style="font-size:13px;margin:0 0 10px;max-width:720px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Führe diese Befehle auf deinem Rechner in PowerShell aus, angemeldet als Exchange-Administrator.</p>
+    {% if e.connector_variante == 'zertifikat' %}
+    <p class="hint" style="margin:0 0 10px">Exchange erkennt das Relay damit am TLS-Zertifikat für <code>{{ e.hostname }}</code>.</p>
+    {% else %}
+    <div class="settings-row">
+      <label for="hand-ips">Öffentliche IP, mit der das Relay ins Internet geht</label>
+      <input type="text" id="hand-ips" placeholder="z. B. 203.0.113.10" style="width:300px" autocomplete="off" oninput="handBefehlZeigen()">
+      <span class="hint">Die NAT-Adresse deiner Firewall, nicht die IP des Servers. Mehrere mit Komma. Mit einem Zertifikat einer öffentlichen CA (<a href="#step-2">Schritt 2</a>) brauchst du sie nicht.</span>
+    </div>
+    {% endif %}
+    <pre id="hand-befehl" class="log-wrap log-pre" data-vorlage="{{ e.connector_befehl }}" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;margin:0 0 8px"></pre>
+    <div class="actions" style="flex-wrap:wrap;gap:8px">
+      <button class="btn secondary" id="hand-kopieren" onclick="handBefehlKopieren(this)">Befehle kopieren</button>
+      <span id="hand-befehl-result" style="font-size:12px"></span>
+    </div>
+    <p class="hint" style="margin:8px 0 12px">Fehlt das Modul, installiere es einmal mit <code>Install-Module ExchangeOnlineManagement -Scope CurrentUser</code>.</p>
+    <label class="checkbox-label" style="font-size:13px"><input type="checkbox" id="hand-connector" data-schalter {% if e.connector_von_hand %}checked{% endif %} onchange="handConnector(this)"> Ich habe den Connector angelegt</label>
+    <div id="hand-connector-result" style="font-size:12px;margin-top:4px"></div>
+    <p class="hint" style="margin:6px 0 0">Das Relay kann das ohne App nicht prüfen. Ob es stimmt, zeigt die Testmail in <a href="#step-6">Schritt 6</a>.</p>
+    {% endif %}
+    {% else %}
     <p class="hint" style="margin:0 0 10px">Exchange Online nimmt Post vom Relay nur über einen Inbound-Connector an. Den legt das Relay selbst an, per Klick unten — du tippst nichts. Er erkennt den Dienst <strong>am TLS-Zertifikat</strong> (empfohlen, siehe <a href="#le-block">Schritt 2</a>) oder <strong>an der öffentlichen IP</strong>. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#inbound-connector" target="_blank" rel="noopener">Mehr dazu</a></p>
     {% if not e.azure_app_created %}
     <div class="alert info" style="margin-bottom:0">Erst Schritt 3 abschließen.</div>
@@ -373,6 +429,7 @@
     </div>
     {% endif %}
     {% endif %}
+    {% endif %}
   </div>
 </div>
 
@@ -444,6 +501,9 @@
         einigen Minuten — ein Abschluss, der daran hängt, scheiterte an fremder Verzögerung. -#}
     <h3 style="margin:0 0 6px">Testmail <span class="hint" style="display:inline;font-weight:400">empfohlen</span></h3>
     {% include "_testmail.html" %}
+    {% if not zert_da %}
+    <div class="alert warn" id="abschluss-braucht-zertifikat" style="margin:14px 0 0">Zum Abschließen fehlt noch das TLS-Zertifikat aus <a href="#step-2">Schritt 2</a>. Was ankommt, siehst du schon jetzt in der <a href="/uebersicht">Übersicht</a>.</div>
+    {% endif %}
     <p class="hint" style="margin:14px 0 10px">Nach dem Abschluss zeigt die Startseite die Übersicht statt dieser Einrichtung. Alles Weitere — Zustellung an Exchange, Zertifikate, Adressen — findest du unter Einstellungen.</p>
     <div class="actions">
       <button class="btn primary" onclick="abschliessen(this)" {% if e.setup_complete and not e.offene_schritte %}disabled{% endif %}>Einrichtung abschließen</button>
@@ -576,6 +636,52 @@ async function einfuegen(pasteId) {
   }
   setTimeout(function () { location.reload(); }, 1500);
 }
+// ── Ohne Microsoft-Anmeldung ──
+async function handWeg(btn, an) {
+  const r = await knopfAktion(btn, '', () => postJSON('/api/setup/von-hand', { an: an }), {gesperrtLassen: true});
+  if (r.ok) { location.hash = 'step-3'; location.reload(); return; }
+  btn.disabled = false;
+  showMsg(an ? 'hand-weg-result' : 'hand-result', errText(r), false);
+}
+async function handSpeichern() {
+  const daten = { ADRESSEN_ZUSAETZLICH: document.getElementById('hand-adressen').value };
+  const smarthost = document.getElementById('hand-smarthost');
+  if (smarthost) daten.EXO_SMARTHOST = smarthost.value.trim();
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', daten));
+  wacheFertig('hand-btn', r.ok, r.ok ? undefined : 'nicht gespeichert');
+  showMsg('hand-result', r.ok ? '' : errText(r), !!r.ok);
+  if (r.ok) setTimeout(function () { location.reload(); }, 800);
+}
+// → Befehl mit den eingetragenen Adressen oder null, solange eine fehlt oder keine IPv4-Adresse ist.
+function handBefehl() {
+  const vorlage = document.getElementById('hand-befehl').dataset.vorlage;
+  if (vorlage.indexOf('{IPS}') < 0) return vorlage;
+  const ips = document.getElementById('hand-ips').value.split(/[,;\s]+/).filter(Boolean);
+  if (!ips.length || !ips.every(function (ip) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && ip.split('.').every(function (t) { return Number(t) < 256; }); })) return null;
+  return vorlage.replace('{IPS}', "@('" + ips.join("', '") + "')");
+}
+function handBefehlZeigen() {
+  const feld = document.getElementById('hand-befehl');
+  if (!feld) return;
+  const befehl = handBefehl();
+  feld.textContent = 'Connect-ExchangeOnline\n' + (befehl || feld.dataset.vorlage.replace('{IPS}', '<öffentliche IP>'));
+  document.getElementById('hand-kopieren').disabled = !befehl;
+}
+function handBefehlKopieren(btn) {
+  zwischenablage(document.getElementById('hand-befehl').textContent).then(function () { showMsg('hand-befehl-result', 'kopiert', true); }).catch(function () {
+    const bereich = document.createRange();      // ohne Zwischenablage (über HTTP): markieren, der Nutzer kopiert selbst
+    bereich.selectNodeContents(document.getElementById('hand-befehl'));
+    const auswahl = window.getSelection();
+    auswahl.removeAllRanges(); auswahl.addRange(bereich);
+    showMsg('hand-befehl-result', 'Markiert. Kopiere mit Strg+C.', true);
+  });
+}
+async function handConnector(cb) {
+  const r = await postJSON('/api/setup/von-hand', { connector: cb.checked });
+  if (!r.ok) { cb.checked = !cb.checked; showMsg('hand-connector-result', errText(r), false); return; }
+  setTimeout(function () { location.reload(); }, 300);
+}
+document.addEventListener('DOMContentLoaded', handBefehlZeigen);
 async function exoPruefen(btn) {
   const r = await knopfAktion(btn, 'prüft (bis zu einer Minute) …', () => postJSON('/api/setup/exo-check', {}));
   showMsg('exo-result', r.text || errText(r), !!r.ok);

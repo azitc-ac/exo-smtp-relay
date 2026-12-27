@@ -103,6 +103,50 @@ def log_event(*, sender: str, recipients: list[str], subject: str, message_id: s
         log.warning("mail_audit: Schreiben fehlgeschlagen: %s", exc)
 
 
+SUCHWOERTER_MAX = 8
+
+
+def suchen(text: str = "", *, nur_fehler: bool = False, tage: int = 30, vor: int = 0, limit: int = 25,
+           geraete: dict[str, str] | None = None) -> dict:
+    """Letzte Einlieferungen, durchsuchbar → {"zeilen": [...], "weitere": bool}, neueste zuerst.
+
+    Jedes Wort muss vorkommen: in Absender, Empfänger, Betreff, Adresse des Geräts, Fehlertext oder im Namen des Geräts
+    (`geraete`: {ip: name}, der Name steht nicht im Mail-Protokoll). Groß und klein zählen nicht, auch bei Umlauten; `LIKE` kann
+    das nur für A bis Z. `vor`: laufende Nummer, ab der weitergeblättert wird."""
+    if not _initialised:
+        return {"zeilen": [], "weitere": False}
+    geraete = geraete or {}
+    grenze = (datetime.now(timezone.utc) - timedelta(days=tage)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    bedingungen, params = ["ts >= ?"], [grenze]
+    if vor:
+        bedingungen.append("id < ?")
+        params.append(vor)
+    if nur_fehler:
+        bedingungen.append("action <> 'relay'")
+    woerter = str(text or "").casefold().split()[:SUCHWOERTER_MAX]
+    if woerter:
+        bedingungen.append("passt(sender, recipients, subject, quelle, error)")
+
+    def passt(*felder) -> bool:
+        alles = " ".join([*(str(f) for f in felder if f), geraete.get(felder[3] or "", "")]).casefold()
+        return all(w in alles for w in woerter)
+    try:
+        with _conn() as conn:
+            conn.create_function("passt", 5, passt)
+            zeilen = [dict(z) for z in conn.execute(
+                f"SELECT * FROM mail_log WHERE {' AND '.join(bedingungen)} ORDER BY id DESC LIMIT ?", (*params, limit + 1))]
+    except Exception as exc:                                  # noqa: BLE001
+        log.warning("mail_audit: Suche fehlgeschlagen: %s", exc)
+        return {"zeilen": [], "weitere": False, "fehler": True}
+    for d in zeilen:
+        try:
+            d["recipients"] = json.loads(d.get("recipients") or "[]")
+        except ValueError:
+            d["recipients"] = []
+        d["geraet"] = geraete.get(d.get("quelle") or "", "")
+    return {"zeilen": zeilen[:limit], "weitere": len(zeilen) > limit}
+
+
 def query_events(*, action: str | None = None, quelle: str | None = None,
                  limit: int = 200, offset: int = 0) -> list[dict]:
     if not _initialised:

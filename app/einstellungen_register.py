@@ -74,6 +74,8 @@ REGISTER: dict[str, E] = {
     "SESSION_SECRET": E(GEHEIMNIS, grund="Entsteht beim ersten Start, signiert die Anmeldung und wird nie "
                                          "angezeigt oder eingegeben; ein neuer Wert meldet alle ab."),
     "SETUP_COMPLETE": E(ZUSTAND),
+    "EINRICHTUNG_VON_HAND": E(OPTION, "/api/setup/von-hand"),
+    "CONNECTOR_VON_HAND": E(OPTION, "/api/setup/von-hand"),
     # ── Anbindung an Entra und Exchange Online ──────────────────────────────
     "TENANT_DOMAIN": E(OPTION, _ES),
     "CLIENT_ID": E(OPTION, _ES),
