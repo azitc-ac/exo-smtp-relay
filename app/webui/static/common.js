@@ -832,6 +832,13 @@ function speicherWache(knopf, felder, options) {
   let stand = standJetzt();
   let timer = null;
 
+  // Was beim Klick auf Speichern dastand, und ob danach noch jemand etwas geändert hat. Eine Änderung während des
+  // Speicherns ging nicht mit hinaus und muss offen bleiben. Ohne sie gilt der Stand NACH dem Speichern: Die Seite darf
+  // Felder dabei selbst angleichen (Geheimnisfeld leeren, Schreibweise des Servers übernehmen).
+  let gesendet = null, seitherGeaendert = false;
+  btn.addEventListener('click', () => { gesendet = standJetzt(); seitherGeaendert = false; }, true);
+  const eingabe = () => { seitherGeaendert = true; zeichnen(); };
+
   // ⚠️ DER BEOBACHTER DARF SICH NICHT SELBST AUSLÖSEN.
   //
   // `zeichnen()` ändert selbst das DOM — `btn.disabled` und den Hinweistext.
@@ -880,8 +887,10 @@ function speicherWache(knopf, felder, options) {
     // Delegiert statt je Feld gebunden: Zeilen entstehen und verschwinden zur
     // Laufzeit, und eine Bindung an ein Feld, das es noch nicht gibt, geht ins
     // Leere. Der Beobachter fängt zusätzlich das Hinzufügen und Löschen selbst.
-    behaelter.addEventListener('input', zeichnen);
-    behaelter.addEventListener('change', zeichnen);
+    behaelter.addEventListener('input', eingabe);
+    behaelter.addEventListener('change', eingabe);
+    // Zeile entfernen oder verschieben löst kein input aus.
+    behaelter.addEventListener('click', e => { if (!btn.contains(e.target)) seitherGeaendert = true; });
     if (typeof MutationObserver !== 'undefined') {
       beobachter = new MutationObserver(zeichnen);
       beobachter.observe(behaelter, BEOBACHTET);
@@ -889,15 +898,18 @@ function speicherWache(knopf, felder, options) {
   }
   // Auch neben einem Bereich: Ein Einzelfeld liegt meist außerhalb, seine Ereignisse kommen dort nie an.
   els.forEach(el => {
-    el.addEventListener('input', zeichnen);
-    el.addEventListener('change', zeichnen);
+    el.addEventListener('input', eingabe);
+    el.addEventListener('change', eingabe);
   });
   zeichnen();
   _speicherKnoepfe.push(btn);
 
   return {
     erledigt(text) {
-      stand = standJetzt();
+      const offen = gesendet !== null && seitherGeaendert && gesendet !== standJetzt();
+      stand = offen ? gesendet : standJetzt();
+      gesendet = null;
+      if (offen) { zeichnen(); return; }
       btn.disabled = true;
       _speicherLeisteZeichnen();
       hinweis.dataset.zustand = 'fertig';
@@ -912,6 +924,7 @@ function speicherWache(knopf, felder, options) {
       }, 4000);
     },
     fehlgeschlagen(text) {
+      gesendet = null;
       hinweis.dataset.zustand = 'fehler';
       fehlerStand = standJetzt();
       // Steht der Grund des Servers schon da (savePartial schreibt in denselben Hinweis), bleibt er stehen.
@@ -922,6 +935,7 @@ function speicherWache(knopf, felder, options) {
     },
     zuruecksetzen() {
       stand = standJetzt();
+      gesendet = null;
       zeichnen();
     },
     gesperrt() { return hinweis.dataset.zustand !== 'fehler' && standJetzt() === stand; },
