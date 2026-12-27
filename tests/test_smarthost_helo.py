@@ -86,4 +86,4 @@ def test_nur_verbinden_oeffnet_smtp_verbindungen():
     treffer = [f"{p.relative_to(APP)}:{n}" for p in APP.rglob("*.py")
                for n, z in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
                if re.search(r"smtplib\.SMTP(_SSL)?\(", z)]
-    assert [t.split(":")[0] for t in treffer] == ["smarthost.py"], treffer
+    assert {t.split(":")[0] for t in treffer} == {"smarthost.py"}, treffer

@@ -105,8 +105,8 @@ templates.env.globals["lernmodus_rest_min"] = _lernmodus_rest_min
 def _relay_aus_gemeldet() -> bool:
     """Relay abgeschaltet? Dann wird nichts zurückgehalten, sondern alles abgewiesen."""
     try:
-        return bool(settings_store.get("SETUP_COMPLETE")) \
-            and not settings_store.get("SMTP_RELAY_ENABLED")
+        import stoermeldung
+        return stoermeldung.relay_aus()
     except Exception:                                         # noqa: BLE001
         return False
 
@@ -118,10 +118,8 @@ def _adressen_gemeldet() -> bool:
     """Keine Postfachadresse bekannt → `smtp_relay.pruefe` weist jede
     Einlieferung mit 451 ab. `known_addresses()` fragt nie selbst ab."""
     try:
-        if not settings_store.get("SETUP_COMPLETE"):
-            return False
-        import exo_mailboxes
-        return not exo_mailboxes.known_addresses()
+        import stoermeldung
+        return stoermeldung.adressen_fehlen()
     except Exception:                                         # noqa: BLE001
         return False
 

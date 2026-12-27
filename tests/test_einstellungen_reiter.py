@@ -27,7 +27,7 @@ SEITE = (VORLAGEN / "einstellungen.html").read_text("utf-8")
 
 # Die gewollte Zuordnung. Ändert sie sich, ändert sich dieser Test mit — bewusst.
 ERWARTET = {
-    "allgemein": ["relay", "tls", "passwort", "betrieb"],
+    "allgemein": ["relay", "tls", "passwort", "betrieb", "stoermeldung"],
     "exo": ["rueckweg", "tenant", "adressen", "connector"],
     "erweitert": ["lastgrenzen", "direkt", "routing", "dkim", "exo-annahme", "proxy"],
 }

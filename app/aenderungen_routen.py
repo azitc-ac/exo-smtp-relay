@@ -23,6 +23,8 @@ ROUTEN: dict[str, R | str] = {
     "POST /api/backup/erstellen": R(BETRIEB, "Backup erstellt"),
     "POST /api/backup/inspect": _PRUEFUNG,
     "POST /api/backup/restore": R(BETRIEB, "Backup eingespielt"),
+    "POST /api/stoermeldung": EINSTELLUNGEN,
+    "POST /api/stoermeldung/test": R(BETRIEB, "Testmeldung für Störungen gesendet"),
     "POST /api/dashboard/gesehen": "blendet nur einen Hinweis aus",
     "POST /api/testmail": R(BETRIEB, "Testmail gesendet", ("von", "an")),
     "POST /api/tls/neustart": R(BETRIEB, "Neustart angestoßen"),
@@ -90,6 +92,10 @@ NAMEN = {
     "LOG_RETENTION_DAYS": "Aufbewahrung der Protokolle", "AENDERUNGEN_RETENTION_DAYS": "Aufbewahrung des Änderungsprotokolls",
     "LOG_TIMEZONE": "Zeitzone", "PUBLIC_HOSTNAME": "Hostname", "SESSION_SECRET": "Schlüssel der Sitzungen",
     "DOMAIN_ROUTES": "Route einer Domäne", "EXTERN_ROUTE": "Ziel für externe Empfänger", "GATEWAY_NAME": "Name des Relays",
+    "STOERUNG_AN": "Störungen per Mail melden", "STOERUNG_EMPFAENGER": "Störungen melden an",
+    "STOERUNG_HOST": "Störungsmeldung: Mailserver", "STOERUNG_PORT": "Störungsmeldung: Port",
+    "STOERUNG_USER": "Störungsmeldung: Login", "STOERUNG_PW": "Störungsmeldung: Passwort",
+    "STOERUNG_ABSENDER": "Störungsmeldung: Absender",
     "SMTP_QUELL_NETZE": "Erlaubte Netze", "SMTP_RELAY_LERN_BIS": "Lernmodus bis", "SETUP_COMPLETE": "Einrichtung abgeschlossen",
 }
 FELDER = {

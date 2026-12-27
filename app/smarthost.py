@@ -53,10 +53,13 @@ def rechnername() -> str:
     return name if "." in name else "[127.0.0.1]"
 
 
-def verbinden(host: str, port: int, timeout: int) -> smtplib.SMTP:
-    """EINZIGER Weg zu einer SMTP-Verbindung (Exchange und Testmail an den eigenen Listener):
-    meldet sich immer mit `eigener_name()`."""
-    return smtplib.SMTP(host, port, timeout=timeout, local_hostname=eigener_name() or rechnername())
+def verbinden(host: str, port: int, timeout: int, tls: ssl.SSLContext | None = None) -> smtplib.SMTP:
+    """EINZIGER Weg zu einer SMTP-Verbindung (Exchange, Testmail an den eigenen Listener, Störungsmeldung):
+    meldet sich immer mit `eigener_name()`. `tls`: Verschlüsselung ab dem ersten Byte (Port 465)."""
+    name = eigener_name() or rechnername()
+    if tls is not None:
+        return smtplib.SMTP_SSL(host, port, timeout=timeout, local_hostname=name, context=tls)
+    return smtplib.SMTP(host, port, timeout=timeout, local_hostname=name)
 
 
 ALTWERTE_NAME = "BASIC_ALTWERTE"

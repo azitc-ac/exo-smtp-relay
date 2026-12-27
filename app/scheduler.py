@@ -1,5 +1,6 @@
-"""Wiederkehrende Arbeiten — ein Faden, zwei Takte.
+"""Wiederkehrende Arbeiten — ein Faden, drei Takte.
 
+Alle 5 Minuten: Störungen per Mail melden (stoermeldung.takt).
 Stündlich: Postfachliste aus Exchange Online nachladen (wenn eingeschaltet),
            TLS-Zertifikat prüfen und über Let's Encrypt erneuern (`_tls_pruefen`,
            höchstens ein Versuch je Tag), Zertifikat der Azure-DNS-App erneuern
@@ -8,7 +9,7 @@ Stündlich: Postfachliste aus Exchange Online nachladen (wenn eingeschaltet),
 Täglich:   Mail-Protokoll und Tageszähler der Geräte aufräumen, Ausgangsadresse des
            Direktversands nachmessen (direktweg.ausgang_taeglich).
 
-Bewusst ohne Bibliothek: Zwei Takte rechtfertigen keinen Zeitplaner mit
+Bewusst ohne Bibliothek: Drei Takte rechtfertigen keinen Zeitplaner mit
 eigener Konfiguration. `stop()` beendet den Faden beim Herunterfahren.
 """
 from __future__ import annotations
@@ -190,7 +191,9 @@ def _taeglich() -> None:
 
 
 def _lauf() -> None:
+    import stoermeldung
     naechste_stunde = 0.0                     # sofort beim Start
+    naechste_meldung = time.monotonic() + stoermeldung.TAKT_S
     naechster_tag = time.monotonic() + TAG
     while not _stop.is_set():
         jetzt = time.monotonic()
@@ -206,6 +209,12 @@ def _lauf() -> None:
             except Exception as exc:                          # noqa: BLE001
                 log.error("Täglicher Lauf fehlgeschlagen: %s", exc)
             naechster_tag = jetzt + TAG
+        if jetzt >= naechste_meldung:
+            try:
+                stoermeldung.takt()
+            except Exception as exc:                          # noqa: BLE001
+                log.error("Störungsmeldung: %s", exc)
+            naechste_meldung = jetzt + stoermeldung.TAKT_S
         _stop.wait(30)
 
 

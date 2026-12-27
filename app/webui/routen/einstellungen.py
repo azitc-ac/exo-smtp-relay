@@ -21,6 +21,7 @@ import exo_setup
 import settings_store
 import smarthost
 import speicher
+import stoermeldung
 import testmail
 import le_certbot
 import tls_acme_dns
@@ -43,7 +44,7 @@ async def einstellungen_page(request: Request, user: str = Depends(_require_admi
                  "pwsh": config.PWSH, "data_dir": config.DATA_DIR,
                  "smtp_port": config.SMTP_PORT, "tm": testmail.zustand(), "annahme": annahme.stand(),
                  "direkt": _direkt_zustand(), "exo_an": exo_quelle.zustand(),
-                 "anbindung": _anbindung(), "speicher": speicher.stand(),
+                 "anbindung": _anbindung(), "speicher": speicher.stand(), "stoer": stoermeldung.stand(),
                  "umstellung": smarthost.modus() == "umstellung",
                  "altwerte_gesichert": smarthost.altwerte_gesichert()})
 
@@ -149,6 +150,9 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         # Konfiguration für Postfix — hier gingen alle drei verloren.
         return JSONResponse({"ok": False, "error": "Direktversand bitte im eigenen Abschnitt speichern ("
                              + ", ".join(direkt) + ")"}, status_code=400)
+    if any(k.startswith("STOERUNG_") for k in uebernommen):
+        # Nur über /api/stoermeldung: dort werden Adressen, Mailserver und Kennwort zusammen geprüft.
+        return JSONResponse({"ok": False, "error": "Störungen per Mail bitte im eigenen Abschnitt einstellen."}, status_code=400)
     dkim = sorted(k for k in uebernommen if k.startswith("DKIM_"))
     if dkim:
         # Nur über /api/dkim/*: Eine Domäne ohne Schlüsseldatei ließe jede Mail scheitern zu signieren,
@@ -213,6 +217,24 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         log_manager.stufe_anwenden()    # wirkt sofort, nicht erst nach dem Neustart
     log.info("Einstellungen durch %s geändert: %s", user, ", ".join(sorted(uebernommen)))
     return JSONResponse({"ok": True, "verworfen": verworfen})
+
+
+# ── Störungen per Mail melden (stoermeldung.py) ──────────────────────────────
+
+@router.post("/api/stoermeldung")
+async def api_stoermeldung(request: Request, user: str = Depends(_require_admin)):
+    daten = await request.json()
+    try:
+        stoermeldung.speichern(daten if isinstance(daten, dict) else {})
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    log.info("Störungen per Mail durch %s gespeichert: an=%s", user, settings_store.get("STOERUNG_AN"))
+    return JSONResponse({"ok": True, "stand": stoermeldung.stand()})
+
+
+@router.post("/api/stoermeldung/test")
+async def api_stoermeldung_test(user: str = Depends(_require_admin)):
+    return JSONResponse(await asyncio.to_thread(stoermeldung.probe))
 
 
 # ── Direktversand (nur Docker, direktweg.py) ─────────────────────────────────

@@ -154,6 +154,55 @@
   <p class="hint" style="margin-top:12px">Datenverzeichnis: <code>{{ data_dir }}</code> · SMTP-Port: <code>{{ smtp_port }}</code> · Version {{ version }}</p>
 </div>
 
+<!-- ── Störungen per Mail melden ─────────────────────────────────────────── -->
+<div class="settings-card" id="stoermeldung">
+  <h2 style="margin-top:0">Störungen per Mail melden</h2>
+  <p class="hint" style="margin:0 0 10px;max-width:720px">Das Relay schreibt dir, wenn die Zustellung an Exchange gestört ist, Postfachadressen fehlen, das Relay länger als eine Stunde ausgeschaltet ist, das TLS-Zertifikat abläuft oder der Speicher knapp wird. Ist es behoben, bekommst du wieder eine Mail.</p>
+  {{ statuszeile('stoer-status', stoer.zustand, stoer.text, kennung='stoer-an') }}
+  <div class="settings-row">
+    <label for="stoer-an">Störungen per Mail melden</label>
+    <input type="checkbox" id="stoer-an" data-schalter {% if stoer.an %}checked{% endif %}>
+  </div>
+  <div class="settings-row">
+    <label for="stoer-empfaenger">Melden an</label>
+    <input type="text" id="stoer-empfaenger" value="{{ stoer.empfaenger }}" placeholder="z. B. it@example.com" style="width:320px" autocomplete="off">
+    <span class="hint">Mehrere Adressen mit Komma trennen. Am sichersten ist eine Adresse außerhalb deines Tenants dabei.</span>
+  </div>
+  <h3 style="margin:18px 0 6px;font-size:14px">Zweiter Weg</h3>
+  <p class="hint" style="margin:0 0 10px;max-width:720px">Ist die Zustellung an Exchange gestört, kommt auch die Meldung darüber nicht an. Trag deshalb einen anderen Mailserver ein, zum Beispiel den eines Postfachs bei einem anderen Anbieter. Das Relay nutzt ihn nur für diese Mails.</p>
+  <div class="settings-row">
+    <label for="stoer-host">Anderer Mailserver</label>
+    <input type="text" id="stoer-host" value="{{ stoer.host }}" placeholder="z. B. smtp.example.net" style="width:260px" autocomplete="off">
+  </div>
+  <div class="settings-row">
+    <label for="stoer-port">Port des Mailservers</label>
+    <input type="number" id="stoer-port" value="{{ stoer.port }}" min="1" max="65535" style="width:90px">
+    <span class="hint">Meist 587, bei manchen Anbietern 465.</span>
+  </div>
+  <div class="settings-row">
+    <label for="stoer-benutzer">Login für die Meldungen</label>
+    <input type="text" id="stoer-benutzer" value="{{ stoer.benutzer }}" style="width:260px" autocomplete="off">
+  </div>
+  <div class="settings-row">
+    <label for="stoer-kennwort">Passwort für die Meldungen</label>
+    <input type="password" id="stoer-kennwort" placeholder="{{ '•••• gesetzt' if stoer.hat_kennwort else '—' }}" style="width:260px" autocomplete="new-password">
+    <span class="hint">Leer = unverändert. Es wird nur verschlüsselt übertragen.</span>
+  </div>
+  <div class="settings-row">
+    <label for="stoer-absender">Absender der Meldung</label>
+    <input type="text" id="stoer-absender" value="{{ stoer.absender }}" placeholder="optional" style="width:260px" autocomplete="off">
+    <span class="hint">Leer = das Login, wenn es eine Mailadresse ist, sonst die erste Adresse bei „Melden an“.</span>
+  </div>
+  <div class="actions">
+    <button class="btn secondary" id="stoer-btn" data-wache-label="Störungen per Mail melden"
+            data-wache="stoer-an,stoer-empfaenger,stoer-host,stoer-port,stoer-benutzer,stoer-kennwort,stoer-absender"
+            onclick="stoerSpeichern()">Speichern</button>
+    <button class="btn secondary" id="stoer-test-btn" onclick="stoerTesten(this)">Testmeldung senden</button>
+  </div>
+  <div id="stoer-result" style="font-size:13px;margin-top:8px"></div>
+  <p class="hint" style="margin-top:12px;max-width:720px">Steht der Rechner still, kann das Relay nichts mehr melden. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#störungen-per-mail-melden" target="_blank" rel="noopener">Mehr dazu</a></p>
+</div>
+
 </div>
 
 <div class="reiter-fenster" id="fenster-exo" data-reiter="exo" role="tabpanel" hidden>
@@ -867,6 +916,26 @@ async function rueckwegSpeichern() {
   // Erst nach knopfAktion melden: Die Wache sperrt den Knopf danach selbst, wenn nichts mehr offen ist.
   const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/einstellungen', daten));
   wacheFertig('rueckweg-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+}
+async function stoerSpeichern() {
+  const daten = {an: document.getElementById('stoer-an').checked, empfaenger: wert('stoer-empfaenger'), host: wert('stoer-host'),
+    port: wert('stoer-port'), benutzer: wert('stoer-benutzer'), kennwort: document.getElementById('stoer-kennwort').value,
+    absender: wert('stoer-absender')};
+  const r = await knopfAktion(klickKnopf(), '', () => postJSON('/api/stoermeldung', daten));
+  if (r.ok) {
+    const pw = document.getElementById('stoer-kennwort');
+    pw.value = '';
+    pw.placeholder = r.stand.hat_kennwort ? '•••• gesetzt' : '—';
+    statusZeigen('stoer-status', r.stand.zustand, r.stand.text);
+  }
+  wacheFertig('stoer-btn', r.ok, r.ok ? undefined : (r.error || 'nicht gespeichert'));
+  showMsg('stoer-result', r.ok ? '' : (r.error || 'nicht gespeichert'), !!r.ok);   // Erfolg meldet die Speicherwache am Knopf
+}
+async function stoerTesten(knopf) {
+  // Geprüft wird, was gespeichert ist; ungespeicherte Angaben gäben ein Ergebnis für etwas anderes.
+  if (!document.getElementById('stoer-btn').disabled) { showMsg('stoer-result', 'Speichere zuerst deine Änderungen, dann testen.', false); return; }
+  const r = await knopfAktion(knopf, 'sendet …', () => postJSON('/api/stoermeldung/test', {}));
+  showMsg('stoer-result', r.text || r.error || 'fehlgeschlagen', !!r.ok);
 }
 function direktModusZeigen() {
   document.getElementById('direkt-smarthost').style.display =

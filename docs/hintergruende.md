@@ -241,6 +241,28 @@ Laufwerk dieses Ordners frei ist, und die Größe des Postfix-Protokolls. Unter 
 Abhilfe: „Aufbewahrung (Tage)“ in den Einstellungen verkürzen, alte Sicherungen löschen oder die Platte
 vergrößern. Das Postfix-Protokoll wächst mit der Zahl der Zustellungen (rund 540 Byte je Mail).
 
+## Störungen per Mail melden
+
+Einstellungen → Allgemein → „Störungen per Mail melden“. Das Relay sieht alle fünf Minuten nach und schreibt dir bei:
+
+| Störung | Mail nach |
+|---|---|
+| Zustellung an Exchange gestört | 5 Minuten |
+| Keine Postfachadressen bekannt | 15 Minuten |
+| Relay abgeschaltet | 1 Stunde |
+| TLS-Zertifikat läuft ab oder ist abgelaufen | sofort, sobald die Frist zur Erneuerung läuft; bei automatischer Erneuerung 7 Tage vor dem Ablauf |
+| Speicher knapp oder fast voll | sofort |
+
+Solange eine Störung besteht, erinnert dich das Relay einmal am Tag. Ist sie behoben, bekommst du eine Mail „Behoben“. Bei der Zustellung
+kommt sie erst, wenn wieder eine Mail durchging.
+
+**Zweiter Weg:** Das Relay versucht zuerst den Mailserver, den du dort einträgst, dann die normale Zustellung über Exchange. Ohne eigenen
+Mailserver kommt die Meldung „Zustellung an Exchange gestört“ erst an, wenn die Störung vorbei ist. Mit Login sendet das Relay nur
+verschlüsselt (Port 587 mit STARTTLS oder Port 465).
+
+**Was das Relay nicht melden kann:** Steht der Rechner oder der Dienst still, sendet niemand. Hast du eine Überwachung, lass sie
+`http://<Relay>:<Port>/health` abrufen, mit Zertifikat `https://<Hostname>:<Port>/health`. Kommt keine Antwort, läuft das Relay nicht.
+
 ## Empfänger-Bilanz
 
 Jeder Empfänger einer eingelieferten Mail bekommt genau ein Ergebnis: zugestellt, endgültig abgelehnt (5xx)

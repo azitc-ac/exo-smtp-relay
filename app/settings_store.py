@@ -38,6 +38,15 @@ DEFAULTS: dict = {
     "SMTP_MAX_JE_ADRESSE": 100,
     "SMTP_ARBEITER": 32,               # arbeiter_pool: gleichzeitig bearbeitete Nachrichten (1–256), wirkt nach Neustart
     "LOG_TIMEZONE": "Europe/Berlin",
+    # ── Störungen per Mail melden (stoermeldung.py) ──────────────────────────
+    "STOERUNG_AN": False,
+    "STOERUNG_EMPFAENGER": [],
+    "STOERUNG_HOST": "",            # zweiter Weg: Mailserver außerhalb des Tenants; leer = nur über Exchange
+    "STOERUNG_PORT": 587,
+    "STOERUNG_USER": "",
+    "STOERUNG_PW": "",
+    "STOERUNG_ABSENDER": "",        # leer = Benutzername, sonst der erste Empfänger
+    "STOERUNG_STAND": {},           # {offen: {kennung: {seit, gemeldet, …}}, versuch: {zeit, ok, text}}
     "WEBUI_USERNAME": "admin",
     "ADMIN_PASSWORD_HASH": "",
     "SESSION_SECRET": "",
@@ -190,6 +199,7 @@ SECRET_KEYS = frozenset({
     "SUBMIT_PASSWORD",
     "SUBMIT_CLIENT_SECRET",
     "DIREKT_SMARTHOST_PW",
+    "STOERUNG_PW",
 } | _DNS01_GEHEIM)
 
 # Schlüssel, die nie über die Oberfläche geändert werden dürfen.

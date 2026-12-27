@@ -1,7 +1,8 @@
 # Changelog — EXO SMTP Relay
 
-## 0.8.1-beta.1 — 2026-12-26 — Hinweise zum Betriebssystem sagen, was zu tun ist
+## 0.8.1-beta.1 — 2026-12-26 — Störungen per Mail, klarere Hinweise zum Betriebssystem
 
+- **Neu: Störungen per Mail melden.** Einstellungen → Allgemein → „Störungen per Mail melden“: Das Relay schreibt dir, wenn die Zustellung an Exchange gestört ist, Postfachadressen fehlen, das Relay länger als eine Stunde ausgeschaltet ist, das TLS-Zertifikat abläuft oder der Speicher knapp wird, und noch einmal, wenn es behoben ist. Trag dort einen zweiten Mailserver außerhalb deines Tenants ein, sonst kommt die Meldung bei einer gestörten Zustellung nicht an. Ab Werk ist die Meldung aus
 - **Seite Aktualisierung:** „Neustart des Hosts nötig“ sagt jetzt, dass die Updates schon installiert sind und erst nach dem Neustart wirken, welche Pakete betroffen sind und seit wann der Neustart aussteht. Bei ausgeschalteten Sicherheitsupdates und voller Platte steht dabei, was zu tun ist
 
 **Zu tun:** Es ist nichts zu tun.
