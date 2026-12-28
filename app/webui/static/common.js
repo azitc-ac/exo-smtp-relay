@@ -33,6 +33,7 @@ function escAttr(s) {
 function showMsg(el, text, ok) {
   if (typeof el === 'string') el = document.getElementById(el);
   if (!el) return;
+  delete el.dataset.laeuft;      // ein Ergebnis beendet den drehenden Pfeil (laeuftZeigen)
   el.textContent = text;
   el.dataset.state = ok ? 'ok' : 'err';
   // `hidden` mit räumen: style.css setzt [hidden] auf display:none !important,
