@@ -253,7 +253,7 @@ def _vorgabe_kennwort_sperre(request: Request, user: str) -> None:
     erreicht, bevor der Betreiber Schritt 1 abgeschlossen hat, hätte die
     Verwaltung — und damit die Geräteliste, also wer Post einliefern darf.
 
-    Das Relay kennt nur die örtliche Anmeldung; es gibt keine Entra-Kennung,
+    Das Relay kennt nur die lokale Anmeldung; es gibt keine Entra-Kennung,
     die ausgenommen werden müsste.
     """
     if request.url.path in NUR_MIT_VORGABE_KENNWORT:

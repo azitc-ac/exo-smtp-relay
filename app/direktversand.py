@@ -352,7 +352,7 @@ def kopf_bereinigen(content: bytes) -> bytes:
     `Date:` ist Pflicht (RFC 5322 §3.6), `Message-ID:` braucht jeder Empfänger
     zum Zuordnen. Über Exchange Online ergänzt Exchange beide. Postfix tut es
     hier NICHT (`always_add_missing_headers = no`, und das Gateway liefert über
-    das Docker-Netz, nicht örtlich ein) — und es DÜRFTE es auch nicht: Die
+    das Docker-Netz, nicht lokal ein) — und es DÜRFTE es auch nicht: Die
     DKIM-Signatur nennt `date` und `message-id` in h=, eine nachträglich
     eingefügte Zeile bräche sie. Deshalb hier, vor dem Signieren — sonst ginge
     etwa die ACME-Challenge-Antwort ohne Datum hinaus.

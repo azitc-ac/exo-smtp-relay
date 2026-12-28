@@ -1,6 +1,6 @@
 """Sitzungskeks — signiert mit itsdangerous, Geheimnis in den Einstellungen.
 
-Nur die örtliche Anmeldung (Benutzername + Passwort). Kein Microsoft-Login:
+Nur die lokale Anmeldung (Benutzername + Passwort). Kein Microsoft-Login:
 Ein Relay steht im eigenen Netz, wird von einer Person verwaltet, und jede
 Anbindung an Entra wäre hier mehr Angriffsfläche als Nutzen.
 """
@@ -37,7 +37,7 @@ def _secret() -> str:
 # alle älteren Sitzungen ungültig.
 
 def _kennwort_kennung() -> str:
-    """Kurze Kennung des gültigen örtlichen Kennworts — kein Rückschluss darauf."""
+    """Kurze Kennung des gültigen lokalen Kennworts — kein Rückschluss darauf."""
     import hashlib
     import config
     grundlage = (settings_store.get("ADMIN_PASSWORD_HASH")

@@ -1,4 +1,4 @@
-"""Anmeldung, Abmeldung, Passwort — nur örtlich.
+"""Anmeldung, Abmeldung, Passwort — nur lokal.
 
 Zwei Adressen sind ohne Wache erreichbar, weil vor der Anmeldung keine Sitzung
 besteht: `/auth/login` (die Seite) und `/auth/local` (das Formular).
