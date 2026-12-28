@@ -55,6 +55,8 @@ MIRRORED: list[tuple[str, str]] = [
     ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
     ("tools/hooks/begriffe_zentral", "Prüfung geschützter Begriffe vor dem Commit"),
     ("tools/hooks/begriffe_pruefen", "Kern dieser Prüfung"),
+    ("tests/netz_sperre.py", "Netz-Sperre der Tests"),
+    ("tests/netz_sperre.cjs", "Netz-Sperre der Tests, Node"),
     ("app/webui/static/common.js", "gemeinsame Frontend-Helfer"),
     ("app/webui/static/relay_kacheln.js", "Kacheln der Gerätepost (Dashboard hier, Relay-Seite dort)"),
     ("app/webui/static/style.css", "Stylesheet"),

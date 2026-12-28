@@ -12,6 +12,25 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import netz_sperre  # noqa: E402
+
+netz_sperre.einrichten()          # vor jedem Anwendungsmodul: wer sich socket-Funktionen beim Import merkt, bekommt die gesperrten
+
+
+@pytest.fixture(autouse=True)
+def _kein_netz(request, monkeypatch):
+    """Rot, sobald ein Test nach außen will, auch wenn der Code den Fehler abfängt. Erste Fixture, also zuletzt geprüft."""
+    netz_sperre.versuche.clear()
+    netz_sperre.erlaubt = {h for m in request.node.iter_markers("netz_lesend") for h in m.args}
+    monkeypatch.setattr("urllib.request.urlopen", netz_sperre.nebenabruf)
+    yield
+    netz_sperre.erlaubt = set()
+    offen = list(dict.fromkeys(netz_sperre.versuche))
+    netz_sperre.versuche.clear()
+    assert not offen, "Der Test will ins Netz, die Gegenstelle gehört ersetzt: " + "; ".join(offen)
+
+
 _TEST_DATA = Path(tempfile.mkdtemp(prefix="exo-relay-tests-"))
 os.environ["DATA_DIR"] = str(_TEST_DATA)
 os.environ.setdefault("PWSH", "pwsh-gibt-es-im-test-nicht")
