@@ -1,4 +1,5 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+dialog { margin: auto; }    /* die Zeile darüber nimmt dem Browser das Zentrieren */
 
 body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -791,6 +792,7 @@ code { overflow-wrap: anywhere; }
     overflow: hidden;
 }
 @media (max-width: 600px) {
+    .user-hdr-info { flex-wrap: wrap; }
     .user-hdr-actions { width: 100%; }
 }
 
@@ -902,6 +904,7 @@ code { overflow-wrap: anywhere; }
 }
 .settings-control > .btn,
 .settings-row > .btn { max-width: 100%; }
+.checkbox-label[hidden] { display: none !important; }
 .checkbox-label {
     display: flex !important;
     align-items: center;
