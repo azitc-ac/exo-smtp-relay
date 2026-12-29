@@ -1,4 +1,4 @@
-"""„Preview“: eine Liste, ein Abzeichen. Was in der Liste steht, ist in der Oberfläche gekennzeichnet, und umgekehrt."""
+"""„Vorschau“: eine Liste, ein Abzeichen. Was in der Liste steht, ist in der Oberfläche gekennzeichnet, und umgekehrt."""
 import re
 from pathlib import Path
 
@@ -25,8 +25,18 @@ def test_kein_abzeichen_von_hand():
 
 
 def test_erprobt_heisst_ohne_abzeichen(monkeypatch):
-    assert "Preview" in pk.marke("dkim") and HINWEIS in pk.hinweis("dkim")
+    assert ">Vorschau<" in pk.marke("dkim") and HINWEIS in pk.hinweis("dkim")
     monkeypatch.setattr(pk, "ERPROBT", frozenset({"dkim"}))
     assert pk.marke("dkim") == "" and pk.hinweis("dkim") == ""
     with pytest.raises(KeyError):
         pk.marke("gibt-es-nicht")
+
+
+def test_nutzer_lesen_vorschau_statt_preview():
+    """Sichtbarer Text der Oberfläche ist deutsch. Bezeichner im Code dürfen „preview“ heißen."""
+    import re
+    from pathlib import Path
+    app = Path(pk.__file__).parent
+    fund = [f"{p.name}: {m}" for p in (*app.rglob("*.html"), *app.rglob("*.py"))
+            for m in re.findall(r"[>„ (]Preview[<“ .,):]", p.read_text(encoding="utf-8"))]
+    assert not fund, fund

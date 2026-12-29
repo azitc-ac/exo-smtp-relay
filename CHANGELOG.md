@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.2 — 2026-12-29 — „Vorschau“ statt „Preview“
+
+- Funktionen, die noch nicht überall erprobt sind, tragen jetzt das Kennzeichen „Vorschau“. Bisher stand dort „Preview“.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.8.1-beta.1 — 2026-12-26 — Störungen per Mail, Einrichtung ohne Microsoft-Anmeldung, Suche in der Übersicht
 
 - **Neu: Störungen per Mail melden.** Einstellungen → Allgemein → „Störungen per Mail melden“: Das Relay schreibt dir, wenn die Zustellung an Exchange gestört ist, Postfachadressen fehlen, das Relay länger als eine Stunde ausgeschaltet ist, das TLS-Zertifikat abläuft oder der Speicher knapp wird, und noch einmal, wenn es behoben ist. Trag dort einen zweiten Mailserver außerhalb deines Tenants ein, sonst kommt die Meldung bei einer gestörten Zustellung nicht an. Ab Werk ist die Meldung aus

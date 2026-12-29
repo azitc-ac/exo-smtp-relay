@@ -36,7 +36,7 @@ Zertifikat einmal abgelaufen, geht es nur noch über eine neue Einrichtung.
 **Die Zone liegt in einem anderen Tenant als dein Konto?** Klappe vor dem Klick „Die Zone liegt in einem anderen
 Tenant als dein Konto“ auf und trage dessen Tenant-ID oder Domäne ein. Ohne die Angabe meldet Microsoft dich immer in
 deinem eigenen Tenant an, und die Zone ist dort nicht zu sehen. Findet sich keine passende Zone, klappt das Feld von
-selbst auf und schlägt die Tenants vor, die Azure zu deinem Konto nennt. Dieser Weg ist als „Preview“ gekennzeichnet:
+selbst auf und schlägt die Tenants vor, die Azure zu deinem Konto nennt. Dieser Weg ist als „Vorschau“ gekennzeichnet:
 Er ist noch nicht in allen Umgebungen erprobt. Es gilt:
 
 - Dein Konto muss in dem Tenant Mitglied oder Gast sein und dort die Rechte unten haben.

@@ -130,7 +130,7 @@ def test_ausserhalb_von_docker_gesperrt(client, lage, monkeypatch):
     assert re.search(r'<fieldset id="routing-felder"[^>]*\bdisabled\b', karte)
 
 
-# ── Kennzeichen „Preview“ ────────────────────────────────────────────────────
+# ── Kennzeichen „Vorschau“ ────────────────────────────────────────────────────
 
 def test_direktversand_als_preview_gekennzeichnet(client):
     html = client.get("/einstellungen").text
@@ -139,7 +139,7 @@ def test_direktversand_als_preview_gekennzeichnet(client):
         assert "preview-marke" in kopf, kennung
     readme = (WURZEL / "README.md").read_text(encoding="utf-8")
     absatz = readme.split("**Direktversand, Mail-Routing und DKIM", 1)[1].split("\n\n", 1)[0]
-    assert "Preview" in absatz
+    assert "Vorschau" in absatz
 
 
 # ── Im Browser ────────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-"""Welche Funktionen als „Preview“ gekennzeichnet sind — EINE Quelle für jedes Abzeichen in der Oberfläche.
+"""Welche Funktionen als „Vorschau“ gekennzeichnet sind — EINE Quelle für jedes Abzeichen in der Oberfläche.
 
 In Vorlagen: {{ preview_marke('azure-dns-anderer-tenant') }} für das Abzeichen, {{ preview_hinweis('azure-dns-anderer-tenant') }} für den Satz an der Karte.
 Aussehen und Regeln: preview_marke.py.
