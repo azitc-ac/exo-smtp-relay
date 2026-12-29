@@ -70,6 +70,12 @@ def stufe_anwenden(wert: str | None = None) -> str:
     if not isinstance(stufe, int):
         name, stufe = "INFO", logging.INFO
     logging.getLogger().setLevel(stufe)
+    # Diese Bibliotheken schreiben bei DEBUG je Verbindung Dutzende Zeilen ohne Nutzen für die Fehlersuche; Warnungen bleiben.
+    for name_fremd in ("asyncio", "httpcore", "msal", "urllib3"):
+        logging.getLogger(name_fremd).setLevel(max(stufe, logging.WARNING))
+    # uvicorn liest die Stufe nur beim Start.
+    for uv in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logging.getLogger(uv).setLevel(stufe)
     return name
 
 

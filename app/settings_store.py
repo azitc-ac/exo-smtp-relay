@@ -30,6 +30,7 @@ DEFAULTS: dict = {
     # ── Betrieb ──────────────────────────────────────────────────────────────
     "GATEWAY_NAME": "EXO SMTP Relay",
     "LOG_LEVEL": "INFO",
+    "LOG_DEBUG_BIS": "",               # log_stufe.py: bis wann DEBUG gilt
     "LOG_RETENTION_DAYS": 30,
     "AENDERUNGEN_RETENTION_DAYS": 365,   # Änderungsprotokoll (aenderungsprotokoll.py)
     # smtp_grenzen: Obergrenzen am Listener, 0 = keine; Überschreitung wird vorläufig abgelehnt

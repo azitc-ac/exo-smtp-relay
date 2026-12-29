@@ -191,6 +191,7 @@ def _taeglich() -> None:
 
 
 def _lauf() -> None:
+    import log_stufe
     import stoermeldung
     naechste_stunde = 0.0                     # sofort beim Start
     naechste_meldung = time.monotonic() + stoermeldung.TAKT_S
@@ -215,6 +216,10 @@ def _lauf() -> None:
             except Exception as exc:                          # noqa: BLE001
                 log.error("Störungsmeldung: %s", exc)
             naechste_meldung = jetzt + stoermeldung.TAKT_S
+        try:
+            log_stufe.takt()
+        except Exception as exc:                              # noqa: BLE001
+            log.error("Log-Stufe: %s", exc)
         _stop.wait(30)
 
 

@@ -129,6 +129,8 @@
     <select id="LOG_LEVEL">
       {% for l in ('DEBUG','INFO','WARNING','ERROR') %}<option {% if s.LOG_LEVEL == l %}selected{% endif %}>{{ l }}</option>{% endfor %}
     </select>
+    <span class="hint">DEBUG ist nur zur Fehlersuche gedacht. Nach 24 Stunden gilt von selbst wieder INFO.</span>
+    <span class="hint" id="log-debug-bis">{% if s.LOG_LEVEL == 'DEBUG' and s.LOG_DEBUG_BIS %}DEBUG läuft bis {{ s.LOG_DEBUG_BIS|ortszeit }}.{% endif %}</span>
   </div>
   <div class="settings-row">
     <label for="LOG_RETENTION_DAYS">Aufbewahrung (Tage)</label>
@@ -146,7 +148,7 @@
   </div>
   <div class="actions">
     <button class="btn secondary" id="betrieb-btn" data-wache="LOG_LEVEL,LOG_RETENTION_DAYS,AENDERUNGEN_RETENTION_DAYS,LOG_TIMEZONE"
-            onclick="speichern('betrieb-btn', ['LOG_LEVEL','LOG_RETENTION_DAYS','AENDERUNGEN_RETENTION_DAYS','LOG_TIMEZONE'])">Speichern</button>
+            onclick="betriebSpeichern()">Speichern</button>
   </div>
   <h3 style="margin:18px 0 6px;font-size:14px">Speicherplatz</h3>
   {{ statuszeile('speicher-stand', {'ok': 'ok', 'warnung': 'warnung', 'fehler': 'fehler'}.get(speicher.zustand, 'aus'), speicher.text ~ ((' · Postfix-Protokoll ' ~ (speicher.protokoll_bytes // 1048576) ~ ' MB') if speicher.protokoll_bytes >= 1048576 else '')) }}
@@ -794,6 +796,14 @@
 </script>
 
 <script>
+async function betriebSpeichern() {
+  const r = await speichern('betrieb-btn', ['LOG_LEVEL', 'LOG_RETENTION_DAYS', 'AENDERUNGEN_RETENTION_DAYS', 'LOG_TIMEZONE']);
+  if (!r.ok) return;
+  // Ohne Neuladen; die Uhrzeit steht nach dem nächsten Laden da.
+  const el = document.getElementById('log-debug-bis');
+  if (document.getElementById('LOG_LEVEL').value !== 'DEBUG') el.textContent = '';
+  else if (!el.textContent.trim()) el.textContent = 'DEBUG läuft jetzt 24 Stunden.';
+}
 // ── Zustandskarten ──
 // Einige Karten zeigen einen Zustand, den Aktionen ANDERER Karten ändern: Mail-Routing zeigt, ob
 // der Direktversand läuft (Direktversand speichern, Hostname unter Relay); Direktversand zeigt

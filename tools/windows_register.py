@@ -48,6 +48,7 @@ ORDNER = {
 }
 
 EINSTELLUNGEN = {
+    "LOG_DEBUG_BIS": {"windows": "kein_bezug", "grund": "Zeitpunkt in den Einstellungen, bis zu dem die Protokollstufe DEBUG gilt"},
     "SUBMISSION_ENABLED": {"windows": "portiert", "grund": "Port 587 hat eine Firewall-Regel (PORTS); der Listener läuft im selben Dienst"},
     "RELAY_IDENT_DEFAULT_DOMAIN": {"windows": "kein_bezug", "grund": "Vorauswahl in der Oberfläche"},
     "AENDERUNGEN_RETENTION_DAYS": {"windows": "kein_bezug", "grund": "Frist in der eigenen Datenbank, auf jedem System gleich"},

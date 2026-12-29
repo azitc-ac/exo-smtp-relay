@@ -1,5 +1,12 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.3 — 2026-12-30 — Protokollstufe DEBUG endet nach 24 Stunden von selbst
+
+- **Einstellungen → Allgemein → Betrieb, Protokollstufe:** DEBUG ist zur Fehlersuche gedacht und füllt den Datenträger. Nach 24 Stunden gilt von selbst wieder INFO. Bis wann DEBUG läuft, steht neben dem Feld, der Rücksprung unter Protokolle → Änderungen. Steht dein Relay schon auf DEBUG, beginnen die 24 Stunden mit diesem Update
+- Bei DEBUG fehlen jetzt die Meldungen der Bibliotheken asyncio, httpcore, msal und urllib3. Sie füllten die Datei und halfen bei der Fehlersuche nicht. Ihre Warnungen bleiben
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.8.1-beta.2 — 2026-12-29 — „Vorschau“ statt „Preview“
 
 - Funktionen, die noch nicht überall erprobt sind, tragen jetzt das Kennzeichen „Vorschau“. Bisher stand dort „Preview“.

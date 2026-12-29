@@ -39,6 +39,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/os_inventar_host.py", "Betriebssystem-Inventar schreiben (läuft im Update-Dienst auf dem Host)"),
     ("app/smtp_rauschen.py", "abgebrochene Fremdverbindungen leiser"),
     ("app/mail_trace.py", "Trace-ID je Nachricht"),
+    ("app/log_stufe.py", "Log-Stufe DEBUG nur vorübergehend"),
     ("app/runtime_state.py", "prozessweiter Laufzeitzustand"),
     ("app/netzfehler.py", "Netzfehler in Worten"),
     ("app/login_drossel.py", "Backoff nach Fehlversuchen"),

@@ -216,7 +216,9 @@ async def api_einstellungen(request: Request, user: str = Depends(_require_admin
         postfix_protokoll.tage_schreiben()      # Aufbewahrung und Zeitzone gelten auch für das Postfix-Protokoll
     if "LOG_LEVEL" in uebernommen:
         import log_manager
+        import log_stufe
         log_manager.stufe_anwenden()    # wirkt sofort, nicht erst nach dem Neustart
+        log_stufe.takt()                # DEBUG gilt nur vorübergehend, ab jetzt läuft die Frist
     log.info("Einstellungen durch %s geändert: %s", user, ", ".join(sorted(uebernommen)))
     return JSONResponse({"ok": True, "verworfen": verworfen})
 
