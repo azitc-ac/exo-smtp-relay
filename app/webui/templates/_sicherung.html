@@ -1,0 +1,152 @@
+{# Automatische Sicherung. Werte aus relay_sicherung.stand(): nie Kennwort oder Zugang. #}
+<div class="settings-card" style="margin-bottom:20px" id="sicherung">
+  <h2 style="margin-top:0">Automatische Sicherung</h2>
+  <p style="margin:0 0 12px">Das Relay legt jeden Tag ein Backup an, verschlüsselt es mit deinem Kennwort und bringt es an einen anderen Ort.
+    Es bleiben die letzten {{ sicherung.tage }} Tage und je Monat eine, {{ sicherung.monate }} Monate lang.</p>
+  {% from '_statuszeile.html' import statuszeile %}{{ statuszeile('sich-stand', 'aus', '', versteckt=true) }}
+  <div id="sich-an" {{ 'hidden' if not sicherung.ein }}>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn secondary" id="sich-jetzt" onclick="sichTun(this, 'jetzt', 'Sichert…', 'Die Sicherung liegt am Ziel und ist geprüft.')">Jetzt sichern</button>
+      <button class="btn secondary" onclick="sichFormular(true)">Ändern</button>
+      <button class="btn secondary" onclick="sichAus(this)">Ausschalten</button>
+    </div>
+    <details class="feld-gruppe" style="margin-top:12px"><summary>Rücksicherung proben</summary>
+      <p class="hint" style="margin:8px 0">Das Relay holt die neueste Sicherung, öffnet sie mit dem Kennwort, das du hier eintippst, und prüft sie.
+        Am laufenden Stand ändert sich nichts. So weißt du, dass du das Kennwort noch hast.</p>
+      <label for="sich-probe">Kennwort zum Proben</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+        <input type="password" id="sich-probe" data-enter="sich-probe-btn" autocomplete="off" style="flex:1 1 240px;max-width:min(400px,100%)">
+        <button class="btn secondary" id="sich-probe-btn" onclick="sichProbe()">Proben</button>
+      </div>
+    </details>
+  </div>
+  <div id="sich-formular" {{ 'hidden' if sicherung.ein }} style="margin-top:12px">
+    <label for="sich-ziel">Wohin</label>
+    <select id="sich-ziel" onchange="sichZiel()" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)">
+      <option value="onedrive">OneDrive (Geschäftskonto)</option>
+      <option value="dropbox">Dropbox</option>
+      <option value="ordner">Ordner auf einer Netzfreigabe oder zweiten Platte</option>
+    </select>
+    <div id="sich-online">
+      <p class="hint" style="margin:0 0 8px">Das Relay sieht dort nur seinen eigenen Ordner „Apps/EXO Signature Sicherung“, nie deine übrigen Dateien.</p>
+      <button class="btn secondary" id="sich-verbinden" onclick="sichVerbinden()">Verbinden</button>
+      <span id="sich-verbunden" style="font-size:13px" hidden>✓ verbunden</span>
+      <div id="sich-code-zeile" hidden style="margin-top:10px">
+        <label for="sich-code" id="sich-code-text"></label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <input type="text" id="sich-code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" style="flex:1 1 240px;max-width:min(560px,100%)"
+                 onkeydown="if (event.key === 'Enter') sichCode()">
+          <button class="btn secondary" id="sich-code-btn" onclick="sichCode()">Übernehmen</button>
+        </div>
+      </div>
+    </div>
+    <div id="sich-ordner-zeile" hidden>
+      <label for="sich-ordner">Pfad auf dem Relay</label>
+      <input type="text" id="sich-ordner" value="{{ sicherung.ordner }}" placeholder="/sicherung" style="display:block;margin-top:4px;width:100%;max-width:400px">
+      <p class="hint" style="margin:4px 0 0">Unter Docker häng die Freigabe in <code>docker-compose.yml</code> ein, unter Windows nenn einen Pfad, auf den der Dienst schreiben darf. Wer diesen Server übernimmt, kann dort auch alte Sicherungen löschen.</p>
+    </div>
+    <div style="margin-top:12px">
+      <label for="sich-uhrzeit">Uhrzeit</label>
+      <input type="time" id="sich-uhrzeit" style="display:block;margin-top:4px;max-width:140px">
+    </div>
+    <div style="margin-top:12px">
+      <label for="sich-kennwort">Kennwort der Sicherung{% if sicherung.kennwort_da %} <span class="hint">(leer lassen: das bisherige bleibt)</span>{% endif %}</label>
+      <input type="password" id="sich-kennwort" data-enter="sich-ein-btn" autocomplete="new-password" placeholder="mindestens 12 Zeichen" style="display:block;margin:4px 0 8px;width:100%;max-width:400px">
+      <label for="sich-kennwort2">Noch einmal zur Kontrolle</label>
+      <input type="password" id="sich-kennwort2" data-enter="sich-ein-btn" autocomplete="new-password" style="display:block;margin-top:4px;width:100%;max-width:400px">
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;max-width:560px"><input type="checkbox" id="sich-verwahrt" style="margin-top:3px">
+        <span>Ich habe das Kennwort außerhalb dieses Servers aufbewahrt. Ohne es lässt sich keine Sicherung öffnen.</span></label>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="btn primary" id="sich-ein-btn" onclick="sichEin()">{{ 'Speichern und gleich sichern' if sicherung.ein else 'Einschalten und gleich sichern' }}</button>
+      {% if sicherung.ein %}<button class="btn secondary" onclick="sichFormular(false)">Abbrechen</button>{% endif %}
+    </div>
+  </div>
+  <div id="sich-msg" class="msg" style="display:none;margin-top:10px"></div>
+</div>
+<script>
+let _sich = {{ sicherung|tojson }};
+const _SICH_CODE = {
+  onedrive: 'Nach der Anmeldung zeigt eine Seite deinen Code. Klick dort auf „Code kopieren“ und füge ihn hier ein.',
+  dropbox: 'Dropbox zeigt nach dem Zulassen einen Code. Füge ihn hier ein.',
+};
+
+function sichZeigen(d) {
+  _sich = d;
+  const zeile = document.getElementById('sich-stand');
+  const letzte = d.letzte && d.letzte.zeit
+    ? 'Letzte geprüfte Sicherung: ' + ortszeitJs(d.letzte.zeit) + ', ' + Math.max(1, Math.round(d.letzte.groesse / 1024)) + ' KB, ' + Number(d.letzte.anzahl) + ' am Ziel.' : '';
+  const fehler = d.fehler && d.fehler.text ? d.fehler.text + ' ' : '';
+  if (d.lage === 'ok') statusZeigen(zeile, 'ok', letzte);
+  else if (d.lage === 'aus') { if (letzte || fehler) statusZeigen(zeile, 'aus', 'Ausgeschaltet. ' + fehler + letzte); else statusVerbergen(zeile); }
+  else statusZeigen(zeile, d.lage === 'ueberfaellig' ? 'fehler' : 'warnung', fehler + (letzte || 'Bisher gibt es keine Sicherung.'));
+  document.getElementById('sich-an').hidden = !d.ein;
+}
+
+function sichFormular(auf) { document.getElementById('sich-formular').hidden = !auf; }
+
+function sichZiel() {
+  const ziel = document.getElementById('sich-ziel').value, online = ziel !== 'ordner';
+  document.getElementById('sich-online').hidden = !online;
+  document.getElementById('sich-ordner-zeile').hidden = online;
+  document.getElementById('sich-code-zeile').hidden = true;
+  const da = online && _sich.verbunden && _sich.ziel === ziel;
+  document.getElementById('sich-verbunden').hidden = !da;
+  document.getElementById('sich-verbinden').textContent = da ? 'Neu verbinden' : 'Verbinden';
+}
+
+async function sichVerbinden() {
+  const ziel = document.getElementById('sich-ziel').value;
+  const fenster = fensterImKlick();
+  const d = await knopfAktion('sich-verbinden', null, () => postJSON('/api/sicherung/verbinden', {ziel: ziel}));
+  if (!d.ok) { if (fenster) fenster.close(); showMsg('sich-msg', errText(d), false); return; }
+  if (fenster) fenster.location.href = d.adresse;
+  document.getElementById('sich-code-text').textContent = _SICH_CODE[ziel];
+  document.getElementById('sich-code').value = '';
+  document.getElementById('sich-code-zeile').hidden = false;
+}
+
+async function sichCode() {
+  const d = await knopfAktion('sich-code-btn', null, () => postJSON('/api/sicherung/verbunden', {eingabe: feldWert('sich-code')}));
+  if (!d.ok) { showMsg('sich-msg', errText(d), false); return; }
+  document.getElementById('sich-code').value = '';       // sonst speichert der Browser ihn als Benutzernamen zum Kennwort
+  _sich.verbunden = true; _sich.ziel = document.getElementById('sich-ziel').value;
+  sichZiel();
+  showMsg('sich-msg', 'Verbunden. Wähle jetzt Uhrzeit und Kennwort.', true);
+}
+
+async function sichEin() {
+  const wort = document.getElementById('sich-kennwort').value, ziel = document.getElementById('sich-ziel').value;
+  const mangel = ziel !== 'ordner' && !(_sich.verbunden && _sich.ziel === ziel) ? 'Klick zuerst auf „Verbinden“.'
+    : !wort && !_sich.kennwort_da ? 'Das Kennwort fehlt.'
+    : wort !== document.getElementById('sich-kennwort2').value ? 'Die Kennwörter stimmen nicht überein.'
+    : wort && !document.getElementById('sich-verwahrt').checked ? 'Bewahre das Kennwort zuerst außerhalb dieses Servers auf und setz den Haken.' : '';
+  if (mangel) { showMsg('sich-msg', mangel, false); return; }
+  const d = await knopfAktion('sich-ein-btn', 'Erste Sicherung läuft…', () => postJSON('/api/sicherung/einschalten',
+    {ziel: ziel, ordner: feldWert('sich-ordner'), uhrzeit: feldWert('sich-uhrzeit'), kennwort: wort}));
+  if (!d.ok) { showMsg('sich-msg', errText(d), false); return; }
+  for (const id of ['sich-kennwort', 'sich-kennwort2']) document.getElementById(id).value = '';
+  sichZeigen(d); sichFormular(false);
+  showMsg('sich-msg', 'Eingeschaltet. Die erste Sicherung liegt am Ziel und ist geprüft.', true);
+}
+
+async function sichTun(knopf, was, laeuft, fertig) {
+  const d = await knopfAktion(knopf, laeuft, () => postJSON('/api/sicherung/' + was));
+  sichZeigen(d.ok ? d : await getJSON('/api/sicherung/stand'));
+  showMsg('sich-msg', d.ok ? fertig : errText(d), d.ok);
+}
+
+function sichAus(knopf) {
+  if (!confirm('Automatische Sicherung ausschalten?\n\nVorhandene Sicherungen am Ziel bleiben liegen.')) return;
+  sichTun(knopf, 'ausschalten', null, 'Ausgeschaltet.').then(() => sichFormular(true));
+}
+
+async function sichProbe() {
+  const feld = document.getElementById('sich-probe');
+  const d = await knopfAktion('sich-probe-btn', 'Wird geprüft…', () => postJSON('/api/sicherung/probe', {kennwort: feld.value}));
+  feld.value = '';
+  showMsg('sich-msg', d.ok ? 'Die neueste Sicherung lässt sich mit diesem Kennwort öffnen und ist vollständig.' : errText(d), d.ok);
+}
+
+document.addEventListener('DOMContentLoaded', function () { document.getElementById('sich-ziel').value = _sich.ziel || 'onedrive'; document.getElementById('sich-uhrzeit').value = _sich.uhrzeit; sichZeigen(_sich); sichZiel(); });
+</script>

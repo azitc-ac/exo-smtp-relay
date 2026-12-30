@@ -123,7 +123,13 @@ def aktuelle() -> dict[str, dict]:
             dazu("speicher", "Speicher wird knapp", f"{s['text']}. Protokolle und Sicherungen brauchen Platz.",
                  "Einstellungen → Allgemein → Betrieb")
 
-    for pruefung in (zustellung, adressen, aus, zertifikat, platz):
+    def sicherung() -> None:
+        import relay_sicherung
+        fund = relay_sicherung.stoerung()
+        if fund:
+            dazu("sicherung", *fund, relay_sicherung.ORT)
+
+    for pruefung in (zustellung, adressen, aus, zertifikat, platz, sicherung):
         try:
             pruefung()
         except Exception as exc:                              # noqa: BLE001

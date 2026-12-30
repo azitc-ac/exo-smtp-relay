@@ -12,6 +12,9 @@ import pytest
 WURZEL = Path(__file__).resolve().parent.parent
 
 ERLAUBT = {
+    "relay_sicherung.py": "hochgeladene Sicherung in einem Ordner mit 700 unter temp, der gleich wieder verschwindet",
+    "sicherung.py": "Zwischendateien im eigenen Arbeitsordner (700), nichts in data/",
+    "sicherung_ziele.py": "schreibt verschlüsselte Sicherungen ans Ziel, nichts in data/",
     "config.py": "powershell.config.json: feste Vorlage, keine Geheimnisse, bei Abweichung neu geschrieben",
     "startmenue.py": "Windows-Startmenü-Link außerhalb von data/",
     "aktualisierung.py": "entpackt die neue Fassung in ein Arbeitsverzeichnis",

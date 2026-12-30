@@ -31,6 +31,7 @@ PRIMARY_ERLAUBT = {
     "_dns_provider.html": {"azureEinrichten"},
                                               # Baustein im Assistenten: der eine Schritt je Weg (Azure-App, Zertifikat)
     "aktualisierung.html": {"einspielen", "_aktSchliessen"},   # Update einspielen; Dialog nach dem Neustart
+    "_sicherung.html": {"sichEin"},                            # Sicherung einschalten; danach steht das Formular nicht mehr da
     "einstellungen.html": {"connectorEinrichten"},             # Verbindung zu Exchange Online herstellen
 }
 AUSGENOMMEN: set[str] = set()                 # alle Seiten laden style.css

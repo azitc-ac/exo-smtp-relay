@@ -1,5 +1,14 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.4 — 2026-12-30 — Automatische Sicherung
+
+- **Update & Backup → Backup → Automatische Sicherung:** Das Relay legt jeden Tag ein Backup an, verschlüsselt es mit deinem Kennwort und bringt es an einen anderen Ort: in dein OneDrive, deine Dropbox oder einen Ordner. Es bleiben die letzten 30 Tage und je Monat eine, 12 Monate lang. Ab Werk ist das ausgeschaltet
+- „Rücksicherung proben“ holt die neueste Sicherung und prüft sie mit dem Kennwort, das du eintippst. Am laufenden Stand ändert sich nichts
+- Scheitert die Sicherung oder fehlen am Ziel Dateien, meldet es die Störungsmail
+- „Backup wiederherstellen“ nimmt auch die verschlüsselten Dateien der automatischen Sicherung an
+
+**Zu tun:** Es ist nichts zu tun. Willst du die Sicherung nutzen, schalte sie ein und bewahre das Kennwort außerhalb des Servers auf. Ohne es lässt sich keine Sicherung öffnen.
+
 ## 0.8.1-beta.3 — 2026-12-30 — Protokollstufe DEBUG endet nach 24 Stunden von selbst
 
 - **Einstellungen → Allgemein → Betrieb, Protokollstufe:** DEBUG ist zur Fehlersuche gedacht und füllt den Datenträger. Nach 24 Stunden gilt von selbst wieder INFO. Bis wann DEBUG läuft, steht neben dem Feld, der Rücksprung unter Protokolle → Änderungen. Steht dein Relay schon auf DEBUG, beginnen die 24 Stunden mit diesem Update

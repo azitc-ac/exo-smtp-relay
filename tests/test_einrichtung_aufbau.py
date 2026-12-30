@@ -329,7 +329,8 @@ def test_scopes_der_anmeldung_sind_festgeschrieben():
     # Zweite Ausnahme: der Rückweg auf Port 587 („587 mit OAuth“) braucht für den Dauerbetrieb ein Refresh-Token
     # (oauth_rueckweg.py); es liegt nur in der verschlüsselten Geheimablage und hat mit der Anmeldung der Einrichtung
     # nichts zu tun (andere App, anderer Scope).
-    ausnahmen = {app_dir / "azure_dns_app.py", app_dir / "oauth_rueckweg.py"}
+    # Dritte Ausnahme: die automatische Sicherung nach OneDrive oder Dropbox; auch hier nur in der Geheimablage.
+    ausnahmen = {app_dir / "azure_dns_app.py", app_dir / "oauth_rueckweg.py", app_dir / "sicherung_ziele.py"}
     for f in app_dir.rglob("*.py"):
         if f in ausnahmen:
             continue

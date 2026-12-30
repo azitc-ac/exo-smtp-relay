@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 import config
+import relay_sicherung
 import sitzung
 
 from webui.deps import templates, log, _gateway_name, _require_admin
@@ -38,7 +39,7 @@ async def backup_page(request: Request, user: str = Depends(_require_admin)):
         request=request, name="backup.html",
         context={"active": "backup", "gateway_name": _gateway_name(),
                  "data_dir": config.DATA_DIR,
-                 "neustart": _neustart_befehl(),
+                 "neustart": _neustart_befehl(), "sicherung": await asyncio.to_thread(relay_sicherung.stand),
                  "tls_cert": config.SMTP_TLS_CERT, "tls_key": config.SMTP_TLS_KEY})
 
 
@@ -100,7 +101,7 @@ def _oeffnen(data: bytes, passwort: str) -> bytes | dict:
     """Hochgeladene Datei entschlüsseln — oder die Fehlerantwort liefern."""
     import backup_manager as _bm
     try:
-        return _bm.oeffnen(data, passwort)
+        return _bm.oeffnen(relay_sicherung.auspacken(data, passwort), passwort)
     except _bm.PasswortFehler as exc:
         return {"ok": False, "error": str(exc), "passwort_noetig": True,
                 "gruppen": [], "restored_files": 0, "warnings": []}
