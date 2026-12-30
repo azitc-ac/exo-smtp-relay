@@ -204,6 +204,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: azitc-ac/EXO-Signature-Gateway
+          ref: beta          # laufender Stand; auf main liegt nur eine Übergangsfassung
           path: gateway
       - uses: actions/setup-python@v5
         with:
