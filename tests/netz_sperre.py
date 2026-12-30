@@ -141,6 +141,21 @@ def _browser_sperren() -> None:
         klasse.launch = launch
 
 
+def _windows_sperren() -> None:
+    """Unter Windows verbindet asyncio über ConnectEx im System, an socket.connect vorbei."""
+    try:
+        from asyncio.windows_events import IocpProactor
+    except ImportError:                                      # nur unter Windows vorhanden
+        return
+    echt = IocpProactor.connect
+
+    def connect(self, conn, address):
+        if not (conn.family in (socket.AF_INET, socket.AF_INET6) and _nur_quelladresse(conn, address)):
+            _pruefen(conn, address, "Verbindung")
+        return echt(self, conn, address)
+    IocpProactor.connect = connect
+
+
 def einrichten() -> None:
     # Die Arbeiter von xdist sind selbst Kindprozesse und erben den Proxy ins Leere. Bliebe er stehen, ginge jede HTTP-Anfrage an
     # 127.0.0.1:9 statt nach außen: gesperrt, aber unbemerkt. Ohne ihn sieht _connect das echte Ziel.
@@ -148,5 +163,6 @@ def einrichten() -> None:
         os.environ.pop(k, None)
     socket.socket.connect, socket.socket.connect_ex, socket.socket.sendto = _connect, _connect_ex, _sendto
     socket.getaddrinfo = _aufloesen
+    _windows_sperren()
     subprocess.Popen.__init__ = _kind
     _browser_sperren()
