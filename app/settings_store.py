@@ -146,6 +146,7 @@ DEFAULTS: dict = {
     "SMTP_RELAY_LERN_NETZE": [],
     "SMTP_RELAY_LERN_BIS": "",
     "SMTP_RELAY_EXTERN_VORGABE": False,
+    "SMTP_RELAY_VON_ABLEHNEN": False,
 
     # ── Schlüssel der gespiegelten Module (Direktversand, DKIM, PROXY, Schleifen, Netze) ──
     # Geprüft von tests/test_defaults_gespiegelt.py: jeder Schlüssel, den eine Datei aus

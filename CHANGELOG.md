@@ -1,10 +1,12 @@
 # Changelog — EXO SMTP Relay
 
-## 0.8.1-beta.9 — 2026-12-31 — Automatische Sicherung unter Windows: Rücksicherung proben
+## 0.8.1-beta.10 — 2026-12-31 — Sichtbares „Von“ prüfen, Absender und Empfänger je Gerät begrenzen
 
+- **Neu: Das Relay prüft das sichtbare „Von“ jeder Mail eines Geräts.** Trägt es eine Domäne, die nicht zu deinem Tenant gehört, oder fehlt es, meldet die Übersicht das mit Gerät und Domäne. Die Mail kommt weiter an. Unter Geräte → „Mails mit fremder Absenderdomäne im Von ablehnen“ lehnt das Relay solche Mails ab, das Gerät bekommt dann die Antwort `550 5.7.1`. Ab Werk ist der Schalter aus. Bei mehreren Adressen im „Von“ müssen alle passen, Subdomänen zählen wie beim Absender als eigene Domäne nur, wenn sie zum Tenant gehören
+- **Neu: Absender und Empfänger je Gerät begrenzen.** In der Geräteliste hat jedes Gerät die Felder „Nur diese Absender“ und „Nur an diese Empfänger“, je mit Adressen oder `@domäne`. „Nur diese Absender“ gilt für den Absender und für das sichtbare „Von“: Ein Scanner mit `scan@…` kann dann nicht im Namen einer anderen Person senden. Passt ein Empfänger nicht, lehnt das Relay die ganze Mail ab. Leere Felder begrenzen nichts. Unter „Abgewiesen“ steht der Grund, und „Zum Feld“ führt zur Einstellung
 - **Automatische Sicherung, OneDrive und Dropbox:** Unter Windows scheiterten „Rücksicherung proben“ und das Holen einer Sicherung vom Ziel mit einem internen Fehler. Jetzt gelingen sie.
 
-**Zu tun:** Es ist nichts zu tun.
+**Zu tun:** Es ist nichts zu tun. Bestehende Geräte senden wie bisher: Der Schalter ist aus, und die Felder sind leer. Sieh nach dem Update in der Übersicht nach, ob ein Gerät ein fremdes „Von“ zeigt, bevor du den Schalter einschaltest.
 
 ## 0.8.1-beta.8 — 2026-12-31 — Automatische Sicherung: ohne Anmeldung nur die Anmeldung
 

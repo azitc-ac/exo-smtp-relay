@@ -79,7 +79,8 @@ ERWARTETE_BAENDER: dict[str, tuple] = {
     "aktualisierung-fehler": ("status:akt-lauf-titel:fehler",),
     "dashboard-meldungen": ("dashboard:1 Nachricht wurde 20-mal oder öfter wiederhol", "dashboard:2 Mailschleifen erkannt (letzte 30 Tage): Pos",
                             "dashboard:3 Empfänger endgültig abgelehnt (letzte 30 Ta", "dashboard:Empfänger-Bilanz verletzt: In den letzten 30 ",
-                            "dashboard:2 Verbindungen mit PROXY-Vorspann von einer n"),
+                            "dashboard:2 Verbindungen mit PROXY-Vorspann von einer n",
+                            "dashboard:2 Mails mit fremder Domäne im Von, 1 Mail ohn"),
     "dashboard-ohne-zertifikat": ("dashboard:Kein TLS-Zertifikat. Der Listener bietet kein",),
     "dashboard-rueckweg-umstellung": ("dashboard:Zustellung an Exchange nicht eingerichtet. Da", "status:db-gesamt-stand:warnung"),
     "dashboard-sonderbetrieb": ("dashboard:Sonderbetrieb: Exchange Online als Absender (",),
@@ -561,7 +562,8 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 ZUSTAND.clear()
                 ZUSTAND["bilanz"] = {**dict.fromkeys(bilanz.NAMEN, 0),
                                      "luecke": 1, "doppelt": 0, "abgewiesen": 3, "ndr": 2, "ndr_unterdrueckt": 1,
-                                     "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1, "proxy_unbekannt": 2}
+                                     "zurueckgehalten": 0, "schleife": 2, "wiederholungen": 1, "proxy_unbekannt": 2,
+                                     "von_fremd": 2, "von_unlesbar": 1}
                 s.goto("https://testserver/")
                 s.add_style_tag(content=STIL)
                 s.wait_for_timeout(1500)
@@ -787,6 +789,32 @@ def rendern(ziel: Path) -> dict[str, dict]:
                 if "Sonderbetrieb" not in s.text_content("#db-warnungen"):
                     sys.exit("dashboard-sonderbetrieb: der Hinweis auf den Sonderbetrieb fehlt")
                 aufnehmen(s, "dashboard-sonderbetrieb", thema, breite)
+                # Geräteseite mit Listen je Gerät (aufgeklappt), Schalter „Von ablehnen“ an und einer Ablehnung durch die Liste
+                import geraete_regeln as _gr
+                import relay_hosts
+                ZUSTAND.clear()
+                _gr.speichern("192.168.1.50", absender="scanner@firma.at, @firma.at", empfaenger="", extern=True)
+                relay_hosts.merke_abweisung("192.168.1.50", "scanner@firma.at", ["chefin@firma.at"],
+                                            "Relay von 192.168.1.50 abgelehnt — chef@firma.at nicht freigegeben (Feld „Nur diese Absender“)")
+                _ss.update({_gr.SCHALTER: True})
+                try:
+                    s.goto("about:blank")
+                    s.goto("https://testserver/relay")
+                    s.add_style_tag(content=STIL)
+                    try:
+                        s.wait_for_function("document.querySelectorAll('#geraete-body details[data-regeln]').length > 0", timeout=15000)
+                    except Exception:                              # noqa: BLE001
+                        sys.exit("relay-geraete-regeln: die Listen je Gerät erscheinen nicht")
+                    s.evaluate("document.querySelectorAll('#geraete-body details[data-regeln]').forEach(d => d.open = true)")
+                    s.wait_for_timeout(500)
+                    if not s.is_checked("#von-ablehnen") or "Zum Feld" not in s.inner_text("#abgewiesen-body"):
+                        sys.exit("relay-geraete-regeln: Schalter oder Sprung zum Feld fehlt")
+                    aufnehmen(s, "relay-geraete-regeln", thema, breite)
+                finally:
+                    _gr.entfernen("192.168.1.50")
+                    relay_hosts.vergiss_abweisung("192.168.1.50")
+                    _ss.update({_gr.SCHALTER: False})
+                    ZUSTAND.clear()
                 # Postfix-Protokoll mit festen Zeilen
                 ZUSTAND.clear()
                 s.goto("https://testserver/log/postfix")

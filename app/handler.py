@@ -274,6 +274,11 @@ class RelayHandler:
             erlaubt, grund, antwort = exo_quelle.pruefe(sender, recipients, mandant_ok=True)
         else:
             erlaubt, grund, antwort = smtp_relay.pruefe(sender, recipients, test["geraet"] if test else peer_ip)
+            if erlaubt:
+                # Von-Kopfzeile und Listen je Gerät (geraete_regeln): erst nach den Grenzen des Umschlags.
+                import geraete_regeln
+                erlaubt, grund, antwort = geraete_regeln.pruefen(raw, sender, recipients,
+                                                                 test["geraet"] if test else peer_ip)
         if not erlaubt:
             log.warning("%s", grund)
             _audit("relay_abgelehnt", error=grund)

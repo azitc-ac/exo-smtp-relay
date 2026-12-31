@@ -102,6 +102,13 @@ function zeichneGesamt(g, offen) {
 }
 
 // „Gesehen“ am Hinweis (bilanz.stand_offen): Er kommt erst bei neuen Ereignissen wieder, nicht erst nach 30 Tagen.
+// Hinweis „fremdes oder fehlendes Von“ (geraete_regeln): Zahlen, zuletzt betroffenes Gerät, was zu tun ist.
+function vonHinweis(b, vz) {
+  const teile = [];
+  if (b.von_fremd) teile.push(mz(b.von_fremd, 'Mail', 'Mails') + ' mit fremder Domäne im Von');
+  if (b.von_unlesbar) teile.push(mz(b.von_unlesbar, 'Mail', 'Mails') + ' ohne lesbares Von');
+  return '<strong>' + esc(teile.join(', ')) + '</strong> (letzte 30 Tage' + (vz.ip ? ', zuletzt Gerät ' + esc(vz.ip) + ': ' + esc(vz.text || '') : '') + '): Ein Gerät zeigt im sichtbaren „Von“ eine Adresse, die nicht zu deinem Tenant gehört, oder keine lesbare Adresse. Stelle am Gerät eine Absenderadresse deiner Domäne ein. Ablehnen kannst du solche Mails unter <a href="/relay#von-ablehnen">Geräte → Mails mit fremder Absenderdomäne im Von ablehnen</a>.';
+}
 function gesehenKnopf(hinweis, html) {
   return '<span style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between"><span>' + html
     + '</span><button type="button" class="btn secondary btn-sm" style="flex:none" onclick="hinweisGesehen(this, \'' + hinweis + '\')">Gesehen</button></span>';
@@ -138,6 +145,7 @@ function zeichneWarnungen(r) {
   const b = r.bilanz || {};
   if ((b.luecke || 0) + (b.doppelt || 0) > 0) w.push(gesehenKnopf('bilanz', '<strong>Empfänger-Bilanz verletzt:</strong> In den letzten 30 Tagen ' + ((b.luecke || 0) + (b.doppelt || 0) === 1 ? 'hatte' : 'hatten') + ' ' + ((b.luecke || 0) + (b.doppelt || 0)) + ' Empfänger kein oder mehr als ein Ergebnis. Die Post wurde nicht verworfen (das Gerät wiederholt), die Ursache steht im Protokoll unter „EMPFÄNGER-BILANZ“. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#empfänger-bilanz" target="_blank" rel="noopener">Mehr dazu</a>'));
   if ((b.schleife || 0) > 0) w.push(gesehenKnopf('schleife', '<strong>' + mz(b.schleife, 'Mailschleife', 'Mailschleifen') + ' erkannt</strong> (letzte 30 Tage): Post, die schon durch dieses Relay lief, wurde abgewiesen. Meist leitet eine Regel in Exchange sie zurück.'));
+  if ((b.von_fremd || 0) + (b.von_unlesbar || 0) > 0) w.push(gesehenKnopf('von', vonHinweis(b, r.von_zuletzt || {})));
   if ((b.proxy_unbekannt || 0) > 0) w.push(gesehenKnopf('proxy', '<strong>' + mz(b.proxy_unbekannt, 'Verbindung', 'Verbindungen') + ' mit PROXY-Vorspann von einer nicht eingetragenen Adresse</strong> (letzte 30 Tage' + (r.proxy_zuletzt ? ', zuletzt von ' + esc(r.proxy_zuletzt) : '') + '): Der Vorspann wurde nicht beachtet. Ist das die vorgeschaltete Firewall oder Weiche, trage die Adresse unter <a href="/einstellungen#proxy-details">Einstellungen → Erweitert → Vorgeschaltete Firewall (PROXY-Protokoll)</a> bei „Adresse der Firewall“ ein.'));
   if ((b.ueberlast || 0) > 0) w.push(gesehenKnopf('ueberlast', '<strong>' + mz(b.ueberlast, 'Nachricht', 'Nachrichten') + ' wegen Auslastung vorübergehend abgelehnt</strong> (letzte 30 Tage): Es liefen schon so viele Übergaben gleichzeitig, wie bei „Gleichzeitige Übergaben“ erlaubt sind; die Geräte wiederholen. Kommt das öfter vor, erhöhe die Zahl unter <a href="/einstellungen#lastgrenzen">Einstellungen → Erweitert → Lastgrenzen</a>.'));
   if (r.zurueckgehalten) w.push({info: '<strong>' + mz(r.zurueckgehalten, 'Mail', 'Mails') + ' vorläufig zurückgehalten</strong> (im gewählten Zeitraum): Ein Ziel hat Empfänger vorläufig abgelehnt. Das Gerät wiederholt, jeder Versuch zählt. Die Kacheln zählen sie nicht. Einzelheiten im <a href="/log">Protokoll</a>.'});

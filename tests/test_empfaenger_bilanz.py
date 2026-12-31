@@ -115,7 +115,7 @@ def lage(einstellungen, monkeypatch, tmp_path):
     class _U:
         def __init__(self, empf, absender, inhalt=None):
             self.mail_from, self.rcpt_tos = absender, list(empf)
-            self.content = inhalt or b"Subject: Scan\r\nMessage-ID: <1@x>\r\n\r\nAnbei.\r\n"
+            self.content = inhalt or b"From: scanner@firma.at\r\nSubject: Scan\r\nMessage-ID: <1@x>\r\n\r\nAnbei.\r\n"
 
     def lauf(empf, absender=ABSENDER, inhalt=None):
         import handler

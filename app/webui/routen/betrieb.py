@@ -122,6 +122,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
     import bilanz
     import exo_quelle
     import gesamtstand
+    import geraete_regeln
     import proxy_meldung
     import speicher
     return JSONResponse({
@@ -130,6 +131,7 @@ async def api_dashboard(tage: int = 30, namen: int = 0, user: str = Depends(_req
         "speicher": speicher.stand(),
         "bilanz": bilanz.stand_offen(),
         "proxy_zuletzt": proxy_meldung.zuletzt(),
+        "von_zuletzt": geraete_regeln.zuletzt(),
         "exo_annahme": exo_quelle.zustand(),
         "tage": tage,
         "relay_an": bool(settings_store.get("SMTP_RELAY_ENABLED")),
@@ -165,6 +167,7 @@ QUITTIERBAR = {
     "schleife": ("schleife",),
     "proxy": ("proxy_unbekannt",),
     "ueberlast": ("ueberlast",),
+    "von": ("von_fremd", "von_unlesbar"),
     "zeit_nach_data": ("zeit_nach_data",),
     "wiederholungen": ("wiederholungen",),
     "abgewiesen": ("abgewiesen", "ndr", "ndr_unterdrueckt", "ndr_gescheitert"),

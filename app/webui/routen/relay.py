@@ -15,6 +15,7 @@ from fastapi.responses import HTMLResponse, JSONResponse
 import aenderungsprotokoll
 import config
 import exo_mailboxes
+import geraete_regeln
 import mail_audit
 import relay_hosts
 import settings_store
@@ -59,7 +60,8 @@ async def api_relay_liste(namen: int = 0, tage: int = 30, user: str = Depends(_r
     return JSONResponse({
         "ok": True,
         "tage": tage,
-        "geraete": mail_audit.mit_statistik(relay_hosts.liste(), mail_audit.auswertung(tage)),
+        "geraete": _mit_regeln(mail_audit.mit_statistik(relay_hosts.liste(), mail_audit.auswertung(tage))),
+        "von_ablehnen": bool(settings_store.get(geraete_regeln.SCHALTER)),
         "abgewiesen": relay_hosts.abgewiesene(),
         "fenster": list(relay_hosts.FENSTER),
         "lernmodus": _zustand(),
@@ -70,10 +72,21 @@ async def api_relay_liste(namen: int = 0, tage: int = 30, user: str = Depends(_r
     })
 
 
+def _mit_regeln(geraete: list[dict]) -> list[dict]:
+    """Listen je Gerät (geraete_regeln) an die Zeilen hängen."""
+    regeln = geraete_regeln.alle()
+    for g in geraete:
+        g["regeln"] = regeln.get(g.get("ip"), {"absender": [], "empfaenger": []})
+    return geraete
+
+
 def _geraet_fuers_protokoll(ip: str) -> dict | None:
     """Was ein Mensch am Gerät einstellt, ohne Zähler und Zeitpunkte aus dem Mailfluss."""
     h = relay_hosts.host(ip)
-    return {k: h.get(k) for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")} if h else None
+    if not h:
+        return None
+    return {**{k: h.get(k) for k in ("dns", "kommentar", "ansprechpartner", "extern", "gesperrt")},
+            **{f"nur_{k}": ", ".join(v) for k, v in geraete_regeln.lesen(ip).items()}}
 
 
 @router.post("/api/relay/geraet")
@@ -99,6 +112,16 @@ async def api_relay_geraet(request: Request, user: str = Depends(_require_admin)
                             status_code=409)
     if daten.get("bestehend") and neu_angelegt:
         return JSONResponse({"ok": False, "error": f"{ip} steht nicht mehr in der Liste. Lade die Seite neu."}, status_code=409)
+    listen = {k: str(daten[f"nur_{k}"]) for k in ("absender", "empfaenger") if f"nur_{k}" in daten}
+    if listen and neu_angelegt:
+        return JSONResponse({"ok": False, "error": "Listen erst nach dem Eintragen des Geräts setzen."}, status_code=400)
+    if listen:
+        # Zuerst die Listen: Sie werden geprüft, und ein Fehler soll nichts halb gespeichert zurücklassen.
+        extern = bool(felder["extern"]) if "extern" in felder else bool((relay_hosts.host(ip) or {}).get("extern"))
+        fehler = geraete_regeln.speichern(ip, extern=extern, **listen)
+        if fehler:
+            feld = "absender" if fehler.startswith(geraete_regeln.FELD_ABSENDER) else "empfaenger"
+            return JSONResponse({"ok": False, "error": fehler, "feld": feld}, status_code=400)
     if not relay_hosts.speichern(ip, **felder):
         return JSONResponse({"ok": False, "error": NICHT_GESCHRIEBEN}, status_code=500)
     aenderungsprotokoll.werte("SMTP-Relay", "Gerät", {ip: vorher}, {ip: _geraet_fuers_protokoll(ip)})
@@ -119,6 +142,7 @@ async def api_relay_geraet_loeschen(request: Request, user: str = Depends(_requi
     ip = (daten.get("ip") or "").strip()
     weg = relay_hosts.entfernen(ip)
     if weg:
+        geraete_regeln.entfernen(ip)     # sonst gälten alte Listen für ein neues Gerät mit derselben Adresse
         log.info("SMTP-Relay: Gerät %s durch %s entfernt", ip, user)
     return JSONResponse({"ok": weg} if weg else {"ok": False, "error": NICHT_ENTFERNT})
 
@@ -163,6 +187,16 @@ async def api_relay_lernmodus(request: Request, user: str = Depends(_require_adm
     return JSONResponse({"ok": True, "lernmodus": zustand,
                          "verstanden": verstanden, "eingetragen": len(bereiche),
                          "netze_ergaenzt": netze_neu})
+
+
+@router.post("/api/relay/von-ablehnen")
+async def api_relay_von_ablehnen(request: Request, user: str = Depends(_require_admin)):
+    """Schalter „Fremde Absenderdomäne im Von ablehnen“ (ohne Begleitfeld: speichert sofort)."""
+    daten = await request.json()
+    an = bool((daten or {}).get("an"))
+    settings_store.update({geraete_regeln.SCHALTER: an})      # der Einstellungsspeicher protokolliert alt und neu
+    log.info("SMTP-Relay: Fremde Absenderdomäne im Von ablehnen %s durch %s", "an" if an else "aus", user)
+    return JSONResponse({"ok": True, "an": an})
 
 
 @router.post("/api/relay/abweisungen/leeren")

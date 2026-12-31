@@ -52,6 +52,7 @@ EINSTELLUNGEN = {
     "SUBMISSION_ENABLED": {"windows": "portiert", "grund": "Port 587 hat eine Firewall-Regel (PORTS); der Listener läuft im selben Dienst"},
     "RELAY_IDENT_DEFAULT_DOMAIN": {"windows": "kein_bezug", "grund": "Vorauswahl in der Oberfläche"},
     "AENDERUNGEN_RETENTION_DAYS": {"windows": "kein_bezug", "grund": "Frist in der eigenen Datenbank, auf jedem System gleich"},
+    "SMTP_RELAY_VON_ABLEHNEN": {"windows": "kein_bezug", "grund": "Prüfung im Mailfluss, auf jedem System gleich"},
     "EINRICHTUNG_VON_HAND": {"windows": "kein_bezug", "grund": "Weg durch den Assistenten, auf jedem System gleich"},
     "CONNECTOR_VON_HAND": {"windows": "kein_bezug", "grund": "Angabe im Assistenten, auf jedem System gleich"},
     "STOERUNG_AN": {"windows": "kein_bezug", "grund": "Versand und Zustand im Dienst selbst (stoermeldung.py), auf jedem System gleich"},

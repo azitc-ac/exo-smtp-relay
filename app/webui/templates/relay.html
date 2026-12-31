@@ -74,16 +74,25 @@
           <th style="text-align:right">Intern / Extern</th>
           <th style="text-align:right">Abgelehnt</th>
           <th>Letzte Mail</th>
+          <th>Nur diese Absender / Empfänger</th>
           <th></th>
         </tr>
       </thead>
-      <tbody id="geraete-body"><tr><td colspan="8" style="color:#888">Wird geladen …</td></tr></tbody>
+      <tbody id="geraete-body"><tr><td colspan="9" style="color:#888">Wird geladen …</td></tr></tbody>
     </table>
   </div>
   <div class="actions" style="margin-top:10px">
     <button class="btn secondary" id="geraete-btn" data-wache-container="#geraete-body"
             data-wache-hinweis="geraete-result" onclick="geraeteSpeichern()">Speichern</button>
     <span id="geraete-result" style="font-size:12px;margin-left:8px"></span>
+  </div>
+
+  <div class="settings-row" style="margin-top:14px">
+    <label class="checkbox-label">
+      <input type="checkbox" id="von-ablehnen" onchange="vonAblehnenUmschalten(this)"> Mails mit fremder Absenderdomäne im Von ablehnen
+    </label>
+    <p class="hint" style="margin:4px 0 0">Prüft das sichtbare „Von“ jeder Mail eines Geräts. Ist der Schalter aus, kommt die Mail trotzdem an, und die Übersicht meldet sie.</p>
+    <div id="von-ablehnen-result" style="font-size:12px;margin-top:4px"></div>
   </div>
 
   <details id="am-geraet" style="margin-top:14px"><summary style="cursor:pointer;font-size:13px">Was stelle ich am Gerät ein?</summary>
@@ -218,7 +227,7 @@ function zeitKurz(iso) { return ortszeitJs(iso, false, true) || '—'; }
 async function laden(mitNamen) {
   const r = await getJSON('/api/relay/liste?tage=' + feldWert('geraete-tage') + (mitNamen ? '&namen=1' : ''));
   if (!r.ok) {
-    document.getElementById('geraete-body').innerHTML = '<tr><td colspan="8" style="color:#991b1b">Nicht abrufbar: ' + esc(r.error) + '</td></tr>';
+    document.getElementById('geraete-body').innerHTML = '<tr><td colspan="9" style="color:#991b1b">Nicht abrufbar: ' + esc(r.error) + '</td></tr>';
     return;
   }
   _stand = r;
@@ -226,6 +235,7 @@ async function laden(mitNamen) {
   zeichneGeraete(r.geraete || []);
   zeichneAbgewiesen(r.abgewiesen || []);
   zeichneLernmodus(r.lernmodus);
+  document.getElementById('von-ablehnen').checked = !!r.von_ablehnen;
   wacheNeuMessen('geraete-btn');       // Ausgangsstand ist der gespeicherte, erst danach die offenen Eingaben
   eingabenZurueck(offen);
 }
@@ -239,6 +249,7 @@ function offeneEingaben() {
     const e = { ip: tr.dataset.relayIp };
     if (name.value !== name.defaultValue) e.name = name.value;
     if (extern.checked !== extern.defaultChecked) e.extern = extern.checked;
+    tr.querySelectorAll('input[data-liste]').forEach(function (f) { if (f.value !== f.defaultValue) e['nur_' + f.dataset.liste] = f.value; });
     if (document.activeElement === name) e.auswahl = [name.selectionStart, name.selectionEnd];
     if (Object.keys(e).length > 1) aus.push(e);
   });
@@ -251,6 +262,9 @@ function eingabenZurueck(liste) {
     const [name, extern] = tr.querySelectorAll('input');
     if ('name' in e) name.value = e.name;
     if ('extern' in e) extern.checked = e.extern;
+    tr.querySelectorAll('input[data-liste]').forEach(function (f) {
+      if (('nur_' + f.dataset.liste) in e) { f.value = e['nur_' + f.dataset.liste]; f.closest('details').open = true; }
+    });
     if (e.auswahl) { name.focus({ preventScroll: true }); name.setSelectionRange(e.auswahl[0], e.auswahl[1]); }
     name.dispatchEvent(new Event('input', { bubbles: true }));   // die Wache am Speichern-Knopf misst neu
   });
@@ -280,7 +294,7 @@ function zeichneGeraete(liste) {
   const tb = document.getElementById('geraete-body');
   document.getElementById('geraete-anzahl').textContent = liste.length ? liste.length + ' Gerät' + (liste.length === 1 ? '' : 'e') : '';
   if (!liste.length) {
-    tb.innerHTML = '<tr><td colspan="8" style="color:#888">Noch kein Gerät eingetragen — Lernmodus starten oder eines von Hand eintragen.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="9" style="color:#888">Noch kein Gerät eingetragen — Lernmodus starten oder eines von Hand eintragen.</td></tr>';
     return;
   }
   tb.innerHTML = '';
@@ -302,12 +316,51 @@ function zeichneGeraete(liste) {
       + '<td style="text-align:right"' + ((s.abgelehnt || s.fehler) ? ' data-state="err"' : '') + '>' + ((s.abgelehnt || 0) + (s.fehler || 0)) + '</td>'
       + '<td style="white-space:nowrap;font-size:12px">' + esc(zeitKurz(g.letzte_mail))
         + (ungenutzt(g) ? '<div class="hint" data-ungenutzt style="margin:2px 0 0">nicht genutzt seit ' + UNGENUTZT_TAGE + ' Tagen</div>' : '') + '</td>'
+      + '<td style="min-width:220px">' + regelnZelle(g) + '</td>'
       + '<td style="white-space:nowrap">'
         + '<button class="btn secondary btn-sm" onclick="sperreUmschalten(\'' + escAttr(g.ip) + '\', ' + (g.gesperrt ? 'false' : 'true') + ', this)">' + (g.gesperrt ? 'Entsperren' : 'Sperren') + '</button> '
         + '<button class="btn danger btn-sm" onclick="geraetLoeschen(\'' + escAttr(g.ip) + '\', this)">Löschen</button>'
       + '</td>';
     tb.appendChild(tr);
   });
+}
+
+// Listen je Gerät (geraete_regeln): eingeklappt, die Zusammenfassung sagt, ob etwas gilt.
+function regelnZelle(g) {
+  const rg = g.regeln || { absender: [], empfaenger: [] };
+  const teile = [];
+  if (rg.absender.length) teile.push(rg.absender.length + ' Absender');
+  if (rg.empfaenger.length) teile.push(rg.empfaenger.length + ' Empfänger');
+  const feld = function (art, titel, hinweis, werte) {
+    return '<label style="display:block;font-size:12px;color:#555;margin:6px 0 2px">' + titel + '</label>'
+      + '<input type="text" data-liste="' + art + '" value="' + escAttr(werte.join(', ')) + '" placeholder="leer = keine Grenze" style="width:100%">'
+      + '<div class="hint" style="margin:2px 0 0">' + hinweis + '</div>';
+  };
+  return '<details data-regeln><summary style="cursor:pointer;font-size:12px">' + (teile.length ? esc(teile.join(' · ')) : 'keine Grenze') + '</summary>'
+    + feld('absender', 'Nur diese Absender', 'Adressen oder @domäne, durch Komma getrennt. Gilt für den Absender und für das sichtbare „Von“.', rg.absender)
+    + feld('empfaenger', 'Nur an diese Empfänger', 'Adressen oder @domäne. Passt ein Empfänger nicht, wird die ganze Mail abgelehnt.', rg.empfaenger)
+    + '</details>';
+}
+// Abgelehnt wegen einer Liste oder des Von-Schalters: Sprung zur Stelle, an der man es ändert.
+function zumFeld(a) {
+  const g = a.grund || '';
+  if (/Feld „Nur diese Absender“/.test(g)) return '<button class="btn secondary btn-sm" onclick="feldZeigen(\'' + escAttr(a.ip) + '\', \'absender\')">Zum Feld</button>';
+  if (/Feld „Nur an diese Empfänger“/.test(g)) return '<button class="btn secondary btn-sm" onclick="feldZeigen(\'' + escAttr(a.ip) + '\', \'empfaenger\')">Zum Feld</button>';
+  if (/Schalter „Fremde Absenderdomäne im Von ablehnen“/.test(g)) return '<a href="#von-ablehnen" class="hint">zum Schalter</a>';
+  return '<span class="hint">steht bereits in der Liste</span>';
+}
+function feldZeigen(ip, art) {
+  const tr = [...document.querySelectorAll('#geraete-body tr[data-relay-ip]')].find(function (z) { return z.dataset.relayIp === ip; });
+  const f = tr && tr.querySelector('input[data-liste="' + art + '"]');
+  if (!f) return;
+  f.closest('details').open = true;
+  f.scrollIntoView({ block: 'center' });
+  f.focus({ preventScroll: true });
+}
+async function vonAblehnenUmschalten(cb) {
+  const r = await postJSON('/api/relay/von-ablehnen', { an: cb.checked });
+  if (!r.ok) cb.checked = !cb.checked;
+  showMsg('von-ablehnen-result', r.ok ? (r.an ? '✓ an: Mails mit fremdem oder unlesbarem Von werden abgelehnt' : '✓ aus: solche Mails kommen an und werden gemeldet') : (r.error || 'Nicht gespeichert'), r.ok);
 }
 
 function zeichneAbgewiesen(liste) {
@@ -326,7 +379,7 @@ function zeichneAbgewiesen(liste) {
       + '<td style="white-space:nowrap;font-size:12px">' + esc(zeitKurz(a.zuletzt)) + '</td>'
       + '<td style="text-align:right">' + esc(String(a.anzahl)) + '</td>'
       + '<td style="white-space:nowrap">' + (bekannt.has(a.ip)
-          ? '<span class="hint">steht bereits in der Liste</span>'
+          ? zumFeld(a)
           : '<button class="btn secondary btn-sm" onclick="uebernehmen(\'' + escAttr(a.ip) + '\', this)">Übernehmen</button>') + '</td>';
     tb.appendChild(tr);
   });
@@ -360,9 +413,15 @@ async function geraeteSpeichern() {
       const neu = {};
       if (name.value !== name.defaultValue) neu.kommentar = name.value;
       if (extern.checked !== extern.defaultChecked) neu.extern = extern.checked;
+      tr.querySelectorAll('input[data-liste]').forEach(function (f) { if (f.value !== f.defaultValue) neu['nur_' + f.dataset.liste] = f.value; });
       if (!Object.keys(neu).length) continue;
       const r = await postJSON('/api/relay/geraet', Object.assign({ ip: tr.dataset.relayIp, bestehend: true }, neu));
-      if (!r.ok) { fehler = r.error || 'Fehler beim Speichern'; break; }
+      if (!r.ok) {
+        fehler = tr.dataset.relayIp + ': ' + (r.error || 'Fehler beim Speichern');
+        const f = r.feld && tr.querySelector('input[data-liste="' + r.feld + '"]');
+        if (f) { f.closest('details').open = true; meldeAmOrt(f, r.error, false); f.focus(); }
+        break;
+      }
     }
   });
   wacheFertig('geraete-btn', !fehler, fehler || undefined);

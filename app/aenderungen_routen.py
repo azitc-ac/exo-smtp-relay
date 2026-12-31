@@ -93,6 +93,7 @@ ROUTEN: dict[str, R | str] = {
     "POST /api/relay/identitaet/postfach": R(GERAET, "Postfach der Sende-Identität hergestellt", ("id",)),
     "POST /api/relay/lernmodus": R(GERAET, "Lernmodus umgeschaltet", ("start", "minuten")),
     "POST /api/relay/abweisungen/leeren": R(GERAET, "Liste der Abweisungen geleert"),
+    "POST /api/relay/von-ablehnen": EINSTELLUNGEN,
 }
 
 TABELLE = Tabelle(ROUTEN)
