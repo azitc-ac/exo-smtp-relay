@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.8 — 2026-12-31 — Automatische Sicherung: ohne Anmeldung nur die Anmeldung
+
+- **Automatische Sicherung:** Ohne Anmeldung antwortet jede Schnittstelle der automatischen Sicherung mit der Anmeldung, auch für ein Ziel, das diese Fassung nicht anbietet. Bisher verriet die Antwort ohne Anmeldung, dass es das Ziel nicht gibt.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.8.1-beta.7 — 2026-12-31 — Automatische Sicherung in einen Ordner unter Windows
 
 - **Automatische Sicherung, Ziel Ordner:** Unter Windows scheiterte jede Sicherung mit „Die Sicherung ließ sich nicht in den Ordner schreiben: Bad file descriptor“. Das Relay schreibt die Datei vor dem Umbenennen fest auf die Platte, und Windows erlaubt das nur über eine zum Schreiben geöffnete Datei. Jetzt gelingt es.

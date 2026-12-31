@@ -82,8 +82,8 @@ async def api_sicherung_probe(request: Request, user: str = Depends(_require_adm
 
 # ── Azure: einrichten (azure_sicherung). Der Zustand bekommt Angaben und Zertifikat, die Antwort nie. ──
 
-def _azure_frei() -> None:
-    """Azure ausgeblendet (sicherung_ziele.AZURE_FREI): Die Einrichtung gibt es nicht."""
+def _azure_frei(user: str = Depends(_require_admin)) -> None:
+    """Azure ausgeblendet (sicherung_ziele.AZURE_FREI): Die Einrichtung gibt es nicht. Erst die Anmeldung, dann 404."""
     if not sicherung_ziele.AZURE_FREI:
         raise HTTPException(404, "Not Found")
 
