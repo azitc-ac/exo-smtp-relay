@@ -333,3 +333,19 @@ Protokolle früherer Tage packt der Postfix-Container (gzip) und behält das Dat
 gilt unverändert. Gerechnet an einer synthetischen Probe von 10.000 Mails im Postfix-Format (gemischte Stati, zufällige
 Kennungen, daher eher pessimistisch): 592 Byte je Mail roh, gepackt etwa ein Fünftel (Faktor 5,4). Echte Protokolle mit
 wiederkehrenden Zielservern packen meist besser. Die Suche liest gepackte Dateien mit.
+
+## Automatische Sicherung nach Azure
+
+Wählst du unter *Automatische Sicherung → Wohin* „Azure Storage“, meldest du dich einmal mit einem Konto an, das in der gewählten Ressourcengruppe Rollen vergeben darf (Besitzer, oder Mitwirkender zusammen mit Administrator für Benutzerzugriff). Das Relay legt dann an:
+
+- **Speicherkonto:** nur HTTPS, mindestens TLS 1.2, kein öffentlicher Zugriff, keine Kontoschlüssel. Angemeldet wird nur über Microsoft Entra.
+- **Container „sicherungen“**, gelöschte Dateien bleiben 14 Tage wiederherstellbar.
+- **Löschregel:** Azure entfernt Sicherungen nach der gewählten Zahl von Tagen (Vorgabe 90). Die Regel „30 Tage und 12 Monate“ der anderen Ziele gilt hier nicht, weil das Relay am Ziel nichts löschen darf.
+- **App „<Name des Relays> - Sicherung“** mit einem Zertifikat statt eines Geheimnisses. Das Relay erneuert es 30 Tage vor Ablauf selbst.
+- **Eigene Rolle** mit genau einem Recht, `Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action`, zugewiesen nur auf den Container.
+
+Die App kann damit neue Dateien anlegen und sonst nichts: kein Lesen, kein Überschreiben, kein Auflisten, kein Löschen. Wer den Server übernimmt, kann vorhandene Sicherungen deshalb nicht zerstören. Nach dem Anlegen probiert das Relay jede dieser Handlungen einmal aus und meldet, wenn die App mehr darf, etwa weil sie auf Ebene der Ressourcengruppe oder des Abonnements eine weitere Rolle hat. „Rechte prüfen“ wiederholt das.
+
+Azure prüft beim Anlegen die mitgeschickte Prüfsumme und lehnt eine unterwegs veränderte Datei ab. In einem Stück nimmt Azure höchstens 5000 MB an.
+
+Weil das Relay nichts lesen darf, gibt es für dieses Ziel keine „Rücksicherung proben“. Lade eine Sicherung im Azure-Portal herunter (Speicherkonto → Container → Datei → Herunterladen) und spiele sie unter *Backup wiederherstellen* ein.

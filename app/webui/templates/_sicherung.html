@@ -25,6 +25,7 @@
     <select id="sich-ziel" onchange="sichZiel()" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)">
       <option value="onedrive">OneDrive (Geschäftskonto)</option>
       <option value="dropbox">Dropbox</option>
+      <option value="azure">Azure Storage (eigenes Abonnement)</option>
       <option value="ordner">Ordner auf einer Netzfreigabe oder zweiten Platte</option>
     </select>
     <div id="sich-online">
@@ -38,6 +39,47 @@
                  onkeydown="if (event.key === 'Enter') sichCode()">
           <button class="btn secondary" id="sich-code-btn" onclick="sichCode()">Übernehmen</button>
         </div>
+      </div>
+    </div>
+    <div id="sich-azure" hidden>
+      <p class="hint" style="margin:0 0 8px">Das Relay legt in deinem Abonnement ein Speicherkonto an und darf dort nur neue Sicherungen ablegen, nicht lesen
+        oder löschen. Alte Sicherungen löscht Azure selbst nach der Frist, die du wählst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#automatische-sicherung-nach-azure" target="_blank" rel="noopener">Mehr dazu</a></p>
+      <span id="sich-azure-da" style="font-size:13px" hidden></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+        <button class="btn secondary" id="sich-azure-anmelden" onclick="sichAzureAnmelden()">Bei Azure anmelden</button>
+        <button class="btn secondary" id="sich-azure-rechte" onclick="sichAzureRechte()" hidden>Rechte prüfen</button>
+      </div>
+      <div id="sich-azure-rueck" hidden style="margin-top:10px">
+        <label for="sich-azure-url">Nach der Anmeldung zeigt das Fenster eine Seite, die nicht lädt. Kopiere die ganze Adresse aus seiner Adressleiste und füge sie hier ein.</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+          <input type="text" id="sich-azure-url" autocomplete="off" spellcheck="false" placeholder="http://localhost/?code=…" data-enter="sich-azure-url-btn"
+                 style="flex:1 1 240px;max-width:min(560px,100%)">
+          <button class="btn secondary" id="sich-azure-url-btn" onclick="sichAzureEinloesen()">Adresse übernehmen</button>
+        </div>
+      </div>
+      <div id="sich-azure-wahl" hidden style="margin-top:10px">
+        <label for="sich-azure-abo">Abonnement</label>
+        <select id="sich-azure-abo" onchange="sichAzureGruppen()" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)"></select>
+        <label for="sich-azure-gruppe">Ressourcengruppe</label>
+        <select id="sich-azure-gruppe" onchange="sichAzureNeueGruppe()" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)"></select>
+        <div id="sich-azure-neu" hidden>
+          <label for="sich-azure-gruppe-neu">Name der neuen Gruppe</label>
+          <input type="text" id="sich-azure-gruppe-neu" value="rg-exo-sicherung" style="display:block;margin:4px 0 10px;width:100%;max-width:400px">
+          <label for="sich-azure-region">Region</label>
+          <select id="sich-azure-region" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)">
+            <option value="germanywestcentral">Deutschland, Westen Mitte</option>
+            <option value="westeurope">Westeuropa (Niederlande)</option>
+            <option value="northeurope">Nordeuropa (Irland)</option>
+            <option value="switzerlandnorth">Schweiz, Norden</option>
+            <option value="francecentral">Frankreich, Mitte</option>
+          </select>
+        </div>
+        <label for="sich-azure-konto">Name des Speicherkontos</label>
+        <input type="text" id="sich-azure-konto" maxlength="24" autocapitalize="off" spellcheck="false" style="display:block;margin:4px 0 4px;width:100%;max-width:400px">
+        <p class="hint" style="margin:0 0 10px">3 bis 24 Kleinbuchstaben oder Ziffern, in ganz Azure eindeutig.</p>
+        <label for="sich-azure-tage">Sicherungen aufbewahren (Tage)</label>
+        <input type="number" id="sich-azure-tage" min="7" max="3650" style="display:block;margin:4px 0 10px;max-width:140px">
+        <button class="btn secondary" id="sich-azure-anlegen" onclick="sichAzureAnlegen()">In Azure anlegen</button>
       </div>
     </div>
     <div id="sich-ordner-zeile" hidden>
@@ -75,20 +117,24 @@ function sichZeigen(d) {
   _sich = d;
   const zeile = document.getElementById('sich-stand');
   const letzte = d.letzte && d.letzte.zeit
-    ? 'Letzte geprüfte Sicherung: ' + ortszeitJs(d.letzte.zeit) + ', ' + Math.max(1, Math.round(d.letzte.groesse / 1024)) + ' KB, ' + Number(d.letzte.anzahl) + ' am Ziel.' : '';
+    ? 'Letzte geprüfte Sicherung: ' + ortszeitJs(d.letzte.zeit) + ', ' + Math.max(1, Math.round(d.letzte.groesse / 1024)) + ' KB, '
+      + (d.letzte.anzahl === null ? 'in Azure abgelegt.' : Number(d.letzte.anzahl) + ' am Ziel.') : '';
   const fehler = d.fehler && d.fehler.text ? d.fehler.text + ' ' : '';
   if (d.lage === 'ok') statusZeigen(zeile, 'ok', letzte);
   else if (d.lage === 'aus') { if (letzte || fehler) statusZeigen(zeile, 'aus', 'Ausgeschaltet. ' + fehler + letzte); else statusVerbergen(zeile); }
   else statusZeigen(zeile, d.lage === 'ueberfaellig' ? 'fehler' : 'warnung', fehler + (letzte || 'Bisher gibt es keine Sicherung.'));
   document.getElementById('sich-an').hidden = !d.ein;
+  document.getElementById('sich-probe-btn').closest('details').hidden = d.ziel === 'azure';
 }
 
 function sichFormular(auf) { document.getElementById('sich-formular').hidden = !auf; }
 
 function sichZiel() {
-  const ziel = document.getElementById('sich-ziel').value, online = ziel !== 'ordner';
+  const ziel = document.getElementById('sich-ziel').value, online = ziel === 'onedrive' || ziel === 'dropbox';
   document.getElementById('sich-online').hidden = !online;
-  document.getElementById('sich-ordner-zeile').hidden = online;
+  document.getElementById('sich-azure').hidden = ziel !== 'azure';
+  sichAzureZeigen();
+  document.getElementById('sich-ordner-zeile').hidden = ziel !== 'ordner';
   document.getElementById('sich-code-zeile').hidden = true;
   const da = online && _sich.verbunden && _sich.ziel === ziel;
   document.getElementById('sich-verbunden').hidden = !da;
@@ -117,7 +163,8 @@ async function sichCode() {
 
 async function sichEin() {
   const wort = document.getElementById('sich-kennwort').value, ziel = document.getElementById('sich-ziel').value;
-  const mangel = ziel !== 'ordner' && !(_sich.verbunden && _sich.ziel === ziel) ? 'Klick zuerst auf „Verbinden“.'
+  const mangel = ziel !== 'ordner' && !(_sich.verbunden && _sich.ziel === ziel)
+      ? (ziel === 'azure' ? 'Lege das Speicherkonto zuerst in Azure an.' : 'Klick zuerst auf „Verbinden“.')
     : !wort && !_sich.kennwort_da ? 'Das Kennwort fehlt.'
     : wort !== document.getElementById('sich-kennwort2').value ? 'Die Kennwörter stimmen nicht überein.'
     : wort && !document.getElementById('sich-verwahrt').checked ? 'Bewahre das Kennwort zuerst außerhalb dieses Servers auf und setz den Haken.' : '';
@@ -146,6 +193,82 @@ async function sichProbe() {
   const d = await knopfAktion('sich-probe-btn', 'Wird geprüft…', () => postJSON('/api/sicherung/probe', {kennwort: feld.value}));
   feld.value = '';
   showMsg('sich-msg', d.ok ? 'Die neueste Sicherung lässt sich mit diesem Kennwort öffnen und ist vollständig.' : errText(d), d.ok);
+}
+
+let _sichAzure = {vorgang: '', abos: []};
+
+function sichAzureZeigen() {
+  const a = _sich.azure || {}, da = _sich.ziel === 'azure' && a.konto;
+  const zeile = document.getElementById('sich-azure-da');
+  zeile.hidden = !da;
+  zeile.textContent = da ? '✓ Speicherkonto ' + a.konto + ', Sicherungen bleiben ' + a.tage + ' Tage' + (a.bis ? ', Zertifikat der App bis ' + datumKurz(a.bis) : '') + '.' : '';
+  document.getElementById('sich-azure-rechte').hidden = !da;
+  document.getElementById('sich-azure-anmelden').textContent = da ? 'Neu einrichten' : 'Bei Azure anmelden';
+}
+
+function datumKurz(iso) { const t = String(iso).split('-'); return t.length === 3 ? t[2] + '.' + t[1] + '.' + t[0] : String(iso); }
+
+async function sichAzureAnmelden() {
+  const fenster = fensterImKlick();
+  const d = await knopfAktion('sich-azure-anmelden', null, () => postJSON('/api/sicherung/azure/anmelden'));
+  if (!d.ok) { if (fenster) fenster.close(); showMsg('sich-msg', errText(d), false); return; }
+  if (fenster) fenster.location.href = d.adresse;
+  document.getElementById('sich-azure-url').value = '';
+  document.getElementById('sich-azure-rueck').hidden = false;
+  document.getElementById('sich-azure-wahl').hidden = true;
+}
+
+async function sichAzureEinloesen() {
+  const d = await knopfAktion('sich-azure-url-btn', null, () => postJSON('/api/sicherung/azure/einloesen', {url: feldWert('sich-azure-url')}));
+  document.getElementById('sich-azure-url').value = '';
+  if (!d.ok) { showMsg('sich-msg', errText(d), false); return; }
+  _sichAzure = {vorgang: d.vorgang, abos: d.abos || []};
+  if (!_sichAzure.abos.length) { showMsg('sich-msg', 'Mit diesem Konto ist kein Abonnement sichtbar. Melde dich mit einem anderen an.', false); return; }
+  const abo = document.getElementById('sich-azure-abo');
+  abo.innerHTML = _sichAzure.abos.map(a => '<option value="' + escAttr(a.subscriptionId) + '">' + esc(a.displayName || a.subscriptionId) + '</option>').join('');
+  const a = _sich.azure || {};
+  document.getElementById('sich-azure-konto').value = a.konto || d.name;
+  document.getElementById('sich-azure-tage').value = a.tage || d.tage;
+  sichAzureGruppen();
+  document.getElementById('sich-azure-rueck').hidden = true;
+  document.getElementById('sich-azure-wahl').hidden = false;
+}
+
+function sichAzureGruppen() {
+  const abo = _sichAzure.abos.find(a => a.subscriptionId === document.getElementById('sich-azure-abo').value) || {};
+  document.getElementById('sich-azure-gruppe').innerHTML = (abo.gruppen || []).map(g =>
+    '<option value="' + escAttr(g.name) + '" data-region="' + escAttr(g.location) + '">' + esc(g.name) + ' (' + esc(g.location) + ')</option>').join('')
+    + '<option value="">Neue Ressourcengruppe …</option>';
+  sichAzureNeueGruppe();
+}
+
+function sichAzureNeueGruppe() { document.getElementById('sich-azure-neu').hidden = document.getElementById('sich-azure-gruppe').value !== ''; }
+
+async function sichAzureAnlegen() {
+  const wahl = document.getElementById('sich-azure-gruppe'), neu = wahl.value === '';
+  const angaben = {vorgang: _sichAzure.vorgang, abo: feldWert('sich-azure-abo'), konto: feldWert('sich-azure-konto'), tage: feldWert('sich-azure-tage'),
+    gruppe: neu ? feldWert('sich-azure-gruppe-neu') : wahl.value,
+    region: neu ? feldWert('sich-azure-region') : (wahl.selectedOptions[0] || {dataset: {}}).dataset.region};
+  const d = await knopfAktion('sich-azure-anlegen', 'Wird in Azure angelegt… (bis zu 15 Minuten)', async () => {
+    let st = await postJSON('/api/sicherung/azure/anlegen', angaben);
+    while (st.ok && st.zustand === 'laeuft') {
+      await new Promise(fertig => setTimeout(fertig, 4000));
+      st = await getJSON('/api/sicherung/azure/stand?vorgang=' + encodeURIComponent(_sichAzure.vorgang));
+      if (st.abrufFehler) st = {ok: true, zustand: 'laeuft'};
+    }
+    return st;
+  });
+  if (!d.ok || d.zustand !== 'fertig') { showMsg('sich-msg', d.ok ? (d.text || 'Die Einrichtung ist gescheitert.') : errText(d), false); return; }
+  const stand = await getJSON('/api/sicherung/stand');
+  if (stand.ok) _sich = {..._sich, verbunden: stand.verbunden, ziel: stand.ziel, azure: stand.azure};
+  document.getElementById('sich-azure-wahl').hidden = true;
+  sichAzureZeigen();
+  showMsg('sich-msg', d.text + (d.passt ? ' Wähle jetzt Uhrzeit und Kennwort.' : ''), !!d.passt);
+}
+
+async function sichAzureRechte() {
+  const d = await knopfAktion('sich-azure-rechte', 'Wird geprüft…', () => postJSON('/api/sicherung/azure/rechte'));
+  showMsg('sich-msg', d.ok ? d.text : errText(d), d.ok && d.passt);
 }
 
 document.addEventListener('DOMContentLoaded', function () { document.getElementById('sich-ziel').value = _sich.ziel || 'onedrive'; document.getElementById('sich-uhrzeit').value = _sich.uhrzeit; sichZeigen(_sich); sichZiel(); });

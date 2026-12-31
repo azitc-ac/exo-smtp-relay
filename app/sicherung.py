@@ -8,6 +8,8 @@ REGELN
 * Aufgeräumt wird nur, was dem eigenen Namensmuster folgt: die neueste je Tag für `TAGE` Tage, dazu die neueste je Monat für `MONATE`
   Monate. Die neueste Sicherung bleibt immer.
 * Fehlt am Ziel eine Sicherung, die nicht hier aufgeräumt wurde, steht das im Zustand (`verschwunden`).
+* Ein Ziel ohne Auflisten (Azure, `auflistbar = False`) räumt selbst auf (Löschregel); dort entfallen Aufräumen, der Abgleich
+  fehlender Sicherungen und die Probe-Rücksicherung vom Ziel.
 * Fällig ist ein Lauf einmal am Tag ab der eingestellten Uhrzeit, auch verspätet. Nach einem Fehler folgt der nächste Versuch nach
   einer Stunde, höchstens `VERSUCHE_JE_TAG` mal.
 """
@@ -156,6 +158,8 @@ def ziel_von(app: Anwendung, d: dict):
         app.speichern({**app.laden(), "zugang": neu})
     if art in ziele.ANBIETER:
         return {"onedrive": ziele.OneDrive, "dropbox": ziele.Dropbox}[art](d.get("zugang") or "", geraet, merken)
+    if art == "azure":
+        return ziele.Azure(d.get("azure") or {}, geraet)
     raise SicherungFehler("Es ist noch kein Ziel gewählt.")
 
 
@@ -165,7 +169,7 @@ def einschalten(app: Anwendung, neu: dict) -> dict:
     Scheitert das, gilt der bisherige Stand weiter: Eine laufende Sicherung darf durch einen Tippfehler nicht still ausgehen."""
     alt = app.laden()
     d = {**alt, **neu}
-    if any(d.get(k) != alt.get(k) for k in ("ziel", "ordner", "geraet")):
+    if any(d.get(k) != alt.get(k) for k in ("ziel", "ordner", "geraet", "azure")):
         d["bekannt"] = []                                              # am neuen Ziel fehlt nichts, dort war noch nichts
     if len(d.get("kennwort") or "") < MIN_KENNWORT:
         raise SicherungFehler(f"Das Kennwort braucht mindestens {MIN_KENNWORT} Zeichen.")
@@ -199,15 +203,16 @@ def sichern(app: Anwendung, jetzt: datetime | None = None) -> dict:
         try:
             ziel = ziel_von(app, d)
             name = f"sicherung-{d['geraet']}-{jetzt:%Y%m%d-%H%M%S}.sicherung"
-            vorhanden = ziel.liste()
-            verschwunden = sorted(set(d.get("bekannt") or []) - set(vorhanden))
+            auflistbar = getattr(ziel, "auflistbar", True)
+            vorhanden = ziel.liste() if auflistbar else {}
+            verschwunden = sorted(set(d.get("bekannt") or []) - set(vorhanden)) if auflistbar else []
             klar = app.erstellen()
             geheim = klar.with_name(name)
             verschluesseln(klar, geheim, d.get("kennwort") or "")
             klar.unlink()
             groesse = geheim.stat().st_size
             ziel.hochladen(geheim, name)
-            weg = zu_loeschen([*vorhanden, name], d["geraet"], jetzt)
+            weg = zu_loeschen([*vorhanden, name], d["geraet"], jetzt) if auflistbar else []
             for n in weg:
                 ziel.loeschen(n)
         except Exception as exc:                                      # noqa: BLE001
@@ -220,11 +225,12 @@ def sichern(app: Anwendung, jetzt: datetime | None = None) -> dict:
             if bekannt:
                 raise
             raise SicherungFehler(text) from exc
-        eigene = [n for n in (*vorhanden, name) if n not in weg and _zeit_aus(n, d["geraet"])]
-        letzte = {"zeit": jetzt.isoformat(), "name": name, "groesse": groesse, "anzahl": len(eigene)}
+        eigene = [n for n in (*vorhanden, name) if n not in weg and _zeit_aus(n, d["geraet"])] if auflistbar else []
+        letzte = {"zeit": jetzt.isoformat(), "name": name, "groesse": groesse, "anzahl": len(eigene) if auflistbar else None}
         app.speichern({**app.laden(), "letzte": letzte, "fehler": None, "bekannt": sorted(eigene),
                        "verschwunden": {"zeit": jetzt.isoformat(), "namen": verschwunden[:20]} if verschwunden else app.laden().get("verschwunden")})
-        log.info("Sicherung %s fertig: %d KB, %d am Ziel, %d aufgeräumt", name, groesse // 1024, len(eigene), len(weg))
+        log.info("Sicherung %s fertig: %d KB, %s", name, groesse // 1024,
+                 f"{len(eigene)} am Ziel, {len(weg)} aufgeräumt" if auflistbar else "aufgeräumt wird am Ziel")
         return letzte
     finally:
         for p in (klar, geheim):
@@ -279,14 +285,18 @@ def stand(app: Anwendung, jetzt: datetime | None = None) -> dict:
     alt = not letzte.get("zeit") or jetzt - datetime.fromisoformat(letzte["zeit"]) > UEBERFAELLIG
     lage = "aus" if not d.get("ein") else "ueberfaellig" if alt else "gescheitert" if fehler else "ok"
     return {"lage": lage, "ein": bool(d.get("ein")), "ziel": d.get("ziel") or "", "ordner": d.get("ordner") or "", "geraet": d.get("geraet") or "",
-            "uhrzeit": d.get("uhrzeit") or "02:30", "kennwort_da": bool(d.get("kennwort")), "verbunden": bool(d.get("zugang")),
-            "letzte": letzte, "fehler": fehler, "verschwunden": d.get("verschwunden") or {}, "tage": TAGE, "monate": MONATE}
+            "uhrzeit": d.get("uhrzeit") or "02:30", "kennwort_da": bool(d.get("kennwort")), "verbunden": bool(d.get("zugang") or d.get("azure")),
+            "letzte": letzte, "fehler": fehler, "verschwunden": d.get("verschwunden") or {}, "tage": TAGE, "monate": MONATE,
+            "azure": {k: (d.get("azure") or {}).get(k) for k in ("konto", "container", "tage", "bis")} if d.get("azure") else {}}
 
 
 def probe(app: Anwendung, kennwort: str, pruefen: Callable[[Path], list[str]]) -> dict:
     """Neueste Sicherung vom Ziel holen, mit dem EINGETIPPTEN Kennwort öffnen und prüfen. Am laufenden Stand ändert sich nichts."""
     d = app.laden()
     ziel = ziel_von(app, d)
+    if not getattr(ziel, "auflistbar", True):
+        raise SicherungFehler("Vom Ziel Azure lässt sich absichtlich nichts lesen. Lade die neueste Sicherung im Azure-Portal "
+                              "herunter und prüfe sie unter „Backup wiederherstellen“.")
     namen = sorted(n for n in ziel.liste() if _zeit_aus(n, d["geraet"]))
     if not namen:
         raise SicherungFehler("Am Ziel liegt noch keine Sicherung.")

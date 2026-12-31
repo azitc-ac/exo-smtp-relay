@@ -4,6 +4,7 @@ Zustand, Kennwort und Zugang liegen in der verschlüsselten Geheimablage (geheim
 """
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import logging
 import re
@@ -66,10 +67,33 @@ def anwendung() -> sicherung.Anwendung:
                                lambda: settings_store.get("LOG_TIMEZONE") or "Europe/Berlin")
 
 
+def azure_erneuern(heute: _dt.date | None = None) -> None:
+    """Einmal am Tag: Zertifikat der Sicherungs-App rechtzeitig erneuern (azure_sicherung.erneuern). Scheitert es, steht der
+    Fehler im Zustand und in `stoerung()`; der nächste Versuch kommt am nächsten Tag."""
+    import azure_sicherung
+    heute = heute or _dt.date.today()
+    d = laden()
+    a = d.get("azure") or {}
+    if d.get("ziel") != "azure" or not a or a.get("geprueft") == heute.isoformat():
+        return
+    try:
+        neu = azure_sicherung.erneuern(a, heute) or dict(a)
+        neu.pop("erneuern_fehler", None)
+    except Exception as exc:                               # noqa: BLE001
+        log.error("Azure-Sicherung: Zertifikat der App nicht erneuert: %s", exc)
+        neu = {**a, "erneuern_fehler": str(exc)[:300]}
+    neu["geprueft"] = heute.isoformat()
+    speichern({**laden(), "azure": neu})
+
+
 def takt() -> None:
     """Aufruf des Planers alle 30 Sekunden; meist ist nichts fällig."""
     if not eingerichtet():
         return
+    try:
+        azure_erneuern()
+    except Exception as exc:                               # noqa: BLE001
+        log.error("Azure-Sicherung: %s", exc)
     ergebnis = sicherung.lauf(anwendung())
     if ergebnis != "nicht fällig":
         log.info("Automatische Sicherung: %s", ergebnis)
@@ -93,6 +117,11 @@ def stoerung() -> tuple[str, str] | None:
     if weg:
         return ("Sicherungen am Ziel fehlen", f"Am Ziel {'fehlt eine Sicherung' if len(weg) == 1 else f'fehlen {len(weg)} Sicherungen'}, "
                 "die das Relay nicht selbst gelöscht hat. Sieh dort nach, wer sie entfernt hat.")
+    a = (laden().get("azure") or {}) if s.get("ziel") == "azure" else {}
+    if s["ein"] and a.get("bis") and _dt.date.fromisoformat(a["bis"]) - _dt.date.today() < _dt.timedelta(days=14):
+        return ("Zertifikat der Sicherungs-App läuft ab",
+                f"Das Zertifikat der Sicherungs-App in Azure läuft am {_dt.date.fromisoformat(a['bis']):%d.%m.%Y} ab und ließ sich nicht "
+                f"erneuern ({a.get('erneuern_fehler') or 'ohne Angabe'}). Richte Azure unter {ORT} neu ein.")
     if s["ein"] and s["lage"] not in ("ok", "aus"):
         return ("Automatische Sicherung gescheitert", (s["fehler"].get("text") or "Die letzte geprüfte Sicherung ist älter als zwei Tage."))
     return None

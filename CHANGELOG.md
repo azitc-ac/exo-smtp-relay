@@ -1,5 +1,16 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.5 — 2026-12-31 — Automatische Sicherung nach Azure, nur mit dem Recht „anlegen“
+
+- **Update & Backup → Backup → Automatische Sicherung → Wohin:** Neu ist „Azure Storage (eigenes Abonnement)“. Du meldest dich einmal bei Azure an, wählst Abonnement, Ressourcengruppe und den Namen des Speicherkontos, und das Relay legt alles an: das Speicherkonto (nur HTTPS, mindestens TLS 1.2, kein öffentlicher Zugriff, keine Kontoschlüssel), einen Container, eine App mit Zertifikat statt Geheimnis und eine eigene Rolle
+- Die Rolle erlaubt der App nur eines, nur auf diesem Container: neue Dateien anlegen. Lesen, überschreiben, auflisten und löschen kann sie nicht. Wer den Server übernimmt, kann deshalb keine Sicherung zerstören. Nach dem Anlegen probiert das Relay das aus, „Rechte prüfen“ wiederholt es
+- Alte Sicherungen löscht Azure selbst nach der Frist, die du wählst (Vorgabe 90 Tage). Gelöschte bleiben 14 Tage wiederherstellbar
+- Azure prüft beim Anlegen die Prüfsumme. Eine Sicherung darf höchstens 5000 MB groß sein
+- „Rücksicherung proben“ entfällt für dieses Ziel, weil das Relay nichts lesen darf. Lade eine Sicherung im Azure-Portal herunter und spiele sie unter „Backup wiederherstellen“ ein
+- Das Zertifikat der App gilt ein Jahr. Das Relay erneuert es 30 Tage vor Ablauf selbst. Gelingt das nicht, meldet es die Störungsmail
+
+**Zu tun:** Es ist nichts zu tun. Das neue Ziel ist freiwillig.
+
 ## 0.8.1-beta.4 — 2026-12-30 — Automatische Sicherung
 
 - **Update & Backup → Backup → Automatische Sicherung:** Das Relay legt jeden Tag ein Backup an, verschlüsselt es mit deinem Kennwort und bringt es an einen anderen Ort: in dein OneDrive, deine Dropbox oder einen Ordner. Es bleiben die letzten 30 Tage und je Monat eine, 12 Monate lang. Ab Werk ist das ausgeschaltet

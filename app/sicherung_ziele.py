@@ -1,4 +1,4 @@
-"""Wohin die automatische Sicherung geht: Ordner, OneDrive, Dropbox.
+"""Wohin die automatische Sicherung geht: Ordner, OneDrive, Dropbox, Azure.
 
 Jedes Ziel kann dasselbe: `pruefen`, `hochladen` (und belegen, dass die Datei vollständig dort liegt), `liste`, `holen`, `loeschen`.
 
@@ -15,10 +15,12 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import time
 import urllib.parse
+import uuid
 from pathlib import Path
 
 import httpx
@@ -350,3 +352,154 @@ def _abspeichern(z: _Online, r: httpx.Response, ziel: Path) -> None:
         os.fchmod(f.fileno(), 0o600)
         for block in r.iter_bytes(1 << 20):
             f.write(block)
+
+
+# ── Azure Blob Storage: nur anlegen, nie lesen, auflisten, überschreiben oder löschen ──────────────
+
+AZURE_HOECHSTENS = 5000 * 1024 * 1024        # Put Blob in einem Aufruf (ab x-ms-version 2019-12-12)
+_AZURE_VERSION = "2021-08-06"
+_AZURE_SCOPE = "https://storage.azure.com/.default"
+_LOGIN = "https://login.microsoftonline.com"
+
+
+def _b64url(b: bytes) -> str:
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def app_zusicherung(tenant: str, app_id: str, zertifikat_pem: str, jetzt: int | None = None) -> str:
+    """Signierte Zusicherung (client_assertion) einer App mit Zertifikat, für den Abruf eines Zugangs ohne Geheimnis.
+    RS256, `x5t#S256` = SHA-256 über das DER-Zertifikat, aud = Token-Endpunkt v2.0, iss = sub = Client-ID, jti, nbf, iat,
+    exp 10 Minuten nach nbf (Microsoft Learn, Entra „certificate credentials“; dieselbe Form wie
+    dns_provider.azure.client_assertion). Steht hier selbst, damit dieses Modul ohne dns_provider auskommt."""
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    pem = zertifikat_pem.encode() if isinstance(zertifikat_pem, str) else zertifikat_pem
+    schluessel = serialization.load_pem_private_key(pem, password=None)
+    zert = x509.load_pem_x509_certificate(pem)
+    jetzt = int(time.time()) if jetzt is None else jetzt
+    kopf = {"alg": "RS256", "typ": "JWT", "x5t#S256": _b64url(zert.fingerprint(hashes.SHA256()))}
+    inhalt = {"aud": f"{_LOGIN}/{tenant}/oauth2/v2.0/token", "iss": app_id, "sub": app_id, "jti": str(uuid.uuid4()),
+              "nbf": jetzt, "iat": jetzt, "exp": jetzt + 600}
+    teil = _b64url(json.dumps(kopf, separators=(",", ":")).encode()) + "." + _b64url(json.dumps(inhalt, separators=(",", ":")).encode())
+    return teil + "." + _b64url(schluessel.sign(teil.encode(), padding.PKCS1v15(), hashes.SHA256()))
+
+
+class Azure:
+    """Ein Container in einem Speicherkonto. Die App des Servers hat dort nur das Recht, neue Dateien anzulegen
+    (`…/blobs/add/action`). Aufräumen übernimmt die Löschregel des Speicherkontos, Prüfen die Prüfsumme beim Anlegen:
+    Azure lehnt mit 400 ab, wenn `Content-MD5` nicht zum Inhalt passt. Zurücklesen geht absichtlich nicht.
+
+    `angaben`: konto, container, tenant, app_id, zertifikat (Schlüssel und Zertifikat als PEM), tage (Löschregel)."""
+    art = "azure"
+    name = "Azure"
+    auflistbar = False
+
+    def __init__(self, angaben: dict, geraet: str):
+        self.a, self.geraet = dict(angaben or {}), geraet
+        self._kurz, self._bis = "", 0.0
+
+    def _container(self) -> str:
+        konto, container = self.a.get("konto") or "", self.a.get("container") or ""
+        if not re.fullmatch(r"[a-z0-9]{3,24}", konto) or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?", container):
+            raise Zielfehler("Azure ist nicht eingerichtet.", neu_verbinden=True)
+        return f"https://{konto}.blob.core.windows.net/{container}"
+
+    def _adresse(self, name: str) -> str:
+        return self._container() + "/" + "/".join(urllib.parse.quote(t, safe="") for t in (self.geraet, name))
+
+    def _kopf(self) -> dict:
+        if not self._kurz or time.time() > self._bis:
+            if not all(self.a.get(k) for k in ("tenant", "app_id", "zertifikat")):
+                raise Zielfehler("Azure ist nicht eingerichtet.", neu_verbinden=True)
+            try:
+                r = httpx.post(f"{_LOGIN}/{self.a['tenant']}/oauth2/v2.0/token", timeout=60, verify=tls_pruefung(), data={
+                    "client_id": self.a["app_id"], "grant_type": "client_credentials", "scope": _AZURE_SCOPE,
+                    "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+                    "client_assertion": app_zusicherung(self.a["tenant"], self.a["app_id"], self.a["zertifikat"])})
+            except httpx.HTTPError as exc:
+                raise Zielfehler("Die Anmeldung bei Microsoft ist nicht erreichbar.") from exc
+            if r.status_code != 200:
+                log.warning("Azure lehnt die Anmeldung der App ab (HTTP %d): %s", r.status_code, _grund(r))
+                raise Zielfehler("Microsoft hat die Anmeldung der Sicherungs-App abgelehnt. Ist ihr Zertifikat abgelaufen? "
+                                 "Richte Azure neu ein.", neu_verbinden=r.status_code in (400, 401))
+            a = r.json()
+            self._kurz, self._bis = a["access_token"], time.time() + int(a.get("expires_in") or 3600) - 300
+        return {"Authorization": "Bearer " + self._kurz, "x-ms-version": _AZURE_VERSION}
+
+    def _fehler(self, r: httpx.Response) -> Zielfehler:
+        code = r.headers.get("x-ms-error-code", "")
+        if r.status_code == 403:
+            return Zielfehler(f"Azure verweigert das Anlegen der Sicherung ({code or 'HTTP 403'}). "
+                              "Prüfe die Rolle der App und den Netzwerkzugriff des Speicherkontos.")
+        if r.status_code == 404:
+            return Zielfehler("Den Container in Azure gibt es nicht mehr. Richte Azure neu ein.", neu_verbinden=True)
+        if r.status_code == 409:
+            return Zielfehler("In Azure liegt schon eine Sicherung mit diesem Namen. Sie wird nicht überschrieben.")
+        if r.status_code == 400 and code == "Md5Mismatch":
+            return Zielfehler("Die Sicherung kam bei Azure nicht unversehrt an.")
+        return Zielfehler(f"Azure meldet einen Fehler (HTTP {r.status_code}{', ' + code if code else ''}).")
+
+    def _anlegen(self, name: str, inhalt, laenge: int, md5: str) -> httpx.Response:
+        """Put Blob mit Wiederholung bei Netzfehler, 429 und 5xx. `inhalt`: Bytes oder eine offene Datei."""
+        for versuch in range(VERSUCHE):
+            try:
+                if hasattr(inhalt, "seek"):
+                    inhalt.seek(0)
+                r = httpx.put(self._adresse(name), content=inhalt, timeout=600, verify=tls_pruefung(), headers={
+                    **self._kopf(), "x-ms-blob-type": "BlockBlob", "Content-MD5": md5, "Content-Length": str(laenge),
+                    "Content-Type": "application/octet-stream"})
+            except httpx.HTTPError as exc:
+                if versuch == VERSUCHE - 1:
+                    raise Zielfehler("Azure ist nicht erreichbar.") from exc
+            else:
+                if r.status_code not in (429, 500, 502, 503, 504) or versuch == VERSUCHE - 1:
+                    return r
+            time.sleep(2.0 ** versuch)
+        raise Zielfehler("Azure antwortet nicht.")
+
+    def pruefen(self) -> None:
+        self._container()
+        self._kopf()
+
+    def hochladen(self, datei: Path, name: str) -> None:
+        groesse = datei.stat().st_size
+        if groesse > AZURE_HOECHSTENS:
+            raise Zielfehler(f"Die Sicherung ist mit {groesse // 2**20} MB größer, als Azure in einem Stück annimmt "
+                             f"({AZURE_HOECHSTENS // 2**20} MB).")
+        h = hashlib.md5(usedforsecurity=False)
+        with open(datei, "rb") as f:
+            while block := f.read(1 << 20):
+                h.update(block)
+        with open(datei, "rb") as f:
+            r = self._anlegen(name, f, groesse, base64.b64encode(h.digest()).decode())
+        if r.status_code != 201:
+            raise self._fehler(r)
+
+    def liste(self) -> dict[str, int]:
+        raise Zielfehler("Azure lässt das Auflisten absichtlich nicht zu.")
+
+    def holen(self, name: str, ziel: Path) -> None:
+        raise Zielfehler("Azure lässt das Lesen absichtlich nicht zu. Lade die Sicherung im Azure-Portal herunter und spiele sie "
+                         "unter „Backup wiederherstellen“ ein.")
+
+    def loeschen(self, name: str) -> None:
+        raise Zielfehler("Azure lässt das Löschen absichtlich nicht zu, das übernimmt die Löschregel des Speicherkontos.")
+
+    def rechte_pruefen(self) -> dict[str, bool]:
+        """Belegt das Recht „nur anlegen“: Anlegen muss gehen, Überschreiben, Lesen, Auflisten und Löschen müssen scheitern.
+        → {schritt: wie erwartet}. Die Probedatei räumt die Löschregel weg."""
+        name = f"rechteprobe-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.txt"
+        inhalt = f"Rechteprobe {self.geraet}\n".encode()
+        md5 = base64.b64encode(hashlib.md5(inhalt, usedforsecurity=False).digest()).decode()
+        erg = {"anlegen": self._anlegen(name, inhalt, len(inhalt), md5).status_code == 201}
+        erg["ueberschreiben"] = self._anlegen(name, inhalt, len(inhalt), md5).status_code in (403, 409)
+        abweisung = {401, 403, 404}                                       # 404: Ohne Leserecht verrät Azure nicht, dass es die Datei gibt
+        for schritt, methode, url in (("lesen", "GET", self._adresse(name)), ("loeschen", "DELETE", self._adresse(name)),
+                                      ("auflisten", "GET", self._container() + "?restype=container&comp=list")):
+            try:
+                r = httpx.request(methode, url, headers=self._kopf(), timeout=60, verify=tls_pruefung())
+                erg[schritt] = r.status_code in abweisung
+            except httpx.HTTPError:
+                erg[schritt] = False
+        return erg

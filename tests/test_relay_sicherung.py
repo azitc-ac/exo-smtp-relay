@@ -77,3 +77,28 @@ def test_ohne_einrichtung_tut_der_takt_nichts(client, monkeypatch):  # noqa: F81
 def test_api_nur_fuer_angemeldete(client):                      # noqa: F811
     client.cookies.clear()
     assert client.post("/api/sicherung/ausschalten", follow_redirects=False).status_code in (302, 303, 307, 401, 403)
+
+
+def test_azure_erneuern_einmal_am_tag_fehler_bleibt_sichtbar(client, monkeypatch):  # noqa: F811
+    import datetime as dt
+    import azure_sicherung
+    bald = (dt.date.today() + dt.timedelta(days=5)).isoformat()
+    ablage = {}                                                 # nicht in den echten Geheimspeicher: der gilt für alle Tests
+    monkeypatch.setattr(rs, "laden", lambda: json.loads(ablage.get("d", "{}")))
+    monkeypatch.setattr(rs, "speichern", lambda d: ablage.update(d=json.dumps(d)))
+    rs.speichern({"ziel": "azure", "ein": True, "kennwort": KENNWORT, "azure": {"konto": "k", "zertifikat": "PEM", "bis": bald}})
+    rufe = []
+
+    def scheitert(a, heute):
+        rufe.append(heute)
+        raise azure_sicherung.Fehler("Microsoft lehnt ab")
+    monkeypatch.setattr(azure_sicherung, "erneuern", scheitert)
+    rs.azure_erneuern()
+    rs.azure_erneuern()                                         # derselbe Tag: kein zweiter Versuch
+    assert len(rufe) == 1 and rs.laden()["azure"]["erneuern_fehler"] == "Microsoft lehnt ab"
+    monkeypatch.setattr(rs, "stand", lambda: {"ziel": "azure", "ein": True, "lage": "ok", "verschwunden": {}, "fehler": {}})
+    titel, text = rs.stoerung()
+    assert "Microsoft lehnt ab" in text and "läuft am" in text
+    monkeypatch.setattr(azure_sicherung, "erneuern", lambda a, heute: {**a, "bis": "2099-01-01"})
+    rs.azure_erneuern(dt.date.today() + dt.timedelta(days=1))
+    assert rs.laden()["azure"]["bis"] == "2099-01-01" and rs.stoerung() is None

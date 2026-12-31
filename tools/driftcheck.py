@@ -51,6 +51,7 @@ MIRRORED: list[tuple[str, str]] = [
     ("app/dkim_signatur.py", "DKIM-Signatur ausgehender Mails"),
     ("app/direktversand.py", "Direktversand über den eigenen Postfix (nur Docker-Variante)"),
     ("app/azure_dns_app.py", "Azure DNS selbst einrichten"),
+    ("app/azure_sicherung.py", "Azure als Ziel der automatischen Sicherung einrichten"),
     ("app/routing_kern.py", "Ziel je Empfänger aus DOMAIN_ROUTES und EXTERN_ROUTE (Anschluss direktweg.aufteilen)"),
     ("mta/Dockerfile", "Postfix-Container des Direktversands (nur Docker-Variante)"),
     ("mta/entrypoint.sh", "Postfix-Container: Konfiguration aus data/mta übernehmen, Status schreiben"),
