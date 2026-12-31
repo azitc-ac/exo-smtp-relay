@@ -6,6 +6,7 @@ Ein Wegwerf-Verzeichnis, das es ausserhalb des Laufs nicht gibt, kann niemand
 versehentlich treffen — auch nicht die echten Daten eines Betreibers.
 """
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -121,9 +122,16 @@ def _zeitlimit_je_test(request):
 @pytest.fixture(autouse=True)
 def _schluesselordner_je_test(monkeypatch, tmp_path_factory):
     """Der Schlüssel der Geheimablage liegt außerhalb des Datenordners; jeder Test bekommt einen eigenen Ordner,
-    damit kein Test einen Schlüssel im gemeinsamen Elternordner hinterlässt oder von dort erbt."""
+    damit kein Test einen Schlüssel im gemeinsamen Elternordner hinterlässt oder von dort erbt.
+
+    Dazu gehört der Bestand: Schreibt ein Test über den gemeinsamen Datenordner in die Geheimablage (etwa über die
+    Oberfläche, ohne eigenen DATA_DIR), läge `data/geheim/geheim.enc` mit SEINEM Schlüssel für alle folgenden Tests
+    desselben Prozesses da, und jedes spätere Lesen scheiterte an „Schlüssel fehlt“. Welcher Test danach im selben
+    Prozess läuft, entscheidet die Verteilung auf die Arbeiter."""
     monkeypatch.setenv("SCHLUESSEL_DIR", str(tmp_path_factory.mktemp("schluessel")))
+    shutil.rmtree(_TEST_DATA / "geheim", ignore_errors=True)
     yield
+    shutil.rmtree(_TEST_DATA / "geheim", ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)

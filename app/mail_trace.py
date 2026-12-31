@@ -13,17 +13,32 @@ import logging
 import uuid
 
 _current: contextvars.ContextVar[str] = contextvars.ContextVar("mail_trace_id", default="")
+# Volle Kennung (32 Hex) für alles, was Zeilen verschiedener Tabellen einer Mail zuordnet (mail_log ↔ zustellung,
+# Warteschlange). Die 8 Zeichen im Protokoll reichen zum Suchen, als Schlüssel nicht: Bei 32 Bit gibt es ab einigen
+# hunderttausend aufbewahrten Mails Doppelte, und eine Zuordnung über sie träfe dann auch Zeilen einer anderen Mail.
+_lang: contextvars.ContextVar[str] = contextvars.ContextVar("mail_kennung", default="")
 
 
 def new_trace() -> str:
-    """Neue Trace-ID für die aktuelle Transaktion setzen (Aufruf in handle_DATA)."""
-    tid = uuid.uuid4().hex[:8]
-    _current.set(tid)
-    return tid
+    """Neue Kennung für die aktuelle Transaktion setzen (Aufruf in handle_DATA). → die kurze fürs Protokoll."""
+    return setzen(uuid.uuid4().hex)
+
+
+def setzen(kennung: str) -> str:
+    """Volle Kennung setzen; die kurze ist ihr Anfang. Leer setzt beide zurück."""
+    _lang.set(kennung)
+    _current.set(kennung[:8])
+    return kennung[:8]
 
 
 def get() -> str:
+    """Kurze Kennung (8 Zeichen) fürs Protokoll."""
     return _current.get()
+
+
+def lang() -> str:
+    """Volle Kennung (32 Zeichen) als Schlüssel zwischen Tabellen."""
+    return _lang.get()
 
 
 class TraceFilter(logging.Filter):
