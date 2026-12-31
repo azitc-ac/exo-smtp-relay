@@ -34,6 +34,7 @@ _TEMPLATE_DIR = Path(__file__).parent / "templates"
 
 templates = Jinja2Templates(directory=str(_TEMPLATE_DIR))
 templates.env.globals["version"] = config.VERSION
+templates.env.globals["sicherung_azure_frei"] = lambda: __import__("sicherung_ziele").AZURE_FREI
 # Abzeichen „Vorschau“ — eine Quelle: preview_kennzeichen.py
 import preview_kennzeichen as _preview  # noqa: E402
 templates.env.globals["preview_marke"] = _preview.marke

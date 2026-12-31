@@ -82,6 +82,12 @@ async def api_sicherung_probe(request: Request, user: str = Depends(_require_adm
 
 # ── Azure: einrichten (azure_sicherung). Der Zustand bekommt Angaben und Zertifikat, die Antwort nie. ──
 
+def _azure_frei() -> None:
+    """Azure ausgeblendet (sicherung_ziele.AZURE_FREI): Die Einrichtung gibt es nicht."""
+    if not sicherung_ziele.AZURE_FREI:
+        raise HTTPException(404, "Not Found")
+
+
 async def _azure(arbeit, *a):
     try:
         return await asyncio.to_thread(arbeit, *a)
@@ -89,18 +95,18 @@ async def _azure(arbeit, *a):
         raise HTTPException(400, str(exc)) from exc
 
 
-@router.post("/api/sicherung/azure/anmelden")
+@router.post("/api/sicherung/azure/anmelden", dependencies=[Depends(_azure_frei)])
 async def api_sicherung_azure_anmelden(user: str = Depends(_require_admin)):
     return {"ok": True, "adresse": azure_sicherung.anmeldung_starten()}
 
 
-@router.post("/api/sicherung/azure/einloesen")
+@router.post("/api/sicherung/azure/einloesen", dependencies=[Depends(_azure_frei)])
 async def api_sicherung_azure_einloesen(request: Request, user: str = Depends(_require_admin)):
     vorgang = await _azure(azure_sicherung.rueckadresse_einloesen, str((await request.json()).get("url") or ""))
     return {"ok": True, "vorgang": vorgang, **await _azure(azure_sicherung.auswahl, vorgang)}
 
 
-@router.post("/api/sicherung/azure/anlegen")
+@router.post("/api/sicherung/azure/anlegen", dependencies=[Depends(_azure_frei)])
 async def api_sicherung_azure_anlegen(request: Request, user: str = Depends(_require_admin)):
     roh = await request.json()
     angaben = {k: str(roh.get(k) or "").strip() for k in ("abo", "gruppe", "region", "konto", "tage")}
@@ -121,12 +127,12 @@ async def api_sicherung_azure_anlegen(request: Request, user: str = Depends(_req
     return {"ok": True, **st}
 
 
-@router.get("/api/sicherung/azure/stand")
+@router.get("/api/sicherung/azure/stand", dependencies=[Depends(_azure_frei)])
 async def api_sicherung_azure_stand(vorgang: str = "", user: str = Depends(_require_admin)):
     return {"ok": True, **azure_sicherung.anlegen_stand(vorgang)}
 
 
-@router.post("/api/sicherung/azure/rechte")
+@router.post("/api/sicherung/azure/rechte", dependencies=[Depends(_azure_frei)])
 async def api_sicherung_azure_rechte(user: str = Depends(_require_admin)):
     angaben = (await _tun(relay_sicherung.laden)).get("azure") or {}
     if not angaben:

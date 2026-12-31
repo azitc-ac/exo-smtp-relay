@@ -25,7 +25,7 @@
     <select id="sich-ziel" onchange="sichZiel()" style="display:block;margin:4px 0 10px;max-width:min(400px,100%)">
       <option value="onedrive">OneDrive (Geschäftskonto)</option>
       <option value="dropbox">Dropbox</option>
-      <option value="azure">Azure Storage (eigenes Abonnement)</option>
+      {% if sicherung_azure_frei() %}<option value="azure">Azure Storage (eigenes Abonnement)</option>{% endif %}
       <option value="ordner">Ordner auf einer Netzfreigabe oder zweiten Platte</option>
     </select>
     <div id="sich-online">
@@ -41,9 +41,10 @@
         </div>
       </div>
     </div>
+    {% if sicherung_azure_frei() %}
     <div id="sich-azure" hidden>
       <p class="hint" style="margin:0 0 8px">Das Relay legt in deinem Abonnement ein Speicherkonto an und darf dort nur neue Sicherungen ablegen, nicht lesen
-        oder löschen. Alte Sicherungen löscht Azure selbst nach der Frist, die du wählst. <a href="https://github.com/azitc-ac/exo-smtp-relay/blob/main/docs/hintergruende.md#automatische-sicherung-nach-azure" target="_blank" rel="noopener">Mehr dazu</a></p>
+        oder löschen. Alte Sicherungen löscht Azure selbst nach der Frist, die du wählst.</p>
       <span id="sich-azure-da" style="font-size:13px" hidden></span>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
         <button class="btn secondary" id="sich-azure-anmelden" onclick="sichAzureAnmelden()">Bei Azure anmelden</button>
@@ -82,6 +83,7 @@
         <button class="btn secondary" id="sich-azure-anlegen" onclick="sichAzureAnlegen()">In Azure anlegen</button>
       </div>
     </div>
+    {% endif %}
     <div id="sich-ordner-zeile" hidden>
       <label for="sich-ordner">Pfad auf dem Relay</label>
       <input type="text" id="sich-ordner" value="{{ sicherung.ordner }}" placeholder="/sicherung" style="display:block;margin-top:4px;width:100%;max-width:400px">
@@ -132,8 +134,8 @@ function sichFormular(auf) { document.getElementById('sich-formular').hidden = !
 function sichZiel() {
   const ziel = document.getElementById('sich-ziel').value, online = ziel === 'onedrive' || ziel === 'dropbox';
   document.getElementById('sich-online').hidden = !online;
-  document.getElementById('sich-azure').hidden = ziel !== 'azure';
-  sichAzureZeigen();
+  const azure = document.getElementById('sich-azure');           // fehlt, solange Azure ausgeblendet ist
+  if (azure) { azure.hidden = ziel !== 'azure'; sichAzureZeigen(); }
   document.getElementById('sich-ordner-zeile').hidden = ziel !== 'ordner';
   document.getElementById('sich-code-zeile').hidden = true;
   const da = online && _sich.verbunden && _sich.ziel === ziel;

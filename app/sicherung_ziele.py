@@ -356,6 +356,9 @@ def _abspeichern(z: _Online, r: httpx.Response, ziel: Path) -> None:
 
 # ── Azure Blob Storage: nur anlegen, nie lesen, auflisten, überschreiben oder löschen ──────────────
 
+# Aus: Ziel nicht wählbar, Einrichtung nicht erreichbar, eine eingerichtete Sicherung scheitert sichtbar (sicherung.ziel_von).
+AZURE_FREI = False
+
 AZURE_HOECHSTENS = 5000 * 1024 * 1024        # Put Blob in einem Aufruf (ab x-ms-version 2019-12-12)
 _AZURE_VERSION = "2021-08-06"
 _AZURE_SCOPE = "https://storage.azure.com/.default"

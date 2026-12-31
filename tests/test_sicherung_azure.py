@@ -19,6 +19,12 @@ KENNWORT = "ein langes Kennwort"
 KONTO, CONTAINER = "exosigtest01", "sicherungen"
 
 
+@pytest.fixture(autouse=True)
+def _azure_frei(monkeypatch):
+    """Diese Tests prüfen das Ziel selbst; ausgeblendet ist es über sicherung_ziele.AZURE_FREI (test_sicherung_azure_aus)."""
+    monkeypatch.setattr(z, "AZURE_FREI", True)
+
+
 @pytest.fixture(scope="module")
 def zertifikat():
     from dns_provider import azure_einrichtung as ae

@@ -82,6 +82,7 @@ def test_api_nur_fuer_angemeldete(client):                      # noqa: F811
 def test_azure_erneuern_einmal_am_tag_fehler_bleibt_sichtbar(client, monkeypatch):  # noqa: F811
     import datetime as dt
     import azure_sicherung
+    monkeypatch.setattr(sicherung_ziele, "AZURE_FREI", True)
     bald = (dt.date.today() + dt.timedelta(days=5)).isoformat()
     ablage = {}                                                 # nicht in den echten Geheimspeicher: der gilt für alle Tests
     monkeypatch.setattr(rs, "laden", lambda: json.loads(ablage.get("d", "{}")))

@@ -159,6 +159,9 @@ def ziel_von(app: Anwendung, d: dict):
     if art in ziele.ANBIETER:
         return {"onedrive": ziele.OneDrive, "dropbox": ziele.Dropbox}[art](d.get("zugang") or "", geraet, merken)
     if art == "azure":
+        if not ziele.AZURE_FREI:
+            raise SicherungFehler("Azure steht als Ziel in dieser Fassung nicht zur Verfügung. Wähle unter Automatische "
+                                  "Sicherung → Ändern ein anderes Ziel. Was schon in Azure liegt, bleibt dort.")
         return ziele.Azure(d.get("azure") or {}, geraet)
     raise SicherungFehler("Es ist noch kein Ziel gewählt.")
 
