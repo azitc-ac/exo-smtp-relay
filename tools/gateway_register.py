@@ -17,6 +17,7 @@ REGISTER = {
     "app/web_proxys.py":     {"status": "bewusst_nicht", "grund": "Vertraute Proxys vor der Weboberfläche: die Oberfläche des Relays ist nur im lokalen Netz erreichbar, ein Proxy davor entfällt"},
     "app/tls_auftrag.py":    {"status": "offen", "grund": "Zertifikatsausstellung als Hintergrundauftrag: im Relay nicht enthalten"},
     "app/smtp_cert.py":      {"status": "offen", "grund": "eigenes Listener-Zertifikat fehlt im Relay"},
+    "app/eingang_connector.py": {"status": "offen", "grund": "tägliche Prüfung, ob der Eingangs-Connector noch zum TLS-Zertifikat passt: im Relay nicht enthalten, dort liest exo_setup.py ihn nur bei der Einrichtung"},
     "app/relay_stats.py":    {"status": "offen", "grund": "Zähler je Gerät/Ziel fehlen im Relay"},
     "app/arbeiter_pool.py":  {"status": "offen", "grund": "Arbeiterpool für eingelieferte Mails: im Relay nicht enthalten, die Übergabe läuft über den Standard-Executor"},
     # ── portiert (eigene Relay-Fassung) ──
