@@ -4,7 +4,8 @@
 #
 #     sh tools/hooks/installieren.sh
 #
-# pre-push:   Echtlauf-Beleg vor einem Stable-Tag (der Release-Lauf prüft ihn ohnehin verbindlich)
+# pre-push:   vor jedem Fassungs-Tag VERSION und Abnahme der Durchsicht (tools/tag_sperre.py); vor einem Stable-Tag
+#             zusätzlich der Echtlauf-Beleg (der Release-Lauf prüft beides ohnehin verbindlich)
 # commit-msg: keine geschützten Begriffe in Nachricht und Inhalt
 #
 # Der Ordner kommt aus --git-common-dir, nicht aus --git-path: Ist für alle Repositorys ein gemeinsamer Hook-Ordner

@@ -1,9 +1,19 @@
 #!/bin/sh
-# Vor dem Push eines Stable-Tags (vX.Y.0): die volle Beleg-Sperre — jede neue Hauptfunktion braucht einen Echtlauf-Beleg im
+# Zusätzlich vor dem Push eines Stable-Tags (vX.Y.0): die volle Beleg-Sperre — jede neue Hauptfunktion braucht einen Echtlauf-Beleg im
 # Ordner der Umgebungsvariable ECHTLAUF_BELEGE, dazu das Siegel docs/echtlauf/<Version>.txt. Ohne die Variable bricht der Push ab.
 # Der Release-Lauf prüft das Siegel (ohne Belegdaten) verbindlich.
 # Einrichten: tools/hooks/installieren.sh (kopiert die Datei in .git/hooks, sofern dieses Repo dort Hooks liest).
+# Vor JEDEM Fassungs-Tag (Beta und Stable): VERSION am Commit passt zum Tag, Abnahme der Durchsicht samt Vermerken liegt vor
+# (tools/tag_sperre.py). Das Löschen eines Tags (lokal_sha nur Nullen) wird nicht geprüft.
 while read -r lokal_ref lokal_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/tags/v[0-9]*)
+      case "$lokal_sha" in *[!0]*) ;; *) continue ;; esac
+      tag="${remote_ref#refs/tags/}"
+      python3 "$(git rev-parse --show-toplevel)/tools/tag_sperre.py" "$tag" "$lokal_sha^{commit}" || {
+        echo "Push von $tag abgebrochen." >&2; exit 1; }
+      ;;
+  esac
   case "$remote_ref" in
     refs/tags/v[0-9]*.[0-9]*.0)
       tag="${remote_ref#refs/tags/}"
