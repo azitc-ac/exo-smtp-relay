@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.7 — 2026-12-31 — Automatische Sicherung in einen Ordner unter Windows
+
+- **Automatische Sicherung, Ziel Ordner:** Unter Windows scheiterte jede Sicherung mit „Die Sicherung ließ sich nicht in den Ordner schreiben: Bad file descriptor“. Das Relay schreibt die Datei vor dem Umbenennen fest auf die Platte, und Windows erlaubt das nur über eine zum Schreiben geöffnete Datei. Jetzt gelingt es.
+
+**Zu tun:** Es ist nichts zu tun. Die nächste Sicherung läuft wieder.
+
 ## 0.8.1-beta.6 — 2026-12-31 — Automatische Sicherung: nicht angebotenes Ziel fällt nicht still aus
 
 - **Automatische Sicherung:** Ist ein Ziel gespeichert, das diese Fassung nicht anbietet, scheitert die tägliche Sicherung mit genau diesem Grund und erscheint als Störung, statt still auszufallen. Unter *Ändern* wählst du ein anderes Ziel. Was am alten Ziel liegt, bleibt dort.

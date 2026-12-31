@@ -148,7 +148,7 @@ class Ordner:
         try:
             shutil.copyfile(datei, tmp)
             tmp.chmod(0o600)
-            with open(tmp, "rb") as f:
+            with open(tmp, "r+b") as f:                              # Windows: fsync nur über ein Schreib-Handle
                 os.fsync(f.fileno())
             if sha256_datei(tmp) != sha256_datei(datei):
                 raise Zielfehler("Die Sicherung kam im Ordner nicht unversehrt an.")

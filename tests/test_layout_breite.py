@@ -467,7 +467,9 @@ def test_dashboard_kennzeichnet_testmails_als_nicht_gezaehlt(anlage):
     mail_audit.log_event(sender="scanner@firma.at", recipients=["chefin@firma.at"],
                          subject="Testmail vom EXO SMTP Relay", message_id="<t@x>", action="relay",
                          quelle=mail_audit.testmail_quelle("10.1.5.30"), tls=True)
-    m = _messen("/", 1280, "document.getElementById('k-zugestellt').textContent !== '–'", """() => ({
+    # Kacheln (/api/dashboard) und Tabelle (/api/einlieferungen) kommen aus zwei Abrufen: auf beide warten.
+    m = _messen("/", 1280, "document.getElementById('k-zugestellt').textContent !== '–'"
+                " && !document.getElementById('ereignis-body').textContent.includes('Wird geladen')", """() => ({
       zugestellt: document.getElementById('k-zugestellt').textContent,
       hinweis: (document.getElementById('zaehler-ohne-testmail') || {}).textContent || '',
       zeilen: [...document.querySelectorAll('#ereignis-body tr')].map(z => z.textContent)})""")
