@@ -132,3 +132,20 @@ def test_alte_datenbank_dieselbe_mail_geht_wie_vorher_durch(lage, tmp_path, monk
     antwort = lage.lauf(["chefin@firma.at"], inhalt=_mail("chef@example.net"))
     assert antwort.startswith("250"), antwort
     assert [r for r, _ in lage.angenommen] == ["chefin@firma.at"]
+
+
+# ── Sicherung und Rücksicherung ──────────────────────────────────────────────
+def test_sicherung_enthaelt_die_listen_und_alte_sicherung_laesst_sich_zurueckspielen(lage):  # noqa: F811
+    """Die Listen liegen in relay_hosts.db und reisen mit. Eine Sicherung aus einer Fassung ohne die Tabelle spielt
+    sich zurück; danach gelten keine Listen (Stand jener Sicherung), und die Prüfung läuft ohne Fehler."""
+    import backup_manager
+    alt = backup_manager._db_lesen(relay_hosts.DB_PATH)          # vor den Listen: ohne Tabelle geraete_regeln
+    assert b"geraete_regeln" not in alt
+    geraete_regeln.speichern(GERAET, absender="scanner@firma.at")
+    mit = backup_manager._db_lesen(relay_hosts.DB_PATH)
+    geraete_regeln.entfernen(GERAET)
+    backup_manager._db_schreiben(relay_hosts.DB_PATH, mit)
+    assert geraete_regeln.lesen(GERAET)["absender"] == ["scanner@firma.at"]
+    backup_manager._db_schreiben(relay_hosts.DB_PATH, alt)
+    assert geraete_regeln.lesen(GERAET) == {"absender": [], "empfaenger": []}
+    assert lage.lauf(["chefin@firma.at"], inhalt=_mail("chefin@firma.at")).startswith("250")
