@@ -1,6 +1,7 @@
 """Automatische Sicherung: Verschlüsselung, Aufräumen, Zeitplan, Ziele. Netz nachgebaut, echte Läufe gibt es extra."""
 import hashlib
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -40,7 +41,8 @@ def test_hin_und_zurueck_und_nichts_lesbares_dazwischen(tmp_path):
     klar, geheim, zurueck = tmp_path / "a", tmp_path / "b", tmp_path / "c"
     klar.write_bytes(b"x" * (3 << 20) + b"ende")
     s.verschluesseln(klar, geheim, KENNWORT)
-    assert b"xxxx" not in geheim.read_bytes() and geheim.stat().st_mode & 0o777 == 0o600
+    assert b"xxxx" not in geheim.read_bytes()
+    assert os.name == "nt" or geheim.stat().st_mode & 0o777 == 0o600   # Windows kennt keine Rechte 600
     s.entschluesseln(geheim, zurueck, KENNWORT)
     assert zurueck.read_bytes() == klar.read_bytes()
 
@@ -323,3 +325,11 @@ def test_zugang_weg_heisst_neu_verbinden(monkeypatch):
     with pytest.raises(z.Zielfehler) as e:
         z.OneDrive("alt", "hub").pruefen()
     assert not e.value.neu_verbinden, "eine Störung beim Anbieter ist kein verlorener Zugang"
+
+
+def test_abspeichern_ohne_fchmod_wie_unter_windows(tmp_path, monkeypatch):
+    """Windows hat kein os.fchmod. Das Holen vom Online-Ziel darf daran nicht scheitern."""
+    monkeypatch.delattr(z.os, "fchmod", raising=False)
+    ziel = tmp_path / "geholt"
+    z._abspeichern(None, httpx.Response(200, content=b"inhalt"), ziel)
+    assert ziel.read_bytes() == b"inhalt"

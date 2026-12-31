@@ -349,7 +349,8 @@ def _abspeichern(z: _Online, r: httpx.Response, ziel: Path) -> None:
         r.read()
         raise z._fehler(r)
     with open(ziel, "wb") as f:
-        os.fchmod(f.fileno(), 0o600)
+        if hasattr(os, "fchmod"):                                   # Windows kennt kein fchmod und keine Rechte 600
+            os.fchmod(f.fileno(), 0o600)
         for block in r.iter_bytes(1 << 20):
             f.write(block)
 

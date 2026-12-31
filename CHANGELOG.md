@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.9 — 2026-12-31 — Automatische Sicherung unter Windows: Rücksicherung proben
+
+- **Automatische Sicherung, OneDrive und Dropbox:** Unter Windows scheiterten „Rücksicherung proben“ und das Holen einer Sicherung vom Ziel mit einem internen Fehler. Jetzt gelingen sie.
+
+**Zu tun:** Es ist nichts zu tun.
+
 ## 0.8.1-beta.8 — 2026-12-31 — Automatische Sicherung: ohne Anmeldung nur die Anmeldung
 
 - **Automatische Sicherung:** Ohne Anmeldung antwortet jede Schnittstelle der automatischen Sicherung mit der Anmeldung, auch für ein Ziel, das diese Fassung nicht anbietet. Bisher verriet die Antwort ohne Anmeldung, dass es das Ziel nicht gibt.
