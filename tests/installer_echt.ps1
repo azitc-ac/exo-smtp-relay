@@ -24,7 +24,7 @@
          Port 8443 in Dienst-Umgebung und Firewall; Gegentest gegen 0.2.46: "Aktualisiert", /health stumm
 
       8. Hash-lose Vorfassung: vorige Fassung mit Lock OHNE Pruefsummen, neue mit idna 3.10 und kaputter main.py ->
-         Ruecknahme setzt idna auf 3.18 zurueck; Gegentest gegen 0.2.48-beta: idna bleibt 3.10
+         Ruecknahme setzt idna auf die Fassung der Lock zurueck; Gegentest gegen 0.2.48-beta: idna bleibt 3.10
       9. Sperre im Lebenszeichen: windows\ erst WAEHREND der Lebenszeichen-Wartezeit gesperrt, -WebPort 9443 ->
          UNVOLLSTAENDIG, Dienst-Umgebung UND Firewall 8443 (app\ kam zurueck); Folgelauf bei weiter
          bestehender Sperre loescht die Sicherung NICHT; nach dem Entsperren kommt die alte
@@ -158,6 +158,9 @@ function New-Baum([string]$Name) {
 }
 
 $version = (Get-Content (Join-Path $Quelle "VERSION") -Raw).Trim()
+# idna-Fassung der Lock im Baum: Fall 8 setzt sie auf 3.10 herab und erwartet danach wieder diese.
+$IdnaLock = "$((Select-String -LiteralPath (Join-Path $Quelle "app\requirements.lock") -Pattern '^idna==([^\s\\]+)' | Select-Object -First 1).Matches.Groups[1].Value)"
+if (-not $IdnaLock -or $IdnaLock -eq "3.10") { throw "idna in app\requirements.lock nicht gefunden oder gleich der Gegenfassung 3.10 ('$IdnaLock')" }
 
 # ── Alle Funktionen der Abschnitte (aus der Mitte des Skripts hierher gezogen: -Abschnitte laesst
 # Abschnitte aus, die Funktionen muessen aber immer da sein) ──────────────────────────────
@@ -204,7 +207,7 @@ function Get-Idna { "$((& "$ziel\venv\Scripts\python.exe" -m pip show idna 2>$nu
 function Set-IdnaAlt([string]$Baum) {
     $lock = Join-Path $Baum "app\requirements.lock"
     $text = Get-Content -LiteralPath $lock -Raw
-    $neu = [regex]::Replace($text, '(?m)^idna==3\.18 \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
+    $neu = [regex]::Replace($text, '(?m)^idna==' + [regex]::Escape($IdnaLock) + ' \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
         "idna==3.10 \`n    --hash=sha256:946d195a0d259cbba61165e88e65941f16e9b36ea6ddb97f00452bae8b1287d3")
     if ($neu -eq $text) { throw "idna-Eintrag nicht gefunden in $lock" }
     Set-Content -LiteralPath $lock -Value $neu -NoNewline -Encoding UTF8
@@ -506,13 +509,13 @@ Set-Content -LiteralPath $la -Encoding UTF8 -Value @(Get-Content -LiteralPath $l
 Pruefe (-not (Select-String -LiteralPath $la -Pattern "--hash=" -SimpleMatch -Quiet)) "hash-lose Vorfassung: vorige Fassung hat eine Lock ohne Pruefsummen"
 $r = Install-Lauf $qa "8-hashlos-vorher"
 Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq "9.9.1") "hash-lose Vorfassung: Fassung 9.9.1 (Lock ohne Pruefsummen) installiert"
-Pruefe ((Get-Idna) -eq "3.18") "hash-lose Vorfassung: idna 3.18"
+Pruefe ((Get-Idna) -eq $IdnaLock) "hash-lose Vorfassung: idna $IdnaLock (ist $(Get-Idna))"
 $qb = New-StummerBaum $Quelle "q6b"
 Set-IdnaAlt $qb
 $r = Install-Lauf $qb "8-hashlos-kaputt"
 Pruefe ($r.Rc -ne 0 -and $r.Text -match "ABBRUCH im Schritt 'Lebenszeichen'") "hash-lose Vorfassung: neue Fassung (idna 3.10) faellt am Lebenszeichen"
 Pruefe ($r.Text -match "Abh.{1,2}ngigkeiten auf Fassung 9\.9\.1 zur.{1,2}ckgesetzt") "hash-lose Vorfassung: Abhaengigkeiten zurueckgesetzt gemeldet"
-Pruefe ((Get-Idna) -eq "3.18") "hash-lose Vorfassung: idna nach der Ruecknahme wieder 3.18 (ist $(Get-Idna))"
+Pruefe ((Get-Idna) -eq $IdnaLock) "hash-lose Vorfassung: idna nach der Ruecknahme wieder $IdnaLock (ist $(Get-Idna))"
 Pruefe ((Get-Fassung) -eq "9.9.1") "hash-lose Vorfassung: VERSION wieder 9.9.1"
 if ($Gegenprobe048) {
     $qg = New-StummerBaum $Gegenprobe048 "q6g"
@@ -522,7 +525,7 @@ if ($Gegenprobe048) {
     Pruefe ((Get-Idna) -eq "3.10") "Gegentest 0.2.48-beta, hash-lose Vorfassung: idna bleibt 3.10"
 }
 $r = Install-Lauf (New-Baum "q1") "8-hashlos-wiederherstellen"
-Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version -and (Get-Idna) -eq "3.18") "hash-lose Vorfassung: wiederhergestellt ($version, idna 3.18)"
+Pruefe ($r.Rc -eq 0 -and (Get-Fassung) -eq $version -and (Get-Idna) -eq $IdnaLock) "hash-lose Vorfassung: wiederhergestellt ($version, idna $IdnaLock)"
 
 }
 if (Soll "9") {
