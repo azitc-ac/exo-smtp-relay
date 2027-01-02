@@ -2,7 +2,7 @@
 
 ## 0.8.1-beta.13 — 2027-01-02 — Python-Pakete: neuer Stand innerhalb der Linie
 
-- **Relay (Windows und Docker):** 18 Python-Pakete auf den neuesten Stand ihrer Linie, darunter cryptography 50.0.2 (mit OpenSSL 4.0.3), msal 1.40.0, starlette 1.11.2 und FastAPI 0.139.2. Dieselben Fassungen wie im Gateway
+- **Relay (Windows und Docker):** 19 Python-Pakete auf den neuesten Stand ihrer Linie, darunter cryptography 50.0.2 (mit OpenSSL 4.0.3), msal 1.40.0, starlette 1.11.2 und FastAPI 0.139.2. Dieselben Fassungen wie im Gateway
 - Installiert wird weiterhin nur mit geprüften Prüfsummen
 
 **Zu tun:** nichts. Das Update bringt die Pakete mit.

@@ -21,7 +21,7 @@ httpx==0.28.1
 msal==1.40.0
 # PoP-Nachweis für die Selbsterneuerung des App-Zertifikats (auth_cert.beweis);
 # direkt benutzt, also direkt gepinnt (nicht nur indirekt über msal).
-PyJWT==2.15.0
+PyJWT==2.15.1
 
 # ── Windows ──────────────────────────────────────────────────────────────────
 # tzdata: Windows hat keine IANA-Zonendatenbank; ohne das Paket fiele
