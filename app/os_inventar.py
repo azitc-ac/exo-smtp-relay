@@ -333,12 +333,19 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
 #   dazu codename=${distro_codename}-security. Die Docker-Quelle passt auf keines: unattended-upgrade markiert sie
 #   „not allowed“ und hält docker-ce-cli auf der installierten Fassung.
 LISTEN_ALTER_MAX_S = 3 * 24 * 3600
-_INST = re.compile(r"^Inst (\S+) \[([^\]]+)\] \((\S+) (.*?)(?: \[[^\]]*\])?\)\s*$")
+# Nach der Klammer mit Kandidat und Quellen kann noch eine folgen: „[]“ oder die Pakete, die apt dafür ersetzt.
+_INST = re.compile(r"^Inst (\S+) \[([^\]]+)\] \((\S+) (.*?)(?: \[[^\]]*\])?\)(?: \[[^\]]*\])?\s*$")
+_INST_ALT = re.compile(r"^Inst \S+ \[")           # jede Anhebung eines installierten Pakets, ob erkannt oder nicht
 _QUELLE = re.compile(r"^\s*-?\d+ (\S+ \S+(?: \S+)?) Packages\s*$")
 _RELEASE = re.compile(r"^\s*release (.*)$")
 _FASSUNG = re.compile(r"^\s*(?:\*\*\* )?(\S+) -?\d+\s*$")       # Zeile der Versionstabelle: Fassung, Priorität
 _MUSTER = re.compile(r'^Unattended-Upgrade::(Origins-Pattern|Allowed-Origins):: "(.*)";$')
 _KURZ = {"o": "origin", "a": "archive", "n": "codename", "l": "label", "c": "component", "v": "version"}
+
+
+def unerkannte_anhebungen(simulation: str) -> list[str]:
+    """Zeilen „Inst <paket> [<alt>] …“, die _INST nicht liest. Nicht leer heißt: Die Zählung ist unvollständig."""
+    return [z for z in simulation.splitlines() if _INST_ALT.match(z) and not _INST.match(z)]
 
 
 def pakete_veraltet(simulation: str) -> list[dict]:
@@ -486,15 +493,23 @@ def rechner_komponenten(inv: dict | None) -> list[dict]:
                 listen_stand=apt.get("listen_stand") if apt else None)
     if not apt:
         e["fehler"] = "Der Update-Dienst liefert noch keine Paketkandidaten (älterer Dienst)"
-    elif not apt.get("simulation") and not apt.get("policy"):
+    elif not apt.get("simulation"):
+        # Ein gelungener Lauf ist nie leer („Reading package lists…“). Leer heißt: apt-get -s ist gescheitert.
         e["fehler"] = "Paketkandidaten nicht lesbar (apt-get -s auf dem Host ohne Ausgabe)"
     else:
-        alt = _alter_s(apt.get("listen_stand", ""))
+        # Maßgeblich ist der letzte Abruf. Ältere Dienste melden ihn nicht; dann die jüngste Release-Datei (Serverzeit).
+        stand = apt.get("listen_abruf") or apt.get("listen_stand", "")
+        alt = _alter_s(stand)
         veraltet = pakete_veraltet(apt.get("simulation", ""))
+        unerkannt = unerkannte_anhebungen(apt.get("simulation", ""))
         e["veraltet"] = veraltet
         e["soll"] = len(veraltet)
-        if alt is None or alt > LISTEN_ALTER_MAX_S:
-            e["fehler"] = ("Paketlisten des Hosts " + (f"vom {apt['listen_stand'][:10]}" if alt is not None else "ohne Datum")
+        e["listen_abruf"] = apt.get("listen_abruf") or None
+        if unerkannt:
+            e["fehler"] = (f"{len(unerkannt)} von {len(veraltet) + len(unerkannt)} Anhebungen nicht lesbar, etwa: "
+                           + unerkannt[0][:160])
+        elif alt is None or alt > LISTEN_ALTER_MAX_S:
+            e["fehler"] = ("Paketlisten des Hosts " + (f"vom {stand[:10]}" if alt is not None else "ohne Datum")
                            + ", älter als 3 Tage: Die Kandidaten sind nicht aktuell. Auf dem Host: sudo apt update")
         else:
             e["zustand"] = "veraltet" if veraltet else "aktuell"
