@@ -115,7 +115,16 @@ def zusatz_hinweise(inv: dict, heute: date | None = None) -> list[dict]:
         if not (a.get("installiert") and a.get("timer") and a.get("periodic")):
             zeilen.append({"ebene": "warn", "text": _auto_updates_text(a)})
         else:
-            zeilen.append({"ebene": "info", "text": "Automatische Sicherheitsupdates: an."})
+            rk = {e["id"]: e for e in rechner_komponenten(inv)}
+            umfang = {"nur_sicherheit": "nur Sicherheitsupdates",
+                      "an": "nach den Regeln von unattended-upgrades (ab Werk: Sicherheitsupdates und Punktversionen von Debian)"}
+            zeilen.append({"ebene": "info", "text": "Automatische Updates des Betriebssystems: an, "
+                                                     + umfang.get(rk["auto_updates"].get("ist"), "Umfang nicht lesbar") + "."})
+            d = rk.get("docker")
+            if d and d.get("automatisch") is False:
+                zeilen.append({"ebene": "warn", "text": (
+                    f"Die Docker-Engine ({d.get('paket')} aus {d.get('herkunft')}) erfassen die automatischen Updates nicht. "
+                    "Ihre Updates spielst du selbst ein: sudo apt update && sudo apt upgrade.")})
     u = unterstuetzung(inv.get("os") or {}, str(inv.get("arch", "")), heute)
     if u:
         zeilen.append(u)
@@ -312,3 +321,233 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
     if v["aelter"]:
         punkte.append("Ältere Pakete: " + ", ".join(v["aelter"][:15]) + (" …" if len(v["aelter"]) > 15 else ""))
     return {"zustand": zustand, "text": text, "punkte": punkte, "hinweise": hinweise, "vergleich": v, "referenz": name}
+
+
+# ── Ist/Soll der Rechner-Klasse (Format siehe komponenten.py) ─────────────────────────────────────────────
+# Rohangaben schreibt der Update-Dienst unter "apt" ins Inventar (os_inventar_host.apt_stand); hier nur Auswertung.
+# Gemessen an Debian 13 (debian:trixie mit der Docker-Quelle aus deploy/azure, 02.01.2027):
+#   Simulation:  Inst docker-ce-cli [5:29.10.1-1~debian.13~trixie] (5:29.10.2-1~debian.13~trixie Docker CE:trixie [arm64])
+#   Quelle:      500 https://download.docker.com/linux/debian trixie/stable arm64 Packages
+#                    release o=Docker,a=trixie,l=Docker CE,c=stable,b=arm64
+#   Vorgabe von unattended-upgrades: origin=Debian,codename=${distro_codename},label=Debian und …label=Debian-Security,
+#   dazu codename=${distro_codename}-security. Die Docker-Quelle passt auf keines: unattended-upgrade markiert sie
+#   „not allowed“ und hält docker-ce-cli auf der installierten Fassung.
+LISTEN_ALTER_MAX_S = 3 * 24 * 3600
+_INST = re.compile(r"^Inst (\S+) \[([^\]]+)\] \((\S+) (.*?)(?: \[[^\]]*\])?\)\s*$")
+_QUELLE = re.compile(r"^\s*-?\d+ (\S+ \S+(?: \S+)?) Packages\s*$")
+_RELEASE = re.compile(r"^\s*release (.*)$")
+_FASSUNG = re.compile(r"^\s*(?:\*\*\* )?(\S+) -?\d+\s*$")       # Zeile der Versionstabelle: Fassung, Priorität
+_MUSTER = re.compile(r'^Unattended-Upgrade::(Origins-Pattern|Allowed-Origins):: "(.*)";$')
+_KURZ = {"o": "origin", "a": "archive", "n": "codename", "l": "label", "c": "component", "v": "version"}
+
+
+def pakete_veraltet(simulation: str) -> list[dict]:
+    """`apt-get -s dist-upgrade` → [{name, ist, soll, herkunft, sicherheit}]. Neu hinzukommende Pakete (ohne [alt])
+    sind keine veralteten und fehlen."""
+    aus = []
+    for zeile in simulation.splitlines():
+        m = _INST.match(zeile)
+        if not m:
+            continue
+        quellen = [q.strip() for q in m.group(4).split(",") if q.strip()]
+        aus.append({"name": m.group(1), "ist": m.group(2), "soll": m.group(3),
+                    "herkunft": quellen[0].split(":")[0] if quellen else "",
+                    "sicherheit": any("security" in q.lower() for q in quellen)})
+    return aus
+
+
+def quellen(policy: str) -> dict[str, dict]:
+    """`apt-cache policy` (ohne Paket) → {"<url> <suite/komponente> <arch>": {origin, archive, codename, label, …}}."""
+    aus, letzte = {}, None
+    for zeile in policy.splitlines():
+        m = _QUELLE.match(zeile)
+        if m:
+            letzte = m.group(1)
+            continue
+        r = _RELEASE.match(zeile)
+        if r and letzte:
+            werte = {}
+            for teil in r.group(1).split(","):
+                k, _, v = teil.partition("=")
+                if k in _KURZ:
+                    werte[_KURZ[k]] = v
+            aus[letzte] = werte
+            letzte = None
+    return aus
+
+
+def muster(origins: str, codename: str) -> list[dict]:
+    """Regeln von unattended-upgrades → [{schlüssel: wert}]. Allowed-Origins („Origin:Archiv“) wie Origins-Pattern."""
+    aus = []
+    for zeile in origins.splitlines():
+        m = _MUSTER.match(zeile.strip())
+        if not m or not m.group(2):
+            continue
+        text = m.group(2).replace("${distro_codename}", codename)
+        if m.group(1) == "Allowed-Origins":
+            o, _, a = text.rpartition(":")
+            aus.append({"origin": o, "archive": a})
+            continue
+        regel = {}
+        for teil in text.split(","):
+            k, _, v = teil.partition("=")
+            k = _KURZ.get(k, k)
+            regel[k] = v
+        aus.append(regel)
+    return aus
+
+
+def erfasst(release: dict, regeln: list[dict]) -> bool:
+    """Passt eine Quelle auf eine Regel? Alle Angaben der Regel müssen gleich sein (ohne Platzhalter *)."""
+    def passt(regel):
+        return all(k == "site" or release.get(k) == v or (v.endswith("*") and release.get(k, "").startswith(v[:-1]))
+                   for k, v in regel.items())
+    return any(passt(r) for r in regeln)
+
+
+def _docker_pakete(text: str) -> list[dict]:
+    """`apt-cache policy docker-ce …` → [{name, ist, soll, quelle}] für installierte Pakete. quelle = Quellzeile der
+    installierten Fassung in der Versionstabelle (Schlüssel wie in quellen())."""
+    aus, akt, fassung = [], None, ""
+    for zeile in text.splitlines():
+        if zeile and not zeile.startswith(" ") and zeile.endswith(":"):
+            akt, fassung = {"name": zeile[:-1], "ist": "", "soll": "", "quelle": ""}, ""
+            aus.append(akt)
+            continue
+        if akt is None:
+            continue
+        s = zeile.strip()
+        if s.startswith("Installed:"):
+            akt["ist"] = "" if "(none)" in s else s.split(":", 1)[1].strip()
+        elif s.startswith("Candidate:"):
+            akt["soll"] = "" if "(none)" in s else s.split(":", 1)[1].strip()
+        elif s.startswith("Version table:") or not s:
+            continue
+        else:
+            m = _QUELLE.match(zeile)
+            if m:
+                if fassung == akt["ist"] and not akt["quelle"]:
+                    akt["quelle"] = m.group(1)
+            else:
+                v = _FASSUNG.match(zeile)
+                if v:
+                    fassung = v.group(1)
+    return [p for p in aus if p["ist"]]
+
+
+def _jetzt_z() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def _alter_s(stempel: str) -> float | None:
+    try:
+        return time.time() - time.mktime(time.strptime(stempel, "%Y-%m-%dT%H:%M:%SZ")) + time.timezone
+    except (TypeError, ValueError):
+        return None
+
+
+def _lauf_ergebnis(protokoll: list) -> str:
+    """Letzte aussagekräftige Zeile aus unattended-upgrades.log."""
+    for zeile in reversed([z for z in protokoll if isinstance(z, str)]):
+        if " ERROR " in zeile:
+            return "Fehler: " + zeile.split(" ERROR ", 1)[1].strip()[:200]
+        if "All upgrades installed" in zeile:
+            return "alles eingespielt"
+        if "No packages found that can be upgraded unattended" in zeile:
+            return "nichts einzuspielen"
+        if "Packages that will be upgraded:" in zeile:
+            return "eingespielt: " + zeile.split(":", 3)[-1].strip()[:200]
+    return ""
+
+
+def rechner_komponenten(inv: dict | None) -> list[dict]:
+    """Einträge der Klasse „rechner“: os_pakete, docker, auto_updates, neustart. Fehlt etwas: „unbekannt“, nie „aktuell“."""
+    def eintrag(id_, name, **w):
+        e = {"id": id_, "klasse": "rechner", "name": name, "linie": None, "ist": None, "soll": None,
+             "zustand": "unbekannt", "quelle": "Update-Dienst auf dem Host", "fehler": ""}
+        e.update(w)
+        return e
+    if not inv:
+        f = "Kein Inventar vom Update-Dienst"
+        return [eintrag("os_pakete", "Pakete des Betriebssystems", fehler=f, veraltet=[]),
+                eintrag("docker", "Docker-Engine", fehler=f, herkunft=None, automatisch=None),
+                eintrag("auto_updates", "Automatische Updates", fehler=f, letzter_lauf=None, ergebnis=None),
+                eintrag("neustart", "Neustart nötig", fehler=f, grund=[])]
+    apt = inv.get("apt") if isinstance(inv.get("apt"), dict) else None
+    z = inv.get("zusatz") if isinstance(inv.get("zusatz"), dict) else {}
+    codename = str((inv.get("os") or {}).get("codename", ""))
+    regeln = muster(apt.get("origins", ""), codename) if apt else []
+    qu = quellen(apt.get("policy", "")) if apt else {}
+    aus = []
+
+    # Pakete: installiert gegen apt-Kandidat
+    pakete = inv.get("pakete") if isinstance(inv.get("pakete"), dict) else {}
+    e = eintrag("os_pakete", "Pakete des Betriebssystems", ist=len(pakete) or None, veraltet=[],
+                listen_stand=apt.get("listen_stand") if apt else None)
+    if not apt:
+        e["fehler"] = "Der Update-Dienst liefert noch keine Paketkandidaten (älterer Dienst)"
+    elif not apt.get("simulation") and not apt.get("policy"):
+        e["fehler"] = "Paketkandidaten nicht lesbar (apt-get -s auf dem Host ohne Ausgabe)"
+    else:
+        alt = _alter_s(apt.get("listen_stand", ""))
+        veraltet = pakete_veraltet(apt.get("simulation", ""))
+        e["veraltet"] = veraltet
+        e["soll"] = len(veraltet)
+        if alt is None or alt > LISTEN_ALTER_MAX_S:
+            e["fehler"] = ("Paketlisten des Hosts " + (f"vom {apt['listen_stand'][:10]}" if alt is not None else "ohne Datum")
+                           + ", älter als 3 Tage: Die Kandidaten sind nicht aktuell. Auf dem Host: sudo apt update")
+        else:
+            e["zustand"] = "veraltet" if veraltet else "aktuell"
+    aus.append(e)
+
+    # Docker-Engine: Herkunft und ob unattended-upgrades sie erfasst
+    d = eintrag("docker", "Docker-Engine", ist=inv.get("docker") or None, herkunft=None, automatisch=None)
+    # ist = Fassung der laufenden Engine (docker version); fehlt sie, die des Pakets. soll = apt-Kandidat des Pakets.
+    dp = _docker_pakete(apt.get("docker_policy", "")) if apt else []
+    haupt = next((p for p in dp if p["name"] in ("docker-ce", "docker.io")), None)
+    if haupt:
+        rel = qu.get(haupt["quelle"], {})
+        d["herkunft"] = haupt["quelle"].split(" ")[0] if haupt["quelle"] else None
+        d["paket"] = haupt["name"]
+        d["ist_paket"] = haupt["ist"]
+        d["ist"] = d["ist"] or haupt["ist"]
+        d["soll"] = haupt["soll"] or None
+        au = z.get("auto_updates") if isinstance(z.get("auto_updates"), dict) else {}
+        an = bool(au.get("installiert") and au.get("timer") and au.get("periodic"))
+        d["automatisch"] = (an and erfasst(rel, regeln)) if rel else None
+        if haupt["soll"]:
+            d["zustand"] = "veraltet" if version_vergleich(haupt["ist"], haupt["soll"]) < 0 else "aktuell"
+        if not rel:
+            d["fehler"] = "Paketquelle der Docker-Engine nicht lesbar"
+    elif apt:
+        d["fehler"] = "Docker-Engine nicht als Debian-Paket installiert (keine Paketquelle zuzuordnen)"
+    else:
+        d["fehler"] = "Der Update-Dienst liefert noch keine Paketquellen (älterer Dienst)"
+    aus.append(d)
+
+    # Automatische Updates
+    a = z.get("auto_updates") if isinstance(z.get("auto_updates"), dict) else None
+    u = eintrag("auto_updates", "Automatische Updates", letzter_lauf=(apt or {}).get("letzter_lauf") or None,
+                ergebnis=_lauf_ergebnis((apt or {}).get("protokoll") or []) or None)
+    if a is None:
+        u["fehler"] = "Der Update-Dienst liefert den Zustand nicht (älterer Dienst)"
+    elif not (a.get("installiert") and a.get("timer") and a.get("periodic")):
+        u["ist"], u["zustand"] = "aus", "veraltet"          # Handlungsbedarf, kein Lesefehler
+    else:
+        nur_sicherheit = bool(regeln) and all("security" in (r.get("label", "") + r.get("archive", "")
+                                                             + r.get("codename", "")).lower() for r in regeln)
+        u["ist"], u["zustand"] = ("nur_sicherheit" if nur_sicherheit else "an"), "aktuell"
+        u["regeln"] = [",".join(f"{k}={v}" for k, v in r.items()) for r in regeln]
+    aus.append(u)
+
+    # Neustart
+    n = z.get("neustart") if isinstance(z.get("neustart"), dict) else None
+    ne = eintrag("neustart", "Neustart nötig", grund=[])
+    if n is None:
+        ne["fehler"] = "Der Update-Dienst liefert den Zustand nicht (älterer Dienst)"
+    else:
+        ne["ist"] = "noetig" if n.get("noetig") else "nicht_noetig"
+        ne["grund"] = [p for p in n.get("pakete", []) if isinstance(p, str)][:20]
+        ne["zustand"] = "veraltet" if n.get("noetig") else "aktuell"
+    aus.append(ne)
+    return aus

@@ -1,5 +1,12 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.11 — 2027-01-02 — Betriebssystem: automatische Updates und Docker-Engine genauer
+
+- **Betriebssystem:** Der Hinweis zu den automatischen Updates nennt jetzt ihren Umfang: ab Werk Sicherheitsupdates und Punktversionen von Debian. Kommt die Docker-Engine aus der Paketquelle von Docker, sagt das Relay, dass die automatischen Updates sie nicht erfassen, und wie du sie einspielst.
+- **Versand-Container:** Er meldet zusätzlich die Fassung von Alpine und des Postfix-Pakets. Der Start von Postfix hängt davon nicht ab.
+
+**Zu tun:** nichts. Die neuen Angaben erscheinen nach dem Update, spätestens nach sechs Stunden.
+
 ## 0.8.1-beta.10 — 2026-12-31 — Sichtbares „Von“ prüfen, Absender und Empfänger je Gerät begrenzen
 
 - **Neu: Das Relay prüft das sichtbare „Von“ jeder Mail eines Geräts.** Trägt es eine Domäne, die nicht zu deinem Tenant gehört, oder fehlt es, meldet die Übersicht das mit Gerät und Domäne. Die Mail kommt weiter an. Unter Geräte → „Mails mit fremder Absenderdomäne im Von ablehnen“ lehnt das Relay solche Mails ab, das Gerät bekommt dann die Antwort `550 5.7.1`. Ab Werk ist der Schalter aus. Bei mehreren Adressen im „Von“ müssen alle passen, Subdomänen zählen wie beim Absender als eigene Domäne nur, wenn sie zum Tenant gehören

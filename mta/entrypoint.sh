@@ -99,7 +99,10 @@ status_schreiben() {
           --argjson abgewiesen "$abgewiesen" --argjson warteschlange "$warteschlange" \
           --argjson aufgeschoben "$aufgeschoben" --argjson letzte_fehler "$fehler" \
           --arg version "$(postconf -h mail_version)" \
-          '{stand:$stand, postfix:$version, heute:{gesendet:$gesendet,
+          --arg alpine "$(cat /etc/alpine-release 2>/dev/null)" \
+          --arg postfix_paket "$(apk info -v 2>/dev/null | sed -n 's/^postfix-\([0-9].*\)$/\1/p' | head -n 1)" \
+          '{stand:$stand, postfix:$version, alpine:$alpine, postfix_paket:$postfix_paket,
+            heute:{gesendet:$gesendet,
             zurueckgestellt:$zurueckgestellt, abgewiesen:$abgewiesen},
             warteschlange:$warteschlange, aufgeschoben:$aufgeschoben,
             letzte_fehler:$letzte_fehler}' > "$tmp" \

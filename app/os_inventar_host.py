@@ -7,7 +7,8 @@ Schreibt <data>/.os-inventar.json (Modus 644, enthält keine Geheimnisse): Betri
 Docker-Version, installierte Pakete. Die Oberfläche (app/os_inventar.py) liest die Datei und vergleicht sie mit der
 Referenz im Release. Mit `--stdout` wird statt der Datei das JSON ausgegeben (für die Referenz-Erzeugung).
 
-Es gibt keinen Weg, Befehle von außen zu übergeben: Die vier Befehle stehen unten fest.
+Es gibt keinen Weg, Befehle von außen zu übergeben: Die Befehle stehen unten fest, alle nur lesend. Die Simulation
+(`apt-get -s`) rechnet gegen die vorhandenen Paketlisten; dieses Skript lädt sie nicht neu, es meldet nur ihr Alter.
 """
 import json
 import os
@@ -26,7 +27,15 @@ BEFEHLE = {
     "docker_ordner": ["docker", "info", "--format", "{{.DockerRootDir}}"],
     "update_timer": ["systemctl", "is-enabled", "apt-daily-upgrade.timer"],
     "update_periodic": ["apt-config", "dump", "APT::Periodic::Unattended-Upgrade"],
+    "apt_sim": ["apt-get", "-s", "-o", "Debug::NoLocking=1", "dist-upgrade"],
+    "apt_policy": ["apt-cache", "policy"],
+    "docker_policy": ["apt-cache", "policy", "docker-ce", "docker-ce-cli", "containerd.io", "docker-compose-plugin",
+                      "docker.io"],
+    "origins": ["apt-config", "dump", "Unattended-Upgrade::Origins-Pattern", "Unattended-Upgrade::Allowed-Origins"],
 }
+LISTEN_ORDNER = "/var/lib/apt/lists"
+LAUF_STEMPEL = "/var/lib/apt/periodic/upgrade-stamp"      # apt.systemd.daily nach jedem unattended-upgrade
+LAUF_PROTOKOLL = "/var/log/unattended-upgrades/unattended-upgrades.log"
 NEUSTART_DATEI = "/run/reboot-required"          # /var/run ist ein Verweis darauf
 NEUSTART_PAKETE = "/run/reboot-required.pkgs"
 
@@ -94,6 +103,38 @@ def zusatz(pakete: dict, daten: str) -> dict:
             "platte": platten}
 
 
+def _zeit(pfad: str) -> str:
+    try:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(os.stat(pfad).st_mtime))
+    except OSError:
+        return ""
+
+
+def _listen_stand() -> str:
+    """Jüngste Release-Datei der Paketlisten: so aktuell sind die Kandidaten der Simulation."""
+    try:
+        namen = [n for n in os.listdir(LISTEN_ORDNER) if n.endswith(("_InRelease", "_Release"))]
+    except OSError:
+        return ""
+    zeiten = [_zeit(os.path.join(LISTEN_ORDNER, n)) for n in namen]
+    return max([z for z in zeiten if z], default="")
+
+
+def _protokoll_ende(zeilen: int = 40) -> list:
+    try:
+        with open(LAUF_PROTOKOLL, encoding="utf-8", errors="replace") as f:
+            return [z.rstrip("\n") for z in f.readlines()[-zeilen:]]
+    except OSError:
+        return []
+
+
+def apt_stand() -> dict:
+    """Rohangaben für Ist/Soll der Pakete; ausgewertet wird in app/os_inventar.py. Leere Zeichenkette = nicht lesbar."""
+    return {"simulation": _lauf("apt_sim"), "policy": _lauf("apt_policy"), "docker_policy": _lauf("docker_policy"),
+            "origins": _lauf("origins"), "listen_stand": _listen_stand(), "letzter_lauf": _zeit(LAUF_STEMPEL),
+            "protokoll": _protokoll_ende()}
+
+
 def inventar(daten: str = "") -> dict:
     pakete = {}
     for zeile in _lauf("pakete").splitlines():
@@ -102,7 +143,7 @@ def inventar(daten: str = "") -> dict:
             pakete[t[1]] = t[2]
     return {"format": FORMAT, "erzeugt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "os": os_release(), "arch": _lauf("arch"), "kernel": _lauf("kernel"),
-            "docker": _lauf("docker"), "pakete": pakete, "zusatz": zusatz(pakete, daten)}
+            "docker": _lauf("docker"), "pakete": pakete, "zusatz": zusatz(pakete, daten), "apt": apt_stand()}
 
 
 def main(argv: list) -> int:
