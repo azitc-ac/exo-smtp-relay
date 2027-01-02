@@ -1,5 +1,11 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.12 — 2027-01-02 — Versand-Container auf Alpine 3.22.8
+
+- **Versand-Container:** neuer Stand von `alpine:3.22` (Alpine 3.22.8) mit den Updates seit dem letzten Bau. Postfix bleibt 3.10.15
+
+**Zu tun:** nichts. Das Update bringt das neue Abbild mit.
+
 ## 0.8.1-beta.11 — 2027-01-02 — Betriebssystem: automatische Updates und Docker-Engine genauer
 
 - **Betriebssystem:** Der Hinweis zu den automatischen Updates nennt jetzt ihren Umfang: ab Werk Sicherheitsupdates und Punktversionen von Debian. Kommt die Docker-Engine aus der Paketquelle von Docker, sagt das Relay, dass die automatischen Updates sie nicht erfassen, und wie du sie einspielst.

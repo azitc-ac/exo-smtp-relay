@@ -12,7 +12,7 @@
 #
 # Basis auf den INDEX-Digest festgenagelt (arm64 UND amd64), wie im Gateway.
 # AKTUALISIEREN: `docker buildx imagetools inspect alpine:3.22`.
-FROM alpine:3.22@sha256:822614ea121e1d40a33655081af10ef85f0aa2ab9e61f649ceaf0c651822433c
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 
 # Paketfassungen bewusst frei (Sicherheitsaktualisierungen, siehe Gateway-Dockerfile).
 # cyrus-sasl(-login): SMTP AUTH am Smarthost; jq: Statusdatei als sauberes JSON; tzdata: Zeitzone der Anwendung.
