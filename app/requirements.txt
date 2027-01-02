@@ -5,20 +5,20 @@
 aiosmtpd==1.4.6
 
 # ── Kryptografie (TLS-Zertifikat, Auth-Zertifikat, PKCS#12) ─────────────────
-cryptography==50.0.0
+cryptography==50.0.2
 
 # ── Web-UI ───────────────────────────────────────────────────────────────────
-fastapi==0.139.0
+fastapi==0.139.2
 uvicorn==0.51.0
 jinja2==3.1.6
 itsdangerous==2.2.0
-python-multipart==0.0.32
+python-multipart==0.0.37
 
 # ── Einrichtung über Microsoft Graph (App-Registrierung, Zertifikat-Upload) ──
 httpx==0.28.1
 # OAuth2 (XOAUTH2) für die Sendeidentitäten im submit-Modus (smarthost.py,
 # SMTP.SendAsApp).
-msal==1.37.0
+msal==1.40.0
 # PoP-Nachweis für die Selbsterneuerung des App-Zertifikats (auth_cert.beweis);
 # direkt benutzt, also direkt gepinnt (nicht nur indirekt über msal).
 PyJWT==2.15.0

@@ -1,5 +1,12 @@
 # Changelog — EXO SMTP Relay
 
+## 0.8.1-beta.13 — 2027-01-02 — Python-Pakete: neuer Stand innerhalb der Linie
+
+- **Relay (Windows und Docker):** 18 Python-Pakete auf den neuesten Stand ihrer Linie, darunter cryptography 50.0.2 (mit OpenSSL 4.0.3), msal 1.40.0, starlette 1.11.2 und FastAPI 0.139.2. Dieselben Fassungen wie im Gateway
+- Installiert wird weiterhin nur mit geprüften Prüfsummen
+
+**Zu tun:** nichts. Das Update bringt die Pakete mit.
+
 ## 0.8.1-beta.12 — 2027-01-02 — Versand-Container auf Alpine 3.22.8
 
 - **Versand-Container:** neuer Stand von `alpine:3.22` (Alpine 3.22.8) mit den Updates seit dem letzten Bau. Postfix bleibt 3.10.15
