@@ -207,7 +207,8 @@ function Get-Idna { "$((& "$ziel\venv\Scripts\python.exe" -m pip show idna 2>$nu
 function Set-IdnaAlt([string]$Baum) {
     $lock = Join-Path $Baum "app\requirements.lock"
     $text = Get-Content -LiteralPath $lock -Raw
-    $neu = [regex]::Replace($text, '(?m)^idna==' + [regex]::Escape($IdnaLock) + ' \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
+    # Fassung aus dem Lock DIESES Baums: Der Gegentest gegen eine alte Fassung hat einen anderen als der aktuelle.
+    $neu = [regex]::Replace($text, '(?m)^idna==[0-9][^\s\\]* \\\r?\n\s+--hash=sha256:[0-9a-f]{64}',
         "idna==3.10 \`n    --hash=sha256:946d195a0d259cbba61165e88e65941f16e9b36ea6ddb97f00452bae8b1287d3")
     if ($neu -eq $text) { throw "idna-Eintrag nicht gefunden in $lock" }
     Set-Content -LiteralPath $lock -Value $neu -NoNewline -Encoding UTF8
