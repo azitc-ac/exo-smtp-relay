@@ -50,6 +50,7 @@ REGISTER = {
     # ── bewusst nicht ──
     "app/abnahme.py":                {"status": "bewusst_nicht", "grund": "Abnahme des Gateway-Tenant-Solls"},
     "app/acme_state.py":             {"status": "bewusst_nicht", "grund": "S/MIME über CASTLE ACME, kein Relay-Thema"},
+    "app/einrichtung_hub.py":        {"status": "bewusst_nicht", "grund": "Einrichtungsdaten an den Hub: das Relay hat keine Hub-Anbindung"},
     "app/aussenadresse.py":          {"status": "bewusst_nicht", "grund": "Relay nutzt eigenen Hostnamen als HELO (PUBLIC_HOSTNAME)"},
     "app/dmarc_berichte.py":         {"status": "bewusst_nicht", "grund": "DMARC-Auswertung, Gateway-Funktion"},
     "app/einstellungen_register.py": {"status": "bewusst_nicht", "grund": "Gateway-Einstellungsregister; Relay hat eigenes"},
