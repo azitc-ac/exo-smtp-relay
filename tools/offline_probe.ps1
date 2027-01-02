@@ -35,6 +35,23 @@ function Show-Diagnose {
     if (Test-Path "$ziel\venv") { Get-ChildItem "$ziel\venv" -Force | Format-Table Name, Length; Get-Content "$ziel\venv\pyvenv.cfg" -ErrorAction SilentlyContinue }
 }
 
+# Pakete aus requirements.lock, die in der venv fehlen oder eine andere Fassung haben.
+# $Freeze: Zeilen von "pip list --format freeze". Namen wie pip sie vergleicht (klein, _ und . als -).
+function Lock-Abweichungen([string[]]$Lock, [string[]]$Freeze) {
+    $norm = { param($n) ($n.ToLowerInvariant() -replace '[_.]', '-') }
+    $ist = @{}
+    foreach ($z in $Freeze) {
+        if ($z -match '^([A-Za-z0-9_.-]+)==(\S+)') { $ist[(& $norm $Matches[1])] = $Matches[2] }
+    }
+    $fehlt = @()
+    foreach ($z in $Lock) {
+        if ($z -notmatch '^([A-Za-z0-9_.-]+)(\[[^\]]*\])?==([^\s;\\]+)') { continue }
+        $name = & $norm $Matches[1]; $soll = $Matches[3]
+        if ($ist[$name] -ne $soll) { $fehlt += "$name $soll (venv: $($ist[$name]))" }
+    }
+    return ,$fehlt
+}
+
 function Pruefe([bool]$Bedingung, [string]$Text) {
     if (-not $Bedingung) { Show-Diagnose; throw "FEHLGESCHLAGEN: $Text" }
     Write-Host "  OK  $Text" -ForegroundColor Green
@@ -136,8 +153,10 @@ for ($n = 0; $n -lt 40 -and -not $g; $n++) {
 Pruefe ($null -ne $g -and $g.version -eq $version) "/health meldet $version"
 Pruefe (Test-Path "$ziel\offline\wheels") "offline\wheels in der Installation"
 Pruefe (-not (Test-Path "$ziel\offline\python")) "kein Python-Installer in der Installation"
-$liste = & "$ziel\venv\Scripts\python.exe" -m pip list --format freeze 2>$null
-Pruefe ("$liste" -match "cryptography==50\.0\.0") "cryptography 50.0.0 in der venv"
+$liste = @(& "$ziel\venv\Scripts\python.exe" -m pip list --format freeze 2>$null)
+$lock = @(Get-Content (Join-Path $baum "app\requirements.lock"))
+$abw = Lock-Abweichungen $lock $liste
+Pruefe ($lock.Count -gt 0 -and $abw.Count -eq 0) "venv wie requirements.lock ($($abw -join '; '))"
 
 # -- 5: Updater-Weg ohne Netz ------------------------------------------------------
 $code = "import sys, pathlib; sys.path.insert(0, r'$ziel\app'); import update_tausch; print(update_tausch.phase_pip(pathlib.Path(r'$ziel')))"
