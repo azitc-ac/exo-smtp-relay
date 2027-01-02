@@ -35,8 +35,10 @@ BEFEHLE = {
 }
 LISTEN_ORDNER = "/var/lib/apt/lists"
 LAUF_STEMPEL = "/var/lib/apt/periodic/upgrade-stamp"      # apt.systemd.daily nach jedem unattended-upgrade
-# Nach jedem erfolgreichen `apt update` (Debians apt: /etc/apt/apt.conf.d/15update-stamp, Post-Invoke-Success).
-ABRUF_STEMPEL = "/var/lib/apt/periodic/update-success-stamp"
+# Zeitpunkt des letzten erfolgreichen Abrufs der Paketlisten. update-stamp setzt apt.systemd.daily (Debian 12 und 13) nur,
+# wenn sein `apt-get update` gelang; ein Abruf von Hand setzt ihn nicht. update-success-stamp kommt von einer
+# apt.conf.d-Regel, die Debian nicht ab Werk mitbringt (Ubuntu schon). Genommen wird der jüngere.
+ABRUF_STEMPEL = ("/var/lib/apt/periodic/update-stamp", "/var/lib/apt/periodic/update-success-stamp")
 LAUF_PROTOKOLL = "/var/log/unattended-upgrades/unattended-upgrades.log"
 NEUSTART_DATEI = "/run/reboot-required"          # /var/run ist ein Verweis darauf
 NEUSTART_PAKETE = "/run/reboot-required.pkgs"
@@ -138,7 +140,7 @@ def _protokoll_ende(zeilen: int = 40) -> list:
 def apt_stand() -> dict:
     """Rohangaben für Ist/Soll der Pakete; ausgewertet wird in app/os_inventar.py. Leere Zeichenkette = nicht lesbar."""
     return {"simulation": _lauf("apt_sim"), "policy": _lauf("apt_policy"), "docker_policy": _lauf("docker_policy"),
-            "origins": _lauf("origins"), "listen_stand": _listen_stand(), "listen_abruf": _zeit(ABRUF_STEMPEL), "letzter_lauf": _zeit(LAUF_STEMPEL),
+            "origins": _lauf("origins"), "listen_stand": _listen_stand(), "listen_abruf": max((_zeit(p) for p in ABRUF_STEMPEL), default=""), "letzter_lauf": _zeit(LAUF_STEMPEL),
             "protokoll": _protokoll_ende()}
 
 

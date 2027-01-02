@@ -333,8 +333,8 @@ def anzeige(daten: Path, *, helfer_lebt: bool, referenz_ordner: Path | None = No
 #   dazu codename=${distro_codename}-security. Die Docker-Quelle passt auf keines: unattended-upgrade markiert sie
 #   „not allowed“ und hält docker-ce-cli auf der installierten Fassung.
 LISTEN_ALTER_MAX_S = 3 * 24 * 3600
-# Nach der Klammer mit Kandidat und Quellen kann noch eine folgen: „[]“ oder die Pakete, die apt dafür ersetzt.
-_INST = re.compile(r"^Inst (\S+) \[([^\]]+)\] \((\S+) (.*?)(?: \[[^\]]*\])?\)(?: \[[^\]]*\])?\s*$")
+# Nach der Klammer mit Kandidat und Quellen können weitere folgen: „[]“, die ersetzten Pakete, Abhängigkeiten („[a on b]“).
+_INST = re.compile(r"^Inst (\S+) \[([^\]]+)\] \((\S+) (.*?)(?: \[[^\]]*\])?\)(?: \[[^\]]*\])*\s*$")
 _INST_ALT = re.compile(r"^Inst \S+ \[")           # jede Anhebung eines installierten Pakets, ob erkannt oder nicht
 _QUELLE = re.compile(r"^\s*-?\d+ (\S+ \S+(?: \S+)?) Packages\s*$")
 _RELEASE = re.compile(r"^\s*release (.*)$")
@@ -497,8 +497,9 @@ def rechner_komponenten(inv: dict | None) -> list[dict]:
         # Ein gelungener Lauf ist nie leer („Reading package lists…“). Leer heißt: apt-get -s ist gescheitert.
         e["fehler"] = "Paketkandidaten nicht lesbar (apt-get -s auf dem Host ohne Ausgabe)"
     else:
-        # Maßgeblich ist der letzte Abruf. Ältere Dienste melden ihn nicht; dann die jüngste Release-Datei (Serverzeit).
-        stand = apt.get("listen_abruf") or apt.get("listen_stand", "")
+        # Maßgeblich ist das Jüngere aus letztem Abruf (Stempel des täglichen Laufs) und jüngster Release-Datei (Serverzeit):
+        # Ein Abruf von Hand setzt den Stempel nicht, frischt aber die Release-Dateien auf. Beides UTC mit Z, daher vergleichbar.
+        stand = max(apt.get("listen_abruf") or "", apt.get("listen_stand") or "")
         alt = _alter_s(stand)
         veraltet = pakete_veraltet(apt.get("simulation", ""))
         unerkannt = unerkannte_anhebungen(apt.get("simulation", ""))
